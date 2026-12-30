@@ -119,6 +119,26 @@ void main() {
     expect(find.text('/stats'), findsNothing);
   });
 
+  testWidgets('offers a command that comes while we type', (tester) async {
+    final it = await _start(tester);
+    await it.know(bots: [_bot('dice', [])]);
+    await it.says('/ro');
+    expect(find.text('/roll'), findsNothing);
+    await it.know(bots: [_dice]);
+    expect(find.text('/roll'), findsOne);
+  });
+
+  testWidgets('helps again after a word that came back', (tester) async {
+    final it = await _start(tester);
+    await it.keyboardSays('hello');
+    await tester.tap(it.sendButton);
+    await tester.sendKeyEvent(.arrowUp);
+    expect(it.text, 'hello');
+    await it.keyboardSays('');
+    await it.says('/ro');
+    expect(find.text('/roll'), findsOne);
+  });
+
   testWidgets('offers a private chat what its bot does there', (tester) async {
     final it = await _start(tester, chat: 'dice');
     await it.says('/stat');

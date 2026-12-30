@@ -26,6 +26,7 @@ final class Completion extends ChangeNotifier {
     required this._texts,
   }) {
     _text.addListener(_find);
+    _session.state.addListener(_findCommands);
   }
 
   static const _most = 50;
@@ -64,6 +65,7 @@ final class Completion extends ChangeNotifier {
   void dispose() {
     _text.removeListener(_find);
     _members?.removeListener(_find);
+    _session.state.removeListener(_findCommands);
     super.dispose();
   }
 
@@ -170,9 +172,14 @@ final class Completion extends ChangeNotifier {
     unicode: true,
   );
 
+  /// A bot tells its commands a moment after we met it.
+  void _findCommands() {
+    if (_word.startsWith('/')) _find();
+  }
+
   void _find() {
     final start = _wordStart;
-    if (start != _closedAt) _closedAt = null;
+    if (start != _closedAt || _text.text.isEmpty) _closedAt = null;
     if (start != _nickAt) _nickAt = null;
     final word = start == null || start == _closedAt
         ? ''
