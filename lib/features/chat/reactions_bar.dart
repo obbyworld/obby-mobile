@@ -30,7 +30,9 @@ class ReactionsBar extends StatelessWidget {
             emoji,
             nicks,
             isMine: mine.contains(emoji),
-            onTap: scope.canReact(message)
+            onTap:
+                scope.canReact(message) &&
+                    (scope.can.unreact || !mine.contains(emoji))
                 ? () => scope.toggleReaction(message, emoji)
                 : null,
           ),

@@ -19,24 +19,25 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 const _usualReactions = ['👍', '❤️', '😂', '🎉', '😮', '😢'];
 
-/// What the server lets us do with a message.
+/// What we can do with a message.
 extension MessageRights on ChatScope {
   bool canReply(ChatMessage message) =>
-      message.msgid != null &&
-      message.redacted == null &&
-      caps.contains('message-tags');
+      message.msgid != null && message.redacted == null && can.reply;
 
   /// A reaction goes to the whole chat, so it would tell everybody of a message
   /// that only some can see.
   bool canReact(ChatMessage message) =>
-      canReply(message) && message.recipient == null;
+      message.msgid != null &&
+      message.redacted == null &&
+      message.recipient == null &&
+      can.react;
 
   bool canDelete(ChatMessage message) =>
       message.own &&
       message.msgid != null &&
       message.redacted == null &&
       message.recipient == null &&
-      caps.contains('draft/message-redaction');
+      can.delete;
 
   Set<String> reactionsOfMine(ChatMessage message) => {
     for (final MapEntry(key: emoji, value: nicks) in message.reactions.entries)
@@ -49,8 +50,10 @@ extension MessageRights on ChatScope {
       (other) => _plain(other) == _plain(emoji),
       orElse: () => emoji,
     );
+    final isMine = reactionsOfMine(message).contains(known);
+    if (isMine && !can.unreact) return;
     send(
-      reactionsOfMine(message).contains(known)
+      isMine
           ? CommandRemoveReaction(
               target: target,
               msgid: message.msgid!,

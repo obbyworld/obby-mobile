@@ -90,7 +90,7 @@ void main() {
       scope: ChatScope(
         target: base.target,
         me: base.me,
-        caps: base.caps,
+        can: base.can,
         send: base.send,
         onReply: base.onReply,
         recentEmoji: base.recentEmoji,

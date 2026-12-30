@@ -13,6 +13,13 @@ import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 import '../../../tool/demo/messages.dart';
 
+const _nothing = Abilities(
+  reply: false,
+  react: false,
+  unreact: false,
+  delete: false,
+);
+
 void main() {
   late List<Command> sent;
   late List<ChatMessage> replies;
@@ -29,7 +36,7 @@ void main() {
   Future<void> show(
     WidgetTester tester,
     ChatMessage message, {
-    Set<String> caps = const {'message-tags', 'draft/message-redaction'},
+    Abilities can = demoAbilities,
     Size size = const Size(360, 800),
     double textScale = 1,
   }) async {
@@ -53,7 +60,7 @@ void main() {
     );
     final scope = demoScope(
       people: demoPeople,
-      caps: caps,
+      can: can,
       send: sent.add,
       onReply: replies.add,
       recentEmoji: recent,
@@ -192,16 +199,12 @@ void main() {
   });
 
   group('without', () {
-    for (final (what, message, caps) in [
-      ('a message id', demoMessage('Matt', 'hi', own: true), null),
-      ('message-tags', ours, <String>{}),
+    for (final (what, message, can) in [
+      ('a message id', demoMessage('Matt', 'hi', own: true), demoAbilities),
+      ('all of it on the server', ours, _nothing),
     ]) {
       testWidgets('$what there is only what works', (tester) async {
-        await show(
-          tester,
-          message,
-          caps: caps ?? {'message-tags', 'draft/message-redaction'},
-        );
+        await show(tester, message, can: can);
         await hold(tester);
         expect(find.text('Copy'), findsOne);
         expect(find.text('Reply'), findsNothing);
@@ -210,8 +213,17 @@ void main() {
       });
     }
 
-    testWidgets('message-redaction nothing can be deleted', (tester) async {
-      await show(tester, ours, caps: {'message-tags'});
+    testWidgets('deletions the rest works', (tester) async {
+      await show(
+        tester,
+        ours,
+        can: const Abilities(
+          reply: true,
+          react: true,
+          unreact: false,
+          delete: false,
+        ),
+      );
       await hold(tester);
       expect(find.text('Reply'), findsOne);
       expect(find.text('Delete'), findsNothing);
@@ -269,9 +281,26 @@ void main() {
     });
 
     testWidgets('is a button only where the server takes it', (tester) async {
-      await show(tester, reacted, caps: const {});
+      await show(tester, reacted, can: _nothing);
       await tester.tap(find.text('👍 25'));
       expect(sent, isEmpty);
+    });
+
+    testWidgets('stays where the server cannot take it back', (tester) async {
+      await show(
+        tester,
+        reacted,
+        can: const Abilities(
+          reply: true,
+          react: true,
+          unreact: false,
+          delete: true,
+        ),
+      );
+      await tester.tap(find.text('❤️ 2'));
+      expect(sent, isEmpty);
+      await tester.tap(find.text('👍 25'));
+      expect(sent, hasLength(1));
     });
 
     testWidgets('comes from the sheet, the last ones first', (tester) async {

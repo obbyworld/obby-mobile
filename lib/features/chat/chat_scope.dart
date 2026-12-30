@@ -12,7 +12,7 @@ final class ChatScope {
   const new({
     required this.target,
     required this.me,
-    required this.caps,
+    required this.can,
     required this.send,
     required this.onReply,
     required this.recentEmoji,
@@ -38,8 +38,8 @@ final class ChatScope {
   /// Our nick.
   final String me;
 
-  /// The names of what the server can do.
-  final Set<String> caps;
+  /// What works with messages on this server.
+  final Abilities can;
   final ValueChanged<Command> send;
 
   /// Starts a reply to a message.

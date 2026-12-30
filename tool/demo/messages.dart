@@ -66,6 +66,13 @@ Person demoPerson(
   metadata: metadata,
 );
 
+const demoAbilities = Abilities(
+  reply: true,
+  react: true,
+  unreact: true,
+  delete: true,
+);
+
 ChatScope demoScope({
   Map<String, Person> people = const {},
   ValueChanged<String>? onReplyTo,
@@ -73,14 +80,14 @@ ChatScope demoScope({
   ValueChanged<ServerLink>? onIrcLink,
   bool marksMentions = true,
   bool swipesToReply = false,
-  Set<String> caps = const {'message-tags', 'draft/message-redaction'},
+  Abilities can = demoAbilities,
   ValueChanged<Command>? send,
   ValueChanged<ChatMessage>? onReply,
   ValueNotifier<List<String>>? recentEmoji,
 }) => ChatScope(
   target: '#general',
   me: 'Matt',
-  caps: caps,
+  can: can,
   send: send ?? (_) {},
   onReply: onReply ?? (_) {},
   recentEmoji: recentEmoji ?? ValueNotifier(const []),
