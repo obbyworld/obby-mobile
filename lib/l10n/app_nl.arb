@@ -1,5 +1,14 @@
 {
   "@@locale": "nl",
   "cancel": "Annuleren",
-  "close": "Sluiten"
+  "close": "Sluiten",
+  "linkHasLogin": "Bevat een gebruikersnaam",
+  "linkLookalike": "Gelijkende letters",
+  "linkNotEncrypted": "Niet versleuteld",
+  "linkOpen": "Link openen",
+  "linkOpenTitle": "Waarschuwing externe link",
+  "linkShownAs": "Weergegeven als {text}",
+  "messageCopied": "Gekopieerd",
+  "messageCopy": "Kopiëren",
+  "messageShowMore": "Meer tonen"
 }

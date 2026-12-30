@@ -1,5 +1,14 @@
 {
   "@@locale": "ro",
   "cancel": "Anulează",
-  "close": "Închide"
+  "close": "Închide",
+  "linkHasLogin": "Conține un nume de utilizator",
+  "linkLookalike": "Litere asemănătoare",
+  "linkNotEncrypted": "Necriptat",
+  "linkOpen": "Deschide linkul",
+  "linkOpenTitle": "Avertisment link extern",
+  "linkShownAs": "Afișat ca {text}",
+  "messageCopied": "Copiat",
+  "messageCopy": "Copiază",
+  "messageShowMore": "Arată mai mult"
 }

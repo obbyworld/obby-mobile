@@ -1,5 +1,21 @@
 {
   "@@locale": "en",
   "cancel": "Cancel",
-  "close": "Close"
+  "close": "Close",
+  "linkHasLogin": "Contains a username",
+  "linkLookalike": "Lookalike letters",
+  "linkNotEncrypted": "Not encrypted",
+  "linkOpen": "Open Link",
+  "linkOpenTitle": "External Link Warning",
+  "linkShownAs": "Shown as {text}",
+  "@linkShownAs": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "messageCopied": "Copied",
+  "messageCopy": "Copy",
+  "messageShowMore": "Show more"
 }

@@ -1,5 +1,14 @@
 {
   "@@locale": "tr",
   "cancel": "İptal",
-  "close": "Kapat"
+  "close": "Kapat",
+  "linkHasLogin": "Kullanıcı adı içeriyor",
+  "linkLookalike": "Benzer görünen harfler",
+  "linkNotEncrypted": "Şifrelenmemiş",
+  "linkOpen": "Bağlantıyı Aç",
+  "linkOpenTitle": "Harici Bağlantı Uyarısı",
+  "linkShownAs": "{text} olarak gösteriliyor",
+  "messageCopied": "Kopyalandı",
+  "messageCopy": "Kopyala",
+  "messageShowMore": "Daha fazla göster"
 }

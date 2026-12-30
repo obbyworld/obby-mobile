@@ -1,5 +1,14 @@
 {
   "@@locale": "cs",
   "cancel": "Zrušit",
-  "close": "Zavřít"
+  "close": "Zavřít",
+  "linkHasLogin": "Obsahuje uživatelské jméno",
+  "linkLookalike": "Podobná písmena",
+  "linkNotEncrypted": "Nešifrováno",
+  "linkOpen": "Otevřít odkaz",
+  "linkOpenTitle": "Varování o externím odkazu",
+  "linkShownAs": "Zobrazeno jako {text}",
+  "messageCopied": "Zkopírováno",
+  "messageCopy": "Kopírovat",
+  "messageShowMore": "Zobrazit více"
 }

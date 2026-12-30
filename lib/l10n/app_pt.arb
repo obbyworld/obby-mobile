@@ -1,5 +1,14 @@
 {
   "@@locale": "pt",
   "cancel": "Cancelar",
-  "close": "Fechar"
+  "close": "Fechar",
+  "linkHasLogin": "Contém um nome de usuário",
+  "linkLookalike": "Letras parecidas",
+  "linkNotEncrypted": "Não criptografado",
+  "linkOpen": "Abrir Link",
+  "linkOpenTitle": "Aviso de Link Externo",
+  "linkShownAs": "Exibido como {text}",
+  "messageCopied": "Copiado",
+  "messageCopy": "Copiar",
+  "messageShowMore": "Mostrar mais"
 }

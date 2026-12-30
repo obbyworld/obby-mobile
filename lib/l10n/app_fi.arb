@@ -1,5 +1,14 @@
 {
   "@@locale": "fi",
   "cancel": "Peruuta",
-  "close": "Sulje"
+  "close": "Sulje",
+  "linkHasLogin": "Sisältää käyttäjänimen",
+  "linkLookalike": "Samannäköisiä kirjaimia",
+  "linkNotEncrypted": "Ei salattu",
+  "linkOpen": "Avaa linkki",
+  "linkOpenTitle": "Ulkoisen linkin varoitus",
+  "linkShownAs": "Näytetään muodossa {text}",
+  "messageCopied": "Kopioitu",
+  "messageCopy": "Kopioi",
+  "messageShowMore": "Näytä lisää"
 }

@@ -1,5 +1,14 @@
 {
   "@@locale": "sv",
   "cancel": "Avbryt",
-  "close": "Stäng"
+  "close": "Stäng",
+  "linkHasLogin": "Innehåller ett användarnamn",
+  "linkLookalike": "Liknande bokstäver",
+  "linkNotEncrypted": "Inte krypterat",
+  "linkOpen": "Öppna länk",
+  "linkOpenTitle": "Varning för extern länk",
+  "linkShownAs": "Visas som {text}",
+  "messageCopied": "Kopierat",
+  "messageCopy": "Kopiera",
+  "messageShowMore": "Visa mer"
 }

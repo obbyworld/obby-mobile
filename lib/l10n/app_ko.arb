@@ -1,5 +1,14 @@
 {
   "@@locale": "ko",
   "cancel": "취소",
-  "close": "닫기"
+  "close": "닫기",
+  "linkHasLogin": "사용자 이름 포함",
+  "linkLookalike": "비슷하게 생긴 글자",
+  "linkNotEncrypted": "암호화되지 않음",
+  "linkOpen": "링크 열기",
+  "linkOpenTitle": "외부 링크 경고",
+  "linkShownAs": "표시된 이름: {text}",
+  "messageCopied": "복사됨",
+  "messageCopy": "복사",
+  "messageShowMore": "더 보기"
 }

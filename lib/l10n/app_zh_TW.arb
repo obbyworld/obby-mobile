@@ -1,5 +1,14 @@
 {
   "@@locale": "zh_TW",
   "cancel": "取消",
-  "close": "關閉"
+  "close": "關閉",
+  "linkHasLogin": "包含使用者名稱",
+  "linkLookalike": "相似字元",
+  "linkNotEncrypted": "未加密",
+  "linkOpen": "打开链接",
+  "linkOpenTitle": "外部链接警告",
+  "linkShownAs": "顯示為 {text}",
+  "messageCopied": "已复制",
+  "messageCopy": "複製",
+  "messageShowMore": "顯示更多"
 }

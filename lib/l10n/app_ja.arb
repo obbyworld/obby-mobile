@@ -1,5 +1,14 @@
 {
   "@@locale": "ja",
   "cancel": "キャンセル",
-  "close": "閉じる"
+  "close": "閉じる",
+  "linkHasLogin": "ユーザー名を含みます",
+  "linkLookalike": "紛らわしい文字",
+  "linkNotEncrypted": "暗号化されていません",
+  "linkOpen": "リンクを開く",
+  "linkOpenTitle": "外部リンクの警告",
+  "linkShownAs": "表示: {text}",
+  "messageCopied": "コピーしました",
+  "messageCopy": "コピー",
+  "messageShowMore": "もっと表示"
 }

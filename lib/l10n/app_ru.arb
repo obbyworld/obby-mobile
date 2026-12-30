@@ -1,5 +1,14 @@
 {
   "@@locale": "ru",
   "cancel": "Отмена",
-  "close": "Закрыть"
+  "close": "Закрыть",
+  "linkHasLogin": "Содержит имя пользователя",
+  "linkLookalike": "Похожие буквы",
+  "linkNotEncrypted": "Не зашифровано",
+  "linkOpen": "Открыть ссылку",
+  "linkOpenTitle": "Предупреждение о внешней ссылке",
+  "linkShownAs": "Показано как {text}",
+  "messageCopied": "Скопировано",
+  "messageCopy": "Копировать",
+  "messageShowMore": "Показать ещё"
 }

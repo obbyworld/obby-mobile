@@ -1,5 +1,14 @@
 {
   "@@locale": "uk",
   "cancel": "Скасувати",
-  "close": "Закрити"
+  "close": "Закрити",
+  "linkHasLogin": "Містить ім'я користувача",
+  "linkLookalike": "Схожі літери",
+  "linkNotEncrypted": "Не зашифровано",
+  "linkOpen": "Відкрити посилання",
+  "linkOpenTitle": "Попередження про зовнішнє посилання",
+  "linkShownAs": "Показано як {text}",
+  "messageCopied": "Скопійовано",
+  "messageCopy": "Копіювати",
+  "messageShowMore": "Показати більше"
 }
