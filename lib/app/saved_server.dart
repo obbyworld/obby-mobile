@@ -36,6 +36,7 @@ TargetSummary savedTarget(ValueStore values, String server, String name) =>
           .value
           .contains(name[0]),
       modes: const {},
+      mayWrite: true,
       namedModes: const {},
       channelMetadata: const {},
       memberCount: 0,

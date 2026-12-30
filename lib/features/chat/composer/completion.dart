@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
@@ -5,7 +6,9 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/chat/composer/bot_call.dart';
 import 'package:obby_mobile/features/chat/composer/styled_text.dart';
+import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/emoji/emoji_search.dart';
 
@@ -23,13 +26,14 @@ final class Completion extends ChangeNotifier {
     required this._texts,
   }) {
     _text.addListener(_find);
+    _session.state.addListener(_findCommands);
   }
 
   static const _most = 50;
 
   final Session _session;
   final ValueStore _values;
-  final TextEditingController _text;
+  TextEditingController _text;
   final L10n Function() _texts;
 
   /// The name of the open chat.
@@ -61,7 +65,45 @@ final class Completion extends ChangeNotifier {
   void dispose() {
     _text.removeListener(_find);
     _members?.removeListener(_find);
+    _session.state.removeListener(_findCommands);
     super.dispose();
+  }
+
+  void follow(TextEditingController text) {
+    _text.removeListener(_find);
+    _text = text..addListener(_find);
+  }
+
+  /// The bot command that [name] stands for, without its slash.
+  OfferedCommand? offered(String name) {
+    final typed = name.toLowerCase();
+    bool isNamed(OfferedCommand it) =>
+        typed == it.typed.toLowerCase() ||
+        typed == '${it.command.name}@${it.bot.nick}'.toLowerCase();
+    return _offeredBy(_members?.value ?? const []).firstWhereOrNull(isNamed);
+  }
+
+  /// Until the [members] are known, every bot may be in the channel, and the
+  /// engine refuses the command when it is not.
+  List<OfferedCommand> _offeredBy(List<Member> members) {
+    final ClientState(:bots, :commands) = _session.state.value;
+    final isInChannel = _isChannel(chat);
+    if (bots.isEmpty) return const [];
+    final here = {
+      if (isInChannel)
+        for (final member in members) member.person.nick.toLowerCase()
+      else
+        chat.toLowerCase(),
+    };
+    return offeredBy(
+      bots,
+      isInChannel: isInChannel,
+      isHere: (nick) => here.isEmpty || here.contains(nick.toLowerCase()),
+      taken: [
+        ...TypedCommand.names,
+        for (final command in commands) command.toLowerCase(),
+      ],
+    );
   }
 
   void choose(int index) {
@@ -130,9 +172,14 @@ final class Completion extends ChangeNotifier {
     unicode: true,
   );
 
+  /// A bot tells its commands a moment after we met it.
+  void _findCommands() {
+    if (_word.startsWith('/')) _find();
+  }
+
   void _find() {
     final start = _wordStart;
-    if (start != _closedAt) _closedAt = null;
+    if (start != _closedAt || _text.text.isEmpty) _closedAt = null;
     if (start != _nickAt) _nickAt = null;
     final word = start == null || start == _closedAt
         ? ''
@@ -141,7 +188,9 @@ final class Completion extends ChangeNotifier {
     _word = word;
 
     final isNick = word.isNotEmpty && (word[0] == '@' || start == _nickAt);
-    _followMembers(isNeeded: isNick && _isChannel(chat));
+    final isCommand =
+        _text.text.startsWith('/') && _session.state.value.bots.isNotEmpty;
+    _followMembers(isNeeded: (isNick || isCommand) && _isChannel(chat));
     var found = switch (word) {
       '' => const <Suggestion>[],
       _ when isNick => _nicks(
@@ -248,6 +297,10 @@ final class Completion extends ChangeNotifier {
         for (final command in commands)
           if (!own.containsKey(command.toLowerCase()))
             command.toLowerCase(): texts.composerCommandOfServer,
+        for (final (:typed, :command, bot: _) in _offeredBy(
+          _members?.value ?? const [],
+        ))
+          typed: command.description ?? '',
       }.entries,
       names: (it) => [it.key],
       suggest: (it) => (

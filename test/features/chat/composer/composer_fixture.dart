@@ -53,12 +53,17 @@ Member memberOf(String nick, {String? displayName}) => Member(
   prefixes: '',
 );
 
-TargetSummary targetOf(String name, {int memberCount = 1}) => TargetSummary(
+TargetSummary targetOf(
+  String name, {
+  int memberCount = 1,
+  bool mayWrite = true,
+}) => TargetSummary(
   name: name,
   isChannel: name.startsWith('#'),
   modes: const {},
   namedModes: const {},
   channelMetadata: const {},
+  mayWrite: mayWrite,
   memberCount: memberCount,
   unread: 0,
   mentions: 0,
@@ -167,6 +172,7 @@ final class ComposerFixture {
     ConnectionPhase phase = ConnectionPhase.registered,
     bool canReply = true,
     List<String> commands = const [],
+    List<Bot> bots = const [],
     String? away,
     List<TargetSummary>? targets,
   }) async {
@@ -182,7 +188,7 @@ final class ComposerFixture {
       ),
       isupport: const {},
       commands: commands,
-      bots: const [],
+      bots: bots,
       services: const Services(openFileHosts: [], tokenServices: {}),
       watched: const [],
     );

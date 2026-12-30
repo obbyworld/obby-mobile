@@ -7,10 +7,26 @@ enum Missing { channel, nick, text }
 
 /// A line that starts with `/`, which never goes to the chat as it is.
 final class TypedCommand {
-  const new _(this.name, this._rest);
+  const new _(this.name, this.rest);
 
   final String name;
-  final String _rest;
+
+  /// What follows the name.
+  final String rest;
+
+  /// The ones we run ourselves.
+  static const names = {
+    'me',
+    'msg',
+    'whisper',
+    'join',
+    'part',
+    'nick',
+    'away',
+    'back',
+    'raw',
+    'quote',
+  };
 
   static final _line = RegExp(r'^\s*/(?!/)(\S*)\s*(.*)$', dotAll: true);
   static final _start = RegExp(r'\s*/(?!/)\S*');
@@ -36,12 +52,12 @@ final class TypedCommand {
     required bool Function(String name) isChannel,
     required CommandSend Function(String text, SendKind kind) say,
   }) {
-    final words = _rest.split(_space);
+    final words = rest.split(_space);
     final first = words.first;
-    final others = _rest.substring(first.length).trimLeft();
+    final others = rest.substring(first.length).trimLeft();
     return switch (name) {
-      'me' when _rest.isEmpty => _needs(.text),
-      'me' => _does(say(_rest, .action)),
+      'me' when rest.isEmpty => _needs(.text),
+      'me' => _does(say(rest, .action)),
       'msg' || 'whisper' when first.isEmpty => _needs(.nick),
       'msg' || 'whisper' when others.isEmpty => _needs(.text),
       'msg' => _does(
@@ -62,16 +78,16 @@ final class TypedCommand {
         CommandPart(channel: first, reason: _oneLine(others)),
       ),
       'part' when isChannel(chat) => _does(
-        CommandPart(channel: chat, reason: _oneLine(_rest)),
+        CommandPart(channel: chat, reason: _oneLine(rest)),
       ),
       'part' => _needs(.channel),
       'nick' when first.isEmpty => _needs(.nick),
       'nick' => _does(CommandSetNick(nick: first)),
-      'away' => _does(CommandSetAway(message: _oneLine(_rest))),
+      'away' => _does(CommandSetAway(message: _oneLine(rest))),
       'back' => _does(const CommandSetAway()),
-      'raw' || 'quote' when _rest.isEmpty => _needs(.text),
-      'raw' || 'quote' => _does(CommandSendRawLine(line: _oneLine(_rest)!)),
-      _ => _does(CommandSendRawLine(line: _oneLine('$name $_rest')!)),
+      'raw' || 'quote' when rest.isEmpty => _needs(.text),
+      'raw' || 'quote' => _does(CommandSendRawLine(line: _oneLine(rest)!)),
+      _ => _does(CommandSendRawLine(line: _oneLine('$name $rest')!)),
     };
   }
 

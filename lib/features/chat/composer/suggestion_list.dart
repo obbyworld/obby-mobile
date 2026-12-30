@@ -64,10 +64,7 @@ class _SuggestionListState extends State<SuggestionList> {
 
   @override
   Widget build(BuildContext context) {
-    _rowHeight = max(
-      kMinInteractiveDimension,
-      MediaQuery.textScalerOf(context).scale(32),
-    );
+    _rowHeight = SuggestionRow.heightOf(context);
     return CompositedTransformTarget(
       link: _place,
       child: OverlayPortal.overlayChildLayoutBuilder(
@@ -115,7 +112,7 @@ class _SuggestionListState extends State<SuggestionList> {
                 padding: EdgeInsets.zero,
                 itemExtent: _rowHeight,
                 itemCount: suggestions.length,
-                itemBuilder: (context, index) => _Row(
+                itemBuilder: (context, index) => SuggestionRow(
                   suggestions[index],
                   // A finger needs no mark for what a key would accept.
                   isChosen:
@@ -132,11 +129,21 @@ class _SuggestionListState extends State<SuggestionList> {
   }
 }
 
-class _Row extends StatelessWidget {
-  const new(this.suggestion, {required this.isChosen, required this.onTap});
+class SuggestionRow extends StatelessWidget {
+  const new(
+    this.suggestion, {
+    required this.isChosen,
+    required this.onTap,
+    this.chosenColor,
+    super.key,
+  });
+
+  static double heightOf(BuildContext context) =>
+      max(kMinInteractiveDimension, MediaQuery.textScalerOf(context).scale(32));
 
   final Suggestion suggestion;
   final bool isChosen;
+  final Color? chosenColor;
   final VoidCallback onTap;
 
   @override
@@ -147,7 +154,7 @@ class _Row extends StatelessWidget {
       button: true,
       selected: isChosen,
       child: Material(
-        color: isChosen ? colors.chat : Colors.transparent,
+        color: isChosen ? chosenColor ?? colors.chat : Colors.transparent,
         child: InkWell(
           canRequestFocus: false,
           onTap: onTap,

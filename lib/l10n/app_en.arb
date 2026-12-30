@@ -222,6 +222,7 @@
     }
   },
   "composerBold": "Bold",
+  "composerCancelCommand": "Cancel the command",
   "composerCancelReply": "Cancel reply",
   "composerColorNumber": "Color {number}",
   "@composerColorNumber": {
@@ -241,7 +242,9 @@
   "composerCommandPart": "Leave a channel",
   "composerCommandWhisper": "Whisper to a user in the current channel context",
   "composerEmoji": "Add an emoji",
+  "composerFillIn": "Fill this in",
   "composerFormat": "Format",
+  "composerHideFromOthers": "Hide from others",
   "composerInsecureLink": "Not sent, because the connection is not secure",
   "composerInvalid": "Not sent. Check the names and try again",
   "composerItalic": "Italic",
@@ -258,15 +261,29 @@
   "composerNotConnected": "Not connected",
   "composerNotInChannel": "You are no longer in this channel",
   "composerNotOffered": "This server does not support that",
+  "composerNotWritable": "Only some people can write here",
+  "composerNumber": "Enter a number",
+  "composerOptional": "{name} (optional)",
+  "@composerOptional": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "composerPickOne": "Pick one from the list",
   "composerSend": "Send message",
   "composerSentBefore": "Write a sent message again",
   "composerStrikethrough": "Strikethrough",
   "composerUnanswered": "The server did not answer",
   "composerUnderline": "Underline",
+  "composerUnknownBotCommand": "The bot does not offer this here",
+  "composerWholeNumber": "Enter a whole number",
   "composerWithheldKeyChanged": "Message not sent: the encryption key changed. Verify the new key, or end encryption to send unencrypted.",
   "composerWithheldKeysUnavailable": "Message not sent: this device could not read your encryption keys.",
   "composerWithheldNotEncryptable": "Message not sent: it could not be encrypted. Shorten it and try again.",
   "composerWithheldNotReady": "Message not sent: encryption isn't active yet. Wait for the lock to turn green, or end encryption to send unencrypted.",
+  "composerYesOrNo": "Enter yes or no",
   "emojiActivities": "Activities",
   "emojiChangeSkinTone": "Change skin tone",
   "emojiFlags": "Flags",

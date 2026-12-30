@@ -13,7 +13,10 @@ import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/chat/composer/bot_call.dart';
+import 'package:obby_mobile/features/chat/composer/bot_form.dart';
 import 'package:obby_mobile/features/chat/composer/completion.dart';
+import 'package:obby_mobile/features/chat/composer/enter_key.dart';
 import 'package:obby_mobile/features/chat/composer/format_sheet.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
@@ -79,7 +82,7 @@ class _ComposerState extends State<Composer> {
   late final Drafts _drafts = context.read();
   late final StreamSubscription<ObbyEvent> _events;
   late final AppLifecycleListener _lifecycle;
-  final StyledText _text = StyledText();
+  StyledText _text = StyledText();
   late final FocusNode _focus = FocusNode(onKeyEvent: _onKey);
   late final TypingNotices _typing = TypingNotices(_sayTyping);
   late final Completion _completion = Completion(
@@ -99,6 +102,15 @@ class _ComposerState extends State<Composer> {
   /// The last command, while an answer to it can come.
   String? _ran;
   Timer? _ranLongAgo;
+
+  /// The bot command that the reader fills in instead of the field.
+  BotCall? _call;
+
+  /// The name of one that the reader left, whose words stay in the field.
+  String? _leftCall;
+
+  /// The last one that ran, while an answer to it can come.
+  BotCall? _ranCall;
 
   /// The channel that we open once we are in it.
   CaseFolded? _joining;
@@ -147,7 +159,8 @@ class _ComposerState extends State<Composer> {
     _draftSoon?.cancel();
     // A session that has ended would say that nothing may be kept.
     _store(_session.fold(_chat), _draft);
-    _ranLongAgo?.cancel();
+    _forgetCommand();
+    _call?.dispose();
     _typing.dispose();
     _lifecycle.dispose();
     _values.of(Setting.keepHistory).removeListener(_onKeepingChanged);
@@ -184,6 +197,10 @@ class _ComposerState extends State<Composer> {
         when _session.fold(channel) == _joining) {
       _joining = null;
       _open(channel);
+    } else if (event
+        case ObbyEventCommandRefused(command: 'run_bot_command', :final reason)
+        when _ranCall != null) {
+      _onCallRefused(reason);
     } else if (_ran case final line?) {
       final notice = refusalOf(event, line, L10n.of(context));
       if (notice == null) return;
@@ -193,6 +210,23 @@ class _ComposerState extends State<Composer> {
       final isDropped = canHoldSecret(line) || _text.text.isNotEmpty;
       _takeBack(isDropped ? '' : line, null, notice);
     }
+  }
+
+  void _onCallRefused(Refusal reason) {
+    final call = _ranCall!;
+    final comesBack = _call == null && _text.text.isEmpty;
+    if (comesBack) _ranCall = null;
+    _forgetCommand();
+    setState(() {
+      if (comesBack) _call = call;
+      if (reason case RefusalBotOption(:final option, :final problem)
+          when comesBack && call.fields.containsKey(option)) {
+        call.problems[option] = problem;
+      } else {
+        _notice = reasonOf(reason, L10n.of(context));
+      }
+    });
+    _keepDraft();
   }
 
   void _onFailed(_Sent sent, SendFailure reason) {
@@ -218,6 +252,8 @@ class _ComposerState extends State<Composer> {
   void _forgetCommand() {
     _ranLongAgo?.cancel();
     _ran = null;
+    _ranCall?.dispose();
+    _ranCall = null;
     _joining = null;
   }
 
@@ -278,6 +314,21 @@ class _ComposerState extends State<Composer> {
     _repliesTo = null;
   }
 
+  void _onChanged(String text) {
+    final command = TypedCommand.read(text);
+    final offered =
+        command == null || TypedCommand.endOfName(text) == text.length
+        ? null
+        : _completion.offered(command.name);
+    if (offered == null) {
+      _leftCall = null;
+    } else if (offered.command.options.isNotEmpty &&
+        offered.typed != _leftCall) {
+      return _startCall(offered, command!);
+    }
+    _onTyped(text);
+  }
+
   void _onTyped(String text) {
     _draftSoon?.cancel();
     _draftSoon = Timer(_writingPause, _keepDraft);
@@ -314,7 +365,11 @@ class _ComposerState extends State<Composer> {
         _session.targets.value.any(
           (it) => it.memberCount > 0 && _session.fold(it.name) == key,
         );
-    return isIn ? null : texts.composerNotInChannel;
+    if (!isIn) return texts.composerNotInChannel;
+    final mayWrite = _session.targets.value.every(
+      (it) => it.mayWrite || _session.fold(it.name) != key,
+    );
+    return mayWrite ? null : texts.composerNotWritable;
   }
 
   bool _isChannel(String name) => _values
@@ -323,8 +378,10 @@ class _ComposerState extends State<Composer> {
       .split('')
       .any(name.startsWith);
 
-  Draft get _draft =>
-      Draft(text: _raw, replyTo: widget.answering.value?.msgid ?? _repliesTo);
+  Draft get _draft => Draft(
+    text: _call?.line ?? _raw,
+    replyTo: widget.answering.value?.msgid ?? _repliesTo,
+  );
 
   void _keepDraft() {
     _draftSoon?.cancel();
@@ -360,13 +417,72 @@ class _ComposerState extends State<Composer> {
         !canHoldSecret(draft.text),
   );
 
+  /// Takes the [command] out of the field, and asks for what the bot needs.
+  void _startCall(OfferedCommand offered, TypedCommand command) {
+    final call = BotCall(offered, rest: withoutCodes(command.rest));
+    _text.clear();
+    if (call.takesPassword) _forgetTyped();
+    _completion.close();
+    _typing.end();
+    setState(() => _call = call);
+    _dropNotice();
+  }
+
+  void _runCall() {
+    final call = _call!;
+    if (!_isConnected) return setState(() => _isHeld = true);
+    setState(call.check);
+    if (call.problems.isNotEmpty) return call.focus();
+    _forgetCommand();
+    _session.send(call.toCommand(_chat));
+    SentTexts.add(_session, _chat, call.line);
+    _ranCall = call;
+    _ranLongAgo = Timer(_answerTime, _forgetCommand);
+    _leaveCall();
+  }
+
+  void _cancelCall() {
+    final call = _call!;
+    _leftCall = call.offered.typed;
+    _text.readRaw(call.line);
+    _leaveCall();
+    WidgetsBinding.instance.addPostFrameCallback((_) => call.dispose());
+  }
+
+  void _leaveCall() {
+    setState(() => _call = null);
+    _dropNotice();
+    _keepDraft();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
+  }
+
+  /// The field remembers what was typed to undo it, until it gets another
+  /// controller. The keyboard writes to the old one until the next frame.
+  void _forgetTyped() {
+    final before = _text;
+    final text = StyledText()
+      ..value = before.value
+      ..addListener(_followDirection);
+    before
+      ..removeListener(_followDirection)
+      ..addListener(() => text.value = before.value);
+    _completion.follow(text);
+    setState(() => _text = text);
+    WidgetsBinding.instance.addPostFrameCallback((_) => before.dispose());
+  }
+
   void _send() {
     final text = _raw;
     if (!_canSend(_text.text)) return;
     final command = TypedCommand.read(text);
-    final (:commands, :missing) =
-        command?.resolve(chat: _chat, isChannel: _isChannel, say: _say) ??
-        (commands: [_say(text, .message)], missing: null);
+    final offered = command == null ? null : _completion.offered(command.name);
+    if (offered != null && offered.command.options.isNotEmpty) {
+      return _startCall(offered, command!);
+    }
+    final (:commands, :missing) = offered != null
+        ? (commands: [BotCall(offered).toCommand(_chat)], missing: null)
+        : command?.resolve(chat: _chat, isChannel: _isChannel, say: _say) ??
+              (commands: [_say(text, .message)], missing: null);
     if (missing != null) {
       setState(() => _notice = _noticeOfMissing(missing, '/${command!.name}'));
       return;
@@ -396,6 +512,7 @@ class _ComposerState extends State<Composer> {
     }
     SentTexts.add(_session, _chat, text);
     _text.clear();
+    if (canHoldSecret(text)) _forgetTyped();
     _typing.end();
     _dropNotice();
     _keepDraft();
@@ -444,7 +561,7 @@ class _ComposerState extends State<Composer> {
         (_completes(event) || _formats(event) || _recalls(event))) {
       return .handled;
     }
-    if (_isEnter(event) && !_isChoosingCharacters && _sendsOnEnter) {
+    if (isEnter(event) && !_isChoosingCharacters && _sendsOnEnter) {
       if (event is KeyDownEvent) _send();
       return .handled;
     }
@@ -473,7 +590,7 @@ class _ComposerState extends State<Composer> {
         _completion.choose(_completion.chosen - 1);
       case .escape:
         _completion.close();
-      case _ when _isEnter(event) || event.logicalKey == .tab:
+      case _ when isEnter(event) || event.logicalKey == .tab:
         _accept(_completion.suggestions[_completion.chosen]);
       case _:
         return false;
@@ -566,17 +683,12 @@ class _ComposerState extends State<Composer> {
     if (_text.text.isEmpty) {
       _text.readRaw(suggestion.inserted);
       _completion.close();
+      _onTyped(_text.text);
     } else {
       _completion.accept(suggestion);
+      _onChanged(_text.text);
     }
-    _onTyped(_text.text);
   }
-
-  /// Some keyboards on the screen of Android report their Enter as a key event
-  /// too, and only one on real keys names the physical key.
-  static bool _isEnter(KeyEvent event) =>
-      event.physicalKey == PhysicalKeyboardKey.enter ||
-      event.physicalKey == PhysicalKeyboardKey.numpadEnter;
 
   /// Enter then picks the characters. On Android the input method takes that
   /// key before we see it, and underlines words that need no choice.
@@ -624,8 +736,16 @@ class _ComposerState extends State<Composer> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Expanded(child: _buildField(context)),
-                      _buildEmojiButton(context),
+                      Expanded(
+                        child: switch (_call) {
+                          null => _buildField(context),
+                          final call when call.canBePrivate => _buildPrivacy(
+                            call,
+                          ),
+                          _ => const SizedBox.shrink(),
+                        },
+                      ),
+                      if (_call == null) _buildEmojiButton(context),
                       _buildSendButton(context),
                     ],
                   ),
@@ -662,6 +782,14 @@ class _ComposerState extends State<Composer> {
                 ),
               ),
       ),
+      if (_call case final call?)
+        BotForm(
+          call,
+          session: _session,
+          chat: _chat,
+          onRun: _runCall,
+          onCancel: _cancelCall,
+        ),
     ],
   );
 
@@ -695,7 +823,7 @@ class _ComposerState extends State<Composer> {
           : .send,
       // Without this the send key of the keyboard would also close it.
       onEditingComplete: _send,
-      onChanged: _onTyped,
+      onChanged: _onChanged,
       contextMenuBuilder: _buildSelectionMenu,
       decoration: InputDecoration(
         filled: false,
@@ -740,6 +868,12 @@ class _ComposerState extends State<Composer> {
     );
   }
 
+  Widget _buildPrivacy(BotCall call) => SwitchListTile(
+    title: Text(L10n.of(context).composerHideFromOthers),
+    value: call.isPrivate,
+    onChanged: (isOn) => setState(() => call.isPrivate = isOn),
+  );
+
   /// The keyboard of a phone has its own emoji.
   Widget _buildEmojiButton(BuildContext context) {
     final mouse = RendererBinding.instance.mouseTracker;
@@ -775,7 +909,9 @@ class _ComposerState extends State<Composer> {
       child: ValueListenableBuilder(
         valueListenable: _text,
         builder: (context, value, _) =>
-            value.text.isEmpty && SentTexts.of(_session, _chat).isNotEmpty
+            _call == null &&
+                value.text.isEmpty &&
+                SentTexts.of(_session, _chat).isNotEmpty
             ? IconButton(
                 tooltip: L10n.of(context).composerSentBefore,
                 color: ObbyColors.of(context).muted,
@@ -786,7 +922,11 @@ class _ComposerState extends State<Composer> {
                 tooltip: L10n.of(context).composerSend,
                 color: ObbyColors.of(context).accent,
                 icon: const Icon(Icons.send_rounded),
-                onPressed: _canSend(value.text) ? _send : null,
+                onPressed: _call != null
+                    ? _runCall
+                    : _canSend(value.text)
+                    ? _send
+                    : null,
               ),
       ),
     );

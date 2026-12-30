@@ -197,6 +197,7 @@ TargetSummary sampleTarget(
   List<String> typing = const [],
 }) => TargetSummary(
   name: name,
+  mayWrite: true,
   isChannel: '#^'.contains(name[0]),
   callKind: name.startsWith('^') ? VoiceRoomKind.publish : null,
   topic: topic,

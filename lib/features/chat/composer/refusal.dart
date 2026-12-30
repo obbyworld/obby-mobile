@@ -19,13 +19,18 @@ String? refusalOf(ObbyEvent event, String line, L10n texts) {
     ObbyEventMessageWithheld() => texts.composerWithheldNotEncryptable,
     ObbyEventLineRefused() => texts.composerInvalid,
     ObbyEventCommandRefused(:final command, :final reason)
-        when isOurs(command.split('_').last) =>
-      switch (reason) {
-        RefusalNotOffered() => texts.composerNotOffered,
-        RefusalInvalid() || RefusalTooLong() => texts.composerInvalid,
-        RefusalInsecureLink() => texts.composerInsecureLink,
-        RefusalKeysUnavailable() => texts.composerWithheldKeysUnavailable,
-      },
+        when command == 'run_bot_command' || isOurs(command.split('_').last) =>
+      reasonOf(reason, texts),
     _ => null,
   };
 }
+
+String reasonOf(Refusal reason, L10n texts) => switch (reason) {
+  RefusalNotOffered() => texts.composerNotOffered,
+  RefusalInvalid() ||
+  RefusalTooLong() ||
+  RefusalBotOption() => texts.composerInvalid,
+  RefusalUnknownBotCommand() => texts.composerUnknownBotCommand,
+  RefusalInsecureLink() => texts.composerInsecureLink,
+  RefusalKeysUnavailable() => texts.composerWithheldKeysUnavailable,
+};
