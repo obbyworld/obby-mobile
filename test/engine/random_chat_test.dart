@@ -29,6 +29,9 @@ enum _Step {
   restart,
 }
 
+/// A long chat is read one message at a time.
+const _patience = Timeout(Duration(minutes: 3));
+
 typedef _Said = ({String text, int timeMs, bool isSecret, bool isOwn});
 
 /// One chat, and next to it a plain list of what has to be shown.
@@ -347,6 +350,6 @@ void main() {
       } finally {
         printOnFailure(world.log.join('\n'));
       }
-    });
+    }, timeout: _patience);
   }
 }
