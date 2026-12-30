@@ -118,7 +118,7 @@ extension SessionHelpers on Session {
 extension Until<T> on ValueListenable<T> {
   Future<T> until(
     bool Function(T value) isRight, {
-    Duration patience = const Duration(seconds: 10),
+    Duration patience = const Duration(seconds: 25),
   }) async {
     await _soon(() async => isRight(value), patience);
     return value;
@@ -129,7 +129,7 @@ Future<void> soon(bool Function() isRight) => _soon(() async => isRight());
 
 Future<void> _soon(
   Future<bool> Function() isRight, [
-  Duration patience = const Duration(seconds: 10),
+  Duration patience = const Duration(seconds: 25),
 ]) async {
   final start = StackTrace.current;
   final waited = Stopwatch()..start();

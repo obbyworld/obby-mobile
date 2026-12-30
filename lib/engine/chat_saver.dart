@@ -10,6 +10,13 @@ import 'package:obby_mobile/data/db/history_writer.dart';
 import 'package:obby_mobile/engine/keeping.dart';
 import 'package:sqlite3/common.dart';
 
+/// All of the error that may leave the history, since the rest can quote
+/// messages.
+int sqliteCodeOf(DriftRemoteException error) => switch (error.remoteCause) {
+  SqliteException(:final resultCode) => resultCode,
+  _ => SqlError.SQLITE_ERROR,
+};
+
 /// Saves the chats of one server in the order things happened.
 ///
 /// One write runs at a time and takes all that came during the one before it,
@@ -248,7 +255,7 @@ final class ChatSaver {
       ObbyClient.edited(message, edit, casemapping: casemapping);
 
   /// Repeats a write that a full disk refuses, and gives up on one that can
-  /// never work. The error itself may quote messages, so only its code leaves.
+  /// never work.
   Future<T?> _untilSaved<T>(Future<T> Function() write) async {
     while (true) {
       try {
@@ -256,10 +263,7 @@ final class ChatSaver {
         if (_failure != null) _onFailure(_failure = null);
         return result;
       } on DriftRemoteException catch (error) {
-        final code = switch (error.remoteCause) {
-          SqliteException(:final resultCode) => resultCode,
-          _ => SqlError.SQLITE_ERROR,
-        };
+        final code = sqliteCodeOf(error);
         _onFailure(code);
         _failure = code;
         if (_isClosed || !_passingFailures.contains(code)) return null;

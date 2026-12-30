@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:obby_client/obby_client_async.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -29,6 +30,8 @@ final class Connection {
   final void Function(WorkerReport report) _report;
   final ObbyAsyncClient _driver;
   late final StreamSubscription<List<ObbyEvent>> _events;
+
+  static const int _mostAtOnce = 8 * 1024;
 
   Endpoint _endpoint;
   Link? _link;
@@ -109,13 +112,17 @@ final class Connection {
     }
   }
 
-  /// Reads no further while a lot waits to be saved. The server then waits too,
-  /// so its burst fills neither our memory nor the queue of another server.
+  /// Gives the other servers their turn after each part of a burst, and reads
+  /// no further while a lot waits to be saved. The server then waits too, so
+  /// its burst does not fill our memory.
   Stream<List<int>> _paced(Link link) async* {
     try {
       await for (final chunk in link.incoming) {
-        yield chunk;
-        await saver.hasRoom();
+        for (final part in chunk.slices(_mostAtOnce)) {
+          yield part;
+          await Future<void>.delayed(Duration.zero);
+          await saver.hasRoom();
+        }
       }
     } finally {
       _onLinkEnded(link);

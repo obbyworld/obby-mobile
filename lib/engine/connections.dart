@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:drift/isolate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
@@ -9,6 +10,7 @@ import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -87,7 +89,7 @@ final class Connections {
 
   Future<void> _start(Stream<void> networkChanges) async {
     final stopped = jsonEncode(const SendFailureUnanswered().toJson());
-    await _disk.write.failUnfinishedSends(stopped);
+    await _tidy(() => _disk.write.failUnfinishedSends(stopped));
     _trim();
 
     final started = Completer<SendPort>();
@@ -118,8 +120,21 @@ final class Connections {
       _worker.send(KeepHistory(isOn: _values.of(Setting.keepHistory).value));
 
   void _trim() => unawaited(
-    _disk.write.trim(_values.of(Setting.historyLimitMb).value * 1024 * 1024),
+    _tidy(
+      () => _disk.write.trim(
+        _values.of(Setting.historyLimitMb).value * 1024 * 1024,
+      ),
+    ),
   );
+
+  /// A full disk must not keep us offline.
+  Future<void> _tidy(Future<void> Function() write) async {
+    try {
+      await write();
+    } on DriftRemoteException catch (error) {
+      _savingFailure.value = sqliteCodeOf(error);
+    }
+  }
 
   void _onReport(WorkerReport report) {
     if (report case SavingFailed(:final code)) _savingFailure.value = code;

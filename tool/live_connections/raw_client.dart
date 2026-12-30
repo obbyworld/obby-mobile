@@ -1,0 +1,128 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+/// A plain second opinion on what a server has, without our engine.
+final class RawClient {
+  new _(this._socket, this.nick);
+
+  static Future<RawClient> connect(int port, String nick) async {
+    final client = RawClient._(await Socket.connect('127.0.0.1', port), nick);
+    client._socket.done.ignore();
+    client._socket
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(client._onLine, onError: (Object _) {});
+    client
+      ..say('CAP REQ :batch message-tags server-time draft/chathistory')
+      ..say('NICK $nick')
+      ..say('USER $nick 0 * $nick')
+      ..say('CAP END');
+    await client.heard(' 001 ');
+    return client;
+  }
+
+  final Socket _socket;
+  final String nick;
+  final List<String> _lines = [];
+
+  void say(String line) => _socket.write('$line\r\n');
+
+  void _onLine(String line) {
+    if (line.startsWith('PING')) say(line.replaceFirst('PING', 'PONG'));
+    _lines.add(line);
+  }
+
+  /// Waits for the last of so many lines with [part].
+  Future<String> heard(String part, {int times = 1}) async {
+    final waited = Stopwatch()..start();
+    while (true) {
+      final found = _lines.where((line) => line.contains(part));
+      if (found.length >= times) return found.elementAt(times - 1);
+      if (waited.elapsed > const Duration(seconds: 60)) {
+        throw TimeoutException('$nick heard "$part" ${found.length} times');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+
+  /// The ids and texts of all messages the server keeps for [channel].
+  Future<List<({String msgid, String text})>> historyOf(
+    String channel, {
+    int page = 50,
+  }) async {
+    final all = <({String msgid, String text})>[];
+    while (true) {
+      _lines.clear();
+      final range = all.isEmpty
+          ? 'LATEST $channel *'
+          : 'BEFORE $channel msgid=${all.first.msgid}';
+      say('CHATHISTORY $range $page');
+      final start = await heard(' BATCH +');
+      final batch = start.split(' BATCH +').last.split(' ').first;
+      await heard(' BATCH -$batch');
+      final message = RegExp(
+        // Ergo tells joins as messages of this name.
+        '^@(?=[^ ]*batch=$batch)[^ ]*msgid=([^; ]+)[^ ]* '
+        r':(?!HistServ)[^ ]+ PRIVMSG [^ ]+ :?(.*)$',
+      );
+      final messages = [
+        for (final match in _lines.map(message.firstMatch).nonNulls)
+          (msgid: match[1]!, text: match[2]!),
+      ];
+      if (messages.isEmpty) return all;
+      all.insertAll(0, messages);
+    }
+  }
+
+  Future<void> quit() async {
+    say('QUIT');
+    await _socket.flush();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    _socket.destroy();
+  }
+}
+
+/// Stands between us and a server, so a test can cut the link.
+final class Cable {
+  new _(this._server, this._target);
+
+  static Future<Cable> to(int port) async {
+    final cable = Cable._(
+      await ServerSocket.bind(InternetAddress.loopbackIPv4, 0),
+      port,
+    );
+    cable._server.listen(cable._join);
+    return cable;
+  }
+
+  final ServerSocket _server;
+  final int _target;
+  final List<Socket> _ends = [];
+  int joins = 0;
+
+  int get port => _server.port;
+
+  Future<void> _join(Socket near) async {
+    joins++;
+    final far = await Socket.connect('127.0.0.1', _target);
+    _ends.addAll([near, far]);
+    for (final (from, to) in [(near, far), (far, near)]) {
+      to.done.ignore();
+      from.listen(to.add, onDone: to.destroy, onError: (Object _) {});
+    }
+  }
+
+  void cut() {
+    for (final end in _ends) {
+      end.destroy();
+    }
+    _ends.clear();
+  }
+
+  Future<void> remove() async {
+    cut();
+    await _server.close();
+  }
+}

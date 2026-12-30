@@ -8,6 +8,7 @@ environment:
   flutter: 3.50.4
 
 dependencies:
+  collection: any
   connectivity_plus: ^7.3.2
   crypto: ^3.0.8
   drift: ^2.36.0

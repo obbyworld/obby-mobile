@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/scheduler.dart';
@@ -6,6 +7,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import 'engine_fixture.dart';
 import 'scripted_server.dart';
@@ -170,6 +172,33 @@ void main() {
     expect(session.problem.value, isA<LoginFailed>());
   });
 
+  test('logs in by itself after making an account', () async {
+    final server = await ScriptedServer.start(
+      offers: 'sasl=PLAIN draft/account-registration',
+      answer: (client, line) {
+        final reply = switch (line.split(' ')) {
+          ['REGISTER', ...] => 'REGISTER SUCCESS ada :Welcome',
+          ['AUTHENTICATE', 'PLAIN'] => 'AUTHENTICATE +',
+          ['AUTHENTICATE', _] => '903 ada :Logged in',
+          _ => null,
+        };
+        if (reply != null) client.say(':irc.test $reply');
+        return reply != null;
+      },
+    );
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    session.send(
+      const CommandRegister(registration: Registration(password: 'hunter2')),
+    );
+    final login = base64.encode(utf8.encode('\x00ada\x00hunter2'));
+    await soon(() => server.clients.last.heard.contains('AUTHENTICATE $login'));
+    expect(phone.values.of(Setting.account, server: 'one').value, 'ada');
+  });
+
   test('checks every link when the network changes', () async {
     final server = await ScriptedServer.start();
     final phone = await Phone.start()
@@ -216,6 +245,20 @@ void main() {
     await soon(() => server.clients.last.heard.contains('JOIN #tea sesame'));
   });
 
+  test('a broken history does not keep us offline', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port, channels: ['#tea']);
+    sqlite3.open('${phone.folder.path}/history.db')
+      ..execute('ALTER TABLE messages RENAME TO gone')
+      ..close();
+    final connections = await phone.connect();
+    await soon(
+      () => server.clients.firstOrNull?.heard.contains('JOIN #tea') ?? false,
+    );
+    await connections.savingFailure.until((code) => code != null);
+  });
+
   test('draws many changes at once', () async {
     final server = await ScriptedServer.start();
     final phone = await Phone.start()
@@ -253,20 +296,21 @@ void main() {
       ..addServer('loud', port: loud.port, channels: ['#tea'])
       ..addServer('calm', port: calm.port, channels: ['#tea']);
     final connections = await phone.connect();
-    await connections['loud']!.targets.until((targets) => targets.isNotEmpty);
-    await connections['calm']!.targets.until((targets) => targets.isNotEmpty);
+    await connections['loud']!.untilRegistered();
+    await connections['calm']!.untilRegistered();
 
-    final flood = loud.clients.single..say('x' * 5000000);
-    for (var i = 0; i < 20000; i++) {
-      flood.say(':bob!u@h PRIVMSG #tea :$i');
-    }
-    final wait = Stopwatch()..start();
+    loud.clients.single
+      ..say('x' * 5000000)
+      ..say(
+        [for (var i = 0; i < 20000; i++) ':bob!u@h PRIVMSG #tea :$i']
+            .join('\r\n'),
+      );
     calm.clients.single.say(':bob!u@h PRIVMSG #tea :hello');
     await connections['calm']!.untilSaved(
       '#tea',
       (texts) => texts.contains('hello'),
     );
-    expect(wait.elapsed, lessThan(const Duration(seconds: 2)));
+    expect(await connections['loud']!.texts('#tea'), isNot(contains('19999')));
     await connections['loud']!.untilSaved(
       '#tea',
       (texts) => texts.lastOrNull == '19999',

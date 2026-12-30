@@ -37,6 +37,7 @@ final class ScriptedServer {
     bool speaksWebSocket = false,
     String? webSocketProtocol,
     String? offers,
+    bool stopsWithTest = true,
     bool Function(ScriptedClient client, String line)? answer,
   }) async {
     final host = InternetAddress.loopbackIPv4;
@@ -92,7 +93,7 @@ final class ScriptedServer {
         sockets.listen(welcome, onError: (Object _) {});
       }
     }
-    addTearDown(server.stop);
+    if (stopsWithTest) addTearDown(server.stop);
     return server;
   }
 
