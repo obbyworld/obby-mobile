@@ -33,15 +33,15 @@ void main() {
     final written = writing.whenComplete(() => isWriting = false);
     final sizes = <int>[];
     while (isWriting) {
-      final count = await store.read.messageCount();
+      final count = await store.count();
       final window = await store.read.window(general);
-      expect(window!.messages.length, anyOf(0, 100));
+      expect(window.messages.length, anyOf(0, 100));
       sizes.add(count);
     }
     await written;
     expect(sizes.map((size) => size % 100).toSet(), {0});
     expect(sizes.toSet().length, greaterThan(5));
-    expect(await store.read.messageCount(), 4000);
+    expect(await store.count(), 4000);
   });
 
   test('a stop anywhere in the first start leaves a file that opens', () async {
@@ -81,7 +81,7 @@ void main() {
         for (final (index, store) in [app, background].indexed)
           store.save([said('m', at: batch, msgid: '$index-$batch')]),
     ]);
-    expect(await app.read.messageCount(), 40);
+    expect(await app.count(), 40);
   });
 
   test('a process killed while writing leaves whole batches', () async {
@@ -109,7 +109,7 @@ void main() {
     }
 
     final store = await openHistory(file);
-    final count = await store.read.messageCount();
+    final count = await store.count();
     expect(store.damaged, isNull);
     expect(count % 50, 0);
     expect(count, greaterThanOrEqualTo((reported + 1) * 50));
@@ -172,9 +172,9 @@ void main() {
       expect(isOnDisk(file), isFalse);
     });
 
-    test('leaves the disk when it is too old', () async {
+    test('leaves the disk when the history is too large', () async {
       final (store, file) = await withSecret();
-      await store.write.trim(oldestMs: 501);
+      await store.write.trim(1);
       expect(isOnDisk(file), isFalse);
     });
   });
@@ -231,21 +231,25 @@ void main() {
       expect(await (await openHistory(file)).texts(), ['hello']);
     });
 
-    test('is the only one kept, until everything is cleared', () async {
-      final file = newHistoryFile();
-      for (final content in ['first', 'second']) {
-        file.writeAsStringSync(content * 1000);
-        await (await HistoryStore.open(file)).closeForAll();
-      }
-      List<String> aside() => [
-        for (final entry in file.parent.listSync())
-          if (entry.path.contains('damaged')) entry.path,
-      ];
-      expect(File(aside().single).readAsStringSync(), startsWith('second'));
-      final store = await openHistory(file);
-      await store.write.clearEverything();
-      expect(aside(), isEmpty);
-    });
+    for (final (clearing, clear) in [
+      ('a server', (HistoryStore store) => store.write.clearServer(network)),
+      ('everything', (HistoryStore store) => store.write.clearEverything()),
+    ]) {
+      test('is the only one kept, until $clearing is cleared', () async {
+        final file = newHistoryFile();
+        for (final content in ['first', 'second']) {
+          file.writeAsStringSync(content * 1000);
+          await (await HistoryStore.open(file)).closeForAll();
+        }
+        List<String> aside() => [
+          for (final entry in file.parent.listSync())
+            if (entry.path.contains('damaged')) entry.path,
+        ];
+        expect(File(aside().single).readAsStringSync(), startsWith('second'));
+        await clear(await openHistory(file));
+        expect(aside(), isEmpty);
+      });
+    }
 
     test('from a newer app is left as it is', () async {
       final file = newHistoryFile();

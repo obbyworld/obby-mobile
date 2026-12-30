@@ -77,13 +77,15 @@ CREATE TABLE IF NOT EXISTS gaps (
   PRIMARY KEY (chat, after_ms)
 ) WITH HistoryGap;
 
+-- Our own messages the server has not confirmed yet. failure is a code for the reason, or NULL
+-- while the message is on its way.
 CREATE TABLE IF NOT EXISTS sends (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   chat INTEGER NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
   time_ms INTEGER NOT NULL,
   command TEXT NOT NULL MAPPED BY `commandJson`,
   failure TEXT
-) WITH PendingSend;
+) AS PendingSend;
 
 CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat);
 
@@ -103,7 +105,8 @@ chatIdsOf: SELECT id FROM chats WHERE network = :network;
 
 markRead: UPDATE chats SET read_ms = max(coalesce(read_ms, 0), :time_ms) WHERE id = :chat;
 
-chatSummaries WITH ChatSummary: SELECT chats.target, chats.read_ms,
+-- unread and mentions are 0 as long as read_ms is NULL.
+chatSummaries AS ChatSummary: SELECT chats.target, chats.read_ms,
     (SELECT max(time_ms) FROM messages WHERE messages.chat = chats.id) AS newest_ms,
     (SELECT count(*) FROM messages
       WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms) AS unread,
@@ -132,13 +135,11 @@ olderMessages: SELECT * FROM messages
 
 newerMessages: SELECT * FROM messages
   WHERE chat = :chat AND time_ms >= :time_ms AND time_ms <= :ceiling_ms
-    AND (time_ms > :time_ms OR id > :id)
+    AND (time_ms > :time_ms OR id >= :id)
   ORDER BY time_ms, id LIMIT :limit;
 
 newestMessage: SELECT * FROM messages
   WHERE chat = :chat ORDER BY time_ms DESC, id DESC LIMIT 1;
-
-messageAt: SELECT * FROM messages WHERE chat = :chat AND id = :id;
 
 messageWithId: SELECT * FROM messages WHERE chat = :chat AND msgid = :msgid;
 

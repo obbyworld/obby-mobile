@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 
 const NetworkKey network = (
@@ -120,7 +121,12 @@ extension HistoryHelpers on HistoryStore {
   ], applyEdit: applyEdit)).firstOrNull;
 
   Future<List<String>> texts([ChatKey chat = general]) async =>
-      (await read.window(chat))!.texts;
+      (await read.window(chat)).texts;
+
+  Future<int> count([ChatKey chat = general]) async {
+    final days = await read.days(chat);
+    return days.fold<int>(0, (sum, day) => sum + day.messages);
+  }
 }
 
 extension WindowTexts on HistoryWindow {

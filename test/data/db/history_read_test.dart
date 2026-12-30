@@ -23,50 +23,34 @@ void main() {
     test('of a chat we know nothing about is empty', () async {
       final store = await openHistory();
       final window = await store.read.window(general);
-      expect(window!.messages, isEmpty);
+      expect(window.messages, isEmpty);
       expect(window.older, isA<NothingSaved>());
     });
 
     test('opens at the newest message', () async {
       final store = await withMessages(between(1, 50));
       final window = await store.read.window(general, limit: 10);
-      expect(window!.texts, named(between(41, 50)));
+      expect(window.texts, named(between(41, 50)));
       expect(window.older, isA<MoreSaved>());
       expect(window.newer, isA<NothingSaved>());
     });
 
-    test('opens around a message, by row id or by msgid', () async {
+    test('opens around a message, and there when it is gone', () async {
       final store = await withMessages(between(1, 50));
-      final byMsgid = await store.read.window(
-        general,
-        anchor: const MsgidAnchor('id25'),
-        limit: 11,
-      );
-      expect(byMsgid!.texts, named(between(20, 30)));
-      final byId = await store.read.window(
-        general,
-        anchor: MessageAnchor(byMsgid.anchor!.id),
-        limit: 11,
-      );
-      expect(byId!.texts, byMsgid.texts);
-    });
-
-    test('of a message that is gone does not open elsewhere', () async {
-      final store = await withMessages(between(1, 5));
-      final window = await store.read.window(
-        general,
-        anchor: const MsgidAnchor('unknown'),
-      );
-      expect(window, isNull);
+      final place = await store.read.placeOf(general, 'id25');
+      final window = await store.read.window(general, at: place, limit: 11);
+      expect(window.texts, named(between(20, 30)));
+      final gone = (timeMs: place!.timeMs, id: place.id + 1000);
+      final near = await store.read.window(general, at: gone, limit: 11);
+      expect(near.texts, named(between(21, 31)));
+      expect(await store.read.placeOf(general, 'unknown'), isNull);
     });
 
     test('opens at the first message of a date', () async {
       final store = await withMessages([10, 20, 30, 40]);
-      final window = await store.read.window(
-        general,
-        anchor: const TimeAnchor(25),
-      );
-      expect(window!.anchor!.message.text, 'm30');
+      final place = await store.read.placeFrom(general, 25);
+      expect(place!.timeMs, 30);
+      expect(await store.read.placeFrom(general, 41), isNull);
     });
 
     test('opens at the first unread message from someone else', () async {
@@ -76,13 +60,11 @@ void main() {
         said('', at: 12, kind: const MessageKindJoin()),
         said('unread', at: 13),
       ]);
+      expect(await store.read.firstUnread(general), isNull);
       await store.write.markRead(general, Keeping.saved, 10);
-      Future<HistoryWindow?> open() =>
-          store.read.window(general, anchor: const UnreadAnchor());
-      expect((await open())!.anchor!.message.text, 'unread');
+      expect((await store.read.firstUnread(general))!.timeMs, 13);
       await store.write.markRead(general, Keeping.saved, 13);
-      expect((await open())!.anchor, isNull);
-      expect((await open())!.texts.last, 'unread');
+      expect(await store.read.firstUnread(general), isNull);
     });
   });
 
@@ -92,7 +74,7 @@ void main() {
     final last = await store.read.window(general, limit: 7);
     final middle = await store.read.before(
       general,
-      last!.messages.first.place,
+      last.messages.first.place,
       limit: 7,
     );
     final first = await store.read.before(
@@ -130,27 +112,29 @@ void main() {
     test('ends the messages on both sides', () async {
       final store = await gappy();
       final newest = await store.read.window(general);
-      expect(newest!.texts, ['m50', 'm60']);
+      expect(newest.texts, ['m50', 'm60']);
       expect((newest.older as MissingHere).gap, const HistoryGap(20, 50));
       final oldest = await store.read.window(
         general,
-        anchor: const MsgidAnchor('id10'),
+        at: await store.read.placeOf(general, 'id10'),
       );
-      expect(oldest!.texts, ['m10', 'm20']);
+      expect(oldest.texts, ['m10', 'm20']);
       expect(oldest.newer, isA<MissingHere>());
     });
 
     test('shrinks as the server fills it, then closes', () async {
       final store = await gappy();
-      await store.save([
-        said('m40', at: 40, msgid: 'id40', historical: true),
-      ], page: const ServerPage((fromMs: 40, toMs: 50), isEmpty: false));
+      await store.save(
+        [said('m40', at: 40, msgid: 'id40', historical: true)],
+        page: (covered: (fromMs: 40, toMs: 50), isEmpty: false),
+      );
       final shrunk = await store.read.window(general);
-      expect(shrunk!.texts, ['m40', 'm50', 'm60']);
+      expect(shrunk.texts, ['m40', 'm50', 'm60']);
       expect((shrunk.older as MissingHere).gap, const HistoryGap(20, 40));
-      await store.save([
-        said('m30', at: 30, msgid: 'id30', historical: true),
-      ], page: const ServerPage((fromMs: 20, toMs: 40), isEmpty: false));
+      await store.save(
+        [said('m30', at: 30, msgid: 'id30', historical: true)],
+        page: (covered: (fromMs: 20, toMs: 40), isEmpty: false),
+      );
       expect(await store.texts(), named([10, 20, 30, 40, 50, 60]));
     });
 
@@ -158,25 +142,26 @@ void main() {
       final store = await gappy();
       await store.save(
         [],
-        page: const ServerPage((fromMs: 20, toMs: 50), isEmpty: true),
+        page: (covered: (fromMs: 20, toMs: 50), isEmpty: true),
       );
       final window = await store.read.window(general);
-      expect(window!.texts, named([10, 20, 50, 60]));
+      expect(window.texts, named([10, 20, 50, 60]));
       expect(window.lost, const [HistoryGap(20, 50, isLost: true)]);
     });
 
     test('opens between saved messages and a page far from them', () async {
       final store = await withMessages([100, 110]);
-      await store.save([
-        said('m10', at: 10, historical: true),
-      ], page: const ServerPage((fromMs: 10, toMs: 20), isEmpty: false));
+      await store.save(
+        [said('m10', at: 10, historical: true)],
+        page: (covered: (fromMs: 10, toMs: 20), isEmpty: false),
+      );
       final window = await store.read.window(general);
-      expect(window!.texts, ['m100', 'm110']);
+      expect(window.texts, ['m100', 'm110']);
       expect((window.older as MissingHere).gap, const HistoryGap(20, 100));
     });
   });
 
-  test('the range and the counts by day cover the whole chat', () async {
+  test('the counts by day cover the whole chat', () async {
     final store = await openHistory();
     int at(int day, int hour) =>
         DateTime(2026, 3, day, hour).millisecondsSinceEpoch;
@@ -187,7 +172,6 @@ void main() {
       said('after a quiet day', at: at(4, 12)),
       said('from no calendar', at: 1 << 60),
     ]);
-    expect(await store.read.range(general), (fromMs: at(1, 23), toMs: 1 << 60));
     expect(await store.read.days(general), [
       (day: DateTime(2026, 3), messages: 1),
       (day: DateTime(2026, 3, 2), messages: 2),

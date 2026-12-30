@@ -75,7 +75,7 @@ final class Drafts {
 
   static bool _mayKeep(Keeping keeping) => switch (keeping) {
     Keeping.saved || Keeping.historyOff => true,
-    Keeping.encrypted || Keeping.service => false,
+    Keeping.never => false,
   };
 
   Map<String, Object?>? _draftsOf(String server) =>

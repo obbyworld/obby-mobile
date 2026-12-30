@@ -9,7 +9,8 @@ enum AboutMe { all, mentions, replies }
 final class HistorySearch {
   const new({
     this.text = '',
-    this.scope = const EverywhereScope(),
+    this.chat,
+    this.network,
     this.from,
     this.mentions,
     this.aboutMe,
@@ -20,7 +21,8 @@ final class HistorySearch {
 
   /// Every word has to be there, and the last one may be half typed.
   final String text;
-  final SearchScope scope;
+  final ChatKey? chat;
+  final NetworkKey? network;
   final String? from;
   final String? mentions;
   final AboutMe? aboutMe;
@@ -33,25 +35,11 @@ final class HistorySearch {
   final int? beforeMs;
 }
 
-sealed class SearchScope {
-  const new();
-}
+typedef SearchHit = ({ChatKey chat, SavedMessage message});
 
-final class EverywhereScope extends SearchScope {
-  const new();
-}
-
-final class NetworkScope extends SearchScope {
-  const new(this.network);
-
-  final NetworkKey network;
-}
-
-final class ChatScope extends SearchScope {
-  const new(this.chat);
-
-  final ChatKey chat;
-}
+/// Results, newest first, and where the next page starts, or null after the
+/// last one.
+typedef SearchPage = ({List<SearchHit> hits, MessagePlace? next});
 
 /// Someone said this, as opposed to a join, a mode change and the like.
 bool isSpoken(MessageKind kind) => switch (kind) {

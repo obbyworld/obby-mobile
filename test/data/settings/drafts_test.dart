@@ -44,7 +44,7 @@ void main() {
     expect(Drafts.open(folder).read('home', '#other').isEmpty, isTrue);
   });
 
-  for (final keeping in [Keeping.encrypted, Keeping.service]) {
+  for (final keeping in [Keeping.never]) {
     test('a draft of a chat that is ${keeping.name} stays in memory', () async {
       final drafts = Drafts.open(folder)
         ..write('home', 'bob', Keeping.saved, const Draft(text: 'open words'));

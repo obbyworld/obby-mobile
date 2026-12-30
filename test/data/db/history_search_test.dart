@@ -71,7 +71,7 @@ void main() {
     expect(await find(store, const HistorySearch(text: 'NOT')), hasLength(1));
     expect(await find(store, const HistorySearch(text: 'plain OR')), isEmpty);
     expect(await find(store, const HistorySearch(text: '"')), isEmpty);
-    expect(await store.read.messageCount(), 2);
+    expect(await store.count(), 2);
   });
 
   test('no message takes long to index', () async {
@@ -125,7 +125,7 @@ void main() {
     );
   });
 
-  test('a scope keeps to one chat or one network', () async {
+  test('a search keeps to one chat or one network', () async {
     final store = await openHistory();
     const other = (network: network, target: '#other');
     const elsewhere = (
@@ -139,15 +139,22 @@ void main() {
     for (final chat in [general, other, elsewhere]) {
       await store.save([said('apple', at: 10)], chat: chat);
     }
-    Future<List<ChatKey>> chats(SearchScope scope) async => [
-      for (final hit in (await store.read.search(
-        HistorySearch(text: 'apple', scope: scope),
-      )).hits)
-        hit.chat,
+    Future<List<ChatKey>> chats(HistorySearch search) async => [
+      for (final hit in (await store.read.search(search)).hits) hit.chat,
     ];
-    expect(await chats(const EverywhereScope()), hasLength(3));
-    expect(await chats(const NetworkScope(network)), {other, general});
-    expect(await chats(const ChatScope(elsewhere)), [elsewhere]);
+    expect(await chats(const HistorySearch(text: 'apple')), hasLength(3));
+    expect(await chats(const HistorySearch(text: 'apple', network: network)), {
+      other,
+      general,
+    });
+    expect(await chats(const HistorySearch(text: 'apple', chat: elsewhere)), [
+      elsewhere,
+    ]);
+    const unknown = (network: network, target: '#unknown');
+    expect(
+      await chats(const HistorySearch(text: 'apple', chat: unknown)),
+      isEmpty,
+    );
   });
 
   test('pages hold every match once, for rare and for common words', () async {

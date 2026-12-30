@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
@@ -101,30 +100,27 @@ final class HistoryWriter {
   /// interrupted call can be repeated.
   Future<void> clearServer(NetworkKey network) async {
     final id = await _db.networkIdOf(network);
-    if (id == null) return;
+    if (id == null) return await _deleteDamaged();
     for (final chat in await _db.chatIdsOf(id).get()) {
       await _clear(chat);
     }
     await _db.dropNetworkRow(id);
     await _giveSpaceBack();
+    await _deleteDamaged();
   }
 
   Future<void> clearEverything() async {
     await _db.deleteMessages((_) => const Constant(true));
     await _db.delete(_db.networks).go();
     await _giveSpaceBack();
-    final file = await _db.customSelect('PRAGMA database_list').get();
-    damagedFilesOf(file.first.read('file')).forEach(_deleteIfThere);
+    await _deleteDamaged();
   }
 
   /// Deletes the oldest messages of all chats until the history is within
-  /// [mostBytes] and nothing is older than [oldestMs].
-  Future<void> trim({int? mostBytes, int? oldestMs}) async {
+  /// [mostBytes].
+  Future<void> trim(int mostBytes) async {
     var deleted = 0;
-    if (oldestMs != null) {
-      deleted += await _dropBefore(oldestMs);
-    }
-    while (mostBytes != null) {
+    while (true) {
       final used = await _db.usedBytes();
       final count = await _db.messageCount().getSingle();
       if (used <= mostBytes || count == 0) break;
@@ -133,7 +129,9 @@ final class HistoryWriter {
       final newestToDrop = await _db
           .timeOfMessage((count * surplus).floor())
           .getSingle();
-      deleted += await _dropBefore(newestToDrop + 1);
+      deleted += await _db.deleteMessages(
+        (table) => table.timeMs.isSmallerOrEqualValue(newestToDrop),
+      );
     }
     if (deleted == 0) return;
     await _db.dropGapsBelowHistory();
@@ -183,10 +181,10 @@ final class HistoryWriter {
     await _saveMerge(chat, merge, savesWaiting: keeps);
     if (merge.removesText) _isJournalStale = true;
 
-    return ChatChanges(
-      writes.chat,
+    return (
+      chat: writes.chat,
       added: messages.isEmpty
-          ? const []
+          ? const <SavedMessage>[]
           : await _db.messagesAddedAfter(newestId, chat.id).get(),
       edited: merge.edited,
     );
@@ -333,7 +331,7 @@ final class HistoryWriter {
         'the gap came after messages behind it',
       );
     }
-    if (writes.page case ServerPage(:final covered, :final isEmpty)) {
+    if (writes.page case (:final covered, :final isEmpty)) {
       if (newestMs != null && covered.fromMs > newestMs) {
         result = result.recorded((fromMs: newestMs, toMs: covered.fromMs));
       }
@@ -404,9 +402,6 @@ final class HistoryWriter {
     await _db.dropSendsOf(chat);
   });
 
-  Future<int> _dropBefore(int timeMs) =>
-      _db.deleteMessages((table) => table.timeMs.isSmallerThanValue(timeMs));
-
   Future<void> _giveSpaceBack() async {
     await _db.customStatement('PRAGMA incremental_vacuum');
     _isJournalStale = true;
@@ -425,7 +420,12 @@ final class HistoryWriter {
     }
   }
 
-  static void _deleteIfThere(File file) {
-    if (file.existsSync()) file.deleteSync();
+  /// A history we set aside still holds messages.
+  Future<void> _deleteDamaged() async {
+    if (_isInMemory) return;
+    final file = await _db.customSelect('PRAGMA database_list').get();
+    for (final damaged in damagedFilesOf(file.first.read('file'))) {
+      if (damaged.existsSync()) damaged.deleteSync();
+    }
   }
 }

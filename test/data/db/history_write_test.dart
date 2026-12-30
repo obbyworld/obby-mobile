@@ -145,7 +145,7 @@ void main() {
     const redact = MessageEditRedact(by: 'op', reason: 'spam');
 
     Future<ChatMessage> only(HistoryStore store) async =>
-        (await store.read.window(general))!.messages.single.message;
+        (await store.read.window(general)).messages.single.message;
 
     test('change the saved message and are reported', () async {
       final store = await openHistory();
@@ -210,7 +210,7 @@ void main() {
         [said('hello', at: 10, msgid: 'a')],
         edits: [edited('a', react)],
       );
-      const page = ServerPage((fromMs: 0, toMs: 20), isEmpty: false);
+      const page = (covered: (fromMs: 0, toMs: 20), isEmpty: false);
       await store.save([], edits: [edited('a', react)], page: page);
       expect((await only(store)).reactions, {
         '👍': ['eve'],
@@ -266,11 +266,7 @@ void main() {
   group('keeping', () {
     const redact = MessageEditRedact(by: 'op');
 
-    for (final keeping in [
-      Keeping.historyOff,
-      Keeping.encrypted,
-      Keeping.service,
-    ]) {
+    for (final keeping in [Keeping.historyOff, Keeping.never]) {
       test('nothing of a chat that is ${keeping.name} is saved', () async {
         final store = await openHistory();
         await store.save([said('secret', at: 10)], keeping: keeping);
@@ -282,7 +278,7 @@ void main() {
           command: const CommandSendMessage(target: '#general', text: 'secret'),
         );
         expect(id, isNull);
-        expect(await store.read.messageCount(), 0);
+        expect(await store.count(), 0);
         expect(await store.read.summaries(network), isEmpty);
       });
 
@@ -308,7 +304,7 @@ void main() {
       await store.save([said('unsaved', at: 20)], keeping: Keeping.historyOff);
       await store.save([said('after', at: 30)]);
       final window = await store.read.window(general);
-      expect(window!.texts, ['after']);
+      expect(window.texts, ['after']);
       expect((window.older as MissingHere).gap.afterMs, 10);
     });
 
@@ -317,7 +313,7 @@ void main() {
       await store.save([said('m10', at: 10), said('m50', at: 50)]);
       await store.save([said('unsaved', at: 40)], keeping: Keeping.historyOff);
       final window = await store.read.window(general);
-      expect(window!.texts, ['m50']);
+      expect(window.texts, ['m50']);
       expect((window.older as MissingHere).gap, const HistoryGap(39, 41));
     });
 
@@ -348,8 +344,8 @@ void main() {
     test('a history in memory keeps every chat', () async {
       final store = await HistoryStore.openInMemory();
       addTearDown(store.closeForAll);
-      await store.save([said('secret', at: 10)], keeping: Keeping.encrypted);
-      final row = (await store.read.window(general))!.messages.single;
+      await store.save([said('secret', at: 10)], keeping: Keeping.never);
+      final row = (await store.read.window(general)).messages.single;
       expect(row.message.text, 'secret');
       expect(row.id, greaterThan(1 << 40));
     });
@@ -525,21 +521,14 @@ void main() {
     test('everything leaves a history that works', () async {
       final store = await filled();
       await store.write.clearEverything();
-      expect(await store.read.messageCount(), 0);
+      expect(await store.count(), 0);
       await store.save([said('pear', at: 10, msgid: 'a')]);
       await store.write.clearChat(general);
-      expect(await store.read.messageCount(), 0);
+      expect(await store.count(), 0);
     });
   });
 
   group('limits', () {
-    test('an age limit deletes what is older', () async {
-      final store = await openHistory();
-      await store.save([said('old', at: 10), said('new', at: 20)]);
-      await store.write.trim(oldestMs: 15);
-      expect(await store.texts(), ['new']);
-    });
-
     test('a size limit deletes the oldest messages of all chats', () async {
       final store = await openHistory();
       const other = (network: network, target: '#other');
@@ -550,13 +539,12 @@ void main() {
         ], chat: chat);
       }
       final limit = await store.read.usedBytes() ~/ 2;
-      await store.write.trim(mostBytes: limit);
+      await store.write.trim(limit);
       expect(await store.read.usedBytes(), lessThanOrEqualTo(limit));
-      final here = (await store.read.range(general))!;
-      final there = (await store.read.range(other))!;
-      expect(here.toMs, 5998);
-      expect(here.fromMs, greaterThan(1000));
-      expect((here.fromMs - there.fromMs).abs(), lessThan(10));
+      final here = (await store.read.placeFrom(general, 0))!.timeMs;
+      final there = (await store.read.placeFrom(other, 0))!.timeMs;
+      expect(here, inInclusiveRange(1000, 5998));
+      expect((here - there).abs(), lessThan(10));
     });
   });
 }

@@ -1819,6 +1819,10 @@ class Sends extends Table with TableInfo<Sends, PendingSend> {
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
+      chat: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chat'],
+      )!,
       timeMs: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}time_ms'],
@@ -1844,6 +1848,119 @@ class Sends extends Table with TableInfo<Sends, PendingSend> {
   static TypeConverter<Command, String> $convertercommand = commandJson;
   @override
   bool get dontWriteConstraints => true;
+}
+
+class PendingSend extends DataClass implements Insertable<PendingSend> {
+  final int id;
+  final int chat;
+  final int timeMs;
+  final Command command;
+  final String? failure;
+  const PendingSend({
+    required this.id,
+    required this.chat,
+    required this.timeMs,
+    required this.command,
+    this.failure,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['chat'] = Variable<int>(chat);
+    map['time_ms'] = Variable<int>(timeMs);
+    {
+      map['command'] = Variable<String>(Sends.$convertercommand.toSql(command));
+    }
+    if (!nullToAbsent || failure != null) {
+      map['failure'] = Variable<String>(failure);
+    }
+    return map;
+  }
+
+  SendsCompanion toCompanion(bool nullToAbsent) {
+    return SendsCompanion(
+      id: Value(id),
+      chat: Value(chat),
+      timeMs: Value(timeMs),
+      command: Value(command),
+      failure: failure == null && nullToAbsent
+          ? const Value.absent()
+          : Value(failure),
+    );
+  }
+
+  factory PendingSend.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingSend(
+      id: serializer.fromJson<int>(json['id']),
+      chat: serializer.fromJson<int>(json['chat']),
+      timeMs: serializer.fromJson<int>(json['time_ms']),
+      command: serializer.fromJson<Command>(json['command']),
+      failure: serializer.fromJson<String?>(json['failure']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'chat': serializer.toJson<int>(chat),
+      'time_ms': serializer.toJson<int>(timeMs),
+      'command': serializer.toJson<Command>(command),
+      'failure': serializer.toJson<String?>(failure),
+    };
+  }
+
+  PendingSend copyWith({
+    int? id,
+    int? chat,
+    int? timeMs,
+    Command? command,
+    Value<String?> failure = const Value.absent(),
+  }) => PendingSend(
+    id: id ?? this.id,
+    chat: chat ?? this.chat,
+    timeMs: timeMs ?? this.timeMs,
+    command: command ?? this.command,
+    failure: failure.present ? failure.value : this.failure,
+  );
+  PendingSend copyWithCompanion(SendsCompanion data) {
+    return PendingSend(
+      id: data.id.present ? data.id.value : this.id,
+      chat: data.chat.present ? data.chat.value : this.chat,
+      timeMs: data.timeMs.present ? data.timeMs.value : this.timeMs,
+      command: data.command.present ? data.command.value : this.command,
+      failure: data.failure.present ? data.failure.value : this.failure,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingSend(')
+          ..write('id: $id, ')
+          ..write('chat: $chat, ')
+          ..write('timeMs: $timeMs, ')
+          ..write('command: $command, ')
+          ..write('failure: $failure')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, chat, timeMs, command, failure);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingSend &&
+          other.id == this.id &&
+          other.chat == this.chat &&
+          other.timeMs == this.timeMs &&
+          other.command == this.command &&
+          other.failure == this.failure);
 }
 
 class SendsCompanion extends UpdateCompanion<PendingSend> {
@@ -2144,7 +2261,7 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     int limit,
   ) {
     return customSelect(
-      'SELECT * FROM messages WHERE chat = ?1 AND time_ms >= ?2 AND time_ms <= ?3 AND (time_ms > ?2 OR id > ?4) ORDER BY time_ms, id LIMIT ?5',
+      'SELECT * FROM messages WHERE chat = ?1 AND time_ms >= ?2 AND time_ms <= ?3 AND (time_ms > ?2 OR id >= ?4) ORDER BY time_ms, id LIMIT ?5',
       variables: [
         Variable<int>(chat),
         Variable<int>(timeMs),
@@ -2160,14 +2277,6 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     return customSelect(
       'SELECT * FROM messages WHERE chat = ?1 ORDER BY time_ms DESC, id DESC LIMIT 1',
       variables: [Variable<int>(chat)],
-      readsFrom: {this.messages},
-    ).asyncMap(this.messages.mapFromRow);
-  }
-
-  Selectable<SavedMessage> messageAt(int chat, int id) {
-    return customSelect(
-      'SELECT * FROM messages WHERE chat = ?1 AND id = ?2',
-      variables: [Variable<int>(chat), Variable<int>(id)],
       readsFrom: {this.messages},
     ).asyncMap(this.messages.mapFromRow);
   }
@@ -2424,6 +2533,21 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
       result: [TableUpdate('sends', kind: UpdateKind.delete)],
     ),
   ]);
+}
+
+class ChatSummary {
+  final String target;
+  final int? readMs;
+  final int? newestMs;
+  final int unread;
+  final int mentions;
+  ChatSummary({
+    required this.target,
+    this.readMs,
+    this.newestMs,
+    required this.unread,
+    required this.mentions,
+  });
 }
 
 class KnownRangeResult {

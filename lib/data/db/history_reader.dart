@@ -12,40 +12,24 @@ final class HistoryReader {
 
   static const _endOfTime = 0x7fffffffffffffff;
 
-  /// The messages around [anchor], or null when that message is not saved.
-  Future<HistoryWindow?> window(
+  /// The messages around [at], which is the first one of the newer half, or the
+  /// newest messages.
+  Future<HistoryWindow> window(
     ChatKey chat, {
-    HistoryAnchor anchor = const NewestAnchor(),
+    MessagePlace? at,
     int limit = 100,
-  }) => _snapshot(() async {
-    final row = await _db.findChat(chat);
-    final middle = row == null ? null : await _messageAt(row, anchor);
-    if (row != null && middle != null) {
-      final gaps = await _db.readGaps(row.id);
-      final before = limit ~/ 2;
-      final older = await _older(row.id, gaps, middle.place, before);
-      final newer = await _newer(
-        row.id,
-        gaps,
-        middle.place,
-        limit - before - 1,
-      );
-      return _windowOf(
-        [...older.messages, middle, ...newer.messages],
-        older.edge,
-        newer.edge,
-        gaps,
-        anchor: middle,
-      );
-    }
-    switch (anchor) {
-      case MessageAnchor() || MsgidAnchor():
-        return null;
-      case NewestAnchor() || TimeAnchor() || UnreadAnchor():
-        return row == null
-            ? HistoryWindow.nothing
-            : await _newestWindow(row.id, limit);
-    }
+  }) => _read(chat, (row, gaps) async {
+    final place = at ?? (await _db.newestMessage(row).getSingleOrNull())?.place;
+    if (place == null) return HistoryWindow.nothing;
+    final before = at == null ? limit - 1 : limit ~/ 2;
+    final older = await _older(row, gaps, place, before);
+    final newer = await _newer(row, gaps, place, limit - before);
+    return _windowOf(
+      [...older.messages, ...newer.messages],
+      older.edge,
+      newer.edge,
+      gaps,
+    );
   });
 
   /// The messages just before [place].
@@ -53,11 +37,8 @@ final class HistoryReader {
     ChatKey chat,
     MessagePlace place, {
     int limit = 100,
-  }) => _snapshot(() async {
-    final row = await _db.findChat(chat);
-    if (row == null) return HistoryWindow.nothing;
-    final gaps = await _db.readGaps(row.id);
-    final (:messages, :edge) = await _older(row.id, gaps, place, limit);
+  }) => _read(chat, (row, gaps) async {
+    final (:messages, :edge) = await _older(row, gaps, place, limit);
     return _windowOf(messages, edge, const MoreSaved(), gaps);
   });
 
@@ -66,24 +47,29 @@ final class HistoryReader {
     ChatKey chat,
     MessagePlace place, {
     int limit = 100,
-  }) => _snapshot(() async {
-    final row = await _db.findChat(chat);
-    if (row == null) return HistoryWindow.nothing;
-    final gaps = await _db.readGaps(row.id);
-    final (:messages, :edge) = await _newer(row.id, gaps, place, limit);
+  }) => _read(chat, (row, gaps) async {
+    final next = (timeMs: place.timeMs, id: place.id + 1);
+    final (:messages, :edge) = await _newer(row, gaps, next, limit);
     return _windowOf(messages, const MoreSaved(), edge, gaps);
   });
 
-  /// The time of the oldest and the newest message, or null without any.
-  Future<TimeSpan?> range(ChatKey chat) async {
-    final row = await _db.findChat(chat);
-    if (row == null) return null;
-    final KnownRangeResult(:oldestMs, :newestMs) = await _db
-        .knownRange(row.id)
-        .getSingle();
-    if (oldestMs == null || newestMs == null) return null;
-    return (fromMs: oldestMs, toMs: newestMs);
-  }
+  /// Where the message with this msgid is, or null when it is not saved.
+  Future<MessagePlace?> placeOf(ChatKey chat, String msgid) =>
+      _place(chat, (row) => _db.messageWithId(row.id, msgid));
+
+  /// Where the first message at this time or later is.
+  Future<MessagePlace?> placeFrom(ChatKey chat, int timeMs) =>
+      _place(chat, (row) => _db.firstMessageFrom(row.id, timeMs));
+
+  /// Where the first message from someone else after the read position is, or
+  /// null when all are read.
+  Future<MessagePlace?> firstUnread(ChatKey chat) => _place(
+    chat,
+    (row) => switch (row.readMs) {
+      final readMs? => _db.firstUnreadAfter(row.id, readMs),
+      null => null,
+    },
+  );
 
   /// The number of messages on each day of the reader's calendar that has any.
   Future<List<DayCount>> days(ChatKey chat) async {
@@ -109,8 +95,6 @@ final class HistoryReader {
     return row == null ? const [] : await _db.sendsOf(row.id).get();
   }
 
-  Future<int> messageCount() => _db.messageCount().getSingle();
-
   /// What the messages take up on the disk.
   Future<int> usedBytes() => _db.usedBytes();
 
@@ -120,27 +104,24 @@ final class HistoryReader {
     MessagePlace? from,
     int limit = 50,
   }) => _snapshot(() async {
-    int? chat;
-    int? network;
-    switch (search.scope) {
-      case EverywhereScope():
-        break;
-      case NetworkScope(network: final key):
-        network = await _db.networkIdOf(key);
-        if (network == null) return const SearchPage([]);
-      case ChatScope(chat: final key):
-        chat = (await _db.findChat(key))?.id;
-        if (chat == null) return const SearchPage([]);
+    final chat = switch (search.chat) {
+      final key? => (await _db.findChat(key))?.id,
+      null => null,
+    };
+    final network = switch (search.network) {
+      final key? => await _db.networkIdOf(key),
+      null => null,
+    };
+    if ((search.chat != null && chat == null) ||
+        (search.network != null && network == null)) {
+      return _nothingFound;
     }
     final condition = indexConditionOf(search, chat: chat, network: network);
-    if (condition == null) return const SearchPage([]);
+    if (condition == null) return _nothingFound;
 
     final rows = await _db
         .customSelect(
-          _searchSql(
-            usesIndex: condition.isNotEmpty,
-            isRare: condition.isNotEmpty && await _isRare(condition),
-          ),
+          _searchSql(usesIndex: condition.isNotEmpty),
           variables: [
             Variable(search.fromMs ?? 0),
             Variable(search.beforeMs ?? _endOfTime),
@@ -153,60 +134,44 @@ final class HistoryReader {
         .get();
     final hits = [
       for (final row in rows.take(limit))
-        SearchHit((
-          network: (
-            address: row.read('address'),
-            login: row.read('login'),
-            bouncerNetwork: row.read('bouncer_network'),
+        (
+          chat: (
+            network: (
+              address: row.read<String>('address'),
+              login: row.read<String>('login'),
+              bouncerNetwork: row.read<String>('bouncer_network'),
+            ),
+            target: row.read<String>('target'),
           ),
-          target: row.read('target'),
-        ), _db.messages.map(row.data)),
+          message: _db.messages.map(row.data),
+        ),
     ];
-    return SearchPage(
-      hits,
+    return (
+      hits: hits,
       next: rows.length > limit ? hits.last.message.place : null,
     );
   });
 
-  // Up to this many matches, sorting them beats walking back through time.
-  static const _mostRareMatches = 2000;
+  static const SearchPage _nothingFound = (hits: [], next: null);
 
-  Future<bool> _isRare(String condition) async {
-    final row = await _db
-        .customSelect(
-          'SELECT count(*) AS matches FROM (SELECT 1 FROM message_index '
-          'WHERE message_index MATCH ?1 LIMIT $_mostRareMatches)',
-          variables: [Variable(condition)],
-        )
-        .getSingle();
-    return row.read<int>('matches') < _mostRareMatches;
-  }
-
-  /// SQLite cannot tell a rare word from a common one, so we choose for it. We
-  /// sort a few matches, and for many we walk back through time until the page
-  /// is full.
-  static String _searchSql({required bool usesIndex, required bool isRare}) {
-    final source = switch ((usesIndex, isRare)) {
-      (true, true) =>
-        'message_index CROSS JOIN messages m ON m.id = message_index.rowid '
-            'WHERE message_index MATCH ?6 AND',
-      (true, false) =>
-        'messages m INDEXED BY messages_by_time WHERE +m.id IN '
-            '(SELECT rowid FROM message_index WHERE message_index MATCH ?6) '
-            'AND',
-      (false, _) => 'messages m INDEXED BY messages_by_time WHERE',
-    };
-    return '''
+  /// Walks back through time until the page is full. SQLite would sort all
+  /// matches of a common word if we let it choose.
+  static String _searchSql({required bool usesIndex}) =>
+      '''
 SELECT found.*, target, address, login, bouncer_network FROM (
-  SELECT m.* FROM $source
-    m.time_ms >= ?1 AND m.time_ms < ?2 AND m.time_ms <= ?3
+  SELECT m.* FROM messages m INDEXED BY messages_by_time
+  WHERE m.time_ms >= ?1 AND m.time_ms < ?2 AND m.time_ms <= ?3
     AND (m.time_ms < ?3 OR m.id < ?4)
+    ${usesIndex ? _isInIndex : ''}
   ORDER BY m.time_ms DESC, m.id DESC LIMIT ?5
 ) found
 JOIN chats ON chats.id = found.chat
 JOIN networks ON networks.id = chats.network
 ORDER BY found.time_ms DESC, found.id DESC''';
-  }
+
+  static const _isInIndex =
+      'AND +m.id IN '
+      '(SELECT rowid FROM message_index WHERE message_index MATCH ?6)';
 
   /// Runs several reads that all see the same moment.
   Future<T> _snapshot<T>(Future<T> Function() read) =>
@@ -219,27 +184,22 @@ ORDER BY found.time_ms DESC, found.id DESC''';
         }
       });
 
-  Future<SavedMessage?> _messageAt(ChatRow chat, HistoryAnchor anchor) async {
-    final messages = switch (anchor) {
-      NewestAnchor() => null,
-      MessageAnchor(:final id) => _db.messageAt(chat.id, id),
-      MsgidAnchor(:final msgid) => _db.messageWithId(chat.id, msgid),
-      TimeAnchor(:final timeMs) => _db.firstMessageFrom(chat.id, timeMs),
-      UnreadAnchor() => switch (chat.readMs) {
-        final readMs? => _db.firstUnreadAfter(chat.id, readMs),
-        null => null,
-      },
-    };
-    return await messages?.getSingleOrNull();
-  }
+  Future<HistoryWindow> _read(
+    ChatKey chat,
+    Future<HistoryWindow> Function(int row, HistoryGaps gaps) read,
+  ) => _snapshot(() async {
+    final row = (await _db.findChat(chat))?.id;
+    if (row == null) return HistoryWindow.nothing;
+    return await read(row, await _db.readGaps(row));
+  });
 
-  Future<HistoryWindow> _newestWindow(int chat, int limit) async {
-    final newest = await _db.newestMessage(chat).getSingleOrNull();
-    if (newest == null) return HistoryWindow.nothing;
-    final gaps = await _db.readGaps(chat);
-    final older = await _older(chat, gaps, newest.place, limit - 1);
-    final newer = await _newer(chat, gaps, newest.place, 0);
-    return _windowOf([...older.messages, newest], older.edge, newer.edge, gaps);
+  Future<MessagePlace?> _place(
+    ChatKey chat,
+    Selectable<SavedMessage>? Function(ChatRow row) find,
+  ) async {
+    final row = await _db.findChat(chat);
+    if (row == null) return null;
+    return (await find(row)?.getSingleOrNull())?.place;
   }
 
   Future<({List<SavedMessage> messages, HistoryEdge edge})> _older(
@@ -295,13 +255,11 @@ ORDER BY found.time_ms DESC, found.id DESC''';
     List<SavedMessage> messages,
     HistoryEdge older,
     HistoryEdge newer,
-    HistoryGaps gaps, {
-    SavedMessage? anchor,
-  }) => HistoryWindow(
+    HistoryGaps gaps,
+  ) => HistoryWindow(
     messages: messages,
     older: older,
     newer: newer,
-    anchor: anchor,
     lost: messages.isEmpty
         ? const []
         : gaps.lostIn((

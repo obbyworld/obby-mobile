@@ -10,6 +10,8 @@ import 'package:obby_mobile/data/db/history_store.dart';
 const _messages = 200000;
 const _batch = 200;
 const _runs = 20;
+const _firstMs = 1750000000000;
+const _stepMs = 60000;
 const NetworkKey _network = (
   address: 'irc.example.org:6697',
   login: 'ada',
@@ -56,10 +58,8 @@ Future<void> _benchmark(HistoryStore store, File file) async {
   stdout.writeln('file size ${file.lengthSync() ~/ (1 << 20)} MB');
 
   final read = store.read;
-  final range = (await read.range(_busy))!;
   int anyTime() =>
-      range.fromMs +
-      (_random.nextDouble() * (range.toMs - range.fromMs)).toInt();
+      _firstMs + (_random.nextDouble() * _messages * _stepMs).toInt();
 
   Future<void> time(String name, Future<void> Function() action) =>
       _time(name, action);
@@ -67,7 +67,8 @@ Future<void> _benchmark(HistoryStore store, File file) async {
   await time('open at the newest', () => read.window(_busy));
   await time(
     'jump to a date',
-    () => read.window(_busy, anchor: TimeAnchor(anyTime())),
+    () async =>
+        await read.window(_busy, at: await read.placeFrom(_busy, anyTime())),
   );
   await time(
     'page back 100, any depth',
@@ -75,12 +76,11 @@ Future<void> _benchmark(HistoryStore store, File file) async {
   );
   await time('days for the scrubber', () => read.days(_busy));
   await time('unread of all chats', () => read.summaries(_network));
-  const chat = ChatScope(_busy);
   for (final (name, search) in [
     ('a common word', const HistorySearch(text: 'common')),
     (
       'a common word in a chat',
-      const HistorySearch(text: 'common', scope: chat),
+      const HistorySearch(text: 'common', chat: _busy),
     ),
     ('a rare word', const HistorySearch(text: 'rareword')),
     ('two common words', const HistorySearch(text: 'common usual')),
@@ -113,7 +113,7 @@ Future<void> _write(HistoryStore store, String target, int batch) =>
     ], applyEdit: (message, _) => message);
 
 ChatMessage _message(int index) => ChatMessage(
-  key: MessageKey(timeMs: 1750000000000 + index * 60000, seq: index),
+  key: MessageKey(timeMs: _firstMs + index * _stepMs, seq: index),
   msgid: 'msgid-${index.toRadixString(36).padLeft(18, '0')}',
   sender: 'nick${_random.nextInt(50)}',
   kind: const MessageKindPrivmsg(),

@@ -12,7 +12,11 @@ Future<void> main(List<String> arguments) async {
     await store.write.apply([
       ChatWrites(
         (
-          network: (address: 'irc.example.org', login: '', bouncerNetwork: ''),
+          network: (
+            address: 'irc.example.org:6697',
+            login: 'ada',
+            bouncerNetwork: '',
+          ),
           target: '#general',
         ),
         Keeping.saved,
