@@ -33,6 +33,13 @@ void main() {
     expect(all.all, isEmpty);
   });
 
+  test('nothing fits between two milliseconds in a row', () {
+    expect(gaps(const [HistoryGap(9, 10)]).all, isEmpty);
+    expect(gaps(const []).recorded((fromMs: 9, toMs: 10)).all, isEmpty);
+    final all = gaps(const [HistoryGap(10, 50)]).filled((fromMs: 11, toMs: 49));
+    expect(all.all, isEmpty);
+  });
+
   test('a stretch the server lost is not asked for again', () {
     final all = gaps(const [HistoryGap(10, 50)])
         .lost((fromMs: 10, toMs: 50))

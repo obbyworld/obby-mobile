@@ -31,12 +31,14 @@ final class HistoryGap {
       'HistoryGap($afterMs, $beforeMs${isLost ? ', lost' : ''})';
 }
 
-/// The gaps of one chat, in order and never overlapping.
+/// The gaps of one chat, in order and never overlapping. Each holds at least a
+/// millisecond.
 @immutable
 final class HistoryGaps {
   new(Iterable<HistoryGap> gaps)
     : all = List.unmodifiable(
-        gaps.toList()..sort((a, b) => a.afterMs.compareTo(b.afterMs)),
+        gaps.where(_isStretch).toList()
+          ..sort((a, b) => a.afterMs.compareTo(b.afterMs)),
       );
 
   final List<HistoryGap> all;
@@ -65,7 +67,7 @@ final class HistoryGaps {
         ),
       ];
     }
-    return HistoryGaps([..._lost, ...open.where(_isStretch)]);
+    return HistoryGaps([..._lost, ...open]);
   }
 
   /// Closes what the server just told us about.
@@ -105,7 +107,7 @@ final class HistoryGaps {
   static TimeSpan _spanOf(HistoryGap gap) =>
       (fromMs: gap.afterMs, toMs: gap.beforeMs);
 
-  static bool _isStretch(HistoryGap gap) => gap.afterMs < gap.beforeMs;
+  static bool _isStretch(HistoryGap gap) => gap.beforeMs - gap.afterMs > 1;
 
   static Iterable<HistoryGap> _without(HistoryGap gap, TimeSpan known) {
     if (known.toMs <= gap.afterMs || known.fromMs >= gap.beforeMs) return [gap];

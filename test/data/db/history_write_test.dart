@@ -323,6 +323,22 @@ void main() {
       expect(await store.save([], page: nothing), isNull);
     });
 
+    test('pages that touch what is saved leave no gap', () async {
+      final store = await openHistory();
+      await store.save([said('m10', at: 10)]);
+      for (final (from, to) in [(5, 9), (11, 15), (1, 4)]) {
+        await store.save(
+          [said('m$from', at: from), said('m$to', at: to)],
+          page: (covered: (fromMs: from, toMs: to), isEmpty: false),
+        );
+      }
+      final window = await store.read.window(general);
+      expect(window.texts, [
+        for (final time in [1, 4, 5, 9, 10, 11, 15]) 'm$time',
+      ]);
+      expect((await store.read.about(general))!.gaps, isEmpty);
+    });
+
     test('a gap is recorded while saving is off', () async {
       final store = await openHistory();
       await store.save([said('before', at: 10)]);

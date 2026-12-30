@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -43,6 +46,20 @@ void main() {
   late Phone phone;
   late Connections connections;
 
+  Future<Session> joinTeaOn(
+    ScriptedServer server, {
+    required bool keepsHistory,
+  }) async {
+    phone = await Phone.start()
+      ..addServer('one', port: server.port, channels: ['#tea']);
+    phone.values.of(Setting.keepHistory).value = keepsHistory;
+    connections = await phone.connect();
+    final session = connections['one']!;
+    await session.targets.until((targets) => targets.isNotEmpty);
+    await session.untilRegistered();
+    return session;
+  }
+
   Future<Session> joinTea(
     void Function(ScriptedClient client) onAsked, {
     String? offers = _offers,
@@ -52,14 +69,7 @@ void main() {
       offers: offers,
       answer: _history(onAsked),
     );
-    phone = await Phone.start()
-      ..addServer('one', port: server.port, channels: ['#tea']);
-    phone.values.of(Setting.keepHistory).value = keepsHistory;
-    connections = await phone.connect();
-    final session = connections['one']!;
-    await session.targets.until((targets) => targets.isNotEmpty);
-    await session.untilRegistered();
-    return session;
+    return await joinTeaOn(server, keepsHistory: keepsHistory);
   }
 
   Future<SendFailure> failureOf(Session session) async =>
@@ -91,6 +101,62 @@ void main() {
       );
       final page = await session.timelineOf('#tea').ask(_beforeNoon);
       expect((page as ObbyEventHistoryPage).isEmpty, isTrue);
+    });
+  }
+
+  for (final keepsHistory in [true, false]) {
+    test('page after page leads to the beginning, '
+        '${keepsHistory ? 'on the disk' : 'in the memory'}', () async {
+      const step = Duration(milliseconds: 1);
+      final all = [
+        for (var i = 0; i < 10; i++)
+          (time: DateTime.parse(_noon).add(step * i), text: 'm$i'),
+      ];
+      final server = await ScriptedServer.start(
+        offers: _offers,
+        answer: (client, line) {
+          if (!line.contains('CHATHISTORY')) return false;
+          final [_, range, _, from, most] = line.split(' ');
+          if (range == 'TARGETS') return true;
+          final time = DateTime.tryParse(from.split('=').last);
+          final asked = [
+            for (final said in all)
+              if (time == null || said.time.isBefore(time)) said,
+          ];
+          final page = asked.skip(max(0, asked.length - int.parse(most)));
+          client.say(':irc.test BATCH +page chathistory #tea');
+          for (final (:time, :text) in page) {
+            client.say(
+              '@batch=page;msgid=$text;time=${time.toIso8601String()} '
+              ':bob!u@h PRIVMSG #tea :$text',
+            );
+          }
+          client.say(':irc.test BATCH -page');
+          return true;
+        },
+      );
+      final chat = (await joinTeaOn(
+        server,
+        keepsHistory: keepsHistory,
+      )).timelineOf('#tea');
+
+      await chat.ask(const HistoryRangeLatest(), limit: 3);
+      while (true) {
+        final HistoryWindow(:messages, :older) = await chat.newest();
+        expect(older, isA<NothingSaved>());
+        final oldest = messages.first.message.key.timeMs;
+        final page = await chat.ask(
+          HistoryRangeBefore(at: HistoryPoint(timeMs: oldest)),
+          limit: 3,
+        );
+        if ((page as ObbyEventHistoryPage).isEmpty) break;
+      }
+      final HistoryWindow(:messages, :older) = await chat.newest();
+      expect(
+        [for (final row in messages) row.message.text],
+        [for (final (time: _, :text) in all) text],
+      );
+      expect(older, isA<NothingSaved>());
     });
   }
 
