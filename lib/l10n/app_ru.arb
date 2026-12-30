@@ -46,6 +46,15 @@
   "serversHome": "Главная",
   "serversOff": "{serverName}, отключён",
   "serversReconnect": "Переподключиться к серверу",
+  "timelineChooseDay": "Выбрать день",
+  "timelineDate": "Дата",
+  "timelineLoading": "Загрузка",
+  "timelineNew": "Новые",
+  "timelineNextMention": "Следующее упоминание",
+  "timelineRetry": "Повторить",
+  "timelineScrollToBottom": "Прокрутить вниз",
+  "timelineToday": "Сегодня",
+  "timelineYesterday": "Вчера",
   "unreadMentions": "{count, plural, one {{count} упоминание} few {{count} упоминания} many {{count} упоминаний} other {{count} упоминания}}",
   "unreadMessages": "Не прочитано"
 }

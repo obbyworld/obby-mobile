@@ -46,6 +46,15 @@
   "serversHome": "Domů",
   "serversOff": "{serverName}, vypnuto",
   "serversReconnect": "Znovu připojit k serveru",
+  "timelineChooseDay": "Vybrat den",
+  "timelineDate": "Datum",
+  "timelineLoading": "Načítání",
+  "timelineNew": "Nové",
+  "timelineNextMention": "Další zmínka",
+  "timelineRetry": "Zkusit znovu",
+  "timelineScrollToBottom": "Přejít dolů",
+  "timelineToday": "Dnes",
+  "timelineYesterday": "Včera",
   "unreadMentions": "{count, plural, one {{count} zmínka} few {{count} zmínky} other {{count} zmínek}}",
   "unreadMessages": "Nepřečtené"
 }

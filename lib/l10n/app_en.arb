@@ -74,6 +74,15 @@
     }
   },
   "serversReconnect": "Reconnect to server",
+  "timelineChooseDay": "Choose a day",
+  "timelineDate": "Date",
+  "timelineLoading": "Loading",
+  "timelineNew": "New",
+  "timelineNextMention": "Next mention",
+  "timelineRetry": "Retry",
+  "timelineScrollToBottom": "Scroll to bottom",
+  "timelineToday": "Today",
+  "timelineYesterday": "Yesterday",
   "unreadMentions": "{count, plural, one {{count} mention} other {{count} mentions}}",
   "@unreadMentions": {
     "placeholders": {

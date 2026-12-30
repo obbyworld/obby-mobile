@@ -46,6 +46,15 @@
   "serversHome": "홈",
   "serversOff": "{serverName}, 꺼짐",
   "serversReconnect": "서버에 재연결",
+  "timelineChooseDay": "날짜 선택",
+  "timelineDate": "날짜",
+  "timelineLoading": "로딩 중",
+  "timelineNew": "새 메시지",
+  "timelineNextMention": "다음 멘션",
+  "timelineRetry": "다시 시도",
+  "timelineScrollToBottom": "맨 아래로 스크롤",
+  "timelineToday": "오늘",
+  "timelineYesterday": "어제",
   "unreadMentions": "{count, plural, other {멘션 {count}개}}",
   "unreadMessages": "읽지 않음"
 }

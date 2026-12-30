@@ -46,6 +46,15 @@
   "serversHome": "Home",
   "serversOff": "{serverName}, disattivato",
   "serversReconnect": "Riconnetti al server",
+  "timelineChooseDay": "Scegli un giorno",
+  "timelineDate": "Data",
+  "timelineLoading": "Caricamento",
+  "timelineNew": "Nuovo",
+  "timelineNextMention": "Menzione successiva",
+  "timelineRetry": "Riprova",
+  "timelineScrollToBottom": "Vai in fondo",
+  "timelineToday": "Oggi",
+  "timelineYesterday": "Ieri",
   "unreadMentions": "{count, plural, one {{count} menzione} other {{count} menzioni}}",
   "unreadMessages": "Non letto"
 }

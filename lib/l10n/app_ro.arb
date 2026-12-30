@@ -46,6 +46,15 @@
   "serversHome": "Acasă",
   "serversOff": "{serverName}, dezactivat",
   "serversReconnect": "Reconectează-te la server",
+  "timelineChooseDay": "Alege o zi",
+  "timelineDate": "Dată",
+  "timelineLoading": "Se încarcă",
+  "timelineNew": "Nou",
+  "timelineNextMention": "Următoarea mențiune",
+  "timelineRetry": "Reîncearcă",
+  "timelineScrollToBottom": "Derulează în jos",
+  "timelineToday": "Azi",
+  "timelineYesterday": "Ieri",
   "unreadMentions": "{count, plural, one {{count} mențiune} few {{count} mențiuni} other {{count} de mențiuni}}",
   "unreadMessages": "Necitit"
 }

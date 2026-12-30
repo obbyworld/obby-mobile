@@ -46,6 +46,15 @@
   "serversHome": "Ana Sayfa",
   "serversOff": "{serverName}, kapalı",
   "serversReconnect": "Sunucuya yeniden bağlan",
+  "timelineChooseDay": "Bir gün seç",
+  "timelineDate": "Tarih",
+  "timelineLoading": "Yükleniyor",
+  "timelineNew": "Yeni",
+  "timelineNextMention": "Sonraki bahsetme",
+  "timelineRetry": "Yeniden dene",
+  "timelineScrollToBottom": "En alta kaydır",
+  "timelineToday": "Bugün",
+  "timelineYesterday": "Dün",
   "unreadMentions": "{count, plural, one {{count} bahsetme} other {{count} bahsetme}}",
   "unreadMessages": "Okunmadı"
 }

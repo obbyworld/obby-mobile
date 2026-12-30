@@ -46,6 +46,15 @@
   "serversHome": "ホーム",
   "serversOff": "{serverName}（オフ）",
   "serversReconnect": "サーバーに再接続",
+  "timelineChooseDay": "日を選択",
+  "timelineDate": "日付",
+  "timelineLoading": "読み込み中",
+  "timelineNew": "新着",
+  "timelineNextMention": "次のメンション",
+  "timelineRetry": "再試行",
+  "timelineScrollToBottom": "最下部にスクロール",
+  "timelineToday": "今日",
+  "timelineYesterday": "昨日",
   "unreadMentions": "{count, plural, other {{count}件のメンション}}",
   "unreadMessages": "未読"
 }

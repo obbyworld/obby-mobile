@@ -46,6 +46,15 @@
   "serversHome": "主页",
   "serversOff": "{serverName}（已關閉）",
   "serversReconnect": "重新连接服务器",
+  "timelineChooseDay": "選擇日期",
+  "timelineDate": "日期",
+  "timelineLoading": "載入中",
+  "timelineNew": "新訊息",
+  "timelineNextMention": "下一則提及",
+  "timelineRetry": "重試",
+  "timelineScrollToBottom": "捲動到底部",
+  "timelineToday": "今天",
+  "timelineYesterday": "昨天",
   "unreadMentions": "{count, plural, other {{count} 則提及}}",
   "unreadMessages": "未讀"
 }

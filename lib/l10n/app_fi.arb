@@ -46,6 +46,15 @@
   "serversHome": "Koti",
   "serversOff": "{serverName}, pois päältä",
   "serversReconnect": "Yhdistä uudelleen palvelimeen",
+  "timelineChooseDay": "Valitse päivä",
+  "timelineDate": "Päivämäärä",
+  "timelineLoading": "Ladataan",
+  "timelineNew": "Uusi",
+  "timelineNextMention": "Seuraava maininta",
+  "timelineRetry": "Yritä uudelleen",
+  "timelineScrollToBottom": "Siirry loppuun",
+  "timelineToday": "Tänään",
+  "timelineYesterday": "Eilen",
   "unreadMentions": "{count, plural, one {{count} maininta} other {{count} mainintaa}}",
   "unreadMessages": "Lukematta"
 }

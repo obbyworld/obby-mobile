@@ -557,6 +557,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
+  obby_client:
+    dependency: "direct main"
+    description:
+      name: obby_client
+      sha256: f06c943782fbb077f965f4cdcae586979bd87adcf862ecab9f738f6ff138a9f1
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.1"
   objective_c:
     dependency: transitive
     description:

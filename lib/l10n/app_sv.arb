@@ -46,6 +46,15 @@
   "serversHome": "Hem",
   "serversOff": "{serverName}, avstängd",
   "serversReconnect": "Återanslut till server",
+  "timelineChooseDay": "Välj en dag",
+  "timelineDate": "Datum",
+  "timelineLoading": "Laddar",
+  "timelineNew": "Nytt",
+  "timelineNextMention": "Nästa omnämnande",
+  "timelineRetry": "Försök igen",
+  "timelineScrollToBottom": "Scrolla till botten",
+  "timelineToday": "Idag",
+  "timelineYesterday": "Igår",
   "unreadMentions": "{count, plural, one {{count} omnämnande} other {{count} omnämnanden}}",
   "unreadMessages": "Oläst"
 }

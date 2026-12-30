@@ -46,6 +46,15 @@
   "serversHome": "Start",
   "serversOff": "{serverName}, uitgeschakeld",
   "serversReconnect": "Opnieuw verbinden met server",
+  "timelineChooseDay": "Kies een dag",
+  "timelineDate": "Datum",
+  "timelineLoading": "Laden",
+  "timelineNew": "Nieuw",
+  "timelineNextMention": "Volgende vermelding",
+  "timelineRetry": "Opnieuw proberen",
+  "timelineScrollToBottom": "Naar beneden scrollen",
+  "timelineToday": "Vandaag",
+  "timelineYesterday": "Gisteren",
   "unreadMentions": "{count, plural, one {{count} vermelding} other {{count} vermeldingen}}",
   "unreadMessages": "Ongelezen"
 }
