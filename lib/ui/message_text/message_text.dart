@@ -24,6 +24,7 @@ class MessageText extends StatefulWidget {
     this.pictures,
     this.onShowMore,
     this.lead,
+    this.tail,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class MessageText extends StatefulWidget {
 
   /// Stands before the first word, like the name of who does something.
   final InlineSpan? lead;
+
+  /// Stands after the last word.
+  final InlineSpan? tail;
 
   /// Called for a tapped link, with the text it was shown as.
   final void Function(String address, String shownText) onLink;
@@ -71,7 +75,7 @@ class _MessageTextState extends State<MessageText> {
 
   @override
   Widget build(BuildContext context) {
-    final MessageText(:message, :onShowMore, :lead) = widget;
+    final MessageText(:message, :onShowMore, :lead, :tail) = widget;
     final spans = PieceSpans(
       context: context,
       colors: ObbyColors.of(context),
@@ -99,11 +103,13 @@ class _MessageTextState extends State<MessageText> {
                 block,
                 spans: spans,
                 lead: index == 0 ? lead : null,
+                tail: index == blocks.length - 1 ? tail : null,
               ),
               final CodeBlock block => CodeBox(block),
               final TableBlock block => TableBox(block, spans: spans),
             },
           ),
+        if (tail != null && blocks.lastOrNull is! ProseBlock) Text.rich(tail),
         if (message.isCut)
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -128,11 +134,17 @@ class _MessageTextState extends State<MessageText> {
 }
 
 class _Prose extends StatelessWidget {
-  const new(this.block, {required this.spans, required this.lead});
+  const new(
+    this.block, {
+    required this.spans,
+    required this.lead,
+    required this.tail,
+  });
 
   final ProseBlock block;
   final PieceSpans spans;
   final InlineSpan? lead;
+  final InlineSpan? tail;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +156,7 @@ class _Prose extends StatelessWidget {
     };
     final direction = directionOf(block.pieces) ?? Directionality.of(context);
     Widget child = Text.rich(
-      TextSpan(children: [?lead, spans.build(block.pieces, style)]),
+      TextSpan(children: [?lead, spans.build(block.pieces, style), ?tail]),
       textDirection: direction,
     );
     if (block.marker case final marker?) {

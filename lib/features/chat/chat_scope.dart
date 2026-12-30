@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 import 'package:obby_mobile/ui/message_text/piece_spans.dart';
@@ -14,6 +15,8 @@ final class ChatScope {
     required this.parser,
     required this.avatars,
     required this.onReplyTo,
+    required this.onPerson,
+    required this.onIrcLink,
     this.previewImages,
     this.emoji,
     this.pictures,
@@ -28,6 +31,10 @@ final class ChatScope {
 
   /// Goes to the message with this msgid.
   final ValueChanged<String> onReplyTo;
+
+  /// Shows what can be done with the person who has this nick.
+  final ValueChanged<String> onPerson;
+  final ValueChanged<ServerLink> onIrcLink;
 
   /// Draws the image of a link preview, or returns null when it may not load.
   final PictureBuilder? previewImages;

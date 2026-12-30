@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/features/chat/chat_links.dart';
-import 'package:obby_mobile/ui/message_text/piece_spans.dart';
+import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/ui/message_text/raw_text.dart';
+import 'package:obby_mobile/ui/message_text/text_direction.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
@@ -15,15 +16,14 @@ class PreviewCard extends StatelessWidget {
   const new(
     this.preview, {
     required this.address,
-    required this.images,
+    required this.scope,
     super.key,
   });
 
   final LinkPreview preview;
   final String? address;
 
-  /// Draws the image, or returns null when it may not load.
-  final PictureBuilder? images;
+  final ChatScope scope;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +31,7 @@ class PreviewCard extends StatelessWidget {
     final title = _shown(preview.title, mostLines: 2);
     final snippet = _shown(preview.snippet ?? '', mostLines: 3);
     final image = switch (preview.image) {
-      final image? => images?.call(context, image),
+      final image? => scope.previewImages?.call(context, image),
       null => null,
     };
     return Align(
@@ -39,12 +39,17 @@ class PreviewCard extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _mostWidth),
         child: Material(
-          color: ObbyColors.of(context).raised,
+          color: ObbyColors.of(context).pane,
           borderRadius: BorderRadius.circular(ObbyRadius.control),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: switch (address) {
-              final address? => () => openChatLink(context, address, title),
+              final address? => () => openChatLink(
+                context,
+                scope,
+                address,
+                title,
+              ),
               null => null,
             },
             child: Padding(
@@ -60,6 +65,7 @@ class PreviewCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
+                          textDirection: directionOfText(title),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: text.labelLarge,
@@ -67,6 +73,7 @@ class PreviewCard extends StatelessWidget {
                         if (snippet.isNotEmpty)
                           Text(
                             snippet,
+                            textDirection: directionOfText(snippet),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: text.bodySmall,

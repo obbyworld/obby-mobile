@@ -83,6 +83,8 @@ class LeakChat extends StatelessWidget {
     avatars: (_, metadata, fallback) =>
         _picture(_trusted(metadata['avatar'], MediaUse.avatar)) ?? fallback,
     onReplyTo: (_) {},
+    onPerson: (_) {},
+    onIrcLink: (_) {},
     previewImages: (_, address) =>
         _picture(_trusted(address, MediaUse.previewImage)),
     emoji: (_, _) => _picture(_emojiOf(message)),

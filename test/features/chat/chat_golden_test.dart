@@ -24,6 +24,8 @@ void main() {
     ('phone_light', const Size(360, 800), Brightness.light, 1.0, 'en'),
     ('phone_large_text', const Size(320, 1400), Brightness.dark, 2.0, 'en'),
     ('landscape', const Size(800, 360), Brightness.dark, 1.0, 'de'),
+    ('phone_long_run', const Size(360, 700), Brightness.light, 1.0, 'en'),
+    ('phone_long_run_large', const Size(360, 1200), Brightness.dark, 2.0, 'en'),
     ('phone_right_to_left', const Size(360, 800), Brightness.dark, 1.0, 'en'),
     ('tablet_light', const Size(1180, 820), Brightness.light, 1.0, 'en'),
   ]) {
@@ -45,7 +47,13 @@ void main() {
             textDirection: look.endsWith('right_to_left')
                 ? TextDirection.rtl
                 : TextDirection.ltr,
-            child: Scaffold(body: ChatDemo()),
+            child: Scaffold(
+              body: ChatDemo(
+                messages: look.contains('long_run')
+                    ? demoLongRun
+                    : demoMessages,
+              ),
+            ),
           ),
         ),
       );

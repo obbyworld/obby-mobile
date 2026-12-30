@@ -69,6 +69,8 @@ Person demoPerson(
 ChatScope demoScope({
   Map<String, Person> people = const {},
   ValueChanged<String>? onReplyTo,
+  ValueChanged<String>? onPerson,
+  ValueChanged<ServerLink>? onIrcLink,
   bool marksMentions = true,
 }) => ChatScope(
   fold: (name) => name.toLowerCase(),
@@ -80,6 +82,8 @@ ChatScope demoScope({
   ),
   avatars: (context, metadata, fallback) => fallback,
   onReplyTo: onReplyTo ?? (_) {},
+  onPerson: onPerson ?? (_) {},
+  onIrcLink: onIrcLink ?? (_) {},
   channelAction: (channel) => () {},
   marksMentions: marksMentions,
 );
@@ -155,6 +159,25 @@ final List<ChatMessage> demoMessages = [
     account: 'grace',
     redacted: const Redaction(by: 'linus', reason: 'wrong channel'),
   ),
+];
+
+/// One person who writes a line now and then, so every line has a header.
+final List<ChatMessage> demoLongRun = [
+  for (final (index, text) in const [
+    'The first node is back.',
+    'Second one too, it took a while to sync.',
+    'The third refuses the new cert. I will copy it by hand and try again.',
+    'That was it.',
+    'All green.',
+    'Going for lunch.',
+    'Back.',
+  ].indexed)
+    demoMessage(
+      'grace',
+      text,
+      after: Duration(minutes: index * 11),
+      account: 'grace',
+    ),
 ];
 
 class ChatDemo extends StatelessWidget {

@@ -8,6 +8,7 @@ import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/preview_card.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
 import 'package:obby_mobile/ui/message_text/open_link_dialog.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -92,6 +93,8 @@ void main() {
         parser: base.parser,
         avatars: base.avatars,
         onReplyTo: base.onReplyTo,
+        onPerson: base.onPerson,
+        onIrcLink: base.onIrcLink,
       ),
     );
     expect(find.text('Lady Ada'), findsNothing);
@@ -128,7 +131,7 @@ void main() {
       demoMessage('linus', '```\ncode\n```', kind: action),
     ]);
     expect(
-      find.textContaining('ada\u2069 waves', findRichText: true),
+      find.textContaining('ada\u2069 waves  9:30', findRichText: true),
       findsOne,
     );
     expect(find.textContaining('linus', findRichText: true), findsOne);
@@ -231,6 +234,29 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(opened, isEmpty);
+  });
+
+  testWidgets('a name and an avatar lead to the person by nick', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    await _show(tester, [
+      demoMessage('grace', 'hi'),
+    ], scope: demoScope(people: demoPeople, onPerson: asked.add));
+    await tester.tap(find.text('Grace Hopper'));
+    await tester.tap(find.byType(IdentityCircle));
+    expect(asked, ['grace', 'grace']);
+  });
+
+  testWidgets('a link to another network stays in the app', (tester) async {
+    final asked = <String>[];
+    await _show(tester, [
+      demoMessage('ada', 'ircs://irc.example.org/ops'),
+    ], scope: demoScope(onIrcLink: (link) => asked.add(link.host)));
+    await tester.tap(find.byType(MessageText));
+    await tester.pumpAndSettle();
+    expect(find.byType(OpenLinkDialog), findsNothing);
+    expect(asked, ['irc.example.org']);
   });
 
   testWidgets('a row without a name says it to a screen reader', (

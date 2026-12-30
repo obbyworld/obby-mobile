@@ -22,7 +22,7 @@ class ReplyQuote extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final message = this.message;
     return Material(
-      color: ObbyColors.of(context).raised,
+      color: ObbyColors.of(context).pane,
       borderRadius: BorderRadius.circular(ObbyRadius.control),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

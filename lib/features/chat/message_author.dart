@@ -96,10 +96,11 @@ class MessageTime extends StatelessWidget {
 
 /// The name above the first message of a group.
 class AuthorLine extends StatelessWidget {
-  const new(this.author, this.time, {super.key});
+  const new(this.author, this.time, {required this.onPerson, super.key});
 
   final MessageAuthor author;
   final DateTime time;
+  final VoidCallback onPerson;
 
   @override
   Widget build(BuildContext context) {
@@ -107,26 +108,27 @@ class AuthorLine extends StatelessWidget {
     final colors = ObbyColors.of(context);
     Widget badge(IconData icon, String label) =>
         Icon(icon, size: 16, color: colors.muted, semanticLabel: label);
-    return Row(
-      spacing: 6,
-      children: [
-        Flexible(
-          flex: 2,
-          child: OneLine(author.name, style: author.styleOf(context)),
-        ),
-        if (author.isRenamed)
-          Flexible(
-            child: OneLine(
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onTap: onPerson,
+      child: Wrap(
+        spacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          OneLine(author.name, style: author.styleOf(context)),
+          if (author.isRenamed)
+            OneLine(
               author.nick,
               style: Theme.of(context).textTheme.bodySmall!.mono,
             ),
-          ),
-        if (author.isVerified)
-          badge(Icons.verified_outlined, l10n.chatVerified),
-        if (author.isBot) badge(Icons.smart_toy_outlined, l10n.chatBot),
-        if (author.isOperator) badge(Icons.shield_outlined, l10n.chatOperator),
-        MessageTime(time),
-      ],
+          if (author.isVerified)
+            badge(Icons.verified_outlined, l10n.chatVerified),
+          if (author.isBot) badge(Icons.smart_toy_outlined, l10n.chatBot),
+          if (author.isOperator)
+            badge(Icons.shield_outlined, l10n.chatOperator),
+          MessageTime(time),
+        ],
+      ),
     );
   }
 }

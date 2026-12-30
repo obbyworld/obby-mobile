@@ -16,6 +16,7 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 const _inset = 16.0;
 const _avatarSize = 40.0;
 const _gap = 12.0;
+const _groupGap = 8.0;
 const _mostCharactersInLine = 80;
 
 class ChatRow extends StatelessWidget {
@@ -84,6 +85,7 @@ class _MessageRow extends StatelessWidget {
           ? '${shownName(_message.sender)}, ${timeText(context, line.time)}'
           : null,
       child: Container(
+        margin: EdgeInsets.only(top: author == null ? 0 : _groupGap),
         decoration: isMarked
             ? BoxDecoration(
                 color: colors.mention.withValues(alpha: 0.08),
@@ -94,7 +96,7 @@ class _MessageRow extends StatelessWidget {
             : null,
         padding: EdgeInsetsDirectional.fromSTEB(
           _inset - (isMarked ? 3 : 0),
-          author == null ? 2 : 10,
+          author == null ? 2 : 8,
           _inset,
           isMarked ? 8 : 2,
         ),
@@ -126,14 +128,18 @@ class _MessageRow extends StatelessWidget {
   Widget? _buildAvatar() {
     final author = this.author;
     if (author == null) return null;
-    return ExcludeSemantics(
-      child: CirclePicture(
-        builder: scope.avatars,
-        metadata: author.metadata,
-        fallback: IdentityCircle(
-          id: author.id,
-          name: author.name,
-          size: _avatarSize,
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onTap: () => scope.onPerson(_message.sender),
+      child: ExcludeSemantics(
+        child: CirclePicture(
+          builder: scope.avatars,
+          metadata: author.metadata,
+          fallback: IdentityCircle(
+            id: author.id,
+            name: author.name,
+            size: _avatarSize,
+          ),
         ),
       ),
     );
@@ -143,7 +149,12 @@ class _MessageRow extends StatelessWidget {
     final isAction = _message.kind is MessageKindCtcp;
     final author = this.author;
     return [
-      if (author != null && !isAction) AuthorLine(author, line.time),
+      if (author != null && !isAction)
+        AuthorLine(
+          author,
+          line.time,
+          onPerson: () => scope.onPerson(_message.sender),
+        ),
       if (author != null)
         for (final (:icon, :label, :isWarning) in _notesOf(L10n.of(context)))
           _Note(icon, label, isWarning: isWarning),
@@ -156,22 +167,12 @@ class _MessageRow extends StatelessWidget {
             scope,
             onTap: () => scope.onReplyTo(msgid),
           ),
-        if (isAction && author != null)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: _gap,
-            children: [
-              Expanded(child: _buildBody(context, author)),
-              MessageTime(line.time),
-            ],
-          )
-        else
-          _buildBody(context, null),
+        _buildBody(context, isAction ? author : null),
         if (_message.linkPreview case final preview?)
           PreviewCard(
             preview,
             address: scope.parser.parse(_message.text).firstLink,
-            images: scope.previewImages,
+            scope: scope,
           ),
       ],
     ];
@@ -192,8 +193,14 @@ class _MessageRow extends StatelessWidget {
         MessageEncryptionUnprotected() => MessageText(
           scope.parser.parse(_message.text),
           lead: actor == null ? null : nameSpan(actor, context),
+          tail: actor == null
+              ? null
+              : TextSpan(
+                  text: '  ${timeText(context, line.time)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
           onLink: (address, shownText) =>
-              openChatLink(context, address, shownText),
+              openChatLink(context, scope, address, shownText),
           channelAction: scope.channelAction,
           emoji: scope.emoji,
           pictures: scope.pictures,
