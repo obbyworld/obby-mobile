@@ -6,6 +6,8 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/server_news.dart';
+import 'package:obby_mobile/app/shell/account_sheets.dart';
+import 'package:obby_mobile/app/shell/nick_strip.dart';
 import 'package:obby_mobile/app/shell/problem_strip.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
@@ -17,6 +19,7 @@ import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/name_dialog.dart';
+import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
@@ -171,8 +174,10 @@ class _ServerChatsState extends State<ServerChats> {
           _actionsFor(targets.firstWhere((target) => _fold(target.name) == id)),
       strips: [
         ...widget.strips,
-        if ((_session, _news) case (final session?, final news?))
+        if ((_session, _news) case (final session?, final news?)) ...[
           ProblemStrip(session, news),
+          NickStrip(session, news),
+        ],
         for (final invite in _news?.invites.value ?? <ObbyEventInvited>[])
           _inviteStrip(invite),
       ],
@@ -337,6 +342,41 @@ class _ServerChatsState extends State<ServerChats> {
     );
   }
 
+  List<RowAction> _accountActions(
+    Session session, {
+    required bool isConnected,
+  }) {
+    final l10n = L10n.of(context);
+    final isLoggedIn = session.state.value.me.account != null;
+    bool offers(String name) => capabilityOf(session, name) != null;
+    return [
+      if (!isLoggedIn && offers(registration))
+        RowAction(
+          label: l10n.accountRegister,
+          icon: Icons.person_add_alt_rounded,
+          onPressed: () => openRegistration(context, session),
+        ),
+      if (isLoggedIn && offers(recovery))
+        RowAction(
+          label: l10n.accountChangePassword,
+          icon: Icons.password_rounded,
+          onPressed: () => openChangePassword(context, session),
+        ),
+      if (isLoggedIn && offers(twoFactor))
+        RowAction(
+          label: l10n.twoFactorTitle,
+          icon: Icons.phonelink_lock_rounded,
+          onPressed: () => openTwoFactor(context, session),
+        ),
+      if (offers('sasl') || !isConnected)
+        RowAction(
+          label: isLoggedIn ? l10n.loginOther : l10n.loginLogIn,
+          icon: Icons.login_rounded,
+          onPressed: () => openLogin(context, session),
+        ),
+    ];
+  }
+
   void _showOwnMenu() {
     final l10n = L10n.of(context);
     final session = _session;
@@ -348,6 +388,12 @@ class _ServerChatsState extends State<ServerChats> {
       showRowSheet(
         context,
         title: shownName(me.nick),
+        subtitle: switch (me.account) {
+          final account? when isConnected => l10n.accountLoggedInAs(
+            shownName(account),
+          ),
+          _ => '',
+        },
         actions: [
           if (session != null && isConnected)
             if (me.away == null)
@@ -371,6 +417,8 @@ class _ServerChatsState extends State<ServerChats> {
             icon: Icons.copy_rounded,
             onPressed: () => _copy(me.nick),
           ),
+          if (session != null)
+            ..._accountActions(session, isConnected: isConnected),
         ],
       ),
     );

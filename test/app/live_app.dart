@@ -26,6 +26,20 @@ extension LiveApp on WidgetTester {
   Future<void> untilShown(String text) =>
       until(() => find.text(text).evaluate().isNotEmpty);
 
+  /// Taps the button that says [text], once it is there and holds still.
+  Future<void> tapText(String text, {Type? of}) async {
+    final buttons = of == null
+        ? find.text(text)
+        : find.widgetWithText(of, text);
+    await until(() => buttons.evaluate().isNotEmpty);
+    final button = buttons.last;
+    await pump(const Duration(milliseconds: 400));
+    await ensureVisible(button);
+    await pump(const Duration(milliseconds: 100));
+    await tap(button);
+    await pump(const Duration(milliseconds: 100));
+  }
+
   Future<ValueStore> open(AppFolders folders) async {
     await pumpWidget(offlineApp(folders));
     return state<ObbyAppState>(find.byType(ObbyApp)).startup!.values;

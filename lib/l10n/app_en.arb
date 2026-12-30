@@ -1,5 +1,58 @@
 {
   "@@locale": "en",
+  "accountBack": "Back",
+  "accountBadCode": "Check the code and try again",
+  "accountBadEmail": "Enter a valid email address",
+  "accountBadNick": "Change your nick to register, this one is not allowed",
+  "accountChangePassword": "Change password",
+  "accountCode": "Code",
+  "accountCodeExpired": "The code expired. Ask the server operators for help",
+  "accountCodeMissing": "If no code arrives within a few minutes, check the account name. The server does not say whether the account exists.",
+  "accountCodeRequired": "Enter the code",
+  "accountCodeSent": "Enter the code sent to your email",
+  "accountConfirmPassword": "Confirm new password",
+  "accountEmail": "Email",
+  "accountEnterCode": "Enter code",
+  "accountExists": "This nickname has an account. Log in to it, or pick another nickname",
+  "accountForgot": "Forgot password?",
+  "accountForgotHelp": "Enter your account name to get a code by email",
+  "accountInvalid": "Use another value, the server cannot take this one",
+  "accountLoggedInAs": "Logged in as {account}",
+  "@accountLoggedInAs": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "accountNameRequired": "Enter the account name",
+  "accountNewPassword": "New password",
+  "accountNoAnswer": "The server did not answer. Try again",
+  "accountNotEncrypted": "Not sent, since others on the way could read it. Encrypt the connection first",
+  "accountNotOffered": "This server cannot do this. Ask its operators for help",
+  "accountPasswordSignsOut": "Your other devices are signed out when you change it.",
+  "accountPasswordsDiffer": "Passwords don't match.",
+  "accountRefused": "The server refused: {reason}",
+  "@accountRefused": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "accountRegister": "Register",
+  "accountRegisterNick": "Register {nick} as your account on this server.",
+  "@accountRegisterNick": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSendCode": "Send code",
+  "accountSetPassword": "Set new password",
+  "accountVerify": "Verify",
+  "accountWeakPassword": "Choose a longer password",
   "cancel": "Cancel",
   "certificateChanged": "{host} shows another certificate than the one you trusted. Compare the fingerprint with the one the network publishes, and trust it only if they match.",
   "@certificateChanged": {
@@ -172,11 +225,42 @@
       }
     }
   },
+  "loginAgain": "Log in again",
+  "loginAsGuest": "Go on as a guest",
+  "loginCode": "Enter the 6-digit code from your authenticator app to finish signing in.",
+  "loginFailed": "Sign-in failed. Try again",
+  "loginLogIn": "Log in",
+  "loginNotEncrypted": "Your password was not sent, since the connection is not encrypted",
+  "loginNotOffered": "You cannot log in to this server now. Try again later, or go on as a guest",
+  "loginOther": "Log in to another account",
+  "loginRejected": "Sign-in failed. Check the account name and password",
+  "loginRequired": "This server needs an account. Log in to connect",
+  "loginServerNotVerified": "Sign-in stopped, since the server could not prove who it is",
+  "loginServerPasswordWrong": "Check the server password and enter it again",
   "messageCopied": "Copied",
   "messageCopy": "Copy",
+  "nickLoggedOut": "You are not logged in",
+  "nickNotRegistered": "{nick} is not registered. Register it to keep it",
+  "@nickNotRegistered": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      }
+    }
+  },
+  "nickRegistered": "{nick} is registered. Log in to use it",
+  "@nickRegistered": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      }
+    }
+  },
   "problemBadAddress": "No server answers at this address. Check the host and the port",
   "problemCertificateChanged": "The server shows another certificate. Check it before you connect",
   "problemCertificateUnknown": "Unknown certificate. Check it before you connect",
+  "problemCodeNeeded": "Two-factor authentication required",
+  "problemPasswordLost": "Your saved password is gone. Log in again",
   "problemUnreachable": "Connection lost. Reconnect to keep chatting",
   "reorderMoreActions": "More actions",
   "reorderMoveDown": "Move down",
@@ -270,6 +354,30 @@
   "timelineScrollToBottom": "Scroll to bottom",
   "timelineToday": "Today",
   "timelineYesterday": "Yesterday",
+  "twoFactorAdd": "Add authenticator app",
+  "twoFactorApp": "Authenticator app",
+  "twoFactorAskRemove": "Remove \"{name}\"?",
+  "@twoFactorAskRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "twoFactorCertificate": "TLS certificate",
+  "twoFactorDisable": "Disable 2FA",
+  "twoFactorDisableHelp": "Enter a 6-digit code from any of your authenticator apps to disable 2FA.",
+  "twoFactorEmpty": "Add an authenticator app to ask for a code at every login",
+  "twoFactorEnable": "Ask for a code at every login",
+  "twoFactorEnterSecret": "Enter this secret in your authenticator app, then confirm with the 6-digit code it shows.",
+  "twoFactorLast": "Add another one or disable 2FA before you remove the last one",
+  "twoFactorName": "Name, without spaces",
+  "twoFactorNameRequired": "Enter a name",
+  "twoFactorPasskey": "Passkey",
+  "twoFactorProvider": "Linked login",
+  "twoFactorRemove": "Remove",
+  "twoFactorRemoveHelp": "You can no longer log in with it.",
+  "twoFactorTitle": "Two-factor authentication",
   "unreadMentions": "{count, plural, one {{count} mention} other {{count} mentions}}",
   "@unreadMentions": {
     "placeholders": {

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
@@ -87,11 +88,24 @@ class NetworkField extends StatelessWidget {
 }
 
 class PasswordField extends StatefulWidget {
-  const new(this.controller, {required this.label, this.helper, super.key});
+  const new(
+    this.controller, {
+    required this.label,
+    this.helper,
+    this.isNew = false,
+    this.validator,
+    super.key,
+  });
 
   final TextEditingController controller;
   final String label;
   final String? helper;
+
+  /// The reader makes it up now, so a password manager can offer one.
+  final bool isNew;
+
+  /// What else is wrong with a password that is there.
+  final FormFieldValidator<String>? validator;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -109,12 +123,15 @@ class _PasswordFieldState extends State<PasswordField> {
       autocorrect: false,
       enableSuggestions: false,
       textInputAction: TextInputAction.next,
-      autofillHints: const [AutofillHints.password],
+      autofillHints: [
+        if (widget.isNew) AutofillHints.newPassword else AutofillHints.password,
+      ],
       inputFormatters: [
         FilteringTextInputFormatter.deny(RegExp(r'[\x00\r\n]')),
       ],
-      validator: (password) =>
-          password!.isEmpty ? l10n.serverPasswordRequired : null,
+      validator: (password) => password!.isEmpty
+          ? l10n.serverPasswordRequired
+          : widget.validator?.call(password),
       decoration: _decoration(
         context,
         label: widget.label,
@@ -133,4 +150,44 @@ class _PasswordFieldState extends State<PasswordField> {
       ),
     );
   }
+}
+
+/// A code from an email or an authenticator app.
+class CodeField extends StatelessWidget {
+  const new(this.controller, {this.onSubmitted, super.key});
+
+  final TextEditingController controller;
+  final VoidCallback? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return TextFormField(
+      controller: controller,
+      autofocus: true,
+      autocorrect: false,
+      enableSuggestions: false,
+      keyboardType: TextInputType.visiblePassword,
+      textInputAction: TextInputAction.done,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      inputFormatters: [
+        FilteringTextInputFormatter.deny(RegExp(r'[\s\x00-\x1f\x7f]')),
+      ],
+      style: Theme.of(context).textTheme.bodyLarge!.mono,
+      onFieldSubmitted: (_) => onSubmitted?.call(),
+      validator: (code) => code!.isEmpty ? l10n.accountCodeRequired : null,
+      decoration: _decoration(context, label: l10n.accountCode),
+    );
+  }
+}
+
+/// Asks before a password goes over a link that others can read.
+Future<bool> askToSendPlain(BuildContext context) {
+  final l10n = L10n.of(context);
+  return confirmDestructive(
+    context,
+    title: l10n.serverAskPlain,
+    message: l10n.serverPlainPassword,
+    action: l10n.serverSendPlain,
+  );
 }

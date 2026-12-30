@@ -65,6 +65,10 @@ final class ServerNews {
   /// The problem the reader does not want to hear of until it is over.
   final hiddenProblem = ValueNotifier<LinkProblem?>(null);
 
+  /// A nick the server said has an account.
+  ValueListenable<String> get registeredNick => _registeredNick;
+  final _registeredNick = ValueNotifier<String>('');
+
   void _onProblem() {
     if (_session.problem.value == null) hiddenProblem.value = null;
   }
@@ -89,6 +93,7 @@ final class ServerNews {
     _invites.dispose();
     _closed.dispose();
     hiddenProblem.dispose();
+    _registeredNick.dispose();
   }
 
   /// The next start shows it before we are connected.
@@ -182,6 +187,32 @@ final class ServerNews {
     )) {
       final name = _values.of(Setting.serverName, server: _session.server);
       if (name.value.isEmpty) name.value = value;
+    } else if (event
+        case ObbyEventServerReply(
+              command: 'NICK',
+              code: 'REGISTERED',
+              context: [final nick, ...],
+            ) ||
+            ObbyEventServerReply(
+              command: 'REGISTER',
+              code: 'ACCOUNT_EXISTS',
+              context: [final nick, ...],
+            )) {
+      _registeredNick.value = nick;
+    } else if (event case ObbyEventAccount(:final update)) {
+      final unverified = _values.of(
+        Setting.unverifiedAccount,
+        server: _session.server,
+      );
+      switch (update) {
+        case AccountUpdateVerificationRequired(:final account):
+          unverified.value = account;
+        case AccountUpdateRegistered() || AccountUpdateVerified():
+          unverified.value = '';
+        case AccountUpdateRecoveryCodeSent() ||
+            AccountUpdateRecoveryVerified() ||
+            AccountUpdatePasswordChanged():
+      }
     }
   }
 

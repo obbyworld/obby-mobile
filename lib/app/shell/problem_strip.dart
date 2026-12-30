@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/server_news.dart';
+import 'package:obby_mobile/app/shell/account_sheets.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
+import 'package:obby_mobile/features/servers/account/login_failure.dart';
 import 'package:obby_mobile/features/servers/certificate_check.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/after_wait.dart';
@@ -60,9 +63,23 @@ class ProblemStrip extends StatelessWidget {
           action: l10n.startTryAgain,
           onAction: session.connect,
         ),
-        PasswordMissing(reason: SecretProblem.lost) ||
-        LoginStepNeeded() ||
-        LoginFailed() => const SizedBox.shrink(),
+        PasswordMissing(reason: SecretProblem.lost) => ActionStrip(
+          l10n.problemPasswordLost,
+          action: l10n.loginLogIn,
+          onAction: () => openLogin(context, session),
+        ),
+        LoginStepNeeded() => ActionStrip(
+          l10n.problemCodeNeeded,
+          action: l10n.accountEnterCode,
+          onAction: () => openLogin(context, session),
+        ),
+        LoginFailed(:final reason) => ActionStrip(
+          loginFailure(l10n, reason),
+          action: l10n.loginAgain,
+          onAction: reason == SaslFailure.aborted
+              ? session.connect
+              : () => openLogin(context, session),
+        ),
       };
     },
   );

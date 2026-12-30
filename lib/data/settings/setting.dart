@@ -212,6 +212,9 @@ enum Setting<T extends Object> {
   channelPrefixes<String>('#&', scope: .server),
   nick<String>('', scope: .server),
   account<String>('', scope: .server),
+
+  /// The account that waits for the code the server sent by email.
+  unverifiedAccount<String>('', scope: .server),
   realName<String>('', scope: .server),
   isEnabled<bool>(true, scope: .server),
 

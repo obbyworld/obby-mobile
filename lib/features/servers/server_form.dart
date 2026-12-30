@@ -12,7 +12,6 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
-import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
@@ -109,7 +108,7 @@ class _ServerFormState extends State<ServerForm> {
       if (_usesServerPassword) SecretKind.serverPassword: _serverPassword.text,
     };
     final sendsPlain = _isPlain && passwords.isNotEmpty;
-    if (sendsPlain && !await _askToSendPlain()) return;
+    if (sendsPlain && !await askToSendPlain(context)) return;
     if (!mounted) return;
     setState(() {
       _isSaving = true;
@@ -127,16 +126,6 @@ class _ServerFormState extends State<ServerForm> {
     _save(sendsPlain: sendsPlain);
     Navigator.pop(context);
     widget.onSaved(_server);
-  }
-
-  Future<bool> _askToSendPlain() {
-    final l10n = L10n.of(context);
-    return confirmDestructive(
-      context,
-      title: l10n.serverAskPlain,
-      message: l10n.serverPlainPassword,
-      action: l10n.serverSendPlain,
-    );
   }
 
   Future<bool> _savePasswords(Map<SecretKind, String> passwords) async {

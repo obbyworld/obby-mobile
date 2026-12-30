@@ -1,6 +1,7 @@
-import 'package:obby_client/types.dart';
+import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -42,6 +43,23 @@ Future<void> forgetServer(
   drafts.forgetServer(server);
   await secrets.forgetServer(server);
   await values.forgetServer(server);
+}
+
+/// Keeps who the reader is on a server, for the next connection. Throws a
+/// [SecretException] and changes nothing when the password cannot be saved.
+Future<void> saveLogin(
+  String server, {
+  required String account,
+  required String password,
+  required ValueStore values,
+  required SecretStore secrets,
+}) async {
+  await secrets.save(
+    SecretId(server, .accountPassword),
+    Secret(password),
+    replaceLost: true,
+  );
+  values.of(Setting.account, server: server).value = account;
 }
 
 typedef FoldName = CaseFolded Function(String name);
