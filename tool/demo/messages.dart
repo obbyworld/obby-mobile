@@ -72,6 +72,7 @@ ChatScope demoScope({
   ValueChanged<String>? onPerson,
   ValueChanged<ServerLink>? onIrcLink,
   bool marksMentions = true,
+  bool swipesToReply = false,
   Set<String> caps = const {'message-tags', 'draft/message-redaction'},
   ValueChanged<Command>? send,
   ValueChanged<ChatMessage>? onReply,
@@ -97,6 +98,7 @@ ChatScope demoScope({
   onIrcLink: onIrcLink ?? (_) {},
   channelAction: (channel) => () {},
   marksMentions: marksMentions,
+  swipesToReply: swipesToReply,
 );
 
 final Map<String, Person> demoPeople = {

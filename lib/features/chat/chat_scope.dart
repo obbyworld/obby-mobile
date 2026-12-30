@@ -29,6 +29,7 @@ final class ChatScope {
     this.pictures,
     this.channelAction,
     this.marksMentions = true,
+    this.swipesToReply = false,
   });
 
   /// The channel or the person, as the server spells it.
@@ -63,4 +64,7 @@ final class ChatScope {
   final PictureBuilder? pictures;
   final VoidCallback? Function(String channel)? channelAction;
   final bool marksMentions;
+
+  /// Whether a swipe replies, and leaves the members to their button.
+  final bool swipesToReply;
 }

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/message_actions.dart';
+import 'package:obby_mobile/features/chat/swipe_to_reply.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
@@ -97,7 +98,10 @@ class _MessageGesturesState extends State<MessageGestures> {
           },
           child: Stack(
             children: [
-              widget.child,
+              if (scope.swipesToReply && scope.canReply(message))
+                SwipeToReply(onReply: _reply, child: widget.child)
+              else
+                widget.child,
               if (_isUnderMouse)
                 PositionedDirectional(top: 0, end: 8, child: _buildBar(l10n)),
             ],
