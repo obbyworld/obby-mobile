@@ -15,6 +15,7 @@ typedef _Guard = ({RegExp name, List<String> homes, String example});
 const _gate = 'lib/data/net/';
 const _gateNetwork = 'lib/data/net/gate_network.dart';
 const _transport = 'lib/engine/transport/';
+const _secret = 'data/secrets/secret.dart';
 
 /// Names that reach the network, another app or a log, and their only homes.
 final _guarded = <_Guard>[
@@ -81,6 +82,11 @@ final _guarded = <_Guard>[
     example: "import 'package:webview_flutter/webview_flutter.dart';",
   ),
   (
+    name: RegExp(r'\.reveal\b'),
+    homes: ['lib/data/secrets/', _transport],
+    example: 'secret.reveal()',
+  ),
+  (
     name: RegExp(r'\b(stun|turn)s?:\S', caseSensitive: false),
     homes: [],
     example: "'stun:stun.example.org'",
@@ -129,6 +135,7 @@ void main() {
       final allowed = _allowedImports[layer];
       if (allowed == null) continue;
       for (final target in _projectImports(source)) {
+        if (target == _secret && path.startsWith(_transport)) continue;
         final [targetLayer, ...targetRest] = target.split('/');
         final otherFeature =
             layer == 'features' &&

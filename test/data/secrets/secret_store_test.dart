@@ -1,0 +1,251 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_mobile/data/secrets/secret.dart';
+import 'package:obby_mobile/data/secrets/secret_store.dart';
+
+/// A key store that can refuse, and that remembers the options of each call.
+class _KeyStore extends TestFlutterSecureStoragePlatform {
+  new() : super({});
+
+  PlatformException? refusal;
+  final List<Map<String, String>> options = [];
+
+  void _use(Map<String, String> options) {
+    this.options.add(options);
+    if (refusal case final refusal?) throw refusal;
+  }
+
+  @override
+  Future<String?> read({
+    required String key,
+    required Map<String, String> options,
+  }) async {
+    _use(options);
+    return await super.read(key: key, options: options);
+  }
+
+  @override
+  Future<void> write({
+    required String key,
+    required String value,
+    required Map<String, String> options,
+  }) async {
+    _use(options);
+    return await super.write(key: key, value: value, options: options);
+  }
+
+  @override
+  Future<void> delete({
+    required String key,
+    required Map<String, String> options,
+  }) async {
+    _use(options);
+    return await super.delete(key: key, options: options);
+  }
+
+  @override
+  Future<Map<String, String>> readAll({
+    required Map<String, String> options,
+  }) async {
+    _use(options);
+    return await super.readAll(options: options);
+  }
+
+  @override
+  Future<void> deleteAll({required Map<String, String> options}) async {
+    if (options['resetOnError'] == 'true') refusal = null;
+    _use(options);
+    return await super.deleteAll(options: options);
+  }
+}
+
+void main() {
+  late Directory folder;
+  late _KeyStore keyStore;
+
+  setUp(() {
+    folder = Directory.systemTemp.createTempSync('secrets');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    FlutterSecureStoragePlatform.instance = keyStore = _KeyStore();
+  });
+
+  final broken = PlatformException(code: 'Exception encountered');
+  final locked = PlatformException(
+    code: 'Unexpected security result code',
+    details: -25308,
+  );
+  const password = SecretId('home', SecretKind.accountPassword);
+  const identity = SecretId('home', SecretKind.encryptionKeys);
+  const channelKey = SecretId('home', SecretKind.channelKey, '#staff');
+  const other = SecretId('home2', SecretKind.accountPassword);
+
+  Future<SecretStore> open({bool isFreshInstall = false}) => SecretStore.open(
+    File('${folder.path}/names.json'),
+    isFreshInstall: isFreshInstall,
+  );
+
+  Matcher found(String value) => isA<SecretFound>().having(
+    (read) => read.secret.reveal(),
+    'secret',
+    value,
+  );
+
+  test('a secret shows nothing when printed and has no JSON', () {
+    const secret = Secret('hunter2');
+    expect('$secret', isNot(contains('hunter2')));
+    expect(
+      () => jsonEncode({'password': secret}),
+      throwsA(
+        isA<JsonUnsupportedObjectError>().having(
+          (error) => '$error',
+          'text',
+          isNot(contains('hunter2')),
+        ),
+      ),
+    );
+  });
+
+  test(
+    'secrets survive a restart and only their names are in a file',
+    () async {
+      final store = await open(isFreshInstall: true);
+      expect(await store.read(password), isA<SecretAbsent>());
+      await store.save(password, const Secret('hunter2'));
+      await store.save(channelKey, const Secret('letmein'));
+
+      final after = await open();
+      expect(await after.read(password), found('hunter2'));
+      expect(await after.read(channelKey), found('letmein'));
+      expect(await after.read(identity), isA<SecretAbsent>());
+      final files = folder.listSync(recursive: true).whereType<File>();
+      expect(files, isNotEmpty);
+      for (final file in files) {
+        expect(
+          file.readAsStringSync(),
+          isNot(anyOf(contains('hunter2'), contains('letmein'))),
+        );
+      }
+    },
+  );
+
+  test('a lost secret is reported and replaced only when asked', () async {
+    await (await open()).save(identity, const Secret('old'));
+    keyStore.data.clear();
+    final store = await open();
+    expect(await store.read(identity), isA<SecretLost>());
+    await expectLater(
+      store.save(identity, const Secret('new')),
+      throwsA(isA<SecretNotReplaced>()),
+    );
+    expect(keyStore.data, isEmpty);
+    await store.save(identity, const Secret('new'), replaceLost: true);
+    expect(await store.read(identity), found('new'));
+  });
+
+  test('a key store that fails deletes nothing', () async {
+    final store = await open();
+    await store.save(identity, const Secret('old'));
+    keyStore.refusal = broken;
+    expect(await store.read(identity), isA<SecretLost>());
+    expect(await (await open()).read(identity), isA<SecretLost>());
+    await expectLater(
+      store.save(identity, const Secret('new')),
+      throwsA(isA<SecretNotReplaced>()),
+    );
+    keyStore.refusal = null;
+    expect(await store.read(identity), found('old'));
+  });
+
+  test('a locked phone is not a loss, even when asked to replace', () async {
+    final store = await open();
+    await store.save(identity, const Secret('old'));
+    keyStore.refusal = locked;
+    expect(await store.read(identity), isA<SecretLocked>());
+    await expectLater(
+      store.save(identity, const Secret('new'), replaceLost: true),
+      throwsA(isA<SecretNotReplaced>()),
+    );
+  });
+
+  test('a failed first save leaves no loss behind', () async {
+    final store = await open();
+    Directory('${folder.path}/names.json.new').createSync();
+    await expectLater(
+      store.save(password, const Secret('hunter2')),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(keyStore.data, isEmpty);
+    expect(await store.read(password), isA<SecretAbsent>());
+    Directory('${folder.path}/names.json.new').deleteSync();
+    await store.save(password, const Secret('hunter2'));
+    expect(await (await open()).read(password), found('hunter2'));
+  });
+
+  test(
+    'starting over gets past a broken key and tells what was lost',
+    () async {
+      final store = await open();
+      await store.save(password, const Secret('hunter2'));
+      keyStore.refusal = broken;
+      await store.startOver();
+      expect(await store.read(password), isA<SecretLost>());
+      await store.save(password, const Secret('again'), replaceLost: true);
+      expect(await store.read(password), found('again'));
+    },
+  );
+
+  test('a fresh install deletes what an earlier one left', () async {
+    keyStore.data['old'] = 'secret';
+    await open(isFreshInstall: true);
+    expect(keyStore.data, isEmpty);
+  });
+
+  test('a damaged list of names never deletes a secret', () async {
+    await (await open()).save(password, const Secret('hunter2'));
+    File('${folder.path}/names.json').writeAsStringSync('{');
+    expect(
+      await (await open(isFreshInstall: true)).read(password),
+      found('hunter2'),
+    );
+    keyStore.data.clear();
+    expect(await (await open()).read(password), isA<SecretLost>());
+  });
+
+  test('forgetting a server deletes all its secrets and no others', () async {
+    final store = await open();
+    for (final id in [password, identity, channelKey, other]) {
+      await store.save(id, const Secret('hunter2'));
+    }
+    await store.forgetServer('home');
+    expect(keyStore.data, hasLength(1));
+    final after = await open();
+    expect(await after.read(password), isA<SecretAbsent>());
+    expect(await after.read(other), found('hunter2'));
+    await after.delete(other);
+    expect(keyStore.data, isEmpty);
+  });
+
+  test('secrets stay on this phone, on both systems', () async {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await (await open()).save(password, const Secret('hunter2'));
+    expect(
+      keyStore.options.map((options) => options['resetOnError']),
+      everyElement('false'),
+    );
+    keyStore.options.clear();
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await (await open()).save(password, const Secret('hunter2'));
+    for (final options in keyStore.options) {
+      expect(options['accessibility'], 'first_unlock_this_device');
+      expect(options['synchronizable'], 'false');
+    }
+    expect(keyStore.options, isNotEmpty);
+  });
+}

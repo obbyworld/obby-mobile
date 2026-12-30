@@ -31,6 +31,7 @@ dev_dependencies:
   dart_code_linter: ^4.4.5
   dependency_validator: ^5.1.1
   drift_dev: ^2.36.0
+  flutter_secure_storage_platform_interface: any
   flutter_test:
     sdk: flutter
   very_good_analysis: ^11.1.0
