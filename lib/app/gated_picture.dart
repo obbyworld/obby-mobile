@@ -13,6 +13,7 @@ class GatedPicture extends StatelessWidget {
     required this.server,
     required this.address,
     required this.fallback,
+    this.trustedOrigins,
     super.key,
   });
 
@@ -22,6 +23,9 @@ class GatedPicture extends StatelessWidget {
   final String server;
   final String? address;
   final Widget fallback;
+
+  /// The file hosts of the server, unless you give others.
+  final List<String>? trustedOrigins;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +45,7 @@ class GatedPicture extends StatelessWidget {
         final context = GateContext(
           server: server,
           level: level.value,
-          trustedOrigins: fileHosts.value,
+          trustedOrigins: trustedOrigins ?? fileHosts.value,
           typedHost: startup.values.of(Setting.host, server: server).value,
         );
         return switch (decide(link, MediaUse.avatar, context)) {

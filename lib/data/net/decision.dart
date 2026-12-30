@@ -28,7 +28,10 @@ enum MediaUse {
   thumbnail(20 * _megabyte),
   previewImage(5 * _megabyte),
   emojiPack(_megabyte),
-  emojiImage(512 * _kilobyte);
+  emojiImage(512 * _kilobyte),
+
+  /// The public list of servers.
+  serverList(512 * _kilobyte);
 
   new(this._mostBytes, {this.trustsProviders = false});
 
@@ -41,7 +44,7 @@ enum MediaUse {
     thumbnail ||
     previewImage ||
     emojiImage => format.kind == MediaKind.image,
-    emojiPack => format.kind == MediaKind.data,
+    emojiPack || serverList => format.kind == MediaKind.data,
   };
 }
 

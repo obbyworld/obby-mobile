@@ -25,7 +25,7 @@ void main() {
             .toJson();
       }),
     );
-    await tester.pumpWidget(ObbyApp(folders));
+    await tester.pumpWidget(offlineApp(folders));
     expect(find.text('Fernwood'), findsOneWidget);
     expect(find.text('D'), findsOneWidget);
     expect(find.text('maya'), findsOneWidget);
@@ -44,7 +44,7 @@ void main() {
         values.of(Setting.openServer).value = 'one';
       }),
     );
-    await tester.pumpWidget(ObbyApp(folders));
+    await tester.pumpWidget(offlineApp(folders));
     final ring = find.byType(CircularProgressIndicator);
     void expectNoTrouble() {
       expect(find.text('Offline'), findsNothing);
@@ -73,7 +73,7 @@ void main() {
         values.of(Setting.openChat, server: 'one').value = '#Tea';
       }),
     );
-    await tester.pumpWidget(ObbyApp(folders));
+    await tester.pumpWidget(offlineApp(folders));
     expect(find.text('#Tea').hitTestable(), findsOneWidget);
   });
 
@@ -84,12 +84,13 @@ void main() {
     addTearDown(tester.view.reset);
     final folders = newFolders();
     await tester.runAsync(
-      () => saveValues(
-        folders,
-        (values) => values.of(Setting.listWidth).value = 380,
-      ),
+      () => saveValues(folders, (values) {
+        saveServer(values, 'one');
+        values.of(Setting.openServer).value = 'one';
+        values.of(Setting.listWidth).value = 380;
+      }),
     );
-    await tester.pumpWidget(ObbyApp(folders));
+    await tester.pumpWidget(offlineApp(folders));
     expect(tester.getSize(find.byType(ListPane)).width, 380);
     await tester.drag(find.byType(ListDivider), const Offset(40, 0));
     await tester.pump();
@@ -99,7 +100,7 @@ void main() {
   });
 
   testWidgets('without servers the app opens on Home', (tester) async {
-    await tester.pumpWidget(ObbyApp(newFolders()));
+    await tester.pumpWidget(offlineApp(newFolders()));
     expect(
       find.text('Discover the world of IRC with Obby').hitTestable(),
       findsOneWidget,
@@ -113,7 +114,7 @@ void main() {
     );
     final path = folders.values.path;
     Process.runSync('chmod', ['000', path]);
-    await tester.pumpWidget(ObbyApp(folders));
+    await tester.pumpWidget(offlineApp(folders));
     expect(find.text('Could not read your settings'), findsOneWidget);
     Process.runSync('chmod', ['600', path]);
     await tester.tap(find.text('Try again'));

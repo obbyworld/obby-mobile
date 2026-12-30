@@ -27,20 +27,16 @@ void main() {
       await tester.open(folders);
       await tester.until(() => hasJoined(server, '#tea'));
       server.clients.last.say(':bob!u@h PRIVMSG #tea :maya: hello');
-      await tester.until(() => _mark(ChatRow, '1').evaluate().isNotEmpty);
-      expect(
-        _mark(ServerTile, '1'),
-        findsNothing,
-        reason: 'it is the open one',
-      );
+      await tester.until(() => mark(ChatRow, '1').evaluate().isNotEmpty);
+      expect(mark(ServerTile, '1'), findsNothing, reason: 'it is the open one');
       await tester.leave();
 
       await tester.open(folders);
-      await tester.until(() => _mark(ChatRow, '1').evaluate().isNotEmpty);
+      await tester.until(() => mark(ChatRow, '1').evaluate().isNotEmpty);
       await tester.longPress(find.text('tea'));
       await tester.untilShown('Mark as read');
       await tester.tap(find.text('Mark as read'));
-      await tester.until(() => _mark(ChatRow, '1').evaluate().isEmpty);
+      await tester.until(() => mark(ChatRow, '1').evaluate().isEmpty);
       await tester.leave();
     },
   );
@@ -56,9 +52,9 @@ void main() {
     final values = await tester.open(folders);
     await tester.until(() => hasJoined(server, '#tea'));
     server.clients.last.say(':bob!u@h PRIVMSG #tea :maya: hello');
-    await tester.until(() => _mark(ServerTile, '1').evaluate().isNotEmpty);
+    await tester.until(() => mark(ServerTile, '1').evaluate().isNotEmpty);
     values.of(Setting.muted, server: 'one', chat: '#tea').value = true;
-    await tester.until(() => _mark(ServerTile, '1').evaluate().isEmpty);
+    await tester.until(() => mark(ServerTile, '1').evaluate().isEmpty);
     await tester.leave();
   });
 
@@ -164,7 +160,7 @@ void main() {
 
       await connect();
       server.clients.last.say(':bob!u@h PRIVMSG #tea :maya: hello');
-      await tester.until(() => _mark(ChatRow, '1').evaluate().isNotEmpty);
+      await tester.until(() => mark(ChatRow, '1').evaluate().isNotEmpty);
       expect(bob, findsNothing);
       server.clients.last.say(':bob!u@h PRIVMSG maya :psst again');
       await tester.until(() => bob.evaluate().isNotEmpty);
@@ -284,8 +280,3 @@ void main() {
     await tester.leave();
   });
 }
-
-Finder _mark(Type row, String count) => find.descendant(
-  of: find.descendant(of: find.byType(row), matching: find.byType(Badge)),
-  matching: find.text(count),
-);

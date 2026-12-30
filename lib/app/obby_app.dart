@@ -9,6 +9,7 @@ import 'package:obby_mobile/app/shell/list_pane.dart';
 import 'package:obby_mobile/app/shell/open_chat.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart' show foldName;
@@ -22,11 +23,13 @@ class ObbyApp extends StatefulWidget {
   const new(
     this.folders, {
     this.networkChanges = const Stream.empty(),
+    this.gateNetwork = const GateNetwork(),
     super.key,
   });
 
   final AppFolders folders;
   final Stream<void> networkChanges;
+  final GateNetwork gateNetwork;
 
   @override
   State<ObbyApp> createState() => ObbyAppState();
@@ -41,7 +44,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   late final GoRouter _router = obbyRouter(
     shell: AppShell(
       state: _shell,
-      list: ListPane(_shell),
+      list: ListPane(_shell, key: GlobalKey()),
       chat: OpenChat(_shell),
       side: (side) => const SizedBox.expand(),
     ),
@@ -63,7 +66,11 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
 
   void _start() {
     try {
-      _startup = Startup(widget.folders, networkChanges: widget.networkChanges);
+      _startup = Startup(
+        widget.folders,
+        networkChanges: widget.networkChanges,
+        gateNetwork: widget.gateNetwork,
+      );
     } on FileSystemException {
       return;
     }

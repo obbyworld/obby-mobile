@@ -57,6 +57,8 @@ sealed class ChatLink {
       address: '${uri.replace(host: host)}',
       host: host,
       label: revealHidden(_withHost(text, host)),
+      port: uri.hasPort ? uri.port : (uri.isScheme('ircs') ? 6697 : 6667),
+      isSecure: uri.isScheme('ircs'),
     );
   }
 
@@ -140,7 +142,12 @@ final class ServerLink extends ChatLink {
     required super.address,
     required super.host,
     required super.label,
+    required this.port,
+    required this.isSecure,
   }) : super._();
+
+  final int port;
+  final bool isSecure;
 }
 
 /// The first host [text] names that is not the one of [link], if any.

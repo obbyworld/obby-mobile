@@ -34,7 +34,7 @@ class ListPane extends StatelessWidget {
                 shell: shell,
                 strips: strips,
               ),
-              null => HomePane(strips: strips),
+              null => HomePane(shell, strips: strips),
             },
           ),
         ],

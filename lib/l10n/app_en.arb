@@ -164,8 +164,50 @@
     }
   },
   "reorderUndo": "Undo",
+  "serverAccount": "Account name",
+  "serverAskPlain": "Send your password unencrypted?",
+  "serverConnect": "Connect",
+  "serverEncrypt": "Encrypt the connection",
+  "serverHidePassword": "Hide password",
+  "serverHost": "Server Host",
+  "serverHostRequired": "Server host is required",
+  "serverHostWrong": "Enter an address like irc.example.org",
+  "serverLogIn": "Login to an account",
+  "serverName": "Network Name",
+  "serverNickRequired": "Nickname is required",
+  "serverNotSaved": "Could not save your password. Try again",
+  "serverPassword": "Password",
+  "serverPasswordHelp": "Enter the server password only if your network requires one. It is separate from your account password.",
+  "serverPasswordRequired": "Enter the password",
+  "serverPlain": "Not encrypted. Others on the way can read everything you send",
+  "serverPlainPassword": "Others on the way can read it and use it.",
+  "serverPort": "Port",
+  "serverPortRequired": "Valid server port is required",
+  "serverSendPlain": "Send unencrypted",
+  "serverServerPassword": "Server password",
+  "serverShowPassword": "Show password",
+  "serverUsePassword": "Use server password",
   "serversAdd": "Add Server",
+  "serversChannels": "{count} channels",
+  "@serversChannels": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "serversHome": "Home",
+  "serversListFailed": "Could not load the list of servers",
+  "serversListFrom": "List from {host}",
+  "@serversListFrom": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serversNoneFound": "No servers found.",
   "serversOff": "{serverName}, turned off",
   "@serversOff": {
     "placeholders": {
@@ -175,6 +217,16 @@
     }
   },
   "serversReconnect": "Reconnect to server",
+  "serversSearch": "Search servers...",
+  "serversUsers": "{count} users",
+  "@serversUsers": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "startFailed": "Could not open your saved chats",
   "startHistoryDamaged": "Your saved chats were damaged and cannot be read",
   "startHistoryTooNew": "Update Obby to read your saved chats",

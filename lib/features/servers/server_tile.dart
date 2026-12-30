@@ -191,6 +191,27 @@ class ServerTile extends StatelessWidget {
         };
 }
 
+/// Stands for a server without a picture.
+class TileLetter extends StatelessWidget {
+  const new(this.name, {required this.isSelected, super.key});
+
+  final String name;
+  final bool isSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ObbyColors.of(context);
+    return Center(
+      child: Text(
+        name.characters.take(1).toString().toUpperCase(),
+        textScaler: TextScaler.noScaling,
+        style: Theme.of(context).textTheme.titleLarge!
+            .copyWith(color: isSelected ? colors.onAccent : colors.text),
+      ),
+    );
+  }
+}
+
 /// The picture or the first letter, faded while the server is not there.
 class _Face extends StatelessWidget {
   const new({
@@ -205,16 +226,8 @@ class _Face extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ObbyColors.of(context);
     final isAway = server.isOff || server.phase == ConnectionPhase.disconnected;
-    final letter = Center(
-      child: Text(
-        server.name.characters.take(1).toString().toUpperCase(),
-        textScaler: TextScaler.noScaling,
-        style: Theme.of(context).textTheme.titleLarge!
-            .copyWith(color: isSelected ? colors.onAccent : colors.text),
-      ),
-    );
+    final letter = TileLetter(server.name, isSelected: isSelected);
     return Opacity(
       opacity: isAway && !isSelected ? 0.6 : 1,
       child: pictureBuilder(context, server.id, letter),

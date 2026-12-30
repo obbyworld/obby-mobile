@@ -27,7 +27,7 @@ extension LiveApp on WidgetTester {
       until(() => find.text(text).evaluate().isNotEmpty);
 
   Future<ValueStore> open(AppFolders folders) async {
-    await pumpWidget(ObbyApp(folders));
+    await pumpWidget(offlineApp(folders));
     return state<ObbyAppState>(find.byType(ObbyApp)).startup!.values;
   }
 
@@ -61,3 +61,8 @@ bool hasJoined(ScriptedServer server, String channel) =>
       (line) => line.startsWith('JOIN') && line.contains(channel),
     ) ??
     false;
+
+Finder mark(Type row, String count) => find.descendant(
+  of: find.descendant(of: find.byType(row), matching: find.byType(Badge)),
+  matching: find.text(count),
+);

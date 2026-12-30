@@ -8,8 +8,9 @@ typedef CanaryRequest = ({String host, String path, HttpHeaders headers});
 /// A server that plays every host of a chat and writes down who calls.
 ///
 /// [network] sends each name to it, whatever the name is, with a certificate
-/// for `*.example.test`. [plainOrigin] and [secureOrigin] are its real
-/// addresses, for code that opens its own connection.
+/// for `*.example.test` and the host of the public server list. [plainOrigin]
+/// and [secureOrigin] are its real addresses, for code that opens its own
+/// connection.
 final class Canary {
   new _(this._plain, this._secure, this._folder, this._certificates);
 
@@ -20,7 +21,8 @@ final class Canary {
     final made = await Process.run('openssl', [
       'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2',
       '-subj', '/CN=example.test',
-      '-addext', 'subjectAltName=DNS:*.example.test',
+      '-addext',
+      'subjectAltName=DNS:*.example.test,DNS:raw.githubusercontent.com',
       '-addext', 'extendedKeyUsage=serverAuth',
       '-keyout', '${folder.path}/key.pem', '-out', '${folder.path}/cert.pem', //
     ]);

@@ -1,9 +1,22 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+
+/// The app without the internet, so that no test asks a real host. Addresses in
+/// numbers still work, for the servers of a test.
+ObbyApp offlineApp(AppFolders folders) =>
+    ObbyApp(folders, gateNetwork: _offline);
+
+final _offline = GateNetwork(
+  lookup: (host) async => [
+    InternetAddress.tryParse(host) ?? (throw const SocketException('offline')),
+  ],
+);
 
 /// Folders of a phone that had the app before.
 AppFolders newFolders() {

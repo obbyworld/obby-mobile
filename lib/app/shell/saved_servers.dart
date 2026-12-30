@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
+import 'package:obby_mobile/app/shell/add_server.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -35,6 +36,7 @@ class SavedServers extends StatelessWidget {
             address: values.of(Setting.icon, server: server).value,
             fallback: fallback,
           ),
+          onAdd: () => addServer(context, shell),
           onHome: () => shell.openServer(null),
           onSelect: (server) => shell.openServer(
             server,

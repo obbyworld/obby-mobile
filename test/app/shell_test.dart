@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/shell/app_shell.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
@@ -142,7 +141,7 @@ void main() {
   }
 
   testWidgets('the app starts on the list', (tester) async {
-    await tester.pumpWidget(ObbyApp(newFolders()));
+    await tester.pumpWidget(offlineApp(newFolders()));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(Navigator), findsWidgets);

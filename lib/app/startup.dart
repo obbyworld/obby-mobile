@@ -7,12 +7,14 @@ import 'package:obby_mobile/data/db/history_database.dart'
     show HistoryTooNewException;
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/servers/public_servers.dart';
 import 'package:path/path.dart' as p;
 
 enum StartProblem { failed, settingsDamaged, historyDamaged, historyTooNew }
@@ -22,12 +24,16 @@ enum StartProblem { failed, settingsDamaged, historyDamaged, historyTooNew }
 final class Startup extends ChangeNotifier {
   /// Throws a [FileSystemException] when the system refuses to read the
   /// settings.
-  new(this._folders, {this._networkChanges = const Stream.empty()})
-    : _isFreshInstall = _folders.isFreshInstall,
-      values = ValueStore.open(_folders.values);
+  new(
+    this._folders, {
+    this._networkChanges = const Stream.empty(),
+    this._gateNetwork = const GateNetwork(),
+  }) : _isFreshInstall = _folders.isFreshInstall,
+       values = ValueStore.open(_folders.values);
 
   final AppFolders _folders;
   final Stream<void> _networkChanges;
+  final GateNetwork _gateNetwork;
   final bool _isFreshInstall;
 
   final ValueStore values;
@@ -36,7 +42,14 @@ final class Startup extends ChangeNotifier {
   /// The one way to the network for all that is not IRC.
   late final Gate gate = Gate(
     cacheDirectory: Directory(p.join(_folders.noBackup.path, 'media')),
+    network: _gateNetwork,
   );
+
+  late final PublicServers publicServers = PublicServers(gate);
+
+  /// Null until the key store has opened.
+  SecretStore? get secrets => _secrets;
+  SecretStore? _secrets;
 
   /// Null until the first [run] has worked.
   Connections? get connections => _connections;
@@ -51,7 +64,6 @@ final class Startup extends ChangeNotifier {
       ? null
       : StartProblem.settingsDamaged;
 
-  SecretStore? _secrets;
   HistoryStore? _memory;
   HistoryStore? _disk;
 
