@@ -47,6 +47,20 @@ class ObbyColors extends ThemeExtension<ObbyColors> {
     link: Color(0xFF1F5FC4),
   );
 
+  /// Tells channels and people without a picture apart. No amber, since that
+  /// belongs to mentions.
+  static const identity = [
+    Color(0xFF8E98FF),
+    Color(0xFF4CC38A),
+    Color(0xFFF58AC0),
+    Color(0xFF5CC4F5),
+    Color(0xFFFF8F8A),
+    Color(0xFFC49BFF),
+    Color(0xFF4FD1C5),
+    Color(0xFFA9D15A),
+  ];
+  static const onIdentity = Color(0xFF12131C);
+
   static ObbyColors of(BuildContext context) =>
       Theme.of(context).extension<ObbyColors>()!;
 

@@ -24,6 +24,12 @@ void main() {
           );
         }
       }
+      for (final identity in ObbyColors.identity) {
+        expect(
+          _contrast(ObbyColors.onIdentity, identity),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
       expect(
         _contrast(colors.onAccent, colors.accent),
         greaterThanOrEqualTo(4.5),
