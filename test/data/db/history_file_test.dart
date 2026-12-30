@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:drift/isolate.dart';
+import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
@@ -39,6 +42,34 @@ void main() {
     expect(sizes.map((size) => size % 100).toSet(), {0});
     expect(sizes.toSet().length, greaterThan(5));
     expect(await store.read.messageCount(), 4000);
+  });
+
+  test('a stop anywhere in the first start leaves a file that opens', () async {
+    final statements = await _statementsOfFirstStart();
+    expect(statements.length, greaterThan(15));
+
+    for (var done = 0; done <= statements.length; done++) {
+      final file = newHistoryFile();
+      final raw = sqlite3.open(file.path);
+      setUpHistory(raw);
+      statements.take(done).forEach(raw.execute);
+      raw.close();
+      final store = await HistoryStore.open(file);
+      expect(store.damaged, isNull);
+      await store.save([said('hello', at: 10)]);
+      await store.closeForAll();
+      _expectSoundFile(file);
+    }
+  });
+
+  test('opening waits for another connection that is busy', () async {
+    final file = newHistoryFile();
+    final other = sqlite3.open(file.path)..execute('BEGIN EXCLUSIVE');
+    addTearDown(other.close);
+    final opening = openHistory(file);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    other.execute('COMMIT');
+    expect((await opening).damaged, isNull);
   });
 
   test('two connections to one file wait for each other', () async {
@@ -114,6 +145,21 @@ void main() {
       expect(isOnDisk(file), isFalse);
     });
 
+    test('leaves the journal after a stop before the cleanup', () async {
+      final file = newHistoryFile();
+      final first = await HistoryStore.open(file);
+      addTearDown(first.closeForAll);
+      await first.save([said(secret, at: 500, msgid: 'a')]);
+      sqlite3.open(file.path)
+        ..execute('PRAGMA secure_delete = ON')
+        ..execute('DELETE FROM messages')
+        ..close();
+      expect(isOnDisk(file), isTrue);
+      final second = await openHistory(file);
+      await second.save([said('hello', at: 600)]);
+      expect(isOnDisk(file), isFalse);
+    });
+
     test('leaves the disk when a chat is cleared', () async {
       final (store, file) = await withSecret();
       await store.write.clearChat(general);
@@ -159,6 +205,48 @@ void main() {
       expect(await store.texts(), ['hello']);
     });
 
+    test('is set aside at the next start when a page is damaged', () async {
+      final file = newHistoryFile();
+      final store = await HistoryStore.open(file);
+      await store.save([
+        for (var i = 0; i < 2000; i++) said('message $i ${'x' * 200}', at: i),
+      ]);
+      await store.closeForAll();
+      final bytes = file.readAsBytesSync();
+      bytes.fillRange(bytes.length ~/ 2, bytes.length, 0x7f);
+      file.writeAsBytesSync(bytes);
+
+      final broken = await HistoryStore.open(file);
+      await expectLater(
+        broken.read.window(general, limit: 5000),
+        throwsA(isA<DriftRemoteException>()),
+      );
+      await broken.closeForAll();
+
+      final next = await HistoryStore.open(file);
+      expect(next.damaged!.existsSync(), isTrue);
+      expect(await next.texts(), isEmpty);
+      await next.save([said('hello', at: 10)]);
+      await next.closeForAll();
+      expect(await (await openHistory(file)).texts(), ['hello']);
+    });
+
+    test('is the only one kept, until everything is cleared', () async {
+      final file = newHistoryFile();
+      for (final content in ['first', 'second']) {
+        file.writeAsStringSync(content * 1000);
+        await (await HistoryStore.open(file)).closeForAll();
+      }
+      List<String> aside() => [
+        for (final entry in file.parent.listSync())
+          if (entry.path.contains('damaged')) entry.path,
+      ];
+      expect(File(aside().single).readAsStringSync(), startsWith('second'));
+      final store = await openHistory(file);
+      await store.write.clearEverything();
+      expect(aside(), isEmpty);
+    });
+
     test('from a newer app is left as it is', () async {
       final file = newHistoryFile();
       await (await HistoryStore.open(file)).closeForAll();
@@ -198,10 +286,11 @@ void main() {
     final file = newHistoryFile();
     await (await HistoryStore.open(file)).closeForAll();
     sqlite3.open(file.path)
-      ..execute('INSERT INTO networks (address, login) VALUES (?, ?)', [
-        network.address,
-        network.login,
-      ])
+      ..execute(
+        'INSERT INTO networks (address, login, bouncer_network) '
+        "VALUES (?, ?, '')",
+        [network.address, network.login],
+      )
       ..execute("INSERT INTO chats (network, target) VALUES (1, '#general')")
       ..execute(
         'INSERT INTO messages '
@@ -229,6 +318,24 @@ void _expectSoundFile(File file) {
     'INSERT INTO message_index (message_index, rank) '
     "VALUES ('integrity-check', 1)",
   );
+}
+
+Future<List<String>> _statementsOfFirstStart() async {
+  final printed = <String>[];
+  final database = HistoryDatabase(NativeDatabase.memory(logStatements: true));
+  await runZoned(
+    () => database.customSelect('SELECT 1').get(),
+    zoneSpecification: ZoneSpecification(
+      print: (_, _, _, line) => printed.add(line),
+    ),
+  );
+  await database.close();
+  return [
+    for (final match in RegExp(
+      r'Sent ((?:CREATE|INSERT).*?) with args \[',
+    ).allMatches(printed.join()))
+      match[1]!,
+  ];
 }
 
 const _messageOfVersion1 =

@@ -12,20 +12,29 @@ bool isRedaction(MessageEdit edit) => switch (edit) {
 /// Works out what a chat's rows become when new messages and edits arrive.
 final class ChatMerge {
   new({
-    required Iterable<SavedMessage> known,
-    required Iterable<SavedMessage> knownWithoutId,
+    required Iterable<SavedMessage> saved,
     required this._waiting,
     required this._applyEdit,
-  }) : _replayable = [for (final row in knownWithoutId) row.message] {
-    for (final SavedMessage(:id, :message) in known) {
-      _byMsgid[message.msgid!] = _Entry(message, id);
+    required this._isPage,
+  }) {
+    final entries = {
+      for (final SavedMessage(:id, :message) in saved) id: _Entry(message, id),
+    };
+    _unmatched.addAll(entries.values);
+    for (final entry in entries.values) {
+      if (entry.message.msgid case final msgid?) _byMsgid[msgid] = entry;
     }
   }
 
-  final List<ChatMessage> _replayable;
   final Iterable<ModelChangeMessageEdited> _waiting;
   final ApplyEdit _applyEdit;
+
+  /// The messages and edits are the server's answer to a request for history.
+  final bool _isPage;
   final Map<String, _Entry> _byMsgid = {};
+
+  /// The saved messages that no arriving message was a copy of so far.
+  final List<_Entry> _unmatched = [];
 
   final List<_Entry> _added = [];
   final Set<_Entry> _edited = {};
@@ -55,34 +64,47 @@ final class ChatMerge {
 
   void add(ChatMessage message) {
     final msgid = message.msgid;
-    final twin = _byMsgid[msgid];
-    if (twin != null) {
-      if (message.redacted != null) _replace(twin, _withoutText(message));
+    final known = _byMsgid[msgid] ?? _copyOf(message);
+    _unmatched.remove(known);
+    if (known != null && (msgid == null || known.message.msgid != null)) {
+      if (message.redacted case final redacted?) {
+        _replace(known, _withoutText(known.message, redacted));
+      }
       return;
     }
-    // Two live messages can be the same on purpose. A replayed one is a copy.
-    if (msgid == null &&
-        message.historical &&
-        _replayable.any((known) => _isCopy(known, message))) {
-      return;
-    }
-    final entry = _Entry(_withoutText(message), null);
-    _added.add(entry);
-    if (msgid == null) {
-      _replayable.add(message);
-      return;
-    }
+    final entry = known ?? _Entry(message, null);
+    if (known == null) _added.add(entry);
+    _replace(entry, _withoutText(message, message.redacted));
+    if (msgid == null) return;
     _byMsgid[msgid] = entry;
-    _waiting.where((waiting) => waiting.msgid == msgid).forEach(edit);
+    for (final waiting in _waiting) {
+      if (waiting.msgid == msgid) _apply(entry, waiting.edit);
+    }
   }
 
   void edit(ModelChangeMessageEdited change) {
     final entry = _byMsgid[change.msgid];
     if (entry == null) {
       _stillWaiting.add(change);
-      return;
+    } else if (!_isPage || entry.id == null || isRedaction(change.edit)) {
+      _apply(entry, change.edit);
     }
-    _replace(entry, _withoutText(_applyEdit(entry.message, change.edit)));
+  }
+
+  /// Without a msgid on both sides, only what they say can tell a replayed
+  /// message from a new one. Two live messages can be the same on purpose.
+  _Entry? _copyOf(ChatMessage message) => _unmatched
+      .where(
+        (known) =>
+            (known.message.msgid == null || message.msgid == null) &&
+            (known.message.historical || message.historical) &&
+            _isSame(known.message, message),
+      )
+      .firstOrNull;
+
+  void _apply(_Entry entry, MessageEdit edit) {
+    final edited = _applyEdit(entry.message, edit);
+    _replace(entry, _withoutText(edited, edited.redacted));
   }
 
   void _replace(_Entry entry, ChatMessage message) {
@@ -101,15 +123,16 @@ class _Entry {
   final int? id;
 }
 
-bool _isCopy(ChatMessage known, ChatMessage message) =>
+bool _isSame(ChatMessage known, ChatMessage message) =>
     known.key.timeMs == message.key.timeMs &&
     known.sender == message.sender &&
-    known.text == message.text &&
-    known.kind.runtimeType == message.kind.runtimeType;
+    (known.text == message.text || known.redacted != null) &&
+    '${known.kind.toJson()}' == '${message.kind.toJson()}';
 
 /// The engine keeps the text of a deleted message, and the disk may not. We
 /// name what stays, so a field the engine adds later is left out.
-ChatMessage _withoutText(ChatMessage message) => message.redacted == null
+ChatMessage _withoutText(ChatMessage message, Redaction? redacted) =>
+    redacted == null
     ? message
     : ChatMessage(
         key: message.key,
@@ -127,5 +150,5 @@ ChatMessage _withoutText(ChatMessage message) => message.redacted == null
         own: message.own,
         replyTo: message.replyTo,
         reactions: const {},
-        redacted: message.redacted,
+        redacted: redacted,
       );

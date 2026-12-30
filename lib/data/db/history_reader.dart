@@ -18,7 +18,7 @@ final class HistoryReader {
     HistoryAnchor anchor = const NewestAnchor(),
     int limit = 100,
   }) => _snapshot(() async {
-    final row = await _find(chat);
+    final row = await _db.findChat(chat);
     final middle = row == null ? null : await _messageAt(row, anchor);
     if (row != null && middle != null) {
       final gaps = await _db.readGaps(row.id);
@@ -54,7 +54,7 @@ final class HistoryReader {
     MessagePlace place, {
     int limit = 100,
   }) => _snapshot(() async {
-    final row = await _find(chat);
+    final row = await _db.findChat(chat);
     if (row == null) return HistoryWindow.nothing;
     final gaps = await _db.readGaps(row.id);
     final (:messages, :edge) = await _older(row.id, gaps, place, limit);
@@ -67,7 +67,7 @@ final class HistoryReader {
     MessagePlace place, {
     int limit = 100,
   }) => _snapshot(() async {
-    final row = await _find(chat);
+    final row = await _db.findChat(chat);
     if (row == null) return HistoryWindow.nothing;
     final gaps = await _db.readGaps(row.id);
     final (:messages, :edge) = await _newer(row.id, gaps, place, limit);
@@ -76,7 +76,7 @@ final class HistoryReader {
 
   /// The time of the oldest and the newest message, or null without any.
   Future<TimeSpan?> range(ChatKey chat) async {
-    final row = await _find(chat);
+    final row = await _db.findChat(chat);
     if (row == null) return null;
     final KnownRangeResult(:oldestMs, :newestMs) = await _db
         .knownRange(row.id)
@@ -87,22 +87,25 @@ final class HistoryReader {
 
   /// The number of messages on each day of the reader's calendar that has any.
   Future<List<DayCount>> days(ChatKey chat) async {
-    final row = await _find(chat);
+    final row = await _db.findChat(chat);
     if (row == null) return const [];
     return [
       for (final MessagesPerDayResult(:day, :messages)
           in await _db.messagesPerDay(row.id).get())
-        (day: DateTime.parse(day!), messages: messages!),
+        // SQLite gives no day for a time outside the years 0 to 9999.
+        if (day != null) (day: DateTime.parse(day), messages: messages!),
     ];
   }
 
   /// Read position and unread counts of every saved chat of a network.
-  Future<List<ChatSummary>> summaries(NetworkKey network) =>
-      _db.chatSummaries(network.address, network.login).get();
+  Future<List<ChatSummary>> summaries(NetworkKey network) async {
+    final id = await _db.networkIdOf(network);
+    return id == null ? const [] : await _db.chatSummaries(id).get();
+  }
 
   /// Our own messages the server has not confirmed, in the order we sent them.
   Future<List<PendingSend>> sends(ChatKey chat) async {
-    final row = await _find(chat);
+    final row = await _db.findChat(chat);
     return row == null ? const [] : await _db.sendsOf(row.id).get();
   }
 
@@ -122,11 +125,11 @@ final class HistoryReader {
     switch (search.scope) {
       case EverywhereScope():
         break;
-      case NetworkScope(network: (:final address, :final login)):
-        network = await _db.networkId(address, login).getSingleOrNull();
+      case NetworkScope(network: final key):
+        network = await _db.networkIdOf(key);
         if (network == null) return const SearchPage([]);
       case ChatScope(chat: final key):
-        chat = (await _find(key))?.id;
+        chat = (await _db.findChat(key))?.id;
         if (chat == null) return const SearchPage([]);
     }
     final condition = indexConditionOf(search, chat: chat, network: network);
@@ -151,7 +154,11 @@ final class HistoryReader {
     final hits = [
       for (final row in rows.take(limit))
         SearchHit((
-          network: (address: row.read('address'), login: row.read('login')),
+          network: (
+            address: row.read('address'),
+            login: row.read('login'),
+            bouncerNetwork: row.read('bouncer_network'),
+          ),
           target: row.read('target'),
         ), _db.messages.map(row.data)),
     ];
@@ -190,7 +197,7 @@ final class HistoryReader {
       (false, _) => 'messages m INDEXED BY messages_by_time WHERE',
     };
     return '''
-SELECT found.*, chats.target, networks.address, networks.login FROM (
+SELECT found.*, target, address, login, bouncer_network FROM (
   SELECT m.* FROM $source
     m.time_ms >= ?1 AND m.time_ms < ?2 AND m.time_ms <= ?3
     AND (m.time_ms < ?3 OR m.id < ?4)
@@ -211,10 +218,6 @@ ORDER BY found.time_ms DESC, found.id DESC''';
           await _db.customStatement('COMMIT');
         }
       });
-
-  Future<ChatRow?> _find(ChatKey chat) => _db
-      .chatRow(chat.network.address, chat.network.login, chat.target)
-      .getSingleOrNull();
 
   Future<SavedMessage?> _messageAt(ChatRow chat, HistoryAnchor anchor) async {
     final messages = switch (anchor) {

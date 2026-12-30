@@ -38,8 +38,19 @@ class Networks extends Table with TableInfo<Networks, NetworkRow> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  static const VerificationMeta _bouncerNetworkMeta = const VerificationMeta(
+    'bouncerNetwork',
+  );
+  late final GeneratedColumn<String> bouncerNetwork = GeneratedColumn<String>(
+    'bouncer_network',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, address, login];
+  List<GeneratedColumn> get $columns => [id, address, login, bouncerNetwork];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -71,6 +82,17 @@ class Networks extends Table with TableInfo<Networks, NetworkRow> {
     } else if (isInserting) {
       context.missing(_loginMeta);
     }
+    if (data.containsKey('bouncer_network')) {
+      context.handle(
+        _bouncerNetworkMeta,
+        bouncerNetwork.isAcceptableOrUnknown(
+          data['bouncer_network']!,
+          _bouncerNetworkMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_bouncerNetworkMeta);
+    }
     return context;
   }
 
@@ -78,7 +100,7 @@ class Networks extends Table with TableInfo<Networks, NetworkRow> {
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
   List<Set<GeneratedColumn>> get uniqueKeys => [
-    {address, login},
+    {address, login, bouncerNetwork},
   ];
   @override
   NetworkRow map(Map<String, dynamic> data, {String? tablePrefix}) {
@@ -96,6 +118,10 @@ class Networks extends Table with TableInfo<Networks, NetworkRow> {
         DriftSqlType.string,
         data['${effectivePrefix}login'],
       )!,
+      bouncerNetwork: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bouncer_network'],
+      )!,
     );
   }
 
@@ -105,7 +131,9 @@ class Networks extends Table with TableInfo<Networks, NetworkRow> {
   }
 
   @override
-  List<String> get customConstraints => const ['UNIQUE (address, login)'];
+  List<String> get customConstraints => const [
+    'UNIQUE (address, login, bouncer_network)',
+  ];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -114,10 +142,12 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
   final int id;
   final String address;
   final String login;
+  final String bouncerNetwork;
   const NetworkRow({
     required this.id,
     required this.address,
     required this.login,
+    required this.bouncerNetwork,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -125,6 +155,7 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
     map['id'] = Variable<int>(id);
     map['address'] = Variable<String>(address);
     map['login'] = Variable<String>(login);
+    map['bouncer_network'] = Variable<String>(bouncerNetwork);
     return map;
   }
 
@@ -133,6 +164,7 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
       id: Value(id),
       address: Value(address),
       login: Value(login),
+      bouncerNetwork: Value(bouncerNetwork),
     );
   }
 
@@ -145,6 +177,7 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
       id: serializer.fromJson<int>(json['id']),
       address: serializer.fromJson<String>(json['address']),
       login: serializer.fromJson<String>(json['login']),
+      bouncerNetwork: serializer.fromJson<String>(json['bouncer_network']),
     );
   }
   @override
@@ -154,19 +187,29 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
       'id': serializer.toJson<int>(id),
       'address': serializer.toJson<String>(address),
       'login': serializer.toJson<String>(login),
+      'bouncer_network': serializer.toJson<String>(bouncerNetwork),
     };
   }
 
-  NetworkRow copyWith({int? id, String? address, String? login}) => NetworkRow(
+  NetworkRow copyWith({
+    int? id,
+    String? address,
+    String? login,
+    String? bouncerNetwork,
+  }) => NetworkRow(
     id: id ?? this.id,
     address: address ?? this.address,
     login: login ?? this.login,
+    bouncerNetwork: bouncerNetwork ?? this.bouncerNetwork,
   );
   NetworkRow copyWithCompanion(NetworksCompanion data) {
     return NetworkRow(
       id: data.id.present ? data.id.value : this.id,
       address: data.address.present ? data.address.value : this.address,
       login: data.login.present ? data.login.value : this.login,
+      bouncerNetwork: data.bouncerNetwork.present
+          ? data.bouncerNetwork.value
+          : this.bouncerNetwork,
     );
   }
 
@@ -175,46 +218,54 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
     return (StringBuffer('NetworkRow(')
           ..write('id: $id, ')
           ..write('address: $address, ')
-          ..write('login: $login')
+          ..write('login: $login, ')
+          ..write('bouncerNetwork: $bouncerNetwork')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, address, login);
+  int get hashCode => Object.hash(id, address, login, bouncerNetwork);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is NetworkRow &&
           other.id == this.id &&
           other.address == this.address &&
-          other.login == this.login);
+          other.login == this.login &&
+          other.bouncerNetwork == this.bouncerNetwork);
 }
 
 class NetworksCompanion extends UpdateCompanion<NetworkRow> {
   final Value<int> id;
   final Value<String> address;
   final Value<String> login;
+  final Value<String> bouncerNetwork;
   const NetworksCompanion({
     this.id = const Value.absent(),
     this.address = const Value.absent(),
     this.login = const Value.absent(),
+    this.bouncerNetwork = const Value.absent(),
   });
   NetworksCompanion.insert({
     this.id = const Value.absent(),
     required String address,
     required String login,
+    required String bouncerNetwork,
   }) : address = Value(address),
-       login = Value(login);
+       login = Value(login),
+       bouncerNetwork = Value(bouncerNetwork);
   static Insertable<NetworkRow> custom({
     Expression<int>? id,
     Expression<String>? address,
     Expression<String>? login,
+    Expression<String>? bouncerNetwork,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (address != null) 'address': address,
       if (login != null) 'login': login,
+      if (bouncerNetwork != null) 'bouncer_network': bouncerNetwork,
     });
   }
 
@@ -222,11 +273,13 @@ class NetworksCompanion extends UpdateCompanion<NetworkRow> {
     Value<int>? id,
     Value<String>? address,
     Value<String>? login,
+    Value<String>? bouncerNetwork,
   }) {
     return NetworksCompanion(
       id: id ?? this.id,
       address: address ?? this.address,
       login: login ?? this.login,
+      bouncerNetwork: bouncerNetwork ?? this.bouncerNetwork,
     );
   }
 
@@ -242,6 +295,9 @@ class NetworksCompanion extends UpdateCompanion<NetworkRow> {
     if (login.present) {
       map['login'] = Variable<String>(login.value);
     }
+    if (bouncerNetwork.present) {
+      map['bouncer_network'] = Variable<String>(bouncerNetwork.value);
+    }
     return map;
   }
 
@@ -250,7 +306,8 @@ class NetworksCompanion extends UpdateCompanion<NetworkRow> {
     return (StringBuffer('NetworksCompanion(')
           ..write('id: $id, ')
           ..write('address: $address, ')
-          ..write('login: $login')
+          ..write('login: $login, ')
+          ..write('bouncerNetwork: $bouncerNetwork')
           ..write(')'))
         .toString();
   }
@@ -1141,19 +1198,19 @@ class WaitingEdits extends Table with TableInfo<WaitingEdits, WaitingEdit> {
         requiredDuringInsert: true,
         $customConstraints: 'NOT NULL',
       ).withConverter<MessageEdit>(WaitingEdits.$converteredit);
-  static const VerificationMeta _savedMsMeta = const VerificationMeta(
-    'savedMs',
+  static const VerificationMeta _isRedactionMeta = const VerificationMeta(
+    'isRedaction',
   );
-  late final GeneratedColumn<int> savedMs = GeneratedColumn<int>(
-    'saved_ms',
+  late final GeneratedColumn<bool> isRedaction = GeneratedColumn<bool>(
+    'is_redaction',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.bool,
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
   @override
-  List<GeneratedColumn> get $columns => [id, chat, msgid, edit, savedMs];
+  List<GeneratedColumn> get $columns => [id, chat, msgid, edit, isRedaction];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1185,13 +1242,16 @@ class WaitingEdits extends Table with TableInfo<WaitingEdits, WaitingEdit> {
     } else if (isInserting) {
       context.missing(_msgidMeta);
     }
-    if (data.containsKey('saved_ms')) {
+    if (data.containsKey('is_redaction')) {
       context.handle(
-        _savedMsMeta,
-        savedMs.isAcceptableOrUnknown(data['saved_ms']!, _savedMsMeta),
+        _isRedactionMeta,
+        isRedaction.isAcceptableOrUnknown(
+          data['is_redaction']!,
+          _isRedactionMeta,
+        ),
       );
     } else if (isInserting) {
-      context.missing(_savedMsMeta);
+      context.missing(_isRedactionMeta);
     }
     return context;
   }
@@ -1220,9 +1280,9 @@ class WaitingEdits extends Table with TableInfo<WaitingEdits, WaitingEdit> {
           data['${effectivePrefix}edit'],
         )!,
       ),
-      savedMs: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}saved_ms'],
+      isRedaction: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_redaction'],
       )!,
     );
   }
@@ -1242,13 +1302,13 @@ class WaitingEdit extends DataClass implements Insertable<WaitingEdit> {
   final int chat;
   final String msgid;
   final MessageEdit edit;
-  final int savedMs;
+  final bool isRedaction;
   const WaitingEdit({
     required this.id,
     required this.chat,
     required this.msgid,
     required this.edit,
-    required this.savedMs,
+    required this.isRedaction,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1259,7 +1319,7 @@ class WaitingEdit extends DataClass implements Insertable<WaitingEdit> {
     {
       map['edit'] = Variable<String>(WaitingEdits.$converteredit.toSql(edit));
     }
-    map['saved_ms'] = Variable<int>(savedMs);
+    map['is_redaction'] = Variable<bool>(isRedaction);
     return map;
   }
 
@@ -1269,7 +1329,7 @@ class WaitingEdit extends DataClass implements Insertable<WaitingEdit> {
       chat: Value(chat),
       msgid: Value(msgid),
       edit: Value(edit),
-      savedMs: Value(savedMs),
+      isRedaction: Value(isRedaction),
     );
   }
 
@@ -1283,7 +1343,7 @@ class WaitingEdit extends DataClass implements Insertable<WaitingEdit> {
       chat: serializer.fromJson<int>(json['chat']),
       msgid: serializer.fromJson<String>(json['msgid']),
       edit: serializer.fromJson<MessageEdit>(json['edit']),
-      savedMs: serializer.fromJson<int>(json['saved_ms']),
+      isRedaction: serializer.fromJson<bool>(json['is_redaction']),
     );
   }
   @override
@@ -1294,7 +1354,7 @@ class WaitingEdit extends DataClass implements Insertable<WaitingEdit> {
       'chat': serializer.toJson<int>(chat),
       'msgid': serializer.toJson<String>(msgid),
       'edit': serializer.toJson<MessageEdit>(edit),
-      'saved_ms': serializer.toJson<int>(savedMs),
+      'is_redaction': serializer.toJson<bool>(isRedaction),
     };
   }
 
@@ -1303,13 +1363,13 @@ class WaitingEdit extends DataClass implements Insertable<WaitingEdit> {
     int? chat,
     String? msgid,
     MessageEdit? edit,
-    int? savedMs,
+    bool? isRedaction,
   }) => WaitingEdit(
     id: id ?? this.id,
     chat: chat ?? this.chat,
     msgid: msgid ?? this.msgid,
     edit: edit ?? this.edit,
-    savedMs: savedMs ?? this.savedMs,
+    isRedaction: isRedaction ?? this.isRedaction,
   );
   WaitingEdit copyWithCompanion(WaitingEditsCompanion data) {
     return WaitingEdit(
@@ -1317,7 +1377,9 @@ class WaitingEdit extends DataClass implements Insertable<WaitingEdit> {
       chat: data.chat.present ? data.chat.value : this.chat,
       msgid: data.msgid.present ? data.msgid.value : this.msgid,
       edit: data.edit.present ? data.edit.value : this.edit,
-      savedMs: data.savedMs.present ? data.savedMs.value : this.savedMs,
+      isRedaction: data.isRedaction.present
+          ? data.isRedaction.value
+          : this.isRedaction,
     );
   }
 
@@ -1328,13 +1390,13 @@ class WaitingEdit extends DataClass implements Insertable<WaitingEdit> {
           ..write('chat: $chat, ')
           ..write('msgid: $msgid, ')
           ..write('edit: $edit, ')
-          ..write('savedMs: $savedMs')
+          ..write('isRedaction: $isRedaction')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, chat, msgid, edit, savedMs);
+  int get hashCode => Object.hash(id, chat, msgid, edit, isRedaction);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1343,7 +1405,7 @@ class WaitingEdit extends DataClass implements Insertable<WaitingEdit> {
           other.chat == this.chat &&
           other.msgid == this.msgid &&
           other.edit == this.edit &&
-          other.savedMs == this.savedMs);
+          other.isRedaction == this.isRedaction);
 }
 
 class WaitingEditsCompanion extends UpdateCompanion<WaitingEdit> {
@@ -1351,37 +1413,37 @@ class WaitingEditsCompanion extends UpdateCompanion<WaitingEdit> {
   final Value<int> chat;
   final Value<String> msgid;
   final Value<MessageEdit> edit;
-  final Value<int> savedMs;
+  final Value<bool> isRedaction;
   const WaitingEditsCompanion({
     this.id = const Value.absent(),
     this.chat = const Value.absent(),
     this.msgid = const Value.absent(),
     this.edit = const Value.absent(),
-    this.savedMs = const Value.absent(),
+    this.isRedaction = const Value.absent(),
   });
   WaitingEditsCompanion.insert({
     this.id = const Value.absent(),
     required int chat,
     required String msgid,
     required MessageEdit edit,
-    required int savedMs,
+    required bool isRedaction,
   }) : chat = Value(chat),
        msgid = Value(msgid),
        edit = Value(edit),
-       savedMs = Value(savedMs);
+       isRedaction = Value(isRedaction);
   static Insertable<WaitingEdit> custom({
     Expression<int>? id,
     Expression<int>? chat,
     Expression<String>? msgid,
     Expression<String>? edit,
-    Expression<int>? savedMs,
+    Expression<bool>? isRedaction,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (chat != null) 'chat': chat,
       if (msgid != null) 'msgid': msgid,
       if (edit != null) 'edit': edit,
-      if (savedMs != null) 'saved_ms': savedMs,
+      if (isRedaction != null) 'is_redaction': isRedaction,
     });
   }
 
@@ -1390,14 +1452,14 @@ class WaitingEditsCompanion extends UpdateCompanion<WaitingEdit> {
     Value<int>? chat,
     Value<String>? msgid,
     Value<MessageEdit>? edit,
-    Value<int>? savedMs,
+    Value<bool>? isRedaction,
   }) {
     return WaitingEditsCompanion(
       id: id ?? this.id,
       chat: chat ?? this.chat,
       msgid: msgid ?? this.msgid,
       edit: edit ?? this.edit,
-      savedMs: savedMs ?? this.savedMs,
+      isRedaction: isRedaction ?? this.isRedaction,
     );
   }
 
@@ -1418,8 +1480,8 @@ class WaitingEditsCompanion extends UpdateCompanion<WaitingEdit> {
         WaitingEdits.$converteredit.toSql(edit.value),
       );
     }
-    if (savedMs.present) {
-      map['saved_ms'] = Variable<int>(savedMs.value);
+    if (isRedaction.present) {
+      map['is_redaction'] = Variable<bool>(isRedaction.value);
     }
     return map;
   }
@@ -1431,7 +1493,7 @@ class WaitingEditsCompanion extends UpdateCompanion<WaitingEdit> {
           ..write('chat: $chat, ')
           ..write('msgid: $msgid, ')
           ..write('edit: $edit, ')
-          ..write('savedMs: $savedMs')
+          ..write('isRedaction: $isRedaction')
           ..write(')'))
         .toString();
   }
@@ -1881,98 +1943,106 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
   late final Messages messages = Messages(this);
   late final Index messagesByPlace = Index(
     'messages_by_place',
-    'CREATE INDEX messages_by_place ON messages (chat, time_ms)',
+    'CREATE INDEX IF NOT EXISTS messages_by_place ON messages (chat, time_ms)',
   );
   late final Index messagesByTime = Index(
     'messages_by_time',
-    'CREATE INDEX messages_by_time ON messages (time_ms)',
+    'CREATE INDEX IF NOT EXISTS messages_by_time ON messages (time_ms)',
   );
   late final Index messagesByMsgid = Index(
     'messages_by_msgid',
-    'CREATE UNIQUE INDEX messages_by_msgid ON messages (chat, msgid) WHERE msgid IS NOT NULL',
+    'CREATE UNIQUE INDEX IF NOT EXISTS messages_by_msgid ON messages (chat, msgid) WHERE msgid IS NOT NULL',
   );
   late final Index messagesUnread = Index(
     'messages_unread',
-    'CREATE INDEX messages_unread ON messages (chat, time_ms, unread_weight) WHERE unread_weight > 0',
+    'CREATE INDEX IF NOT EXISTS messages_unread ON messages (chat, time_ms, unread_weight) WHERE unread_weight > 0',
   );
   late final MessageIndex messageIndex = MessageIndex(this);
   late final Trigger indexAddedMessage = Trigger(
-    'CREATE TRIGGER index_added_message AFTER INSERT ON messages WHEN new.marks <> \'\' BEGIN INSERT INTO message_index ("rowid", words, marks) VALUES (new.id, new.words, new.marks); END',
+    'CREATE TRIGGER IF NOT EXISTS index_added_message AFTER INSERT ON messages WHEN new.marks <> \'\' BEGIN INSERT INTO message_index ("rowid", words, marks) VALUES (new.id, new.words, new.marks); END',
     'index_added_message',
   );
   late final Trigger unindexRemovedMessage = Trigger(
-    'CREATE TRIGGER unindex_removed_message AFTER DELETE ON messages WHEN old.marks <> \'\' BEGIN INSERT INTO message_index (message_index, "rowid", words, marks) VALUES (\'delete\', old.id, old.words, old.marks); END',
+    'CREATE TRIGGER IF NOT EXISTS unindex_removed_message AFTER DELETE ON messages WHEN old.marks <> \'\' BEGIN INSERT INTO message_index (message_index, "rowid", words, marks) VALUES (\'delete\', old.id, old.words, old.marks); END',
     'unindex_removed_message',
   );
   late final Trigger unindexRedactedMessage = Trigger(
-    'CREATE TRIGGER unindex_redacted_message AFTER UPDATE OF words, marks ON messages WHEN old.marks <> \'\' AND new.marks = \'\' BEGIN INSERT INTO message_index (message_index, "rowid", words, marks) VALUES (\'delete\', old.id, old.words, old.marks); END',
+    'CREATE TRIGGER IF NOT EXISTS unindex_redacted_message AFTER UPDATE OF words, marks ON messages WHEN old.marks <> \'\' AND new.marks = \'\' BEGIN INSERT INTO message_index (message_index, "rowid", words, marks) VALUES (\'delete\', old.id, old.words, old.marks); END',
     'unindex_redacted_message',
   );
   late final WaitingEdits waitingEdits = WaitingEdits(this);
   late final Index waitingEditsByMsgid = Index(
     'waiting_edits_by_msgid',
-    'CREATE INDEX waiting_edits_by_msgid ON waiting_edits (chat, msgid)',
+    'CREATE INDEX IF NOT EXISTS waiting_edits_by_msgid ON waiting_edits (chat, msgid)',
   );
   late final Gaps gaps = Gaps(this);
   late final Sends sends = Sends(this);
   late final Index sendsByChat = Index(
     'sends_by_chat',
-    'CREATE INDEX sends_by_chat ON sends (chat)',
+    'CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat)',
   );
-  Future<int> addNetwork(String address, String login) {
+  Future<int> addNetworkRow(
+    String address,
+    String login,
+    String bouncerNetwork,
+  ) {
     return customInsert(
-      'INSERT OR IGNORE INTO networks (address, login) VALUES (?1, ?2)',
-      variables: [Variable<String>(address), Variable<String>(login)],
+      'INSERT OR IGNORE INTO networks (address, login, bouncer_network) VALUES (?1, ?2, ?3)',
+      variables: [
+        Variable<String>(address),
+        Variable<String>(login),
+        Variable<String>(bouncerNetwork),
+      ],
       updates: {this.networks},
     );
   }
 
-  Selectable<int> networkId(String address, String login) {
+  Selectable<int> networkId(
+    String address,
+    String login,
+    String bouncerNetwork,
+  ) {
     return customSelect(
-      'SELECT id FROM networks WHERE address = ?1 AND login = ?2',
-      variables: [Variable<String>(address), Variable<String>(login)],
+      'SELECT id FROM networks WHERE address = ?1 AND login = ?2 AND bouncer_network = ?3',
+      variables: [
+        Variable<String>(address),
+        Variable<String>(login),
+        Variable<String>(bouncerNetwork),
+      ],
       readsFrom: {this.networks},
     ).map((QueryRow row) => row.read<int>('id'));
   }
 
-  Future<int> dropNetwork(String address, String login) {
+  Future<int> dropNetworkRow(int network) {
     return customUpdate(
-      'DELETE FROM networks WHERE address = ?1 AND login = ?2',
-      variables: [Variable<String>(address), Variable<String>(login)],
+      'DELETE FROM networks WHERE id = ?1',
+      variables: [Variable<int>(network)],
       updates: {this.networks},
       updateKind: UpdateKind.delete,
     );
   }
 
-  Future<int> addChat(String target, String address, String login) {
+  Future<int> addChat(int network, String target) {
     return customInsert(
-      'INSERT OR IGNORE INTO chats (network, target) SELECT id, ?1 FROM networks WHERE address = ?2 AND login = ?3',
-      variables: [
-        Variable<String>(target),
-        Variable<String>(address),
-        Variable<String>(login),
-      ],
+      'INSERT OR IGNORE INTO chats (network, target) VALUES (?1, ?2)',
+      variables: [Variable<int>(network), Variable<String>(target)],
       updates: {this.chats},
     );
   }
 
-  Selectable<ChatRow> chatRow(String address, String login, String target) {
+  Selectable<ChatRow> chatRow(int network, String target) {
     return customSelect(
-      'SELECT chats.* FROM chats JOIN networks ON networks.id = chats.network WHERE address = ?1 AND login = ?2 AND target = ?3',
-      variables: [
-        Variable<String>(address),
-        Variable<String>(login),
-        Variable<String>(target),
-      ],
-      readsFrom: {this.chats, this.networks},
+      'SELECT * FROM chats WHERE network = ?1 AND target = ?2',
+      variables: [Variable<int>(network), Variable<String>(target)],
+      readsFrom: {this.chats},
     ).asyncMap(this.chats.mapFromRow);
   }
 
-  Selectable<int> chatIdsOf(String address, String login) {
+  Selectable<int> chatIdsOf(int network) {
     return customSelect(
-      'SELECT chats.id FROM chats JOIN networks ON networks.id = chats.network WHERE address = ?1 AND login = ?2',
-      variables: [Variable<String>(address), Variable<String>(login)],
-      readsFrom: {this.chats, this.networks},
+      'SELECT id FROM chats WHERE network = ?1',
+      variables: [Variable<int>(network)],
+      readsFrom: {this.chats},
     ).map((QueryRow row) => row.read<int>('id'));
   }
 
@@ -1985,11 +2055,11 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     );
   }
 
-  Selectable<ChatSummary> chatSummaries(String address, String login) {
+  Selectable<ChatSummary> chatSummaries(int network) {
     return customSelect(
-      'SELECT chats.target, chats.read_ms, (SELECT max(time_ms) FROM messages WHERE messages.chat = chats.id) AS newest_ms, (SELECT count(*) FROM messages WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms) AS unread, (SELECT count(*) FROM messages WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms AND unread_weight = 2) AS mentions FROM chats JOIN networks ON networks.id = chats.network WHERE address = ?1 AND login = ?2',
-      variables: [Variable<String>(address), Variable<String>(login)],
-      readsFrom: {this.chats, this.messages, this.networks},
+      'SELECT chats.target, chats.read_ms, (SELECT max(time_ms) FROM messages WHERE messages.chat = chats.id) AS newest_ms, (SELECT count(*) FROM messages WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms) AS unread, (SELECT count(*) FROM messages WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms AND unread_weight = 2) AS mentions FROM chats WHERE network = ?1',
+      variables: [Variable<int>(network)],
+      readsFrom: {this.chats, this.messages},
     ).map(
       (QueryRow row) => ChatSummary(
         target: row.read<String>('target'),
@@ -2009,9 +2079,9 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     ).asyncMap(this.messages.mapFromRow);
   }
 
-  Selectable<SavedMessage> messagesWithoutIdsAt(int chat, String times) {
+  Selectable<SavedMessage> messagesAt(int chat, String times) {
     return customSelect(
-      'SELECT * FROM messages WHERE chat = ?1 AND msgid IS NULL AND time_ms IN (SELECT value FROM json_each(?2))',
+      'SELECT * FROM messages WHERE chat = ?1 AND time_ms IN (SELECT value FROM json_each(?2))',
       variables: [Variable<int>(chat), Variable<String>(times)],
       readsFrom: {this.messages},
     ).asyncMap(this.messages.mapFromRow);
@@ -2139,6 +2209,15 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     );
   }
 
+  Future<int> renameChat(String target, int chat) {
+    return customUpdate(
+      'UPDATE OR IGNORE chats SET target = ?1 WHERE id = ?2',
+      variables: [Variable<String>(target), Variable<int>(chat)],
+      updates: {this.chats},
+      updateKind: UpdateKind.update,
+    );
+  }
+
   Selectable<int> messageCount() {
     return customSelect(
       'SELECT count(*) AS _c0 FROM messages',
@@ -2172,19 +2251,14 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     );
   }
 
-  Future<int> keepNewestWaitingEdits(int chat, int kept) {
+  Future<int> keepNewestWaitingEdits(int chat, bool isRedaction, int kept) {
     return customUpdate(
-      'DELETE FROM waiting_edits WHERE chat = ?1 AND id <= (SELECT id FROM waiting_edits WHERE chat = ?1 ORDER BY id DESC LIMIT 1 OFFSET ?2)',
-      variables: [Variable<int>(chat), Variable<int>(kept)],
-      updates: {this.waitingEdits},
-      updateKind: UpdateKind.delete,
-    );
-  }
-
-  Future<int> dropOldWaitingEdits(int beforeMs) {
-    return customUpdate(
-      'DELETE FROM waiting_edits WHERE saved_ms < ?1',
-      variables: [Variable<int>(beforeMs)],
+      'DELETE FROM waiting_edits WHERE chat = ?1 AND is_redaction = ?2 AND id <= (SELECT id FROM waiting_edits WHERE chat = ?1 AND is_redaction = ?2 ORDER BY id DESC LIMIT 1 OFFSET ?3)',
+      variables: [
+        Variable<int>(chat),
+        Variable<bool>(isRedaction),
+        Variable<int>(kept),
+      ],
       updates: {this.waitingEdits},
       updateKind: UpdateKind.delete,
     );
@@ -2251,10 +2325,10 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     );
   }
 
-  Future<int> removeSend(int id) {
+  Future<int> removeSends(String ids) {
     return customUpdate(
-      'DELETE FROM sends WHERE id = ?1',
-      variables: [Variable<int>(id)],
+      'DELETE FROM sends WHERE id IN (SELECT value FROM json_each(?1))',
+      variables: [Variable<String>(ids)],
       updates: {this.sends},
       updateKind: UpdateKind.delete,
     );

@@ -34,8 +34,16 @@ class Networks extends Table with TableInfo {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  late final GeneratedColumn<String> bouncerNetwork = GeneratedColumn<String>(
+    'bouncer_network',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, address, login];
+  List<GeneratedColumn> get $columns => [id, address, login, bouncerNetwork];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -45,7 +53,7 @@ class Networks extends Table with TableInfo {
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
   List<Set<GeneratedColumn>> get uniqueKeys => [
-    {address, login},
+    {address, login, bouncerNetwork},
   ];
   @override
   Never map(Map<String, dynamic> data, {String? tablePrefix}) {
@@ -58,7 +66,9 @@ class Networks extends Table with TableInfo {
   }
 
   @override
-  List<String> get customConstraints => const ['UNIQUE (address, login)'];
+  List<String> get customConstraints => const [
+    'UNIQUE (address, login, bouncer_network)',
+  ];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -317,8 +327,8 @@ class WaitingEdits extends Table with TableInfo {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumn<int> savedMs = GeneratedColumn<int>(
-    'saved_ms',
+  late final GeneratedColumn<int> isRedaction = GeneratedColumn<int>(
+    'is_redaction',
     aliasedName,
     false,
     type: DriftSqlType.int,
@@ -326,7 +336,7 @@ class WaitingEdits extends Table with TableInfo {
     $customConstraints: 'NOT NULL',
   );
   @override
-  List<GeneratedColumn> get $columns => [id, chat, msgid, edit, savedMs];
+  List<GeneratedColumn> get $columns => [id, chat, msgid, edit, isRedaction];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -486,43 +496,43 @@ class DatabaseAtV1 extends GeneratedDatabase {
   late final Messages messages = Messages(this);
   late final Index messagesByPlace = Index(
     'messages_by_place',
-    'CREATE INDEX messages_by_place ON messages (chat, time_ms)',
+    'CREATE INDEX IF NOT EXISTS messages_by_place ON messages (chat, time_ms)',
   );
   late final Index messagesByTime = Index(
     'messages_by_time',
-    'CREATE INDEX messages_by_time ON messages (time_ms)',
+    'CREATE INDEX IF NOT EXISTS messages_by_time ON messages (time_ms)',
   );
   late final Index messagesByMsgid = Index(
     'messages_by_msgid',
-    'CREATE UNIQUE INDEX messages_by_msgid ON messages (chat, msgid) WHERE msgid IS NOT NULL',
+    'CREATE UNIQUE INDEX IF NOT EXISTS messages_by_msgid ON messages (chat, msgid) WHERE msgid IS NOT NULL',
   );
   late final Index messagesUnread = Index(
     'messages_unread',
-    'CREATE INDEX messages_unread ON messages (chat, time_ms, unread_weight) WHERE unread_weight > 0',
+    'CREATE INDEX IF NOT EXISTS messages_unread ON messages (chat, time_ms, unread_weight) WHERE unread_weight > 0',
   );
   late final MessageIndex messageIndex = MessageIndex(this);
   late final Trigger indexAddedMessage = Trigger(
-    'CREATE TRIGGER index_added_message AFTER INSERT ON messages WHEN new.marks <> \'\' BEGIN INSERT INTO message_index ("rowid", words, marks) VALUES (new.id, new.words, new.marks); END',
+    'CREATE TRIGGER IF NOT EXISTS index_added_message AFTER INSERT ON messages WHEN new.marks <> \'\' BEGIN INSERT INTO message_index ("rowid", words, marks) VALUES (new.id, new.words, new.marks); END',
     'index_added_message',
   );
   late final Trigger unindexRemovedMessage = Trigger(
-    'CREATE TRIGGER unindex_removed_message AFTER DELETE ON messages WHEN old.marks <> \'\' BEGIN INSERT INTO message_index (message_index, "rowid", words, marks) VALUES (\'delete\', old.id, old.words, old.marks); END',
+    'CREATE TRIGGER IF NOT EXISTS unindex_removed_message AFTER DELETE ON messages WHEN old.marks <> \'\' BEGIN INSERT INTO message_index (message_index, "rowid", words, marks) VALUES (\'delete\', old.id, old.words, old.marks); END',
     'unindex_removed_message',
   );
   late final Trigger unindexRedactedMessage = Trigger(
-    'CREATE TRIGGER unindex_redacted_message AFTER UPDATE OF words, marks ON messages WHEN old.marks <> \'\' AND new.marks = \'\' BEGIN INSERT INTO message_index (message_index, "rowid", words, marks) VALUES (\'delete\', old.id, old.words, old.marks); END',
+    'CREATE TRIGGER IF NOT EXISTS unindex_redacted_message AFTER UPDATE OF words, marks ON messages WHEN old.marks <> \'\' AND new.marks = \'\' BEGIN INSERT INTO message_index (message_index, "rowid", words, marks) VALUES (\'delete\', old.id, old.words, old.marks); END',
     'unindex_redacted_message',
   );
   late final WaitingEdits waitingEdits = WaitingEdits(this);
   late final Index waitingEditsByMsgid = Index(
     'waiting_edits_by_msgid',
-    'CREATE INDEX waiting_edits_by_msgid ON waiting_edits (chat, msgid)',
+    'CREATE INDEX IF NOT EXISTS waiting_edits_by_msgid ON waiting_edits (chat, msgid)',
   );
   late final Gaps gaps = Gaps(this);
   late final Sends sends = Sends(this);
   late final Index sendsByChat = Index(
     'sends_by_chat',
-    'CREATE INDEX sends_by_chat ON sends (chat)',
+    'CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>

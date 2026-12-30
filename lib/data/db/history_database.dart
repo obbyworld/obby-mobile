@@ -35,6 +35,18 @@ class HistoryDatabase extends _$HistoryDatabase {
     },
   );
 
+  Future<int?> networkIdOf(NetworkKey network) => networkId(
+    network.address,
+    network.login,
+    network.bouncerNetwork,
+  ).getSingleOrNull();
+
+  Future<ChatRow?> findChat(ChatKey chat) async {
+    final network = await networkIdOf(chat.network);
+    if (network == null) return null;
+    return await chatRow(network, chat.target).getSingleOrNull();
+  }
+
   Future<HistoryGaps> readGaps(int chat) async =>
       HistoryGaps(await gapsOf(chat).get());
 
@@ -81,11 +93,12 @@ class HistoryDatabase extends _$HistoryDatabase {
 
 /// Prepares a connection before anything is read from it.
 void setUpHistory(CommonDatabase database) => database
+  // The statements after this one already need a lock.
+  ..execute('PRAGMA busy_timeout = 30000')
   // This one only has an effect while the file is empty.
   ..execute('PRAGMA auto_vacuum = INCREMENTAL')
   ..execute('PRAGMA journal_mode = WAL')
   ..execute('PRAGMA synchronous = NORMAL')
-  ..execute('PRAGMA busy_timeout = 30000')
   ..execute('PRAGMA foreign_keys = ON')
   ..execute('PRAGMA secure_delete = ON')
   ..execute('PRAGMA temp_store = MEMORY');

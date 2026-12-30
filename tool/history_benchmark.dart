@@ -10,7 +10,11 @@ import 'package:obby_mobile/data/db/history_store.dart';
 const _messages = 200000;
 const _batch = 200;
 const _runs = 20;
-const NetworkKey _network = (address: 'irc.example.org:6697', login: 'ada');
+const NetworkKey _network = (
+  address: 'irc.example.org:6697',
+  login: 'ada',
+  bouncerNetwork: '',
+);
 const ChatKey _busy = (network: _network, target: '#busy');
 
 final _random = Random(1);

@@ -5,16 +5,20 @@ import 'dart:isolate';
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart';
 import 'package:drift/native.dart';
+import 'package:obby_mobile/data/db/damaged_file.dart';
 import 'package:obby_mobile/data/db/history_database.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_writer.dart';
-import 'package:sqlite3/sqlite3.dart';
 
 /// Reaches an open history from another isolate.
 typedef HistoryPorts = ({SendPort reader, SendPort writer});
 
 /// The saved history of every chat. SQLite runs on isolates of its own, one for
 /// writing and one for reading, so a long write never holds up a read.
+///
+/// One isolate opens the file and the others [connect] to it. A
+/// [SqliteException] holds the text of messages, so only its result code may be
+/// logged.
 final class HistoryStore {
   new _(
     this.ports,
@@ -27,20 +31,20 @@ final class HistoryStore {
 
   /// Opens [file], which has to sit in a folder that no backup copies.
   ///
-  /// A damaged file is set aside as [damaged] and a new history is started.
+  /// A damaged file is set aside as [damaged] and a new history is started. We
+  /// can also find the damage while the app runs, and then the next start does
+  /// this.
   /// Throws [HistoryTooNewException] and leaves the file alone when a newer app
   /// wrote it.
   static Future<HistoryStore> open(File file) async {
     try {
-      return await _open(file);
+      return await _open(file, damaged: setAsideWhenMarked(file));
     } on DriftRemoteException catch (error) {
       switch (_causeOf(error)) {
         case HistoryTooNewException():
           throw const HistoryTooNewException();
-        case SqliteException(
-          resultCode: SqlError.SQLITE_CORRUPT || SqlError.SQLITE_NOTADB,
-        ):
-          return await _open(file, damaged: _setAside(file));
+        case final SqliteException cause when isDamage(cause):
+          return await _open(file, damaged: setAside(file));
         default:
           rethrow;
       }
@@ -94,7 +98,7 @@ final class HistoryStore {
     }
   }
 
-  static Future<HistoryStore> _open(File file, {File? damaged}) async {
+  static Future<HistoryStore> _open(File file, {required File? damaged}) async {
     await file.parent.create(recursive: true);
     final path = file.path;
     final writing = await DriftIsolate.spawn(() => _openWriter(path));
@@ -126,8 +130,10 @@ final class HistoryStore {
   static DriftIsolate _isolateAt(SendPort port) =>
       DriftIsolate.fromConnectPort(port, serialize: false);
 
-  static QueryExecutor _openWriter(String path) =>
-      NativeDatabase(File(path), setup: setUpHistory);
+  static QueryExecutor _openWriter(String path) => NativeDatabase(
+    File(path),
+    setup: setUpHistory,
+  ).interceptWith(DamageWatch(File(path)));
 
   static QueryExecutor _openReader(String path) => NativeDatabase(
     File(path),
@@ -136,21 +142,11 @@ final class HistoryStore {
       setUpHistory(database);
       database.execute('PRAGMA query_only = ON');
     },
-  );
+  ).interceptWith(DamageWatch(File(path)));
 
   static QueryExecutor _openMemory() =>
       NativeDatabase.memory(setup: setUpHistory);
 
   static Object _causeOf(Object error) =>
       error is DriftRemoteException ? _causeOf(error.remoteCause) : error;
-
-  static File _setAside(File file) {
-    final aside =
-        '${file.path}.damaged-${DateTime.now().millisecondsSinceEpoch}';
-    for (final suffix in ['-wal', '-shm']) {
-      final part = File('${file.path}$suffix');
-      if (part.existsSync()) part.renameSync('$aside$suffix');
-    }
-    return file.renameSync(aside);
-  }
 }

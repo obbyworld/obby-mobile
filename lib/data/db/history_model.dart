@@ -3,8 +3,9 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 
 /// A network as one of its accounts sees it. Two logins never share history.
-/// The login is empty for a guest.
-typedef NetworkKey = ({String address, String login});
+/// The login is empty for a guest, and the bouncer network is the bouncer's own
+/// id of it, or empty without a bouncer.
+typedef NetworkKey = ({String address, String login, String bouncerNetwork});
 
 /// The target is the engine's folded name of a channel or a person.
 typedef ChatKey = ({NetworkKey network, CaseFolded target});
@@ -47,6 +48,7 @@ final class ChatWrites {
     this.edits = const [],
     this.page,
     this.gap,
+    this.confirmed = const [],
   });
 
   final ChatKey chat;
@@ -59,8 +61,13 @@ final class ChatWrites {
   /// Set when [messages] are the server's answer to a request for history.
   final ServerPage? page;
 
-  /// A stretch the engine knows it has missed.
+  /// A stretch the engine knows it has missed. It has to come once, and not
+  /// after the first live message behind it, since we cannot see the hole by
+  /// ourselves.
   final TimeSpan? gap;
+
+  /// Our messages that the server confirmed, by the id `addSend` gave them.
+  final List<int> confirmed;
 }
 
 /// The stretch a request for history covered. A page of older messages covers

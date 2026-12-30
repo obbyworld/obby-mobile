@@ -5,7 +5,11 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 
-const NetworkKey network = (address: 'irc.example.org:6697', login: 'ada');
+const NetworkKey network = (
+  address: 'irc.example.org:6697',
+  login: 'ada',
+  bouncerNetwork: '',
+);
 const ChatKey general = (network: network, target: '#general');
 
 /// Stands in for the engine, which keeps the text of a deleted message.
@@ -102,6 +106,7 @@ extension HistoryHelpers on HistoryStore {
     List<ModelChangeMessageEdited> edits = const [],
     ServerPage? page,
     ({int fromMs, int toMs})? gap,
+    List<int> confirmed = const [],
   }) async => (await write.apply([
     ChatWrites(
       chat,
@@ -110,6 +115,7 @@ extension HistoryHelpers on HistoryStore {
       edits: edits,
       page: page,
       gap: gap,
+      confirmed: confirmed,
     ),
   ], applyEdit: applyEdit)).firstOrNull;
 

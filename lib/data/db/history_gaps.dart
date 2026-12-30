@@ -5,8 +5,7 @@ import 'package:meta/meta.dart';
 /// A stretch of time in milliseconds since the epoch.
 typedef TimeSpan = ({int fromMs, int toMs});
 
-/// Messages may be missing after [afterMs] and before [beforeMs]. We hold what
-/// was said at both ends.
+/// Messages may be missing after [afterMs] and before [beforeMs].
 @immutable
 final class HistoryGap {
   const new(this.afterMs, this.beforeMs, {this.isLost = false});

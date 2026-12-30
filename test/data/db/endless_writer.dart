@@ -11,7 +11,10 @@ Future<void> main(List<String> arguments) async {
   for (var batch = 0; ; batch++) {
     await store.write.apply([
       ChatWrites(
-        (network: (address: 'irc.example.org', login: ''), target: '#general'),
+        (
+          network: (address: 'irc.example.org', login: '', bouncerNetwork: ''),
+          target: '#general',
+        ),
         Keeping.saved,
         messages: [
           for (var i = 0; i < 50; i++)

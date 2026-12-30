@@ -46,17 +46,28 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "bouncer_network",
+            "getter_name": "bouncerNetwork",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
         "constraints": [
-          "UNIQUE (address, login)"
+          "UNIQUE (address, login, bouncer_network)"
         ],
         "unique_keys": [
           [
             "address",
-            "login"
+            "login",
+            "bouncer_network"
           ]
         ]
       }
@@ -262,7 +273,7 @@
       "data": {
         "on": 2,
         "name": "messages_by_place",
-        "sql": "CREATE INDEX messages_by_place ON messages (chat, time_ms);",
+        "sql": "CREATE INDEX IF NOT EXISTS messages_by_place ON messages (chat, time_ms);",
         "unique": false,
         "columns": []
       }
@@ -276,7 +287,7 @@
       "data": {
         "on": 2,
         "name": "messages_by_time",
-        "sql": "CREATE INDEX messages_by_time ON messages (time_ms);",
+        "sql": "CREATE INDEX IF NOT EXISTS messages_by_time ON messages (time_ms);",
         "unique": false,
         "columns": []
       }
@@ -290,7 +301,7 @@
       "data": {
         "on": 2,
         "name": "messages_by_msgid",
-        "sql": "CREATE UNIQUE INDEX messages_by_msgid ON messages (chat, msgid) WHERE msgid IS NOT NULL;",
+        "sql": "CREATE UNIQUE INDEX IF NOT EXISTS messages_by_msgid ON messages (chat, msgid) WHERE msgid IS NOT NULL;",
         "unique": true,
         "columns": []
       }
@@ -304,7 +315,7 @@
       "data": {
         "on": 2,
         "name": "messages_unread",
-        "sql": "CREATE INDEX messages_unread ON messages (chat, time_ms, unread_weight) WHERE unread_weight > 0;",
+        "sql": "CREATE INDEX IF NOT EXISTS messages_unread ON messages (chat, time_ms, unread_weight) WHERE unread_weight > 0;",
         "unique": false,
         "columns": []
       }
@@ -360,7 +371,7 @@
           7
         ],
         "name": "index_added_message",
-        "sql": "CREATE TRIGGER index_added_message AFTER INSERT ON messages WHEN new.marks <> '' BEGIN\n  INSERT INTO message_index (rowid, words, marks) VALUES (new.id, new.words, new.marks);\nEND;"
+        "sql": "CREATE TRIGGER IF NOT EXISTS index_added_message AFTER INSERT ON messages WHEN new.marks <> '' BEGIN\n  INSERT INTO message_index (rowid, words, marks) VALUES (new.id, new.words, new.marks);\nEND;"
       }
     },
     {
@@ -377,7 +388,7 @@
           7
         ],
         "name": "unindex_removed_message",
-        "sql": "CREATE TRIGGER unindex_removed_message AFTER DELETE ON messages WHEN old.marks <> '' BEGIN\n  INSERT INTO message_index (message_index, rowid, words, marks)\n    VALUES ('delete', old.id, old.words, old.marks);\nEND;"
+        "sql": "CREATE TRIGGER IF NOT EXISTS unindex_removed_message AFTER DELETE ON messages WHEN old.marks <> '' BEGIN\n  INSERT INTO message_index (message_index, rowid, words, marks)\n    VALUES ('delete', old.id, old.words, old.marks);\nEND;"
       }
     },
     {
@@ -394,7 +405,7 @@
           7
         ],
         "name": "unindex_redacted_message",
-        "sql": "CREATE TRIGGER unindex_redacted_message AFTER UPDATE OF words, marks ON messages\nWHEN old.marks <> '' AND new.marks = '' BEGIN\n  INSERT INTO message_index (message_index, rowid, words, marks)\n    VALUES ('delete', old.id, old.words, old.marks);\nEND;"
+        "sql": "CREATE TRIGGER IF NOT EXISTS unindex_redacted_message AFTER UPDATE OF words, marks ON messages\nWHEN old.marks <> '' AND new.marks = '' BEGIN\n  INSERT INTO message_index (message_index, rowid, words, marks)\n    VALUES ('delete', old.id, old.words, old.marks);\nEND;"
       }
     },
     {
@@ -466,9 +477,9 @@
             }
           },
           {
-            "name": "saved_ms",
-            "getter_name": "savedMs",
-            "moor_type": "int",
+            "name": "is_redaction",
+            "getter_name": "isRedaction",
+            "moor_type": "bool",
             "nullable": false,
             "customConstraints": "NOT NULL",
             "default_dart": null,
@@ -490,7 +501,7 @@
       "data": {
         "on": 11,
         "name": "waiting_edits_by_msgid",
-        "sql": "CREATE INDEX waiting_edits_by_msgid ON waiting_edits (chat, msgid);",
+        "sql": "CREATE INDEX IF NOT EXISTS waiting_edits_by_msgid ON waiting_edits (chat, msgid);",
         "unique": false,
         "columns": []
       }
@@ -662,7 +673,7 @@
       "data": {
         "on": 14,
         "name": "sends_by_chat",
-        "sql": "CREATE INDEX sends_by_chat ON sends (chat);",
+        "sql": "CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat);",
         "unique": false,
         "columns": []
       }
@@ -674,7 +685,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"networks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"address\" TEXT NOT NULL, \"login\" TEXT NOT NULL, UNIQUE (address, login));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"networks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"address\" TEXT NOT NULL, \"login\" TEXT NOT NULL, \"bouncer_network\" TEXT NOT NULL, UNIQUE (address, login, bouncer_network));"
         }
       ]
     },
@@ -701,7 +712,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE INDEX messages_by_place ON messages (chat, time_ms)"
+          "sql": "CREATE INDEX IF NOT EXISTS messages_by_place ON messages (chat, time_ms)"
         }
       ]
     },
@@ -710,7 +721,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE INDEX messages_by_time ON messages (time_ms)"
+          "sql": "CREATE INDEX IF NOT EXISTS messages_by_time ON messages (time_ms)"
         }
       ]
     },
@@ -719,7 +730,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE UNIQUE INDEX messages_by_msgid ON messages (chat, msgid) WHERE msgid IS NOT NULL"
+          "sql": "CREATE UNIQUE INDEX IF NOT EXISTS messages_by_msgid ON messages (chat, msgid) WHERE msgid IS NOT NULL"
         }
       ]
     },
@@ -728,7 +739,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE INDEX messages_unread ON messages (chat, time_ms, unread_weight) WHERE unread_weight > 0"
+          "sql": "CREATE INDEX IF NOT EXISTS messages_unread ON messages (chat, time_ms, unread_weight) WHERE unread_weight > 0"
         }
       ]
     },
@@ -746,7 +757,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TRIGGER index_added_message AFTER INSERT ON messages WHEN new.marks <> '' BEGIN INSERT INTO message_index (\"rowid\", words, marks) VALUES (new.id, new.words, new.marks); END"
+          "sql": "CREATE TRIGGER IF NOT EXISTS index_added_message AFTER INSERT ON messages WHEN new.marks <> '' BEGIN INSERT INTO message_index (\"rowid\", words, marks) VALUES (new.id, new.words, new.marks); END"
         }
       ]
     },
@@ -755,7 +766,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TRIGGER unindex_removed_message AFTER DELETE ON messages WHEN old.marks <> '' BEGIN INSERT INTO message_index (message_index, \"rowid\", words, marks) VALUES ('delete', old.id, old.words, old.marks); END"
+          "sql": "CREATE TRIGGER IF NOT EXISTS unindex_removed_message AFTER DELETE ON messages WHEN old.marks <> '' BEGIN INSERT INTO message_index (message_index, \"rowid\", words, marks) VALUES ('delete', old.id, old.words, old.marks); END"
         }
       ]
     },
@@ -764,7 +775,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TRIGGER unindex_redacted_message AFTER UPDATE OF words, marks ON messages WHEN old.marks <> '' AND new.marks = '' BEGIN INSERT INTO message_index (message_index, \"rowid\", words, marks) VALUES ('delete', old.id, old.words, old.marks); END"
+          "sql": "CREATE TRIGGER IF NOT EXISTS unindex_redacted_message AFTER UPDATE OF words, marks ON messages WHEN old.marks <> '' AND new.marks = '' BEGIN INSERT INTO message_index (message_index, \"rowid\", words, marks) VALUES ('delete', old.id, old.words, old.marks); END"
         }
       ]
     },
@@ -773,7 +784,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"waiting_edits\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"chat\" INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, \"msgid\" TEXT NOT NULL, \"edit\" TEXT NOT NULL, \"saved_ms\" INTEGER NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"waiting_edits\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"chat\" INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, \"msgid\" TEXT NOT NULL, \"edit\" TEXT NOT NULL, \"is_redaction\" INTEGER NOT NULL);"
         }
       ]
     },
@@ -782,7 +793,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE INDEX waiting_edits_by_msgid ON waiting_edits (chat, msgid)"
+          "sql": "CREATE INDEX IF NOT EXISTS waiting_edits_by_msgid ON waiting_edits (chat, msgid)"
         }
       ]
     },
@@ -809,7 +820,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE INDEX sends_by_chat ON sends (chat)"
+          "sql": "CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat)"
         }
       ]
     }

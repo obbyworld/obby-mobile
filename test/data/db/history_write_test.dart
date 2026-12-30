@@ -1,7 +1,14 @@
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/isolate.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/db/history_database.dart';
+import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/db/history_writer.dart';
 
 import 'history_fixture.dart';
 
@@ -40,6 +47,62 @@ void main() {
     },
   );
 
+  group('without a msgid', () {
+    ChatMessage lol({String? msgid, bool historical = false}) =>
+        said('lol', at: 10, msgid: msgid, historical: historical);
+
+    test('two equal messages in one page are two messages', () async {
+      final store = await openHistory();
+      final page = [lol(historical: true), lol(historical: true)];
+      await store.save(page);
+      expect(await store.texts(), ['lol', 'lol']);
+      await store.save(page);
+      expect(await store.texts(), ['lol', 'lol']);
+    });
+
+    test('each saved message has one copy in a page', () async {
+      final store = await openHistory();
+      await store.save([lol()]);
+      await store.save([lol(historical: true), lol(historical: true)]);
+      expect(await store.texts(), ['lol', 'lol']);
+    });
+
+    test('live, the copy from history with one is the same message', () async {
+      final store = await openHistory();
+      await store.save([lol()]);
+      await store.save([lol(msgid: 'a', historical: true)]);
+      expect(await store.texts(), ['lol']);
+      await store.save(
+        [],
+        edits: [edited('a', const MessageEditRedact(by: 'op'))],
+      );
+      expect(await store.texts(), ['']);
+    });
+
+    test('in history, the live copy with one is the same message', () async {
+      final store = await openHistory();
+      await store.save([lol(msgid: 'a')]);
+      await store.save([lol(historical: true)]);
+      expect(await store.texts(), ['lol']);
+    });
+
+    test('people kicked in one moment are not copies', () async {
+      final store = await openHistory();
+      final page = [
+        for (final nick in ['eve', 'bob'])
+          said(
+            'spam',
+            at: 10,
+            kind: MessageKindKick(target: nick),
+            historical: true,
+          ),
+      ];
+      await store.save([page.first]);
+      await store.save(page);
+      expect(await store.texts(), ['spam', 'spam']);
+    });
+  });
+
   test('the same msgid in two chats is two messages', () async {
     final store = await openHistory();
     const other = (network: network, target: '#other');
@@ -49,10 +112,26 @@ void main() {
     expect(await store.texts(other), ['there']);
   });
 
+  test('two networks of one bouncer never share a chat', () async {
+    final store = await openHistory();
+    ChatKey behind(String id) => (
+      network: (
+        address: 'bnc.example.org:6697',
+        login: 'ada',
+        bouncerNetwork: id,
+      ),
+      target: '#general',
+    );
+    await store.save([said('one', at: 10)], chat: behind('1'));
+    await store.save([said('two', at: 10)], chat: behind('2'));
+    expect(await store.texts(behind('1')), ['one']);
+    expect(await store.texts(behind('2')), ['two']);
+  });
+
   test('two logins to one network never share a chat', () async {
     final store = await openHistory();
     const guest = (
-      network: (address: 'irc.example.org:6697', login: ''),
+      network: (address: 'irc.example.org:6697', login: '', bouncerNetwork: ''),
       target: '#general',
     );
     await store.save([said('as ada', at: 10)]);
@@ -125,6 +204,46 @@ void main() {
       expect((await only(store)).text, isEmpty);
     });
 
+    test('replayed for a message we have are ignored, bar deletions', () async {
+      final store = await openHistory();
+      await store.save(
+        [said('hello', at: 10, msgid: 'a')],
+        edits: [edited('a', react)],
+      );
+      const page = ServerPage((fromMs: 0, toMs: 20), isEmpty: false);
+      await store.save([], edits: [edited('a', react)], page: page);
+      expect((await only(store)).reactions, {
+        '👍': ['eve'],
+      });
+      await store.save([], edits: [edited('a', redact)], page: page);
+      expect((await only(store)).text, isEmpty);
+    });
+
+    test('a message replayed as deleted keeps its place', () async {
+      final store = await openHistory();
+      await store.save([said('hello', at: 10, msgid: 'a')]);
+      await store.save([
+        said(
+          '',
+          at: 99,
+          msgid: 'a',
+          redacted: const Redaction(by: 'op'),
+        ),
+      ]);
+      expect((await only(store)).key.timeMs, 10);
+    });
+
+    test('a waiting deletion is not pushed out by other edits', () async {
+      final store = await openHistory();
+      await store.save([], edits: [edited('a', redact)]);
+      await store.save(
+        [],
+        edits: [for (var i = 0; i < 1500; i++) edited('b$i', react)],
+      );
+      await store.save([said('hello', at: 10, msgid: 'a')]);
+      expect((await only(store)).text, isEmpty);
+    });
+
     test('a deletion empties everything that may quote the message', () async {
       final store = await openHistory();
       await store.save(
@@ -193,6 +312,39 @@ void main() {
       expect((window.older as MissingHere).gap.afterMs, 10);
     });
 
+    test('unsaved messages that arrive out of order are a gap too', () async {
+      final store = await openHistory();
+      await store.save([said('m10', at: 10), said('m50', at: 50)]);
+      await store.save([said('unsaved', at: 40)], keeping: Keeping.historyOff);
+      final window = await store.read.window(general);
+      expect(window!.texts, ['m50']);
+      expect((window.older as MissingHere).gap, const HistoryGap(39, 41));
+    });
+
+    test('a gap is recorded while saving is off', () async {
+      final store = await openHistory();
+      await store.save([said('before', at: 10)]);
+      await store.save(
+        [],
+        gap: (fromMs: 10, toMs: 50),
+        keeping: Keeping.historyOff,
+      );
+      await store.save([said('after', at: 50)]);
+      expect(await store.texts(), ['after']);
+    });
+
+    test(
+      'a gap that comes after the messages behind it is a mistake',
+      () async {
+        final store = await openHistory();
+        await store.save([said('before', at: 10), said('after', at: 50)]);
+        await expectLater(
+          store.save([], gap: (fromMs: 10, toMs: 50)),
+          throwsA(isA<AssertionError>()),
+        );
+      },
+    );
+
     test('a history in memory keeps every chat', () async {
       final store = await HistoryStore.openInMemory();
       addTearDown(store.closeForAll);
@@ -236,6 +388,14 @@ void main() {
       expect((await summary(store)).unread, 1);
     });
 
+    test('a reply to us counts as a mention', () async {
+      final store = await openHistory();
+      await store.write.markRead(general, Keeping.saved, 0);
+      await store.save([said('mine', at: 10, msgid: 'a', own: true)]);
+      await store.save([said('sure', at: 20, replyTo: 'a')]);
+      expect((await summary(store)).mentions, 1);
+    });
+
     test('the marker never moves back', () async {
       final store = await openHistory();
       await store.write.markRead(general, Keeping.saved, 50);
@@ -268,10 +428,72 @@ void main() {
     expect(pending.command.toJson(), command.toJson());
   });
 
+  test('a failed cleanup of the journal is not a failed save', () async {
+    final isolate = DriftIsolate.inCurrent(
+      () =>
+          NativeDatabase.memory(setup: setUpHistory)
+              .interceptWith(_NoCheckpoint()),
+    );
+    final database = HistoryDatabase(await isolate.connect());
+    addTearDown(database.close);
+    final writer = HistoryWriter(database, isInMemory: false);
+    final changes = await writer.apply([
+      ChatWrites(general, Keeping.saved, messages: [said('hello', at: 10)]),
+    ], applyEdit: applyEdit);
+    expect(changes.single.added, hasLength(1));
+  });
+
+  test('a confirmed message is saved and no longer pending at once', () async {
+    final store = await openHistory();
+    Future<int> send() async => (await store.write.addSend(
+      general,
+      Keeping.saved,
+      timeMs: 10,
+      command: const CommandSendMessage(target: '#general', text: 'hello'),
+    ))!;
+    final confirmed = await send();
+    final other = await send();
+    await store.save(
+      [said('hello', at: 11, own: true)],
+      confirmed: [confirmed],
+    );
+    expect(await store.texts(), ['hello']);
+    expect((await store.read.sends(general)).single.id, other);
+    await store.save([], confirmed: [other], keeping: Keeping.historyOff);
+    expect(await store.read.sends(general), isEmpty);
+  });
+
+  group('a renamed channel', () {
+    const renamed = (network: network, target: '#lounge');
+
+    test('keeps its history', () async {
+      final store = await openHistory();
+      await store.save([said('hello', at: 10)]);
+      await store.write.renameChat(general, '#lounge');
+      expect(await store.texts(renamed), ['hello']);
+      expect(await store.texts(), isEmpty);
+      final found = await store.read.search(const HistorySearch(text: 'hello'));
+      expect(found.hits.single.chat, renamed);
+    });
+
+    test('leaves a history that already has the new name alone', () async {
+      final store = await openHistory();
+      await store.save([said('old', at: 10)]);
+      await store.save([said('there', at: 10)], chat: renamed);
+      await store.write.renameChat(general, '#lounge');
+      expect(await store.texts(), ['old']);
+      expect(await store.texts(renamed), ['there']);
+    });
+  });
+
   group('clearing', () {
     const other = (network: network, target: '#other');
     const elsewhere = (
-      network: (address: 'other.example.org:6697', login: 'ada'),
+      network: (
+        address: 'other.example.org:6697',
+        login: 'ada',
+        bouncerNetwork: '',
+      ),
       target: '#general',
     );
 
@@ -295,7 +517,7 @@ void main() {
 
     test('one network forgets it and keeps the others', () async {
       final store = await filled();
-      await store.write.clearNetwork(network);
+      await store.write.clearServer(network);
       expect(await store.read.summaries(network), isEmpty);
       expect(await store.texts(elsewhere), ['apple']);
     });
@@ -337,4 +559,15 @@ void main() {
       expect((here.fromMs - there.fromMs).abs(), lessThan(10));
     });
   });
+}
+
+class _NoCheckpoint extends QueryInterceptor {
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) => statement.contains('wal_checkpoint')
+      ? throw StateError('no checkpoint')
+      : executor.runSelect(statement, args);
 }

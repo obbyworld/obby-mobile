@@ -116,8 +116,14 @@ void main() {
 
   group('a gap', () {
     Future<HistoryStore> gappy() async {
-      final store = await withMessages([10, 20, 50, 60]);
-      await store.save([], gap: (fromMs: 20, toMs: 50));
+      final store = await withMessages([10, 20]);
+      await store.save(
+        [
+          for (final time in [50, 60])
+            said('m$time', at: time, msgid: 'id$time'),
+        ],
+        gap: (fromMs: 20, toMs: 50),
+      );
       return store;
     }
 
@@ -179,11 +185,9 @@ void main() {
       said('early', at: at(2, 0)),
       said('noon', at: at(2, 12)),
       said('after a quiet day', at: at(4, 12)),
+      said('from no calendar', at: 1 << 60),
     ]);
-    expect(await store.read.range(general), (
-      fromMs: at(1, 23),
-      toMs: at(4, 12),
-    ));
+    expect(await store.read.range(general), (fromMs: at(1, 23), toMs: 1 << 60));
     expect(await store.read.days(general), [
       (day: DateTime(2026, 3), messages: 1),
       (day: DateTime(2026, 3, 2), messages: 2),

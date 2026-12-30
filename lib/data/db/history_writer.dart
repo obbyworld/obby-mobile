@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/chat_merge.dart';
+import 'package:obby_mobile/data/db/damaged_file.dart';
 import 'package:obby_mobile/data/db/history_database.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -20,7 +23,7 @@ final class HistoryWriter {
 
   /// Deleted text also sits in SQLite's journal until that is emptied, which
   /// has to wait for running reads.
-  bool _isJournalStale = false;
+  bool _isJournalStale = true;
 
   /// Saves what happened since the last call, all of it or nothing.
   Future<List<ChatChanges>> apply(
@@ -28,7 +31,9 @@ final class HistoryWriter {
     required ApplyEdit applyEdit,
   }) async {
     if (!writes.any(_mayChangeAnything)) return const [];
+    final confirmed = [for (final chat in writes) ...chat.confirmed];
     final changes = await _db.transaction(() async {
+      if (confirmed.isNotEmpty) await _db.removeSends(jsonEncode(confirmed));
       return [
         for (final chat in writes)
           if (_mayChangeAnything(chat)) ?await _applyTo(chat, applyEdit),
@@ -41,7 +46,9 @@ final class HistoryWriter {
   /// Moves the read position forward. It never moves back.
   Future<void> markRead(ChatKey chat, Keeping keeping, int timeMs) =>
       _db.transaction(() async {
-        final row = _keeps(keeping) ? await _addChat(chat) : await _find(chat);
+        final row = _keeps(keeping)
+            ? await _addChat(chat)
+            : await _db.findChat(chat);
         if (row != null) await _db.markRead(timeMs, row.id);
       });
 
@@ -73,24 +80,32 @@ final class HistoryWriter {
   Future<void> failUnfinishedSends(String failure) =>
       _db.failUnfinishedSends(failure);
 
-  Future<void> removeSend(int id) => _db.removeSend(id);
+  Future<void> removeSend(int id) => _db.removeSends(jsonEncode([id]));
+
+  /// Lets a chat keep its history under a new name. When that name already has
+  /// a history, both stay as they are.
+  Future<void> renameChat(ChatKey chat, CaseFolded target) async {
+    final row = await _db.findChat(chat);
+    if (row != null) await _db.renameChat(target, row.id);
+  }
 
   /// Deletes what was said in a chat and keeps its read position.
   Future<void> clearChat(ChatKey chat) async {
-    final row = await _find(chat);
+    final row = await _db.findChat(chat);
     if (row == null) return;
     await _clear(row.id);
     await _giveSpaceBack();
   }
 
-  /// Forgets a network. Remove the server itself only after this is done, so an
+  /// Forgets a server. Remove the server itself only after this is done, so an
   /// interrupted call can be repeated.
-  Future<void> clearNetwork(NetworkKey network) async {
-    final (:address, :login) = network;
-    for (final chat in await _db.chatIdsOf(address, login).get()) {
+  Future<void> clearServer(NetworkKey network) async {
+    final id = await _db.networkIdOf(network);
+    if (id == null) return;
+    for (final chat in await _db.chatIdsOf(id).get()) {
       await _clear(chat);
     }
-    await _db.dropNetwork(address, login);
+    await _db.dropNetworkRow(id);
     await _giveSpaceBack();
   }
 
@@ -98,6 +113,8 @@ final class HistoryWriter {
     await _db.deleteMessages((_) => const Constant(true));
     await _db.delete(_db.networks).go();
     await _giveSpaceBack();
+    final file = await _db.customSelect('PRAGMA database_list').get();
+    damagedFilesOf(file.first.read('file')).forEach(_deleteIfThere);
   }
 
   /// Deletes the oldest messages of all chats until the history is within
@@ -106,7 +123,6 @@ final class HistoryWriter {
     var deleted = 0;
     if (oldestMs != null) {
       deleted += await _dropBefore(oldestMs);
-      await _db.dropOldWaitingEdits(oldestMs);
     }
     while (mostBytes != null) {
       final used = await _db.usedBytes();
@@ -131,6 +147,8 @@ final class HistoryWriter {
   bool _mayChangeAnything(ChatWrites writes) =>
       _keeps(writes.keeping) ||
       _redactionsIn(writes).isNotEmpty ||
+      writes.confirmed.isNotEmpty ||
+      writes.gap != null ||
       (writes.keeping == Keeping.historyOff && writes.messages.isNotEmpty);
 
   static List<ModelChangeMessageEdited> _redactionsIn(ChatWrites writes) => [
@@ -140,7 +158,9 @@ final class HistoryWriter {
 
   Future<ChatChanges?> _applyTo(ChatWrites writes, ApplyEdit applyEdit) async {
     final keeps = _keeps(writes.keeping);
-    final chat = keeps ? await _addChat(writes.chat) : await _find(writes.chat);
+    final chat = keeps
+        ? await _addChat(writes.chat)
+        : await _db.findChat(writes.chat);
     if (chat == null) return null;
 
     final range = await _db.knownRange(chat.id).getSingle();
@@ -158,6 +178,7 @@ final class HistoryWriter {
       messages,
       edits,
       applyEdit,
+      isPage: writes.page != null,
     );
     await _saveMerge(chat, merge, savesWaiting: keeps);
     if (merge.removesText) _isJournalStale = true;
@@ -176,8 +197,9 @@ final class HistoryWriter {
     int chat,
     List<ChatMessage> messages,
     List<ModelChangeMessageEdited> edits,
-    ApplyEdit applyEdit,
-  ) async {
+    ApplyEdit applyEdit, {
+    required bool isPage,
+  }) async {
     final arriving = jsonEncode([
       for (final message in messages) ?message.msgid,
     ]);
@@ -185,16 +207,17 @@ final class HistoryWriter {
       for (final message in messages) ...[?message.msgid, ?message.replyTo],
       for (final edit in edits) edit.msgid,
     ]);
-    final replayed = jsonEncode([
-      for (final message in messages)
-        if (message.historical && message.msgid == null) message.key.timeMs,
+    final times = jsonEncode([
+      for (final message in messages) message.key.timeMs,
     ]);
     final waiting = await _db.waitingEditsFor(chat, arriving).get();
     if (waiting.isNotEmpty) await _db.dropWaitingEdits(chat, arriving);
 
     final merge = ChatMerge(
-      known: await _db.messagesWithIds(chat, mentioned).get(),
-      knownWithoutId: await _db.messagesWithoutIdsAt(chat, replayed).get(),
+      saved: [
+        ...await _db.messagesWithIds(chat, mentioned).get(),
+        ...await _db.messagesAt(chat, times).get(),
+      ],
       waiting: [
         for (final WaitingEdit(:msgid, :edit) in waiting)
           ModelChangeMessageEdited(
@@ -204,6 +227,7 @@ final class HistoryWriter {
           ),
       ],
       applyEdit: applyEdit,
+      isPage: isPage,
     );
     messages.forEach(merge.add);
     edits.forEach(merge.edit);
@@ -227,9 +251,13 @@ final class HistoryWriter {
         batch.update(
           _db.messages,
           message.redacted == null
-              ? MessagesCompanion(message: Value(message))
+              ? MessagesCompanion(
+                  message: Value(message),
+                  msgid: Value(message.msgid),
+                )
               : MessagesCompanion(
                   message: Value(message),
+                  msgid: Value(message.msgid),
                   words: const Value(''),
                   marks: const Value(''),
                   unreadWeight: const Value(0),
@@ -245,13 +273,19 @@ final class HistoryWriter {
                 chat: chat.id,
                 msgid: waiting.msgid,
                 edit: waiting.edit,
-                savedMs: DateTime.now().millisecondsSinceEpoch,
+                isRedaction: isRedaction(waiting.edit),
               ),
         ]);
       }
     });
     if (savesWaiting && merge.stillWaiting.isNotEmpty) {
-      await _db.keepNewestWaitingEdits(chat.id, _mostWaitingEdits);
+      for (final isRedaction in [true, false]) {
+        await _db.keepNewestWaitingEdits(
+          chat.id,
+          isRedaction,
+          _mostWaitingEdits,
+        );
+      }
     }
   }
 
@@ -260,11 +294,12 @@ final class HistoryWriter {
     ChatRow chat,
     ChatMerge merge,
   ) {
+    final repliesToMe = !message.own && merge.isOwn(message.replyTo);
     final (:words, :marks) = indexedTextOf(
       message,
       chat: chat.id,
       network: chat.network,
-      repliesToMe: !message.own && merge.isOwn(message.replyTo),
+      repliesToMe: repliesToMe,
     );
     final counts =
         isSpoken(message.kind) && !message.own && message.redacted == null;
@@ -275,7 +310,7 @@ final class HistoryWriter {
       message: message,
       unreadWeight: switch (counts) {
         false => 0,
-        true => message.mentionsMe ? 2 : 1,
+        true => message.mentionsMe || repliesToMe ? 2 : 1,
       },
       words: words,
       marks: marks,
@@ -289,7 +324,15 @@ final class HistoryWriter {
   ) {
     final KnownRangeResult(:oldestMs, :newestMs) = range;
     var result = gaps;
-    if (writes.gap case final gap?) result = result.recorded(gap);
+    if (writes.gap case final gap?) {
+      result = result.recorded(gap);
+      assert(
+        newestMs == null ||
+            newestMs < gap.toMs ||
+            '${result.all}' == '${gaps.all}',
+        'the gap came after messages behind it',
+      );
+    }
     if (writes.page case ServerPage(:final covered, :final isEmpty)) {
       if (newestMs != null && covered.fromMs > newestMs) {
         result = result.recorded((fromMs: newestMs, toMs: covered.fromMs));
@@ -309,13 +352,20 @@ final class HistoryWriter {
     HistoryGaps gaps,
   ) {
     final newestMs = range.newestMs;
-    if (writes.keeping != Keeping.historyOff || newestMs == null) return gaps;
+    if (newestMs == null) return gaps;
+    var result = gaps;
+    if (writes.gap case final gap?) result = result.recorded(gap);
     final unsaved = [
-      for (final message in writes.messages)
-        if (message.key.timeMs > newestMs) message.key.timeMs,
+      if (writes.keeping == Keeping.historyOff)
+        for (final ChatMessage(key: MessageKey(:timeMs), :historical)
+            in writes.messages)
+          if (!historical || timeMs > newestMs) timeMs,
     ];
-    if (unsaved.isEmpty) return gaps;
-    return gaps.recorded((fromMs: newestMs, toMs: unsaved.reduce(max) + 1));
+    if (unsaved.isEmpty) return result;
+    return result.recorded((
+      fromMs: min(newestMs, unsaved.reduce(min) - 1),
+      toMs: unsaved.reduce(max) + 1,
+    ));
   }
 
   Future<void> _changeGaps(
@@ -340,15 +390,12 @@ final class HistoryWriter {
   }
 
   Future<ChatRow> _addChat(ChatKey chat) async {
-    final (network: (:address, :login), :target) = chat;
-    await _db.addNetwork(address, login);
-    await _db.addChat(target, address, login);
-    return (await _find(chat))!;
+    if (await _db.findChat(chat) case final known?) return known;
+    final (network: (:address, :login, :bouncerNetwork), :target) = chat;
+    await _db.addNetworkRow(address, login, bouncerNetwork);
+    await _db.addChat((await _db.networkIdOf(chat.network))!, target);
+    return (await _db.findChat(chat))!;
   }
-
-  Future<ChatRow?> _find(ChatKey chat) => _db
-      .chatRow(chat.network.address, chat.network.login, chat.target)
-      .getSingleOrNull();
 
   Future<void> _clear(int chat) => _db.transaction(() async {
     await _db.deleteMessages((table) => table.chat.equals(chat));
@@ -368,9 +415,17 @@ final class HistoryWriter {
 
   Future<void> _emptyJournal() async {
     if (!_isJournalStale) return;
-    final row = await _db
-        .customSelect('PRAGMA wal_checkpoint(TRUNCATE)')
-        .getSingle();
-    _isJournalStale = row.read<int>('busy') != 0;
+    try {
+      final row = await _db
+          .customSelect('PRAGMA wal_checkpoint(TRUNCATE)')
+          .getSingle();
+      _isJournalStale = row.read<int>('busy') != 0;
+    } on DriftRemoteException {
+      // The messages are saved by now, and the next write tries this again.
+    }
+  }
+
+  static void _deleteIfThere(File file) {
+    if (file.existsSync()) file.deleteSync();
   }
 }

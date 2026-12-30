@@ -14,7 +14,6 @@ final class HistorySearch {
     this.mentions,
     this.aboutMe,
     this.hasLink = false,
-    this.hasFile = false,
     this.fromMs,
     this.beforeMs,
   });
@@ -26,7 +25,6 @@ final class HistorySearch {
   final String? mentions;
   final AboutMe? aboutMe;
   final bool hasLink;
-  final bool hasFile;
 
   /// Finds messages from [fromMs] on.
   final int? fromMs;
@@ -86,7 +84,6 @@ bool isSpoken(MessageKind kind) => switch (kind) {
       _senderMark(message.sender),
       if (repliesToMe) _replyMark else if (message.mentionsMe) _mentionMark,
       if (_link.hasMatch(text)) _linkMark,
-      if (_file.hasMatch(text)) _fileMark,
     ].join(' '),
   );
 }
@@ -113,7 +110,6 @@ String? indexConditionOf(HistorySearch search, {int? chat, int? network}) {
       null => null,
     },
     if (search.hasLink) 'marks : $_linkMark',
-    if (search.hasFile) 'marks : $_fileMark',
   ].map((condition) => '($condition)').join(' AND ');
 }
 
@@ -121,7 +117,6 @@ const _mostWords = 24;
 const _mentionMark = 'mention';
 const _replyMark = 'reply';
 const _linkMark = 'link';
-const _fileMark = 'file';
 
 String _chatMark(int chat) => 'c$chat';
 String _networkMark(int network) => 'n$network';
@@ -133,8 +128,8 @@ String _senderMark(String nick) => [
     unit.toRadixString(16).padLeft(4, '0'),
 ].join();
 
-/// Drops IRC formatting and sets Chinese and Japanese characters apart, since
-/// SQLite would index a whole sentence without spaces as one word.
+/// Drops IRC formatting and sets apart the characters of scripts without
+/// spaces, since SQLite would index a whole sentence as one word.
 String _indexedWords(String text) => text
     .replaceAll(_formatting, '')
     .replaceAllMapped(_unspacedScript, (match) => ' ${match[0]} ');
@@ -143,7 +138,11 @@ String _indexedWords(String text) => text
 /// read as a search operator.
 List<String> _phrasesOf(String text) => [
   for (final piece in text.split(_space).take(_mostWords))
-    if (_word.allMatches(_indexedWords(piece)).map((word) => word[0]!).toList()
+    if (_word
+            .allMatches(_indexedWords(piece))
+            .take(_mostWords)
+            .map((word) => word[0]!)
+            .toList()
         case final words when words.isNotEmpty)
       '"${words.join(' ')}"',
 ];
@@ -156,12 +155,8 @@ final _formatting = RegExp(
   '|[\x02\x0f\x11\x16\x1d\x1e\x1f]',
 );
 final _unspacedScript = RegExp(
-  r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]',
+  r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}'
+  r'\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]',
   unicode: true,
 );
 final _link = RegExp(r'https?://\S', caseSensitive: false);
-final _file = RegExp(
-  r'https?://[^\s/]+/[^\s?#]*\.(?!(?:html?|php|aspx?|jsp)\b)'
-  r'[a-z0-9]{2,5}(?=[\s?#)\]>,]|$)',
-  caseSensitive: false,
-);

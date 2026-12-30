@@ -30,6 +30,7 @@ void main() {
       said('Crème brûlée', at: 10),
       said('\x02\x0304,01col\x0four', at: 20),
       said('今日は天気がいい', at: 30),
+      said('วันนี้อากาศดี', at: 40),
     ]);
     expect(await find(store, const HistorySearch(text: 'creme brulee')), [
       'Crème brûlée',
@@ -39,6 +40,7 @@ void main() {
       hasLength(1),
     );
     expect(await find(store, const HistorySearch(text: '天気')), ['今日は天気がいい']);
+    expect(await find(store, const HistorySearch(text: 'กาศ')), hasLength(1));
   });
 
   test('what the reader types is never an operator', () async {
@@ -61,6 +63,8 @@ void main() {
       '😀',
       'a' * 100000,
       'a ' * 10000,
+      'a-' * 100000,
+      '天' * 100000,
     ]) {
       await find(store, HistorySearch(text: text));
     }
@@ -68,6 +72,17 @@ void main() {
     expect(await find(store, const HistorySearch(text: 'plain OR')), isEmpty);
     expect(await find(store, const HistorySearch(text: '"')), isEmpty);
     expect(await store.read.messageCount(), 2);
+  });
+
+  test('no message takes long to index', () async {
+    final store = await openHistory();
+    final watch = Stopwatch()..start();
+    await store.save([
+      said('https://example.org/${'a.' * 30000}', at: 10),
+      said('https://${'a/.' * 20000}', at: 20),
+      said('\x03' * 60000, at: 30),
+    ]);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
   });
 
   test('filters narrow the results, alone and together', () async {
@@ -84,9 +99,6 @@ void main() {
     expect(await find(store, const HistorySearch(hasLink: true)), [
       'get https://example.org/a.zip',
       'see https://example.org/page',
-    ]);
-    expect(await find(store, const HistorySearch(hasFile: true)), [
-      'get https://example.org/a.zip',
     ]);
     expect(await find(store, const HistorySearch(from: '[eve]')), hasLength(1));
     expect(await find(store, const HistorySearch(from: 'eve')), isEmpty);
@@ -117,7 +129,11 @@ void main() {
     final store = await openHistory();
     const other = (network: network, target: '#other');
     const elsewhere = (
-      network: (address: 'other.example.org:6697', login: 'ada'),
+      network: (
+        address: 'other.example.org:6697',
+        login: 'ada',
+        bouncerNetwork: '',
+      ),
       target: '#general',
     );
     for (final chat in [general, other, elsewhere]) {
