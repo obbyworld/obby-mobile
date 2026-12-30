@@ -66,6 +66,7 @@ ThemeData obbyTheme(Brightness brightness) {
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: colors.pane,
+      barrierColor: Colors.black54,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(ObbyRadius.panel),
