@@ -99,6 +99,7 @@ void main() {
 
   test('copies stay when the drafts themselves are damaged', () async {
     final attachment = await drafts.attach(picked('cat.png'), isKept: true);
+    await values.file.save();
     File('${folder.path}/values.json').writeAsStringSync('{');
     reopen();
     expect(values.file.damaged, isNotNull);
