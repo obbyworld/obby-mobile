@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
-import 'package:obby_mobile/engine/link_problem.dart';
+import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/session.dart';
 
 import '../../test/engine/engine_fixture.dart';
@@ -43,7 +43,7 @@ void main() {
 
     for (final id in _servers.keys) {
       final session = connections[id]!;
-      await _enter(session);
+      await session.enter();
       await session.targets.until((it) => it.any((chat) => chat.isChannel));
       print('$id: registered, ${session.state.value.caps.length} capabilities');
     }
@@ -118,10 +118,12 @@ void main() {
     for (final name in ['connada', 'connbob']) {
       phone.addServer(name, port: 6697, isSecure: true, nick: '$name$run');
     }
+    // Guests at one address share a history.
+    phone.values.of(Setting.host, server: 'connbob').value = '127.0.0.1';
     final connections = await phone.connect();
     final (ada, bob) = (connections['connada']!, connections['connbob']!);
-    await _enter(ada);
-    await _enter(bob);
+    await ada.enter();
+    await bob.enter();
     await _encrypt(ada, bob);
     for (final session in [ada, bob]) {
       session.send(
@@ -161,8 +163,8 @@ void main() {
       ..addServer('guest1', port: 16667, nick: 'connada$run')
       ..addServer('guest2', port: 16697, isSecure: true, nick: 'connbob$run');
     final connections = await phone.connect();
-    await _enter(connections['guest1']!);
-    await _enter(connections['guest2']!);
+    await connections['guest1']!.enter();
+    await connections['guest2']!.enter();
     await _encrypt(connections['guest1']!, connections['guest2']!);
     final again = await phone.restart();
     await _goOnEncrypted(again['guest1']!, again['guest2']!, 'after a stop');
@@ -207,7 +209,34 @@ Future<void> _goOnEncrypted(Session ada, Session bob, String when) async {
     (texts) => texts.contains('secret answer $when'),
   );
   for (final (session, nick) in [(ada, bobNick), (bob, adaNick)]) {
-    expect(await session.texts(nick), contains('said in the open'));
+    expect(await _allTexts(session, nick), contains('said in the open'));
+  }
+}
+
+/// Reads a chat back to its beginning, and asks for what is missing.
+Future<List<String>> _allTexts(Session session, String nick) async {
+  final chat = session.timelineOf(nick);
+  final texts = <String>[];
+  var window = await chat.newest();
+  while (true) {
+    texts.insertAll(0, window.messages.map((row) => row.message.text));
+    if (window.older case MissingHere(:final gap)) {
+      final answer = await chat.ask(
+        HistoryRangeBetween(
+          from: HistoryPoint(timeMs: gap.afterMs - 1),
+          to: HistoryPoint(timeMs: gap.beforeMs + 1),
+        ),
+      );
+      final said = switch (answer) {
+        ObbyEventHistoryPage(:final messages) => '${messages.length} messages',
+        ObbyEventHistoryFailed(:final reason) => '${reason.toJson()}',
+        _ => fail('no answer'),
+      };
+      print('${session.server}: asked for a gap and got $said');
+      window = await chat.before(ChatTimeline.pastGap(gap));
+    } else {
+      return texts;
+    }
   }
 }
 
@@ -215,19 +244,6 @@ Future<void> _checkDisk(Phone phone) async {
   await phone.disconnect();
   expect(phone.hasOnDisk('said in the open'), isTrue);
   expect(phone.hasOnDisk('secret'), isFalse);
-}
-
-/// Accepts the server's certificate, unless the system trusts it.
-Future<void> _enter(Session session) async {
-  await soon(
-    () =>
-        session.problem.value != null ||
-        session.state.value.phase == ConnectionPhase.registered,
-  );
-  if (session.problem.value case final UntrustedCertificate refused) {
-    session.accept(refused);
-  }
-  await session.untilRegistered();
 }
 
 /// Many people talk at once and the link breaks in the middle.

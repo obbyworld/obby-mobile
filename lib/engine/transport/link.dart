@@ -19,7 +19,23 @@ const _textProtocol = 'text.ircv3.net';
 
 /// An open connection to a server: bytes in, bytes out.
 final class Link {
-  new _({required this.incoming, required this.write, required this.close});
+  new _(
+    Stream<List<int>> source, {
+    required this.write,
+    required this._sayGoodbye,
+    this._destroy,
+  }) {
+    _reading = source.listen(
+      (chunk) {
+        if (_incoming.hasListener) _incoming.add(chunk);
+      },
+      onError: _incoming.addError,
+      onDone: () {
+        _ended.complete();
+        _incoming.close().ignore();
+      },
+    )..pause();
+  }
 
   /// Throws an [IOException] or a [TimeoutException] when nobody answers,
   /// [BadAddress] when nobody can, and [UntrustedCertificate] before anything
@@ -34,26 +50,41 @@ final class Link {
         : await _openWebSocket(endpoint);
   }
 
-  final Stream<List<int>> incoming;
+  final void Function() _sayGoodbye;
+  final void Function()? _destroy;
+  final Completer<void> _ended = Completer();
+  late final StreamSubscription<List<int>> _reading;
+  late final StreamController<List<int>> _incoming = StreamController(
+    sync: true,
+    onListen: () => _reading.resume(),
+    onPause: () => _reading.pause(),
+    onResume: () => _reading.resume(),
+  );
+
+  Stream<List<int>> get incoming => _incoming.stream;
 
   /// Takes one whole line.
   final void Function(List<int> line) write;
 
-  /// Sends what is still waiting for a moment, then hangs up.
-  final void Function() close;
+  /// Hangs up once the server did, or after a moment. Only its end tells that
+  /// it has all we wrote, since a secure socket does not say so.
+  Future<void> close() async {
+    _sayGoodbye();
+    _reading.resume();
+    await _ended.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+    await _reading.cancel();
+    _destroy?.call();
+  }
 
   static Future<Link> _openSocket(Endpoint endpoint) async {
     final socket = await _connect(endpoint);
     // A write that fails also ends the incoming stream, where we hear of it.
     socket.done.ignore();
     return Link._(
-      incoming: socket,
+      socket,
       write: socket.add,
-      close: () => socket
-          .flush()
-          .timeout(const Duration(seconds: 2))
-          .whenComplete(socket.destroy)
-          .ignore(),
+      sayGoodbye: () => socket.close().ignore(),
+      destroy: socket.destroy,
     );
   }
 
@@ -79,9 +110,9 @@ final class Link {
         maxPayloadLength: _longestFrame,
       ).timeout(_patience * 2);
       return Link._(
-        incoming: socket.map(_lineOf),
+        socket.map(_lineOf),
         write: (line) => _writeFrame(socket, line),
-        close: () => socket.close().ignore(),
+        sayGoodbye: () => socket.close().ignore(),
       );
     } finally {
       http.close(force: true);

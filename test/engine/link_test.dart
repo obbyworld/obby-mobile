@@ -25,7 +25,7 @@ Endpoint endpointOf(
 
 Future<UntrustedCertificate> refusalOf(Endpoint endpoint) async {
   try {
-    (await Link.open(endpoint)).close();
+    await (await Link.open(endpoint)).close();
   } on UntrustedCertificate catch (refused) {
     return refused;
   }
@@ -40,7 +40,7 @@ Future<void> expectTalk(Endpoint endpoint) async {
       .map(utf8.decode)
       .firstWhere((text) => text.contains('PONG'));
   expect(answer, ':irc.test PONG irc.test ünï\r\n');
-  link.close();
+  await link.close();
 }
 
 void main() {
@@ -56,6 +56,21 @@ void main() {
           identity: identity,
           speaksWebSocket: path.isNotEmpty,
         );
+
+    test('$kind says goodbye before it hangs up', () async {
+      final server = await start(identity: newIdentity());
+      Endpoint endpoint([String accepted = '']) => endpointOf(
+        server,
+        isSecure: true,
+        webSocketPath: path,
+        accepted: accepted,
+      );
+      final refused = await refusalOf(endpoint());
+      final link = await Link.open(endpoint(refused.id));
+      link.write(utf8.encode('QUIT :bye\r\n'));
+      await link.close();
+      expect(server.clients.last.heard, ['QUIT :bye']);
+    });
 
     test('$kind carries whole lines both ways', () async {
       await expectTalk(endpointOf(await start(), webSocketPath: path));

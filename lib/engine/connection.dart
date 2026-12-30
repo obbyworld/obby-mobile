@@ -68,6 +68,7 @@ final class Connection {
 
   Endpoint _endpoint;
   Link? _link;
+  Future<void> _hangingUp = Future.value();
   Timer? _retry;
 
   /// The attempt to connect that counts. An older one hangs up when it ends.
@@ -99,11 +100,9 @@ final class Connection {
 
   void send(Command command) {
     if (command is CommandSend) saver.addSend(command);
-    if (command is CommandQuit && _link == null) {
-      _stopTrying();
-      _report(LinkChanged(engine));
-    }
     _driver.send(command);
+    // A dead server never ends the link for us.
+    if (command is CommandQuit) _hangUp();
   }
 
   void ask(CommandHistory command, SendPort answer) {
@@ -128,7 +127,18 @@ final class Connection {
     _driver.close();
     _stopAsking();
     if (_link case final link?) _onLinkEnded(link);
+    await _hangingUp;
     await saver.close();
+  }
+
+  void _hangUp() {
+    _stopTrying();
+    if (_link case final link?) {
+      _onLinkEnded(link);
+    } else {
+      _report(LinkChanged(engine));
+    }
+    _driver.detach();
   }
 
   void _stopTrying() {
@@ -150,7 +160,7 @@ final class Connection {
     } on TimeoutException {
       problem = const Unreachable();
     }
-    if (!identical(attempt, _attempt)) return link?.close();
+    if (!identical(attempt, _attempt)) return await link?.close();
     _report(LinkChanged(engine, problem));
     if (link != null) {
       _link = link;
@@ -180,7 +190,7 @@ final class Connection {
   void _onLinkEnded(Link link) {
     if (!identical(link, _link)) return;
     _link = null;
-    link.close();
+    _hangingUp = link.close();
     _report(LinkChanged(engine));
   }
 

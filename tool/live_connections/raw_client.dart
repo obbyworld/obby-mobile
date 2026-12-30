@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
+
 typedef RawMessage = ({int timeMs, String msgid, String text});
 
 /// A plain second opinion on what a server has, without our engine.
@@ -74,8 +76,10 @@ final class RawClient {
             text: match[3]!,
           ),
       ];
-      if (messages.isEmpty) return all;
-      all.insertAll(0, messages);
+      // Messages of one millisecond can come with two pages.
+      final older = messages.whereNot(all.contains).toList();
+      if (older.isEmpty) return all;
+      all.insertAll(0, older);
     }
   }
 

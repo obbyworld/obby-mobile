@@ -16,6 +16,7 @@ import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/connections.dart';
+import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 
 /// Draws frames as a phone does. `testWidgets` would stop the clock.
@@ -199,6 +200,17 @@ extension SessionHelpers on Session {
       ObbyEventSendFailed(:final reason) => reason,
       _ => null,
     };
+  }
+
+  /// Accepts the server's certificate, unless the system trusts it.
+  Future<void> enter() async {
+    await soon(
+      () =>
+          problem.value != null ||
+          state.value.phase == ConnectionPhase.registered,
+    );
+    if (problem.value case final UntrustedCertificate refused) accept(refused);
+    await untilRegistered();
   }
 
   Future<void> untilRegistered() =>
