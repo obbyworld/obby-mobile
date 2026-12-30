@@ -7,7 +7,20 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    keepPrivateFilesOutOfBackups()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // The flag can only be set on a folder that exists, so we create it before
+  // Dart saves the chat history in it. We set it again at every launch.
+  private func keepPrivateFilesOutOfBackups() {
+    let support = FileManager.default.urls(
+      for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    var folder = support.appendingPathComponent("no_backup", isDirectory: true)
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? folder.setResourceValues(values)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
