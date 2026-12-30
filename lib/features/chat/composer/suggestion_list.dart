@@ -158,7 +158,10 @@ class _Row extends StatelessWidget {
               children: [
                 for (final (words, style) in [
                   (suggestion.title, text.labelLarge!.mono),
-                  (suggestion.detail, text.bodySmall),
+                  (
+                    suggestion.detail,
+                    suggestion.title.isEmpty ? text.bodyMedium : text.bodySmall,
+                  ),
                 ])
                   if (words.isNotEmpty)
                     Flexible(

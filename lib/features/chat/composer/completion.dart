@@ -5,6 +5,7 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/chat/composer/styled_text.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/emoji/emoji_search.dart';
 
@@ -71,7 +72,12 @@ final class Completion extends ChangeNotifier {
   /// Offers whole texts for an empty field.
   void offer(List<String> texts) {
     _suggestions = [
-      for (final text in texts) (title: '', detail: text, inserted: text),
+      for (final text in texts)
+        (
+          title: '',
+          detail: withoutCodes(text).replaceAll('\n', ' '),
+          inserted: text,
+        ),
     ];
     notifyListeners();
   }
@@ -98,13 +104,6 @@ final class Completion extends ChangeNotifier {
 
   void accept(Suggestion suggestion) {
     final text = _text.text;
-    if (text.isEmpty) {
-      _text.value = TextEditingValue(
-        text: suggestion.inserted,
-        selection: .collapsed(offset: suggestion.inserted.length),
-      );
-      return close();
-    }
     final start = _wordStart!;
     if (text[start] == ':') {
       rememberEmoji(_values.of(Setting.recentEmojis), suggestion.inserted);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
@@ -12,14 +13,18 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/completion.dart';
+import 'package:obby_mobile/features/chat/composer/format_sheet.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/composer/reply_quote.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
+import 'package:obby_mobile/features/chat/composer/styled_text.dart';
 import 'package:obby_mobile/features/chat/composer/suggestion_list.dart';
 import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/features/chat/composer/typing_notices.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/emoji/emoji_picker.dart';
 import 'package:obby_mobile/ui/message_text/text_direction.dart';
+import 'package:obby_mobile/ui/panes/pane_layout.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:provider/provider.dart';
@@ -70,7 +75,7 @@ class _ComposerState extends State<Composer> {
   late final Drafts _drafts = context.read();
   late final StreamSubscription<ObbyEvent> _events;
   late final AppLifecycleListener _lifecycle;
-  final TextEditingController _text = TextEditingController();
+  final StyledText _text = StyledText();
   late final FocusNode _focus = FocusNode(onKeyEvent: _onKey);
   late final TypingNotices _typing = TypingNotices(_sayTyping);
   late final Completion _completion = Completion(
@@ -118,7 +123,7 @@ class _ComposerState extends State<Composer> {
   @override
   void initState() {
     super.initState();
-    _write(_drafts.read(_session.server, _session.fold(_chat)).text);
+    _text.readRaw(_drafts.read(_session.server, _session.fold(_chat)).text);
     _direction = directionOfText(_text.text);
     _text.addListener(_followDirection);
     widget.answering.addListener(_onAnswering);
@@ -220,7 +225,7 @@ class _ComposerState extends State<Composer> {
 
   void _takeBack(String text, ChatMessage? answering, String notice) {
     if (text.isNotEmpty) {
-      _write([text, if (_text.text.isNotEmpty) _text.text].join('\n'));
+      _text.readRaw([text, if (_text.text.isNotEmpty) _raw].join('\n'));
     }
     widget.answering.value ??= answering;
     setState(() => _notice = notice);
@@ -233,10 +238,8 @@ class _ComposerState extends State<Composer> {
     _keepDraft();
   }
 
-  void _write(String text) => _text.value = TextEditingValue(
-    text: text,
-    selection: TextSelection.collapsed(offset: text.length),
-  );
+  /// The text with the codes of its styles, as it is sent, kept and recalled.
+  String get _raw => _text.raw(plainUntil: TypedCommand.endOfName(_text.text));
 
   void _followDirection() {
     final direction = directionOfText(_text.text);
@@ -294,7 +297,7 @@ class _ComposerState extends State<Composer> {
 
   void _keepDraft() {
     _draftSoon?.cancel();
-    _saveDraft(Draft(text: _text.text, replyTo: widget.answering.value?.msgid));
+    _saveDraft(Draft(text: _raw, replyTo: widget.answering.value?.msgid));
   }
 
   void _saveDraft(Draft draft) {
@@ -322,13 +325,13 @@ class _ComposerState extends State<Composer> {
     draft,
     isKept:
         _isKept &&
-        !draft.text.trimLeft().startsWith('/') &&
+        TypedCommand.read(draft.text) == null &&
         !canHoldSecret(draft.text),
   );
 
   void _send() {
-    final text = _text.text;
-    if (!_canSend(text)) return;
+    final text = _raw;
+    if (!_canSend(_text.text)) return;
     final command = TypedCommand.read(text);
     final (:commands, :missing) =
         command?.resolve(chat: _chat, isChannel: _isChannel, say: _say) ??
@@ -406,7 +409,8 @@ class _ComposerState extends State<Composer> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return .ignored;
-    if (!_isChoosingCharacters && (_completes(event) || _recalls(event))) {
+    if (!_isChoosingCharacters &&
+        (_completes(event) || _formats(event) || _recalls(event))) {
       return .handled;
     }
     if (_isEnter(event) && !_isChoosingCharacters && _sendsOnEnter) {
@@ -446,6 +450,54 @@ class _ComposerState extends State<Composer> {
     return true;
   }
 
+  bool _formats(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    final isApple = switch (defaultTargetPlatform) {
+      .iOS || .macOS => true,
+      _ => false,
+    };
+    final format = switch (event.logicalKey) {
+      .keyB => TextFormat.bold,
+      .keyI => TextFormat.italic,
+      .keyU => TextFormat.underline,
+      _ => null,
+    };
+    if (format == null ||
+        keys.isMetaPressed != isApple ||
+        keys.isControlPressed == isApple ||
+        keys.isShiftPressed ||
+        keys.isAltPressed) {
+      return false;
+    }
+    _text.toggle(format);
+    _onTyped(_text.text);
+    return true;
+  }
+
+  Future<void> _formatSelection() async {
+    await formatSelection(context, _text);
+    if (!mounted) return;
+    _focus.requestFocus();
+    _onTyped(_text.text);
+  }
+
+  Future<void> _addEmoji() async {
+    final emoji = await pickEmoji(
+      context,
+      recent: _values.of(Setting.recentEmojis),
+      tone: _values.of(Setting.emojiTone),
+    );
+    if (!mounted) return;
+    _focus.requestFocus();
+    if (emoji == null) return;
+    final TextEditingValue(:text, :selection) = _text.value;
+    _text.value = _text.value.replaced(
+      selection.isValid ? selection : TextRange.collapsed(text.length),
+      emoji,
+    );
+    _onTyped(_text.text);
+  }
+
   /// Whether the arrows go through what we sent, from an empty field on.
   bool _recalls(KeyEvent event) {
     final step = switch (event.logicalKey) {
@@ -454,12 +506,11 @@ class _ComposerState extends State<Composer> {
       _ => 0,
     };
     final sent = SentTexts.of(_session, _chat);
-    final TextEditingValue(:text, :selection) = _text.value;
+    final caret = _text.selection.end;
     final at = switch (_recalled) {
-      _ when text.isEmpty => -1,
+      _ when _text.text.isEmpty => -1,
       final at?
-          when text == sent.elementAtOrNull(at) &&
-              selection.end == text.length =>
+          when _raw == sent.elementAtOrNull(at) && caret == _text.text.length =>
         at,
       _ => null,
     };
@@ -469,7 +520,7 @@ class _ComposerState extends State<Composer> {
     final next = at + step;
     if (next < -1 || next >= sent.length) return at >= 0;
     _recalled = next < 0 ? null : next;
-    _write(next < 0 ? '' : sent[next]);
+    _text.readRaw(next < 0 ? '' : sent[next]);
     _completion.close();
     _onTyped(_text.text);
     return true;
@@ -481,7 +532,12 @@ class _ComposerState extends State<Composer> {
   }
 
   void _accept(Suggestion suggestion) {
-    _completion.accept(suggestion);
+    if (_text.text.isEmpty) {
+      _text.readRaw(suggestion.inserted);
+      _completion.close();
+    } else {
+      _completion.accept(suggestion);
+    }
     _onTyped(_text.text);
   }
 
@@ -538,6 +594,7 @@ class _ComposerState extends State<Composer> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(child: _buildField(context)),
+                      _buildEmojiButton(context),
                       _buildSendButton(context),
                     ],
                   ),
@@ -598,6 +655,7 @@ class _ComposerState extends State<Composer> {
       // Without this the send key of the keyboard would also close it.
       onEditingComplete: _send,
       onChanged: _onTyped,
+      contextMenuBuilder: _buildSelectionMenu,
       decoration: InputDecoration(
         filled: false,
         border: InputBorder.none,
@@ -614,14 +672,65 @@ class _ComposerState extends State<Composer> {
     ),
   );
 
-  /// As high as one line of the field, so it lines up with the last one.
-  Widget _buildSendButton(BuildContext context) {
+  Widget _buildSelectionMenu(BuildContext context, EditableTextState field) {
+    final canFormat = !_text.selection.isCollapsed;
+    final format = L10n.of(context).composerFormat;
+    void open() {
+      field.hideToolbar();
+      unawaited(_formatSelection());
+    }
+
+    if (SystemContextMenu.isSupportedByField(field)) {
+      return SystemContextMenu.editableText(
+        editableTextState: field,
+        items: [
+          ...SystemContextMenu.getDefaultItems(field),
+          if (canFormat)
+            IOSSystemContextMenuItemCustom(title: format, onPressed: open),
+        ],
+      );
+    }
+    return AdaptiveTextSelectionToolbar.buttonItems(
+      anchors: field.contextMenuAnchors,
+      buttonItems: [
+        ...field.contextMenuButtonItems,
+        if (canFormat) ContextMenuButtonItem(label: format, onPressed: open),
+      ],
+    );
+  }
+
+  /// The keyboard of a phone has its own emoji.
+  Widget _buildEmojiButton(BuildContext context) {
+    final mouse = RendererBinding.instance.mouseTracker;
+    return ListenableBuilder(
+      listenable: mouse,
+      builder: (context, _) =>
+          isCompact(MediaQuery.of(context)) && !mouse.mouseIsConnected
+          ? const SizedBox.shrink()
+          : SizedBox(
+              height: _lineHeightOf(context),
+              child: IconButton(
+                tooltip: L10n.of(context).composerEmoji,
+                color: ObbyColors.of(context).muted,
+                icon: const Icon(Icons.mood_rounded),
+                onPressed: _addEmoji,
+              ),
+            ),
+    );
+  }
+
+  /// One line of the field, so that a button lines up with the last one.
+  double _lineHeightOf(BuildContext context) {
     final TextStyle(:fontSize!, :height!) = Theme.of(context)
         .textTheme
         .bodyLarge!;
     final line = MediaQuery.textScalerOf(context).scale(fontSize) * height;
+    return max(kMinInteractiveDimension, line + 2 * _textPadding);
+  }
+
+  Widget _buildSendButton(BuildContext context) {
     return SizedBox(
-      height: max(kMinInteractiveDimension, line + 2 * _textPadding),
+      height: _lineHeightOf(context),
       child: ValueListenableBuilder(
         valueListenable: _text,
         builder: (context, value, _) =>

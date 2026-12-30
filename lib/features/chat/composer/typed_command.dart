@@ -1,5 +1,6 @@
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/chat/composer/styled_text.dart';
 
 /// What a command still needs.
 enum Missing { channel, nick, text }
@@ -12,6 +13,7 @@ final class TypedCommand {
   final String _rest;
 
   static final _line = RegExp(r'^\s*/(?!/)(\S*)\s*(.*)$', dotAll: true);
+  static final _start = RegExp(r'\s*/(?!/)\S*');
   static final _space = RegExp(r'\s+');
   static final _breaks = RegExp(r'[\r\n]+');
 
@@ -23,6 +25,9 @@ final class TypedCommand {
     ),
     null => null,
   };
+
+  /// Where the name of the command ends, or 0 when [text] is a message.
+  static int endOfName(String text) => _start.matchAsPrefix(text)?.end ?? 0;
 
   /// What the engine has to do, or what is [Missing]. [say] says a text in the
   /// open [chat].
@@ -104,4 +109,4 @@ final _login = RegExp(
 
 /// Whether a text can hold a password or the key of a channel, so that we never
 /// save it or offer it again.
-bool canHoldSecret(String text) => _login.hasMatch(text);
+bool canHoldSecret(String raw) => _login.hasMatch(withoutCodes(raw));

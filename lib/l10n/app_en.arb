@@ -135,7 +135,16 @@
       }
     }
   },
+  "composerBold": "Bold",
   "composerCancelReply": "Cancel reply",
+  "composerColorNumber": "Color {number}",
+  "@composerColorNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "composerCommandAway": "Mark yourself as away",
   "composerCommandBack": "Mark yourself as back",
   "composerCommandJoin": "Join a channel",
@@ -145,8 +154,11 @@
   "composerCommandOfServer": "Command provided by the IRC server",
   "composerCommandPart": "Leave a channel",
   "composerCommandWhisper": "Whisper to a user in the current channel context",
+  "composerEmoji": "Add an emoji",
+  "composerFormat": "Format",
   "composerInsecureLink": "Not sent, because the connection is not secure",
   "composerInvalid": "Not sent. Check the names and try again",
+  "composerItalic": "Italic",
   "composerMessage": "Message {name}",
   "@composerMessage": {
     "placeholders": {
@@ -155,12 +167,16 @@
       }
     }
   },
+  "composerMonospace": "Monospace",
+  "composerNoColor": "No color",
   "composerNotConnected": "Not connected",
   "composerNotInChannel": "You are no longer in this channel",
   "composerNotOffered": "This server does not support that",
   "composerSend": "Send message",
   "composerSentBefore": "Write a sent message again",
+  "composerStrikethrough": "Strikethrough",
   "composerUnanswered": "The server did not answer",
+  "composerUnderline": "Underline",
   "composerWithheldKeyChanged": "Message not sent: the encryption key changed. Verify the new key, or end encryption to send unencrypted.",
   "composerWithheldKeysUnavailable": "Message not sent: this device could not read your encryption keys.",
   "composerWithheldNotEncryptable": "Message not sent: it could not be encrypted. Shorten it and try again.",

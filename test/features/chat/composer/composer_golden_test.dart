@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/chat_state.dart';
 
 import 'composer_fixture.dart';
 
@@ -87,7 +88,56 @@ void main() {
       await it.keyboardSays('/');
       await compare(tester, 'tablet_commands_${brightness.name}');
     });
+
+    testWidgets('formats, ${brightness.name}', (tester) async {
+      final it = await start(tester);
+      await it.show(size: _small, brightness: brightness, messages: _messages);
+      await it.focus();
+      it.drafts.write(
+        server,
+        'bob',
+        const Draft(
+          text:
+              'Pick the \x02ripe\x0f ones, \x1enot\x0f the '
+              '\x0303green\x0f or \x0302blue\x0f, see \x11/bed 4\x0f',
+        ),
+        isKept: false,
+      );
+      await it.show(
+        chat: 'bob',
+        size: _small,
+        brightness: brightness,
+        messages: _messages,
+      );
+      await compare(tester, 'phone_formatted_${brightness.name}');
+      await tester.longPressAt(
+        tester.getTopLeft(find.byType(EditableText)) + const Offset(90, 10),
+      );
+      await compare(tester, 'phone_selection_${brightness.name}');
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Format'));
+      await tester.pumpAndSettle();
+      await compare(tester, 'phone_formats_${brightness.name}');
+    });
   }
+
+  testWidgets('phone with what was sent before', (tester) async {
+    final it = await start(tester);
+    await it.show(size: _small, keyboard: 300, messages: _messages);
+    await it.focus();
+    for (final text in [
+      'The squash still sleeps.\nThe beans do not.',
+      '/topic #garden :The season has started',
+      'Pick the ripe ones first',
+    ]) {
+      await it.keyboardSays(text);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+    }
+    await tester.tap(find.byTooltip('Write a sent message again'));
+    await compare(tester, 'phone_sent_before');
+  });
 
   testWidgets('phone on its side with the keyboard open', (tester) async {
     final it = await start(tester);
