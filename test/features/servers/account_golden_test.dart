@@ -120,6 +120,7 @@ void main() {
         session: session,
         values: phone.values,
         secrets: phone.secrets,
+        history: phone.disk.read,
         isSecure: true,
         onForgotPassword: (_) {},
       );

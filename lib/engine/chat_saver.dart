@@ -38,7 +38,7 @@ final class ChatSaver {
     required this.keepsHistory,
     required this._mayKeep,
     required this._onSaved,
-    this._missedGuest,
+    this._missedOwner,
     this._pauseAfterRefusal = const Duration(seconds: 5),
   });
 
@@ -74,9 +74,9 @@ final class ChatSaver {
   /// Runs while we leave the disk alone after it refused.
   Timer? _pause;
 
-  /// What to tell the disk after the pause, in this order: the guest whose
-  /// history is ours now, the new names, and the rest by the newest names.
-  NetworkKey? _missedGuest;
+  /// What to tell the disk after the pause, in this order: whose history
+  /// is ours now, the new names, and the rest by the newest names.
+  NetworkKey? _missedOwner;
   final List<({ChatKey chat, CaseFolded target})> _missedNames = [];
   final Map<CaseFolded, ChatWrites> _missed = {};
   bool _isClosed = false;
@@ -424,14 +424,14 @@ final class ChatSaver {
   }
 
   bool get _hasMissed =>
-      _missedGuest != null || _missedNames.isNotEmpty || _missed.isNotEmpty;
+      _missedOwner != null || _missedNames.isNotEmpty || _missed.isNotEmpty;
 
   Future<void> _tellMissed() async {
     if (!_hasMissed || _pause != null) return;
     final isTold = await _try(() async {
-      if (_missedGuest case final guest?) {
-        await _disk.write.moveHistory(guest, _network);
-        _missedGuest = null;
+      if (_missedOwner case final owner?) {
+        await _disk.write.moveHistory(owner, _network);
+        _missedOwner = null;
       }
       while (_missedNames.isNotEmpty) {
         final (:chat, :target) = _missedNames.first;
@@ -443,7 +443,7 @@ final class ChatSaver {
       ], applyEdit: _applyEdit);
     });
     if (isTold != null || _isClosed) {
-      _missedGuest = null;
+      _missedOwner = null;
       _missedNames.clear();
       _missed.clear();
     }

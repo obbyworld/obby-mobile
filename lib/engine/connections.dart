@@ -86,13 +86,14 @@ final class Connections {
     return session;
   }
 
-  /// Leaves a server and deletes all we keep for it. After an error this can be
+  /// Leaves a server and deletes all we keep for it. Its saved chats stay with
+  /// [keepsHistory], for when it is added again. After an error this can be
   /// repeated. Give a new server an id of its own, or its settings may go too.
-  Future<void> forget(String server) async {
+  Future<void> forget(String server, {bool keepsHistory = false}) async {
     if (this[server] case final session?) await _leave(session);
     await forgetServer(
       server,
-      histories: [_disk, _memory],
+      histories: [if (!keepsHistory) _disk, _memory],
       drafts: _drafts,
       secrets: _secrets,
       values: _values,

@@ -7,6 +7,7 @@ import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/app/shell/account_sheets.dart';
+import 'package:obby_mobile/app/shell/edit_server.dart';
 import 'package:obby_mobile/app/shell/nick_strip.dart';
 import 'package:obby_mobile/app/shell/problem_strip.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
@@ -330,6 +331,11 @@ class _ServerChatsState extends State<ServerChats> {
         context,
         title: shownName(nameOfServer(_values, widget.server)),
         actions: [
+          RowAction(
+            label: l10n.serverEdit,
+            icon: Icons.edit_outlined,
+            onPressed: () => editServer(context, session),
+          ),
           if (phase == ConnectionPhase.disconnected)
             RowAction(
               label: l10n.channelsReconnect,
@@ -342,6 +348,12 @@ class _ServerChatsState extends State<ServerChats> {
               icon: Icons.power_settings_new_rounded,
               onPressed: session.disconnect,
             ),
+          RowAction(
+            label: l10n.serverRemove,
+            icon: Icons.delete_outline_rounded,
+            isDanger: true,
+            onPressed: () => removeServer(context, widget.shell, session),
+          ),
         ],
       ),
     );

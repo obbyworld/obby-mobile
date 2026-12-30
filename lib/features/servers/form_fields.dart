@@ -93,6 +93,7 @@ class PasswordField extends StatefulWidget {
     required this.label,
     this.helper,
     this.isNew = false,
+    this.isOptional = false,
     this.validator,
     super.key,
   });
@@ -103,6 +104,8 @@ class PasswordField extends StatefulWidget {
 
   /// The reader makes it up now, so a password manager can offer one.
   final bool isNew;
+
+  final bool isOptional;
 
   /// What else is wrong with a password that is there.
   final FormFieldValidator<String>? validator;
@@ -130,7 +133,7 @@ class _PasswordFieldState extends State<PasswordField> {
         FilteringTextInputFormatter.deny(RegExp(r'[\x00\r\n]')),
       ],
       validator: (password) => password!.isEmpty
-          ? l10n.serverPasswordRequired
+          ? (widget.isOptional ? null : l10n.serverPasswordRequired)
           : widget.validator?.call(password),
       decoration: _decoration(
         context,

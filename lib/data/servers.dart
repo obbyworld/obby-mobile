@@ -1,5 +1,7 @@
+import 'package:drift/isolate.dart';
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -11,9 +13,12 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 NetworkKey networkOf(ValueStore values, String server) {
   T of<T extends Object>(Setting<T> setting) =>
       values.of(setting, server: server).value;
-  final host = of(Setting.host).toLowerCase();
   return (
-    address: '$host:${of(Setting.port)}${of(Setting.webSocketPath)}',
+    address: addressOf(
+      host: of(Setting.host),
+      port: of(Setting.port),
+      webSocketPath: of(Setting.webSocketPath),
+    ),
     login: of(Setting.account),
     bouncerNetwork: of(Setting.bouncerNetwork),
   );
@@ -31,7 +36,49 @@ NetworkKey? guestBefore(ValueStore values, String server) {
   return login.isEmpty || isStillGuest ? null : guest;
 }
 
-/// Deletes a server and all we keep for it.
+String addressOf({
+  required String host,
+  required int port,
+  required String webSocketPath,
+}) => '${host.toLowerCase()}:$port$webSocketPath';
+
+bool _isShared(ValueStore values, String server, NetworkKey network) => values
+    .of(Setting.servers)
+    .value
+    .any((other) => other != server && networkOf(values, other) == network);
+
+/// Whether a server can take its saved chats along when it becomes [to]. They
+/// stay when another server shows them too, or when [to] has some already.
+Future<bool> canTakeHistory(
+  String server,
+  NetworkKey to, {
+  required ValueStore values,
+  required HistoryReader history,
+}) async {
+  final from = networkOf(values, server);
+  return from != to &&
+      !_isShared(values, server, from) &&
+      await hasHistory(from, history) &&
+      (await _chatsAt(to, history)).isEmpty;
+}
+
+/// Whether we can read any message saved there.
+Future<bool> hasHistory(NetworkKey network, HistoryReader history) async =>
+    (await _chatsAt(network, history)).any((chat) => chat.newestMs != null);
+
+Future<List<ChatSummary>> _chatsAt(
+  NetworkKey network,
+  HistoryReader history,
+) async {
+  try {
+    return await history.summaries(network);
+  } on DriftRemoteException {
+    return const [];
+  }
+}
+
+/// Deletes a server and all we keep for it, with its saved chats in
+/// [histories].
 ///
 /// The server stays on the list until the last step, so this can be repeated
 /// after it was stopped or has failed. Close the connection first.
@@ -43,11 +90,7 @@ Future<void> forgetServer(
   required ValueStore values,
 }) async {
   final network = networkOf(values, server);
-  final isShared = values
-      .of(Setting.servers)
-      .value
-      .any((other) => other != server && networkOf(values, other) == network);
-  if (!isShared) {
+  if (!_isShared(values, server, network)) {
     for (final history in histories) {
       await history.write.clearServer(network);
     }

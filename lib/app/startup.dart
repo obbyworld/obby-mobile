@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/data/db/history_database.dart'
     show HistoryTooNewException;
+import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
@@ -63,6 +64,9 @@ final class Startup extends ChangeNotifier {
   late StartProblem? _problem = values.file.damaged == null
       ? null
       : StartProblem.settingsDamaged;
+
+  /// What is saved on the disk. Null until it has opened.
+  HistoryReader? get history => _disk?.read;
 
   HistoryStore? _memory;
   HistoryStore? _disk;

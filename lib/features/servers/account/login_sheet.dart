@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart' hide Secret;
+import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
@@ -12,6 +13,7 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/features/servers/account/login_failure.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
+import 'package:obby_mobile/features/servers/history_choice.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 
 /// Logs in to an account, and stays until the server let us in.
@@ -20,6 +22,7 @@ class LoginSheet extends StatefulWidget {
     required this.session,
     required this.values,
     required this.secrets,
+    required this.history,
     required this.isSecure,
     required this.onForgotPassword,
     super.key,
@@ -28,6 +31,7 @@ class LoginSheet extends StatefulWidget {
   final Session session;
   final ValueStore values;
   final SecretStore secrets;
+  final HistoryReader history;
   final bool isSecure;
 
   /// Hears the account name that the reader typed.
@@ -85,9 +89,27 @@ class _LoginSheetState extends State<LoginSheet> {
     super.dispose();
   }
 
-  void _connect() {
+  void _connect({bool takesHistory = false}) {
     _isWaiting = true;
-    _session.connect();
+    _session.connect(takesHistory: takesHistory);
+  }
+
+  /// A guest always takes the chats along.
+  Future<bool?> _askForHistory() {
+    if (_step != .account || _savedAccount.isEmpty) {
+      return Future.syncValue(false);
+    }
+    final (:address, login: _, :bouncerNetwork) = networkOf(
+      widget.values,
+      _session.server,
+    );
+    return askToMoveHistory(
+      context,
+      _session.server,
+      (address: address, login: _account.text, bouncerNetwork: bouncerNetwork),
+      values: widget.values,
+      history: widget.history,
+    );
   }
 
   void _onProblem() {
@@ -142,6 +164,8 @@ class _LoginSheetState extends State<LoginSheet> {
     }
     if (!widget.isSecure && !await askToSendPlain(context)) return;
     if (!mounted) return;
+    final takesHistory = await _askForHistory();
+    if (takesHistory == null || !mounted) return;
     setState(() {
       _isWaiting = true;
       _failure = null;
@@ -170,7 +194,7 @@ class _LoginSheetState extends State<LoginSheet> {
     }
     if (!mounted) return;
     if (!widget.isSecure) _of(Setting.allowsPlainText).value = true;
-    _connect();
+    _connect(takesHistory: takesHistory);
   }
 
   Future<void> _goOnAsGuest() async {

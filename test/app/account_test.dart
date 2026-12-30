@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 
@@ -330,6 +331,34 @@ void main() {
     await write(tester, 'Code', '123456');
     await tester.tapText('Disable 2FA');
     await tester.until(() => !accounts.asksCode);
+    await tester.leave();
+  });
+
+  testWidgets('another account asks whether the saved chats go along', (
+    tester,
+  ) async {
+    final (server, values) = await start(tester, _Accounts());
+    await openOwnMenu(tester, 'Log in');
+    await logIn(tester, 'hunter2');
+    await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
+    server.clients.last.say(':bob!u@h PRIVMSG maya :the kettle is on');
+    await tester.untilShown('bob');
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    await tester.until(
+      () => startup.news.values.single.unread.value.isNotEmpty,
+    );
+
+    await openOwnMenu(tester, 'Log in to another account');
+    await write(tester, 'Account name', 'mia');
+    await logIn(tester, 'hunter2');
+    await tester.untilShown('Move your saved chats?');
+    await tester.tapText('Move');
+    await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
+    expect(accountOf(values), 'mia');
+    expect(
+      await hasHistory(networkOf(values, 'one'), startup.history!),
+      isTrue,
+    );
     await tester.leave();
   });
 

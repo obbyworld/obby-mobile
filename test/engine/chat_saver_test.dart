@@ -24,7 +24,7 @@ void main() {
   ChatSaver newSaver({
     bool keepsHistory = true,
     Set<String> secrets = const {},
-    NetworkKey? missedGuest,
+    NetworkKey? missedOwner,
   }) => ChatSaver(
     disk: disk,
     memory: memory,
@@ -37,7 +37,7 @@ void main() {
       saved.add(changes);
       if (diskResult != null) diskResults.add(diskResult);
     },
-    missedGuest: missedGuest,
+    missedOwner: missedOwner,
     pauseAfterRefusal: const Duration(seconds: 1),
   );
 
@@ -362,7 +362,7 @@ void main() {
         CREATE TRIGGER refuse BEFORE UPDATE ON networks
         BEGIN SELECT RAISE(ABORT, 'no'); END''');
     addTearDown(other.close);
-    final saver = newSaver(missedGuest: guest)
+    final saver = newSaver(missedOwner: guest)
       ..renameChat('#general', '#lounge')
       ..renameChat('#lounge', '#general')
       ..renameChat('#general', '#lounge')

@@ -297,6 +297,17 @@
   "emojiSmileys": "Smileys",
   "emojiSymbols": "Symbols",
   "emojiTravel": "Travel and places",
+  "historyAskMove": "Move your saved chats?",
+  "historyAskMoveHelp": "Leave them, and they come back when you return to {place}.",
+  "@historyAskMoveHelp": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "historyLeave": "Leave",
+  "historyMove": "Move",
   "homeDiscover": "Discover the world of IRC with Obby",
   "homePickChannel": "Select or add a channel to get started.",
   "homeWelcome": "Welcome to {network}!",
@@ -355,6 +366,8 @@
   "problemCertificateChanged": "The server shows another certificate. Check it before you connect",
   "problemCertificateUnknown": "Unknown certificate. Check it before you connect",
   "problemCodeNeeded": "Two-factor authentication required",
+  "problemEdit": "Edit",
+  "problemKeepsFailing": "Reconnecting. Edit the connection if this keeps failing",
   "problemPasswordLost": "Your saved password is gone. Log in again",
   "problemUnreachable": "Connection lost. Reconnect to keep chatting",
   "reorderMoreActions": "More actions",
@@ -379,23 +392,38 @@
   "searchStop": "Stop searching",
   "serverAccount": "Account name",
   "serverAskPlain": "Send your password unencrypted?",
+  "serverAskRemove": "Remove {name}?",
+  "@serverAskRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "serverConnect": "Connect",
+  "serverDeleteHistory": "Delete its saved chat history too",
+  "serverEdit": "Edit connection",
   "serverEncrypt": "Encrypt the connection",
   "serverHidePassword": "Hide password",
+  "serverHistoryStays": "Add this network again to get its saved chat history back.",
   "serverHost": "Server Host",
   "serverHostRequired": "Server host is required",
   "serverHostWrong": "Enter an address like irc.example.org",
   "serverLogIn": "Login to an account",
   "serverName": "Network Name",
   "serverNickRequired": "Nickname is required",
+  "serverNotRemoved": "Could not remove it. Try again",
   "serverNotSaved": "Could not save your password. Try again",
   "serverPassword": "Password",
   "serverPasswordHelp": "Enter the server password only if your network requires one. It is separate from your account password.",
+  "serverPasswordKeep": "Leave blank to keep the stored credentials",
   "serverPasswordRequired": "Enter the password",
   "serverPlain": "Not encrypted. Others on the way can read everything you send",
   "serverPlainPassword": "Others on the way can read it and use it.",
   "serverPort": "Port",
   "serverPortRequired": "Valid server port is required",
+  "serverRealName": "Real name",
+  "serverRemove": "Remove server",
   "serverSendPlain": "Send unencrypted",
   "serverServerPassword": "Server password",
   "serverShowPassword": "Show password",

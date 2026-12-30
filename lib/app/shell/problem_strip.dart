@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/app/shell/account_sheets.dart';
+import 'package:obby_mobile/app/shell/edit_server.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -38,17 +39,26 @@ class ProblemStrip extends StatelessWidget {
       return switch (problem) {
         Unreachable() => AfterWait(
           wait: const Duration(seconds: 4),
-          child: ActionStrip(
-            l10n.problemUnreachable,
-            action: l10n.channelsReconnect,
-            onAction: session.connect,
-            onDismiss: hide,
+          child: AfterWait(
+            wait: const Duration(seconds: 10),
+            before: ActionStrip(
+              l10n.problemUnreachable,
+              action: l10n.channelsReconnect,
+              onAction: session.connect,
+              onDismiss: hide,
+            ),
+            child: ActionStrip(
+              l10n.problemKeepsFailing,
+              action: l10n.problemEdit,
+              onAction: () => editServer(context, session),
+              onDismiss: hide,
+            ),
           ),
         ),
         BadAddress() => ActionStrip(
           l10n.problemBadAddress,
-          action: l10n.channelsReconnect,
-          onAction: session.connect,
+          action: l10n.problemEdit,
+          onAction: () => editServer(context, session),
           onDismiss: hide,
         ),
         UntrustedCertificate() => ActionStrip(

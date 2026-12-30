@@ -17,8 +17,8 @@ import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:provider/provider.dart';
 
 void openLogin(BuildContext context, Session session) {
-  final Startup(:values, :secrets) = context.read<Startup>();
-  if (secrets == null) return;
+  final Startup(:values, :secrets, :history) = context.read<Startup>();
+  if (secrets == null || history == null) return;
   _open(
     context,
     L10n.of(context).loginLogIn,
@@ -26,6 +26,7 @@ void openLogin(BuildContext context, Session session) {
       session: session,
       values: values,
       secrets: secrets,
+      history: history,
       isSecure: Endpoint.of(
         values,
         session.server,

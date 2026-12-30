@@ -181,9 +181,10 @@ final class Session {
   }
 
   /// Turns the server on and connects now, with the settings as they are now.
-  void connect() {
+  /// [takesHistory] is for [setUp].
+  void connect({bool takesHistory = false}) {
     _of(Setting.isEnabled).value = true;
-    setUp();
+    setUp(takesHistory: takesHistory);
     _inOrder(() {
       if (_problem.value is! PasswordMissing) _call(Connect(server));
     });
@@ -358,12 +359,14 @@ final class Session {
 
   void _post(WorkerCall call) => _inOrder(() => _call(call));
 
-  /// Takes the settings as they are now, for the next connection.
-  void setUp() => _inOrder(() async {
+  /// Takes the settings as they are now, for the next connection. After another
+  /// address or account, [takesHistory] moves the saved chats there.
+  void setUp({bool takesHistory = false}) => _inOrder(() async {
     final (:config, :problem) = await loginOf(server, _values, _secrets);
     final keys = await _keys.load();
     final channels = await channelsOf(server, _values, _secrets);
     final network = networkOf(_values, server);
+    final historyFrom = takesHistory ? _network : guestBefore(_values, server);
     if (network != _network) {
       _network = network;
       _engines.add(newId());
@@ -376,7 +379,7 @@ final class Session {
         server: server,
         engine: _engines.last,
         network: network,
-        guest: guestBefore(_values, server),
+        historyFrom: historyFrom,
         endpoint: _endpoint,
         config: config,
         channels: channels,

@@ -4,8 +4,11 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/features/servers/certificate_check.dart';
+import 'package:obby_mobile/features/servers/remove_server.dart';
+import 'package:obby_mobile/features/servers/server_form.dart';
 
 import '../../app/golden_app.dart';
+import '../../engine/engine_fixture.dart';
 import 'sheet_pictures.dart';
 
 void main() {
@@ -26,6 +29,30 @@ void main() {
       host: 'irc.fernwood.example',
       hasChanged: true,
       onTrust: () {},
+    ),
+  );
+
+  compareSheet(
+    'edit',
+    title: 'Edit connection',
+    sheet: (_) async {
+      final phone = await Phone.start()
+        ..addServer('one', port: 6667, nick: 'maya');
+      return ServerForm(
+        values: phone.values,
+        secrets: () => phone.secrets,
+        saved: (id: 'one', hasServerPassword: true, history: phone.disk.read),
+        onSaved: (_, {required takesHistory}) {},
+      );
+    },
+  );
+
+  compareSheet(
+    'remove',
+    title: 'Remove Fernwood?',
+    sheet: (_) async => RemoveServer(
+      hasHistory: true,
+      onRemove: ({required keepsHistory}) async => true,
     ),
   );
 }

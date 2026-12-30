@@ -16,11 +16,7 @@ import 'package:obby_mobile/features/chat/server_notice.dart';
 
 /// What waits for the reader on one server.
 final class ServerNews {
-  new(this._session, this._values, HistoryReader history)
-    : _saved = LiveValue(
-        const [],
-        () => ifReadable(history.summaries(_session.keyOf('').network)),
-      ) {
+  new(this._session, this._values, this._history) {
     _saved
       ..markStale()
       ..addListener(_count);
@@ -33,7 +29,14 @@ final class ServerNews {
 
   final Session _session;
   final ValueStore _values;
-  final LiveValue<List<ChatSummary>> _saved;
+  final HistoryReader _history;
+  late final LiveValue<List<ChatSummary>> _saved = LiveValue(const [], () {
+    _network = _session.keyOf('').network;
+    return ifReadable(_history.summaries(_network!));
+  });
+
+  /// Whose chats we count. Another address or account has others.
+  NetworkKey? _network;
   late final StreamSubscription<void> _saves;
   late final StreamSubscription<void> _events;
 
@@ -130,6 +133,7 @@ final class ServerNews {
   }
 
   void _count() {
+    if (_network != _session.keyOf('').network) _saved.markStale();
     final saved = {for (final chat in _saved.value) chat.target: chat};
     final unread = <CaseFolded, Unread>{};
     final closed = <CaseFolded>{};

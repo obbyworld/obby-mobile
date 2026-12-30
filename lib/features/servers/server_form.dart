@@ -3,24 +3,36 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/typed_address.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
+import 'package:obby_mobile/features/servers/history_choice.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
-/// Asks what we need to reach a new server, and saves it.
+/// A server we have, and what the form has to know of it.
+typedef SavedServer = ({
+  String id,
+  bool hasServerPassword,
+  HistoryReader history,
+});
+
+/// Asks what we need to reach a server, and saves it.
 class ServerForm extends StatefulWidget {
   const new({
     required this.values,
     required this.secrets,
     required this.onSaved,
+    this.saved,
     this.link,
     this.name = '',
     super.key,
@@ -31,8 +43,11 @@ class ServerForm extends StatefulWidget {
   /// Gives null while the key store cannot be opened.
   final ValueGetter<SecretStore?> secrets;
 
-  /// Hears the id of the new server.
-  final ValueChanged<String> onSaved;
+  /// Hears the id of a server that has to connect with what changed.
+  final void Function(String server, {required bool takesHistory}) onSaved;
+
+  /// The server to change, or null for a new one.
+  final SavedServer? saved;
 
   /// The reader picked this server, so only who they are is left to ask.
   final ServerLink? link;
@@ -46,20 +61,40 @@ class _ServerFormState extends State<ServerForm> {
   static const _securePort = '6697';
   static const _plainPort = '6667';
 
-  final _server = '${Session.newId()}';
+  late final String _server = widget.saved?.id ?? '${Session.newId()}';
   final _form = GlobalKey<FormState>();
-  final _host = TextEditingController();
-  final _port = TextEditingController(text: _securePort);
-  final _name = TextEditingController();
-  late final _nick = TextEditingController(text: _usualNick);
+  late final _host = TextEditingController(text: _savedAddress);
+  late final _port = TextEditingController(
+    text: widget.saved == null ? _securePort : '${_of(Setting.port).value}',
+  );
+  late final _name = TextEditingController(text: _of(Setting.serverName).value);
+  late final _nick = TextEditingController(
+    text: widget.saved == null ? _usualNick : _of(Setting.nick).value,
+  );
+  late final _realName = TextEditingController(
+    text: _of(Setting.realName).value,
+  );
   final _account = TextEditingController();
   final _password = TextEditingController();
   final _serverPassword = TextEditingController();
-  bool _encrypts = true;
+  late bool _encrypts = _of(Setting.isSecure).value;
   bool _logsIn = false;
-  bool _usesServerPassword = false;
+  late bool _usesServerPassword = widget.saved?.hasServerPassword ?? false;
   bool _isSaving = false;
   bool _hasFailed = false;
+
+  ValueNotifier<T> _of<T extends Object>(Setting<T> setting) =>
+      widget.values.of(setting, server: _server);
+
+  String get _savedAddress {
+    final host = _of(Setting.host).value;
+    final webSocketPath = _of(Setting.webSocketPath).value;
+    return webSocketPath.isEmpty
+        ? host
+        : '${_of(Setting.isSecure).value ? 'wss' : 'ws'}://'
+              '${host.contains(':') ? '[$host]' : host}'
+              ':${_of(Setting.port).value}$webSocketPath';
+  }
 
   /// The one of the last server, or a random one.
   String get _usualNick =>
@@ -75,6 +110,7 @@ class _ServerFormState extends State<ServerForm> {
       _port,
       _name,
       _nick,
+      _realName,
       _account,
       _password,
       _serverPassword,
@@ -101,67 +137,129 @@ class _ServerFormState extends State<ServerForm> {
     if (_port.text == other) _port.text = usual;
   });
 
-  Future<void> _connect() async {
+  ({String host, int port, String webSocketPath}) get _address {
+    if (widget.link case final link?) {
+      return (host: link.host, port: link.port, webSocketPath: '');
+    }
+    final typed = typedAddress(_host.text)!;
+    return (
+      host: typed.host,
+      port: typed.port ?? int.parse(_port.text),
+      webSocketPath: typed.webSocketPath,
+    );
+  }
+
+  NetworkKey get _network {
+    final (:host, :port, :webSocketPath) = _address;
+    final saved = networkOf(widget.values, _server);
+    return (
+      address: addressOf(host: host, port: port, webSocketPath: webSocketPath),
+      login: saved.login,
+      bouncerNetwork: saved.bouncerNetwork,
+    );
+  }
+
+  /// Whether the reader agreed before to send the passwords there.
+  bool get _hasAgreed =>
+      _of(Setting.allowsPlainText).value &&
+      networkOf(widget.values, _server) == _network;
+
+  Future<void> _submit() async {
     if (_isSaving || !_form.currentState!.validate()) return;
-    final passwords = {
-      if (_logsIn) SecretKind.accountPassword: _password.text,
-      if (_usesServerPassword) SecretKind.serverPassword: _serverPassword.text,
-    };
-    final sendsPlain = _isPlain && passwords.isNotEmpty;
-    if (sendsPlain && !await askToSendPlain(context)) return;
+    final logsIn = _logsIn || _of(Setting.account).value.isNotEmpty;
+    final sendsPlain = _isPlain && (logsIn || _usesServerPassword);
+    final hasAgreed = _isPlain && _hasAgreed;
+    if (sendsPlain && !hasAgreed && !await askToSendPlain(context)) return;
     if (!mounted) return;
+    final takesHistory = await switch (widget.saved) {
+      null => Future.syncValue(false),
+      final saved => askToMoveHistory(
+        context,
+        _server,
+        _network,
+        values: widget.values,
+        history: saved.history,
+      ),
+    };
+    if (takesHistory == null || !mounted) return;
     setState(() {
       _isSaving = true;
       _hasFailed = false;
     });
-    final isSaved = await _savePasswords(passwords);
+    final isSaved = await _savePasswords();
     if (!mounted) return;
     if (!isSaved) {
-      setState(() {
+      return setState(() {
         _isSaving = false;
         _hasFailed = true;
       });
-      return;
     }
-    _save(sendsPlain: sendsPlain);
+    final isChanged = _save(allowsPlainText: sendsPlain || hasAgreed);
     Navigator.pop(context);
-    widget.onSaved(_server);
+    if (isChanged) widget.onSaved(_server, takesHistory: takesHistory);
   }
 
-  Future<bool> _savePasswords(Map<SecretKind, String> passwords) async {
-    if (passwords.isEmpty) return true;
+  bool get _dropsServerPassword =>
+      !_usesServerPassword && (widget.saved?.hasServerPassword ?? false);
+
+  Future<bool> _savePasswords() async {
+    final passwords = {
+      if (_logsIn) SecretKind.accountPassword: _password.text,
+      if (_usesServerPassword && _serverPassword.text.isNotEmpty)
+        SecretKind.serverPassword: _serverPassword.text,
+    };
+    if (passwords.isEmpty && !_dropsServerPassword) return true;
     final secrets = widget.secrets();
     if (secrets == null) return false;
     try {
       for (final MapEntry(key: kind, value: password) in passwords.entries) {
-        await secrets.save(SecretId(_server, kind), Secret(password));
+        await secrets.save(
+          SecretId(_server, kind),
+          Secret(password),
+          replaceLost: true,
+        );
       }
-      if (!mounted) await secrets.forgetServer(_server);
+      if (_dropsServerPassword) {
+        await secrets.delete(SecretId(_server, .serverPassword));
+      }
+      if (!mounted && widget.saved == null) await secrets.forgetServer(_server);
       return true;
     } on SecretException {
       return false;
     }
   }
 
-  void _save({required bool sendsPlain}) {
-    final typed = typedAddress(_host.text);
-    final link = widget.link;
-    final host = link?.host ?? typed!.host;
+  /// Says whether the connection needs what changed.
+  bool _save({required bool allowsPlainText}) {
+    final (:host, :port, :webSocketPath) = _address;
     final account = _account.text.trim();
     final nick = _nick.text.trim();
-    final typedName = _name.text.trim();
-    void set<T extends Object>(Setting<T> setting, T value) =>
-        widget.values.of(setting, server: _server).value = value;
-    set(Setting.serverName, link == null ? typedName : widget.name);
+    var isChanged =
+        widget.saved == null ||
+        _dropsServerPassword ||
+        _usesServerPassword && _serverPassword.text.isNotEmpty;
+    void set<T extends Object>(Setting<T> setting, T value) {
+      if (_of(setting).value == value) return;
+      _of(setting).value = value;
+      isChanged = true;
+    }
+
+    _of(Setting.serverName).value = widget.link == null
+        ? _name.text.trim()
+        : widget.name;
     set(Setting.host, host);
-    set(Setting.port, link?.port ?? typed!.port ?? int.parse(_port.text));
+    set(Setting.port, port);
     set(Setting.isSecure, !_isPlain);
-    set(Setting.webSocketPath, typed?.webSocketPath ?? '');
-    set(Setting.allowsPlainText, sendsPlain);
+    set(Setting.webSocketPath, webSocketPath);
+    set(Setting.allowsPlainText, allowsPlainText);
     set(Setting.nick, nick);
+    set(Setting.realName, _realName.text.trim());
     if (_logsIn) set(Setting.account, account.isEmpty ? nick : account);
-    final servers = widget.values.of(Setting.servers);
-    servers.value = [...servers.value, _server];
+    if (widget.saved == null) {
+      final servers = widget.values.of(Setting.servers);
+      servers.value = [...servers.value, _server];
+    }
+    return isChanged;
   }
 
   @override
@@ -171,6 +269,7 @@ class _ServerFormState extends State<ServerForm> {
     final danger = text.bodySmall!.copyWith(
       color: ObbyColors.of(context).danger,
     );
+    final warning = _isPlain ? Text(l10n.serverPlain, style: danger) : null;
     return Form(
       key: _form,
       child: AutofillGroup(
@@ -187,10 +286,10 @@ class _ServerFormState extends State<ServerForm> {
                     textDirection: TextDirection.ltr,
                     style: text.bodySmall!.mono,
                   ),
+                  ?warning,
                 ],
-                null => _addressFields(l10n),
+                null => _addressFields(l10n, warning),
               },
-              if (_isPlain) Text(l10n.serverPlain, style: danger),
               NetworkField(
                 _nick,
                 label: l10n.channelsNickname,
@@ -202,11 +301,14 @@ class _ServerFormState extends State<ServerForm> {
                 validator: (nick) =>
                     nick!.trim().isEmpty ? l10n.serverNickRequired : null,
               ),
-              _Choice(
-                l10n.serverLogIn,
-                value: _logsIn,
-                onChanged: (logsIn) => setState(() => _logsIn = logsIn),
-              ),
+              if (widget.saved == null)
+                _Choice(
+                  l10n.serverLogIn,
+                  value: _logsIn,
+                  onChanged: (logsIn) => setState(() => _logsIn = logsIn),
+                )
+              else
+                LabeledField(_realName, label: l10n.serverRealName),
               if (_logsIn) ...[
                 ListenableBuilder(
                   listenable: _nick,
@@ -228,7 +330,10 @@ class _ServerFormState extends State<ServerForm> {
                 PasswordField(
                   _serverPassword,
                   label: l10n.serverServerPassword,
-                  helper: l10n.serverPasswordHelp,
+                  helper: widget.saved?.hasServerPassword ?? false
+                      ? l10n.serverPasswordKeep
+                      : l10n.serverPasswordHelp,
+                  isOptional: widget.saved?.hasServerPassword ?? false,
                 ),
               if (_hasFailed)
                 Semantics(
@@ -236,8 +341,10 @@ class _ServerFormState extends State<ServerForm> {
                   child: Text(l10n.serverNotSaved, style: danger),
                 ),
               FilledButton(
-                onPressed: _isSaving ? null : _connect,
-                child: Text(l10n.serverConnect),
+                onPressed: _isSaving ? null : _submit,
+                child: Text(
+                  widget.saved == null ? l10n.serverConnect : l10n.channelsSave,
+                ),
               ),
             ],
           ),
@@ -246,12 +353,12 @@ class _ServerFormState extends State<ServerForm> {
     );
   }
 
-  List<Widget> _addressFields(L10n l10n) => [
+  List<Widget> _addressFields(L10n l10n, Widget? warning) => [
     NetworkField(
       _host,
       label: l10n.serverHost,
       hint: 'irc.example.org',
-      autofocus: true,
+      autofocus: widget.saved == null,
       keyboardType: TextInputType.url,
       onChanged: (_) => setState(() {}),
       validator: (host) => host!.trim().isEmpty
@@ -271,6 +378,7 @@ class _ServerFormState extends State<ServerForm> {
       ),
     if (!_hasFullAddress)
       _Choice(l10n.serverEncrypt, value: _encrypts, onChanged: _setEncrypts),
+    ?warning,
     LabeledField(_name, label: l10n.serverName),
   ];
 }

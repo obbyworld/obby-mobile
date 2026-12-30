@@ -21,7 +21,7 @@ void addServer(BuildContext context, ShellState shell, {PublicServer? picked}) {
         secrets: () => startup.secrets,
         link: picked?.link,
         name: picked?.name ?? '',
-        onSaved: (server) {
+        onSaved: (server, {required takesHistory}) {
           startup.connections?.add(server);
           shell.openServer(server);
         },

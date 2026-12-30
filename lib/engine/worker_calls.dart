@@ -19,7 +19,7 @@ final class SetUp extends WorkerCall {
     required this.server,
     required this.engine,
     required this.network,
-    required this.guest,
+    required this.historyFrom,
     required this.endpoint,
     required this.config,
     required this.channels,
@@ -36,7 +36,7 @@ final class SetUp extends WorkerCall {
   final NetworkKey network;
 
   /// Whose history [network] goes on with, unless it has one.
-  final NetworkKey? guest;
+  final NetworkKey? historyFrom;
   final Endpoint endpoint;
   final Config config;
 

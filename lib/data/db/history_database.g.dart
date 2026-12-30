@@ -2134,15 +2134,19 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
   }
 
   Future<int> moveHistory(
+    String newAddress,
     String newLogin,
+    String newBouncerNetwork,
     String address,
     String login,
     String bouncerNetwork,
   ) {
     return customUpdate(
-      'UPDATE OR IGNORE networks SET login = ?1 WHERE address = ?2 AND login = ?3 AND bouncer_network = ?4',
+      'UPDATE OR IGNORE networks SET address = ?1, login = ?2, bouncer_network = ?3 WHERE address = ?4 AND login = ?5 AND bouncer_network = ?6',
       variables: [
+        Variable<String>(newAddress),
         Variable<String>(newLogin),
+        Variable<String>(newBouncerNetwork),
         Variable<String>(address),
         Variable<String>(login),
         Variable<String>(bouncerNetwork),
