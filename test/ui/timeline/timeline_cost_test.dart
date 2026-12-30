@@ -143,4 +143,32 @@ void main() {
     }
     _print('a new item under 20000 others', costs);
   });
+
+  testWidgets('a long absence costs one screen of rows', (tester) async {
+    final rig = await open(tester);
+    await rig.controller.jumpToLatest();
+    await tester.pump();
+    rig.items = lines(0, 20500);
+    final cost = await _measure(rig, rig.show);
+    expect(cost.builds, lessThan(20));
+  });
+
+  testWidgets('only a change among the rows on screen builds them again', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    rig.items = [...lines(-100, -1), ...rig.items];
+    expect((await _measure(rig, rig.show)).builds, 0);
+    rig.items = [...rig.items, line(20000)];
+    expect((await _measure(rig, rig.show)).builds, 0);
+
+    final removed = rig.readRow() + 1;
+    rig.items = [
+      for (final item in rig.items)
+        if (item.id != removed) item,
+    ];
+    final removal = await _measure(rig, rig.show);
+    expect(removal.builds, inInclusiveRange(rig.visible().length, 20));
+    _print('a removal on screen', [removal]);
+  });
 }

@@ -11,7 +11,6 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:obby_mobile/ui/timeline/timeline.dart';
 import 'package:obby_mobile/ui/timeline/timeline_controller.dart';
-import 'package:obby_mobile/ui/timeline/timeline_edge.dart';
 import 'package:obby_mobile/ui/timeline/timeline_jump_buttons.dart';
 import 'package:obby_mobile/ui/timeline/timeline_position.dart';
 import 'package:obby_mobile/ui/timeline/timeline_range.dart';
@@ -90,21 +89,17 @@ class DemoHost extends ChangeNotifier {
     if (wasAtPresent) _show(_first, _history.length);
   }
 
-  Future<TimelinePage> loadOlder() => _load(() {
-    if (isAtStart) return TimelinePage.empty;
+  Future<bool> loadOlder() => _load(() {
     _show(max(0, _first - _page), _end);
-    return TimelinePage.loaded;
   });
 
-  Future<TimelinePage> loadNewer() => _load(() {
-    if (isAtPresent) return TimelinePage.empty;
+  Future<bool> loadNewer() => _load(() {
     _show(_first, min(_history.length, _end + _page));
-    return TimelinePage.loaded;
   });
 
-  Future<bool> loadAround(TimelineTarget target) async {
+  Future<VoidCallback?> loadAround(TimelineTarget target) async {
     await Future<void>.delayed(_pageTakes);
-    if (pagesFail) return false;
+    if (pagesFail) return null;
     final id = switch (target) {
       TimelineItemTarget(:final id) => id as int,
       TimelineTimeTarget(:final time) => max(
@@ -113,13 +108,13 @@ class DemoHost extends ChangeNotifier {
       ),
       TimelineLatestTarget() => newest,
     };
-    _show(max(0, id - _page), min(_history.length, id + _page));
-    return true;
+    return () => _show(max(0, id - _page), min(_history.length, id + _page));
   }
 
-  Future<TimelinePage> _load(ValueGetter<TimelinePage> page) async {
+  Future<bool> _load(VoidCallback page) async {
     await Future<void>.delayed(_pageTakes);
-    return pagesFail ? TimelinePage.failed : page();
+    if (!pagesFail) page();
+    return !pagesFail;
   }
 
   void _show(int first, int end) {

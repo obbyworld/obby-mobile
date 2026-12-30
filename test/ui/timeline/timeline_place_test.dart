@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/ui/timeline/timeline_controller.dart';
-import 'package:obby_mobile/ui/timeline/timeline_edge.dart';
 import 'package:obby_mobile/ui/timeline/timeline_position.dart';
+import 'package:obby_mobile/ui/timeline/timeline_skeleton.dart';
 
 import 'timeline_rig.dart';
 
 const _still = 0.01;
+const _frame = Duration(milliseconds: 16);
 
 void main() {
   Future<Rig> open(
@@ -141,8 +142,7 @@ void main() {
       configure: (rig) => rig.loadAround = (target) async {
         asked.add((target as TimelineItemTarget).id);
         await Future<void>.delayed(const Duration(milliseconds: 300));
-        rig.give(lines(80, 180));
-        return true;
+        return () => rig.give(lines(80, 180));
       },
     );
     final before = rig.visible();
@@ -160,7 +160,7 @@ void main() {
   ) async {
     final rig = await open(
       tester,
-      configure: (rig) => rig.loadAround = (_) async => false,
+      configure: (rig) => rig.loadAround = (_) async => null,
     );
     final before = rig.visible();
     expect(await rig.controller.jumpTo('gone'), isFalse);
@@ -171,7 +171,7 @@ void main() {
   testWidgets('scrolling away gives up a jump that is still loading', (
     tester,
   ) async {
-    final found = Completer<bool>();
+    final found = Completer<VoidCallback?>();
     final rig = await open(
       tester,
       configure: (rig) => rig.loadAround = (_) => found.future,
@@ -182,10 +182,88 @@ void main() {
     final read = rig.readRow();
     final before = rig.topOf(read)!;
     await rig.replace(lines(-40, 3999));
-    found.complete(true);
+    found.complete(() => rig.give(lines(-60, 60)));
     expect(await jumped, isFalse);
     await tester.pump();
     expect(rig.topOf(read), closeTo(before, _still));
+  });
+
+  testWidgets('a jump the host answers without the item is over', (
+    tester,
+  ) async {
+    final rig = await open(
+      tester,
+      configure: (rig) => rig.loadAround = (_) async => () {},
+    );
+    final jumped = rig.controller.jumpTo(-20);
+    await tester.pump();
+    expect(await jumped, isFalse);
+    await rig.replace(lines(-40, 3999));
+    expect(rig.controller.intent, TimelineIntent.following);
+  });
+
+  testWidgets('a saved place that cannot be loaded gives way to the items', (
+    tester,
+  ) async {
+    var asked = 0;
+    final errors = await uncaughtIn(() async {
+      await open(
+        tester,
+        items: lines(0, 3),
+        position: const TimelinePosition(-5, 0),
+        configure: (rig) => rig
+          ..loadAround = ((_) async => throw const FormatException('broken'))
+          ..loadOlder = () {
+            asked++;
+            return Completer<bool>().future;
+          },
+      );
+      expect(find.byType(TimelineSkeleton), findsOneWidget);
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+    });
+    expect(errors, [isFormatException]);
+    expect(find.byType(TimelineSkeleton), findsNothing);
+    expect(asked, 1);
+  });
+
+  testWidgets('a jump shows its text while the saved place still loads', (
+    tester,
+  ) async {
+    final rig = await open(
+      tester,
+      position: const TimelinePosition(-5, 0),
+      configure: (rig) =>
+          rig.loadAround = (_) => Completer<VoidCallback?>().future,
+    );
+    expect(await rig.controller.jumpToLatest(), isTrue);
+    await tester.pump();
+    expect(find.byType(TimelineSkeleton), findsNothing);
+  });
+
+  testWidgets('another chat opens at its own place', (tester) async {
+    final rig = await open(tester);
+    await rig.controller.jumpTo(700);
+    await tester.pump();
+    final left = rig.controller;
+    rig
+      ..controller = TimelineController(
+        position: const TimelinePosition(1200, 0.5),
+      )
+      ..items = lines(1000, 1500);
+    await rig.show();
+    expect(rig.topOf(1200), closeTo(400, _still));
+    expect(left.position, const TimelinePosition(700, 0.25));
+  });
+
+  testWidgets('no room for the text keeps the held place', (tester) async {
+    final rig = await open(tester, position: const TimelinePosition(2004, 0));
+    rig.keyboard = phone.height;
+    await rig.show();
+    expect(rig.controller.position.id, 2004);
+    rig.keyboard = 0;
+    await rig.show();
+    expect(rig.topOf(2004), closeTo(0, _still));
   });
 
   testWidgets('a jump to a day finds its first item', (tester) async {
@@ -204,8 +282,7 @@ void main() {
       tester,
       position: const TimelinePosition(120, 0.2),
       items: lines(80, 180),
-      configure: (rig) =>
-          rig.loadNewer = () => Completer<TimelinePage>().future,
+      configure: (rig) => rig.loadNewer = () => Completer<bool>().future,
     );
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -20000));
     await tester.pump(const Duration(seconds: 1));
@@ -288,30 +365,26 @@ void main() {
     expect(rig.controller.intent, TimelineIntent.holding);
   });
 
-  testWidgets('a drag that ends just above the newest item goes on to it', (
+  testWidgets('text left just above the end stays until the next message', (
     tester,
   ) async {
     final rig = await open(tester);
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 20));
+    await tester.pump();
+    final top = rig.topOf(3999)!;
+    expect(rig.bottomOf(3999), closeTo(phone.height + 12, _still));
     await tester.pumpAndSettle();
-    final gap = rig.bottomOf(3999) - (phone.height - 8);
-    final finger = await tester.startGesture(const Offset(200, 600));
-    await finger.moveBy(const Offset(0, -18));
-    for (var moved = 0.0; moved < gap - 20; moved += 10) {
-      await finger.moveBy(const Offset(0, -10));
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.pump(const Duration(milliseconds: 500));
-    await finger.up();
-    await tester.pumpAndSettle();
-    expect(rig.bottomOf(3999), closeTo(phone.height - 8, 0.5));
+    await rig.show();
+    expect(rig.topOf(3999), closeTo(top, _still));
     expect(rig.controller.intent, TimelineIntent.following);
+    await rig.replace(lines(0, 4000));
+    expect(rig.bottomOf(4000), closeTo(phone.height - 8, _still));
   });
 
-  testWidgets('a drag up stops following at once', (tester) async {
+  testWidgets('a drag up stops following', (tester) async {
     final rig = await open(tester);
     final finger = await tester.startGesture(const Offset(200, 400));
-    await finger.moveBy(const Offset(0, 40));
+    await finger.moveBy(const Offset(0, 60));
     await tester.pump();
     await tester.pump();
     expect(rig.controller.intent, TimelineIntent.free);
@@ -327,9 +400,18 @@ void main() {
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 60));
     await tester.pumpAndSettle();
     final read = rig.readRow();
+    final before = rig.topOf(read)!;
     await rig.replace([
       for (var id = 0; id < 4000; id++) Line(id + 1000000, timeOfLine(id)),
     ]);
-    expect(rig.visible().map((row) => row.id), contains(read + 1000000));
+    expect(rig.topOf(read + 1000000), closeTo(before, _still));
   });
+
+  testWidgets('a list that gets shorter leaves no gap under its end', (
+    tester,
+  ) async {
+    final rig = await open(tester, position: const TimelinePosition(3980, 0));
+    await rig.replace(lines(0, 3982));
+    expect(rig.bottomOf(3982), closeTo(phone.height - 8, _still));
+  }, variant: TargetPlatformVariant.mobile());
 }

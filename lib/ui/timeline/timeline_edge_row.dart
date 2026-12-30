@@ -7,21 +7,19 @@ import 'package:obby_mobile/ui/timeline/timeline_edge.dart';
 /// The room beyond the outermost item. It has one height while it waits, loads
 /// and fails, so none of these moves a row.
 class TimelineEdgeRow extends StatelessWidget {
-  const new(this.edge, {this.end, super.key});
+  const new(this.edge, {super.key});
 
-  static const _height = 56.0;
+  static const height = 56.0;
 
   final TimelineEdge edge;
-  final Widget? end;
 
   @override
   Widget build(BuildContext context) {
     final words = L10n.of(context);
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _height),
+      constraints: const BoxConstraints(minHeight: height),
       child: Center(
         child: switch (edge.state) {
-          _ when edge.ended => end,
           TimelineEdgeState.loading => SizedBox.square(
             dimension: 24,
             child: CircularProgressIndicator(
@@ -34,7 +32,7 @@ class TimelineEdgeRow extends StatelessWidget {
             icon: const Icon(Icons.refresh),
             label: Text(words.timelineRetry),
           ),
-          _ => null,
+          TimelineEdgeState.idle => null,
         },
       ),
     );

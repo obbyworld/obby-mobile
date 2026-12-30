@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/timeline/timeline_controller.dart';
 import 'package:obby_mobile/ui/timeline/timeline_edge.dart';
 import 'package:obby_mobile/ui/timeline/timeline_edge_row.dart';
@@ -15,12 +16,15 @@ import 'package:obby_mobile/ui/timeline/timeline_scroll.dart';
 import 'package:obby_mobile/ui/timeline/timeline_scrubber.dart';
 import 'package:obby_mobile/ui/timeline/timeline_skeleton.dart';
 
-/// Puts the target into the items and says whether it was found.
-typedef TimelineTargetLoader = Future<bool> Function(TimelineTarget target);
+/// Finds the target and returns what puts it into the items, or null. The
+/// timeline does not call that once the reader has moved on.
+typedef TimelineTargetLoader = Future<VoidCallback?> Function(
+  TimelineTarget target,
+);
 
 /// A list of items in time, in which nothing but a gesture moves the text.
 class Timeline<T extends Object> extends StatefulWidget {
-  const new({
+  new({
     required this.controller,
     required this.items,
     required this.idOf,
@@ -33,9 +37,9 @@ class Timeline<T extends Object> extends StatefulWidget {
     this.unreadId,
     this.start,
     this.jumpButtons,
-    super.key,
-  });
+  }) : super(key: ObjectKey(controller));
 
+  /// Names the chat, so another controller starts a timeline of its own.
   final TimelineController controller;
 
   /// Oldest first, in a new list for each change.
@@ -79,16 +83,18 @@ class Timeline<T extends Object> extends StatefulWidget {
 typedef _Place = bool Function({required bool exact});
 
 class _TimelineState<T extends Object> extends State<Timeline<T>>
-    with SingleTickerProviderStateMixin
-    implements TimelineHandle {
+    with SingleTickerProviderStateMixin {
   static const _loadWithin = 800.0;
   static const _chromeStays = Duration(milliseconds: 1200);
   static const _fingerRests = Duration(milliseconds: 150);
 
   final _layout = TimelineLayout();
   late final _scroll = TimelineScrollController(_layout);
-  final _older = TimelineEdge(older: true);
-  final _newer = TimelineEdge(older: false);
+  TimelineScrollPosition get _position =>
+      _scroll.position as TimelineScrollPosition;
+
+  late final _older = TimelineEdge(older: true, onChange: _edgeChanged);
+  late final _newer = TimelineEdge(older: false, onChange: _edgeChanged);
 
   TimelineRows _rows = TimelineRows.empty;
   ({List<T> items, bool namesFirstDay})? _rowsFrom;
@@ -109,22 +115,9 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
   /// From the first touch of the thumb until it fades.
   bool _isScrubbing = false;
 
-  _Place? _awaited;
+  ValueGetter<bool>? _awaited;
   bool _covered = false;
   bool _frameIsWatched = false;
-
-  @override
-  TimelineIntent get intent => _layout.intent;
-
-  @override
-  TimelinePosition get position => _layout.position;
-
-  @override
-  TimelineVisible? get visible {
-    final items = _layout.visibleItems;
-    if (items.isEmpty) return null;
-    return (first: items.first.key, last: items.last.key);
-  }
 
   @override
   void initState() {
@@ -132,13 +125,11 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
     _layout
       ..addListener(_watchFrame)
       ..onGesture = _forgetAwaited;
-    _older.addListener(_edgeChanged);
-    _newer.addListener(_edgeChanged);
     _chrome.addStatusListener((status) {
       if (status.isDismissed) setState(() => _isScrubbing = false);
     });
     final start = widget.controller.position;
-    widget.controller.attach(this);
+    widget.controller.attach(_layout, _goTo);
     _updateRows();
     if (!_layout.goTo(start)) {
       _covered = widget.loadAround != null;
@@ -157,23 +148,17 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
   @override
   void didUpdateWidget(Timeline<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.controller != oldWidget.controller) {
-      oldWidget.controller.detach(this);
-      widget.controller.attach(this);
-    }
     _updateRows();
-    if (_awaited?.call(exact: true) ?? false) _forgetAwaited();
+    if (_awaited?.call() ?? false) _forgetAwaited();
   }
 
   @override
   void dispose() {
-    widget.controller.detach(this);
+    widget.controller.detach(_layout);
     _chromeTimer?.cancel();
     _restTimer?.cancel();
     _chrome.dispose();
     _scroll.dispose();
-    _older.dispose();
-    _newer.dispose();
     _days.dispose();
     _scrubbed.dispose();
     _layout.dispose();
@@ -183,32 +168,28 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
   // Rows and pages
 
   void _updateRows() {
-    var rows = _rowsNow();
-    final hadStart = _older.ended;
-    _older.update(widget.loadOlder, rows);
-    _newer.update(widget.loadNewer, rows);
-    if (hadStart != _older.ended) rows = _rowsNow();
-    _layout
-      ..canFollow = _newer.ended
-      ..holdsStart = _older.ended
-      ..replaceRows(rows);
-  }
-
-  TimelineRows _rowsNow() {
     final items = widget.items;
-    final from = (items: items, namesFirstDay: _older.ended);
-    if (from == _rowsFrom) return _rows;
-    _rowsFrom = from;
-    return _rows = TimelineRows.of(
-      items.length,
-      idOf: (item) => widget.idOf(items[item]),
-      timeOf: (item) => widget.timeOf(items[item]),
-      nameFirstDay: from.namesFirstDay,
-    );
+    final from = (items: items, namesFirstDay: widget.loadOlder == null);
+    if (from != _rowsFrom) {
+      _rowsFrom = from;
+      _rows = TimelineRows.of(
+        items.length,
+        idOf: (item) => widget.idOf(items[item]),
+        timeOf: (item) => widget.timeOf(items[item]),
+        nameFirstDay: from.namesFirstDay,
+      );
+    }
+    _older.update(widget.loadOlder, _rows);
+    _newer.update(widget.loadNewer, _rows);
+    _layout
+      ..canFollow = widget.loadNewer == null
+      ..holdsStart = widget.loadOlder == null
+      ..replaceRows(_rows);
   }
 
   void _edgeChanged() {
-    setState(_updateRows);
+    if (!mounted) return;
+    setState(() {});
     _watchFrame();
   }
 
@@ -236,8 +217,7 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
 
   // Going to a place
 
-  @override
-  Future<bool> goTo(TimelineTarget target, {double alignment = 0}) => _reach(
+  Future<bool> _goTo(TimelineTarget target, double alignment) => _reach(
     target,
     ({required exact}) => switch (target) {
       TimelineItemTarget(:final id) => _layout.goTo(
@@ -256,42 +236,45 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
     final target = start.isLatest
         ? const TimelineLatestTarget()
         : TimelineItemTarget(start.id!);
-    await goTo(target, alignment: start.alignment);
-    if (mounted) setState(() => _covered = false);
+    try {
+      await _goTo(target, start.alignment);
+    } finally {
+      if (mounted) _uncover();
+    }
+  }
+
+  void _uncover() {
+    setState(() => _covered = false);
+    _watchFrame();
   }
 
   Future<bool> _reach(TimelineTarget target, _Place place) async {
     if (_scroll.hasClients) {
-      (_scroll.position as TimelineScrollPosition).goIdle();
+      _position.goIdle();
     }
     _awaited = null;
     if (place(exact: true)) {
-      setState(() {});
+      _uncover();
       return true;
     }
     final load = widget.loadAround;
     if (load == null) return false;
-    _awaited = place;
-    var found = false;
+    var isShown = false;
     var arrived = false;
-    bool take({required bool exact}) => arrived = place(exact: exact);
+    bool take() => arrived = place(exact: !isShown);
     _awaited = take;
+    VoidCallback? show;
     try {
-      found = await load(target);
+      show = await load(target);
     } finally {
-      if (!found && identical(_awaited, take)) _awaited = null;
+      if (show == null && identical(_awaited, take)) _awaited = null;
     }
-    if (!found || arrived || !identical(_awaited, take)) return arrived;
-    // The host's new items reach this widget in the next build.
-    SchedulerBinding.instance.scheduleFrame();
-    await SchedulerBinding.instance.endOfFrame;
     if (!mounted || !identical(_awaited, take)) return arrived;
-    _forgetAwaited();
-    if (place(exact: false)) {
-      setState(() {});
-      return true;
-    }
-    return false;
+    isShown = true;
+    show!();
+    await SchedulerBinding.instance.endOfFrame;
+    if (identical(_awaited, take)) _awaited = null;
+    return arrived;
   }
 
   void _forgetAwaited() => _awaited = null;
@@ -299,7 +282,7 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
   // The scrubber
 
   void _touchThumb() {
-    (_scroll.position as TimelineScrollPosition).goIdle();
+    _position.goIdle();
     _touchesThumb = true;
     setState(() => _isScrubbing = true);
     _showChrome();
@@ -328,16 +311,20 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
   Future<void> _findScrubbed(TimelineRange range, double fraction) async {
     _searchScrubbed = null;
     final time = range.timeAt(fraction);
-    await _reach(
-      TimelineTimeTarget(time),
-      ({required exact}) =>
-          _layout.scrubTo(range, fraction) ||
-          !exact && _layout.goToTime(time, fraction, exact: false),
-    );
-    final isLatest = _scrubbed.value == fraction && _searchScrubbed == null;
-    if (!mounted || !isLatest) return;
-    setState(() => _covered = false);
-    if (!_touchesThumb) _releaseScrubber();
+    try {
+      await _reach(
+        TimelineTimeTarget(time),
+        ({required exact}) =>
+            _layout.scrubTo(range, fraction) ||
+            !exact && _layout.goToTime(time, fraction, exact: false),
+      );
+    } finally {
+      final isLatest = _scrubbed.value == fraction && _searchScrubbed == null;
+      if (mounted && isLatest) {
+        _uncover();
+        if (!_touchesThumb) _releaseScrubber();
+      }
+    }
   }
 
   void _letGoOfThumb() {
@@ -371,6 +358,13 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
     return false;
   }
 
+  /// The timeline can be gone before the finger that was on it lifts.
+  void _liftFinger(PointerEvent _) {
+    if (!mounted) return;
+    _layout.fingers--;
+    _position.catchUp();
+  }
+
   // The tree
 
   @override
@@ -386,7 +380,12 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
             excluding: _covered,
             child: NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
-              child: _buildRows(context),
+              child: Listener(
+                onPointerDown: (_) => _layout.fingers++,
+                onPointerUp: _liftFinger,
+                onPointerCancel: _liftFinger,
+                child: _buildRows(context),
+              ),
             ),
           ),
         ),
@@ -451,7 +450,16 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
         scrollCacheExtent: const ScrollCacheExtent.viewport(0.5),
         semanticChildCount: rows.length,
         slivers: [
-          SliverToBoxAdapter(child: TimelineEdgeRow(_older, end: widget.start)),
+          SliverToBoxAdapter(
+            child: widget.loadOlder == null
+                ? ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: TimelineEdgeRow.height,
+                    ),
+                    child: Center(child: widget.start),
+                  )
+                : TimelineEdgeRow(_older),
+          ),
           TimelineRowSliver(
             key: ValueKey(('above', generation)),
             layout: _layout,
@@ -462,13 +470,10 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
             key: below,
             layout: _layout,
             above: false,
-            delegate: _delegate(rows.length - split, (index) => split + index),
-          ),
-          TimelineTrailingSliver(
-            layout: _layout,
-            child: _newer.ended
-                ? const SizedBox(height: 8)
-                : TimelineEdgeRow(_newer),
+            delegate: _delegate(
+              rows.length - split + 1,
+              (index) => split + index,
+            ),
           ),
         ],
       ),
@@ -485,14 +490,24 @@ class _TimelineState<T extends Object> extends State<Timeline<T>>
 
   Widget _buildRow(int row) {
     final rows = _layout.rows;
+    if (row == rows.length) {
+      return widget.loadNewer == null
+          ? const SizedBox(height: 8)
+          : TimelineEdgeRow(_newer);
+    }
     final key = rows.keyAt(row);
     return KeyedSubtree(
       key: _RowKey(this, key),
       child: key is TimelineDay
           ? TimelineDayRow(key)
-          : _ItemRow(
-              item: widget.items[rows.itemAt(row)],
-              builder: widget.itemBuilder,
+          : Semantics(
+              label: key == widget.unreadId
+                  ? L10n.of(context).timelineNew
+                  : null,
+              child: _ItemRow(
+                item: widget.items[rows.itemAt(row)],
+                builder: widget.itemBuilder,
+              ),
             ),
     );
   }

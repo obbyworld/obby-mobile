@@ -43,7 +43,9 @@ class TimelineRange {
     final from = start.microsecondsSinceEpoch;
     final length = end.microsecondsSinceEpoch - from;
     final inside = length <= 0 ? 0.0 : (instant - from) / length;
-    return _share(started - 1, inside.clamp(0, 1));
+    final before = _before[started - 1];
+    return (before + inside.clamp(0, 1) * (_before[started] - before)) /
+        _before.last;
   }
 
   DateTime timeAt(double fraction) {
@@ -60,8 +62,4 @@ class TimelineRange {
         (weight - _before[index]) / (_before[index + 1] - _before[index]);
     return start.add(end.difference(start) * inside);
   }
-
-  double _share(int index, double inside) =>
-      (_before[index] + inside * (_before[index + 1] - _before[index])) /
-      _before.last;
 }

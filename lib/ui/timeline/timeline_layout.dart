@@ -28,10 +28,20 @@ typedef _Placement = ({Object key, double rowPoint, double viewportPoint});
 /// it grow up from there. Each layout compares one row, the pin, with where it
 /// was before, and moves the scroll offset by the difference.
 class TimelineLayout extends ChangeNotifier {
+  static const negligible = 0.001;
   static const _followedRowsAtOnce = 30;
+  static const _followsWithin = 30.0;
 
   /// Moves the scroll offset without treating it as a gesture.
   ValueSetter<double>? moveScrollOffset;
+
+  /// False while a finger is on the rows or they still move, except for the
+  /// bounce past the end. The text stays where the reader has it then, even for
+  /// one who follows the end.
+  ValueGetter<bool> isResting = () => true;
+
+  /// How many fingers are on the rows.
+  int fingers = 0;
 
   VoidCallback? onGesture;
 
@@ -50,6 +60,10 @@ class TimelineLayout extends ChangeNotifier {
   double _viewport = 0;
   double _min = 0;
   double _max = 0;
+
+  /// Where the end was when the reader last rested. One who follows goes to
+  /// the end only when it has moved from there.
+  double _seenEnd = 0;
   double? _width;
   double? _nextWidth;
 
@@ -57,7 +71,6 @@ class TimelineLayout extends ChangeNotifier {
   List<TimelineSpan> _spansAbove = const [];
   List<TimelineSpan> _spansBelow = const [];
   double _extentBelow = 0;
-  double _trailingExtent = 0;
 
   _Placement? _placement;
   Object? _held;
@@ -102,11 +115,21 @@ class TimelineLayout extends ChangeNotifier {
       return TimelinePosition(placement.key, placement.viewportPoint);
     }
     final pin = _pin;
-    if (_intent == TimelineIntent.following || pin == null || _viewport == 0) {
+    if (_intent == TimelineIntent.following || pin == null) {
       return const TimelinePosition.latest();
     }
-    return TimelinePosition(pin, (_pinTop - _pixels) / _viewport);
+    return TimelinePosition(pin, _pinAlignment);
   }
+
+  double get _pinAlignment =>
+      _viewport == 0 ? 0 : (_pinTop - _pixels) / _viewport;
+
+  bool get _goesToEnd =>
+      _intent == TimelineIntent.following && (_pin == null || isResting());
+
+  bool get hasEndToCatchUp => _goesToEnd && _endMoved;
+
+  bool get _endMoved => (_max - _seenEnd).abs() > negligible;
 
   void replaceRows(TimelineRows next) {
     final previous = _rows;
@@ -126,15 +149,14 @@ class TimelineLayout extends ChangeNotifier {
     }
     if (next.isEmpty) return _anchorAtEnd();
 
-    final following = _intent == TimelineIntent.following;
     final appended = next.length - previous.length - (shift ?? 0);
-    if (shift != null && (!following || appended <= _followedRowsAtOnce)) {
+    if (shift != null && (!_goesToEnd || appended <= _followedRowsAtOnce)) {
       _split += shift;
       final pin = _pinThatStays(previous, next);
       if (pin != null) _hold(pin.$1, pin.$2);
       return;
     }
-    if (following) return _anchorAtEnd();
+    if (_goesToEnd) return _anchorAtEnd();
 
     final pin = _pinThatStays(previous, next);
     if (pin != null) {
@@ -146,7 +168,10 @@ class TimelineLayout extends ChangeNotifier {
     final nearest = readAt == null
         ? null
         : next.lastItemRowAt(previous.timeAt(readAt));
-    _place(nearest ?? _firstItemRow, viewportPoint: 0);
+    _place(
+      nearest ?? _firstItemRow,
+      viewportPoint: nearest == null ? 0 : _pinAlignment,
+    );
   }
 
   /// Returns false when the item is not among the rows.
@@ -165,7 +190,8 @@ class TimelineLayout extends ChangeNotifier {
     if (!canFollow) return false;
     _intent = TimelineIntent.following;
     _placement = null;
-    _max = _pixels;
+    _pin = null;
+    _seenEnd = _pixels;
     _anchorAtEnd();
     return true;
   }
@@ -211,9 +237,12 @@ class TimelineLayout extends ChangeNotifier {
   void moved(double pixels) {
     _pixels = pixels;
     _placement = null;
-    _intent = canFollow && pixels >= _max - 0.5
-        ? TimelineIntent.following
-        : TimelineIntent.free;
+    if (canFollow && pixels >= _seenEnd - _followsWithin) {
+      _intent = TimelineIntent.following;
+    } else {
+      _intent = TimelineIntent.free;
+      _seenEnd = _max;
+    }
     onGesture?.call();
   }
 
@@ -232,13 +261,10 @@ class TimelineLayout extends ChangeNotifier {
     _nextWidth = width;
   }
 
-  // ignore: use_setters_to_change_properties, it is a report like reportRows
-  void reportTrailingExtent(double extent) => _trailingExtent = extent;
-
   /// The framework moved the scroll offset together with the rows.
   void correctedBy(double correction) {
     _pinTop += correction;
-    _max += correction;
+    _seenEnd += correction;
   }
 
   /// How far the scroll offset has to move before this layout is right.
@@ -246,14 +272,17 @@ class TimelineLayout extends ChangeNotifier {
     required double min,
     required double pixels,
     required double viewport,
-    required bool resting,
   }) {
-    final max = _extentBelow + _trailingExtent - viewport;
+    final max = _extentBelow - viewport;
     final lowest = math.min(min, max);
     final reflowed = _width != null && _width != _nextWidth;
     if (reflowed) _placeAfterReflow();
     _width = _nextWidth;
     final keepsShown = reflowed || _intent == TimelineIntent.holding;
+
+    final goesToEnd = _goesToEnd;
+    _min = lowest;
+    _max = max;
 
     var target = pixels;
     if (_placement case final placement?) {
@@ -265,32 +294,34 @@ class TimelineLayout extends ChangeNotifier {
             placement.viewportPoint * viewport;
       }
       target = target.clamp(lowest, max);
-    } else if (_intent == TimelineIntent.following) {
-      target = resting ? max : pixels + max - _max;
+    } else if (goesToEnd) {
+      if (_endMoved) target = max + math.max(pixels - _seenEnd, 0);
+      _seenEnd = max;
     } else {
       final span = _pin == null ? null : _laidOut(_pin!);
       if (span != null) {
-        target = pixels + span.top - _pinTop;
+        final shift = span.top - _pinTop;
+        target = pixels + shift;
         _pinTop = span.top;
+        _seenEnd += shift;
         if (keepsShown && viewport < _viewport) {
           final shown = math.min(span.extent, viewport);
           target = math.max(target, span.top + shown - viewport);
         }
       }
-      if (resting) target = target.clamp(lowest, max);
     }
-    _min = lowest;
-    _max = max;
     _viewport = viewport;
     _pixels = target;
     return target - pixels;
   }
 
-  void commit({required bool resting}) {
+  void commit() {
     _placement = null;
     _spans = [..._spansAbove.reversed, ..._spansBelow];
-    final atPresent = canFollow && resting && _pixels >= _max - 0.5;
-    if (_intent == TimelineIntent.free && atPresent) {
+    final resting = isResting();
+    if (resting || _intent != TimelineIntent.following) _seenEnd = _max;
+    final isAtEnd = canFollow && _pixels >= _max - _followsWithin;
+    if (_intent == TimelineIntent.free && resting && isAtEnd) {
       _intent = TimelineIntent.following;
     }
     final pin = _intent == TimelineIntent.holding
@@ -310,32 +341,19 @@ class TimelineLayout extends ChangeNotifier {
   /// the range as that height is of the viewport. So it is 0 at the start, 1
   /// at the end, and moves with every pixel in between.
   double? fractionIn(TimelineRange range) {
-    final points = <(double, double)>[];
+    double? below;
     for (final span in visibleItems) {
       final row = _rows.rowOf(span.key)!;
-      final from = range.fractionOf(_rows.timeAt(row));
-      final to = _fractionBelow(range, row) ?? from;
       final top = (span.top - _pixels) / _viewport;
       final height = span.extent / _viewport;
-      for (final edge in [top, top + height]) {
-        final y = edge.clamp(0.0, 1.0);
-        points.add((y, from + (to - from) * (y - top) / height));
-      }
+      final from = range.fractionOf(_rows.timeAt(row));
+      final before = from - top;
+      if (before <= 0) return from;
+      below = _fractionBelow(range, row) ?? from;
+      final after = below - top - height;
+      if (after <= 0) return top + height * before / (before - after);
     }
-    if (points.isEmpty) return null;
-    points.add((1, points.last.$2));
-    var (y, value) = (0.0, points.first.$2);
-    var result = value;
-    for (final (nextY, nextValue) in points) {
-      final before = value - y;
-      final after = nextValue - nextY;
-      if (before >= 0 && after <= 0) {
-        final inside = before == after ? 1.0 : before / (before - after);
-        result = y + (nextY - y) * inside;
-      }
-      (y, value) = (nextY, nextValue);
-    }
-    return result.clamp(0.0, 1.0);
+    return below;
   }
 
   int get _firstItemRow => _rows.isItem(0) ? 0 : 1;
@@ -351,6 +369,7 @@ class TimelineLayout extends ChangeNotifier {
   void _anchor(int split, double pixels, {double end = double.infinity}) {
     _split = split;
     _generation++;
+    _seenEnd += pixels - _pixels;
     _pixels = pixels;
     _min = double.negativeInfinity;
     _max = end;
@@ -359,9 +378,9 @@ class TimelineLayout extends ChangeNotifier {
   }
 
   void _anchorAtEnd() {
-    final overscroll = math.max(_pixels - _max, 0);
-    final end = _trailingExtent - _viewport;
-    _anchor(_rows.length, end + overscroll, end: end);
+    final overscroll = math.max(_pixels - _seenEnd, 0);
+    _anchor(_rows.length, overscroll - _viewport, end: -_viewport);
+    _seenEnd = _max;
   }
 
   void _place(int row, {required double viewportPoint, double rowPoint = 0}) {
@@ -369,6 +388,7 @@ class TimelineLayout extends ChangeNotifier {
     _placement = (key: key, rowPoint: rowPoint, viewportPoint: viewportPoint);
     _hold(key, 0);
     _anchor(row, -viewportPoint * _viewport);
+    _seenEnd = double.infinity;
   }
 
   void _hold(Object key, double top) {

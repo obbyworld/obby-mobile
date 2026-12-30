@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/ui/timeline/timeline_controller.dart';
-import 'package:obby_mobile/ui/timeline/timeline_edge.dart';
 import 'package:obby_mobile/ui/timeline/timeline_position.dart';
 
 import 'timeline_rig.dart';
@@ -12,9 +11,9 @@ const _still = 0.01;
 
 /// Answers the requests of a timeline by hand.
 class Pages {
-  final List<Completer<TimelinePage>> requests = [];
+  final List<Completer<bool>> requests = [];
 
-  Future<TimelinePage> load() {
+  Future<bool> load() {
     requests.add(Completer());
     return requests.last.future;
   }
@@ -48,7 +47,7 @@ void main() {
     final read = rig.readRow();
     final before = rig.topOf(read)!;
     await rig.replace(lines(-100, 300));
-    pages.requests.single.complete(TimelinePage.loaded);
+    pages.requests.single.complete(true);
     await tester.pump();
     await tester.pump();
     expect(rig.topOf(read), closeTo(before, _still));
@@ -69,7 +68,7 @@ void main() {
     await tester.pump();
     for (var page = 1; page < 5; page++) {
       expect(pages.requests, hasLength(page));
-      pages.requests.last.complete(TimelinePage.loaded);
+      pages.requests.last.complete(true);
       await tester.pump();
       await tester.pump();
     }
@@ -85,7 +84,9 @@ void main() {
     await scrollToTop(tester);
     final read = rig.readRow();
     final before = rig.topOf(read)!;
-    pages.requests.single.complete(TimelinePage.empty);
+    rig.loadOlder = null;
+    await rig.show();
+    pages.requests.single.complete(true);
     for (var frame = 0; frame < 5; frame++) {
       await tester.pump(const Duration(milliseconds: 16));
       expect(rig.topOf(read), closeTo(before, _still), reason: '$frame');
@@ -107,7 +108,7 @@ void main() {
     await scrollToTop(tester);
     final read = rig.readRow();
     final before = rig.topOf(read)!;
-    pages.requests.single.complete(TimelinePage.failed);
+    pages.requests.single.complete(false);
     await tester.pump();
     await tester.pump();
     expect(rig.topOf(read), closeTo(before, _still));
@@ -129,13 +130,12 @@ void main() {
           await tester.binding.delayed(Duration.zero);
           throw const FormatException('broken page');
         };
-      final errors = <Object>[];
-      await runZonedGuarded(() async {
+      final errors = await uncaughtIn(() async {
         await rig.show();
         await tester.pump(const Duration(milliseconds: 10));
         await tester.pump(const Duration(milliseconds: 10));
         await tester.pump();
-      }, (error, _) => errors.add(error));
+      });
       expect(errors, [isFormatException]);
       expect(find.text('Retry'), findsOneWidget);
     },
@@ -154,7 +154,7 @@ void main() {
     await rig.replace(lines(0, 3));
     await tester.pump();
     expect(pages.requests, hasLength(2));
-    pages.requests.first.complete(TimelinePage.empty);
+    pages.requests.first.complete(false);
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
@@ -179,7 +179,7 @@ void main() {
     final read = rig.readRow();
     final before = rig.topOf(read)!;
     await rig.replace(lines(80, 220));
-    pages.requests.single.complete(TimelinePage.loaded);
+    pages.requests.single.complete(true);
     await tester.pump();
     expect(rig.topOf(read), closeTo(before, _still));
     expect(rig.controller.intent, TimelineIntent.free);
@@ -188,7 +188,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(pages.requests, hasLength(2));
-    pages.requests.last.complete(TimelinePage.empty);
+    rig.loadNewer = null;
+    await rig.show();
+    pages.requests.last.complete(true);
     await tester.pumpAndSettle();
     expect(rig.controller.intent, TimelineIntent.following);
     await rig.replace(lines(80, 221));

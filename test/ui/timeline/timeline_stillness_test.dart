@@ -181,6 +181,249 @@ void main() {
     await finger.up();
   });
 
+  for (final (name, count) in [
+    ('a message', 1),
+    ('a crowd of messages', 200),
+  ]) {
+    testWidgets('$name under a finger waits until it lifts', (tester) async {
+      final rig = await open(tester);
+      final finger = await tester.startGesture(const Offset(200, 400));
+      await expectStill(
+        rig,
+        rig.readRow(),
+        () => rig.replace(lines(0, 3999 + count)),
+        frames: 60,
+      );
+      expect(rig.controller.intent, TimelineIntent.following);
+      await finger.up();
+      await tester.pump(_frame);
+      expect(rig.bottomOf(3999 + count), closeTo(phone.height - 8, _still));
+    });
+  }
+
+  testWidgets('a long press on another control also holds the text', (
+    tester,
+  ) async {
+    var pressed = 0;
+    final rig = await open(tester);
+    rig.itemBuilder = (context, line) => GestureDetector(
+      onLongPress: () => pressed = line.id,
+      child: rig.buildLine(context, line),
+    );
+    await rig.show();
+    final read = rig.readRow();
+    final finger = await tester.startGesture(tester.getCenter(rig.row(read)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(pressed, read);
+    await expectStill(rig, read, () => rig.replace(lines(0, 4000)));
+    await finger.up();
+    await tester.pump(_frame);
+    expect(rig.bottomOf(4000), closeTo(phone.height - 8, _still));
+  });
+
+  testWidgets('a finger that moves a little still follows once it lifts', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    final finger = await tester.startGesture(const Offset(200, 400));
+    await finger.moveBy(const Offset(0, 20));
+    await tester.pump(_frame);
+    await rig.replace(lines(0, 4004));
+    final read = rig.readRow();
+    final top = rig.topOf(read)!;
+    await finger.moveBy(const Offset(0, -5));
+    await tester.pump(_frame);
+    expect(rig.topOf(read), closeTo(top - 5, _still));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(rig.bottomOf(4004), closeTo(phone.height - 8, _still));
+  });
+
+  testWidgets('an image that loads under a finger is made up for on lifting', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    final finger = await tester.startGesture(const Offset(200, 400));
+    final read = rig.readRow();
+    final image = rig
+        .visible()
+        .firstWhere((row) => row.id % 11 == 3 && row.id > read)
+        .id;
+    await expectStill(rig, read, () async {
+      rig.imageOf(image).value += 100;
+      await tester.pump();
+    });
+    await finger.up();
+    await tester.pump(_frame);
+    expect(rig.bottomOf(3999), closeTo(phone.height - 8, _still));
+  });
+
+  testWidgets('a finger that scrolls away after a removal stops following', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    final finger = await tester.startGesture(const Offset(200, 400));
+    final read = rig.readRow();
+    await rig.replace([
+      for (final item in rig.items)
+        if (item.id != read + 2) item,
+    ]);
+    await finger.moveBy(const Offset(0, 20));
+    await finger.moveBy(const Offset(0, 300));
+    await tester.pump(const Duration(milliseconds: 500));
+    final top = rig.topOf(read)!;
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(rig.controller.intent, TimelineIntent.free);
+    expect(rig.topOf(read), closeTo(top, _still));
+  });
+
+  testWidgets(
+    'a message during the bounce at the end is followed when it stops',
+    (tester) async {
+      final rig = await open(tester);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+      await tester.pump(_frame);
+      await tester.pump(const Duration(milliseconds: 80));
+      await rig.replace(lines(0, 4010));
+      await tester.pump(const Duration(milliseconds: 80));
+      await rig.replace(lines(0, 4200));
+      await tester.pumpAndSettle();
+      expect(rig.bottomOf(4200), closeTo(phone.height - 8, _still));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets('a jump to the end works while a finger rests on the text', (
+    tester,
+  ) async {
+    final rig = await open(tester, position: const TimelinePosition(700, 0));
+    final finger = await tester.startGesture(const Offset(200, 400));
+    expect(await rig.controller.jumpToLatest(), isTrue);
+    await tester.pump(_frame);
+    expect(rig.bottomOf(3999), closeTo(phone.height - 8, _still));
+    await finger.up();
+  });
+
+  testWidgets('a finger can lift after the timeline is gone', (tester) async {
+    await open(tester);
+    final finger = await tester.startGesture(const Offset(200, 400));
+    await tester.pumpWidget(const SizedBox());
+    await finger.up();
+  });
+
+  testWidgets('messages during a fling into the end wait until it stops', (
+    tester,
+  ) async {
+    final rig = await open(tester);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
+    await tester.pumpAndSettle();
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, -100),
+      800,
+    );
+    while (rig.controller.intent != TimelineIntent.following) {
+      await tester.pump(_frame);
+    }
+    final read = rig.readRow();
+    await expectStill(rig, read, () => rig.replace(lines(0, 4020)), frames: 1);
+    await tester.pumpAndSettle();
+    expect(rig.bottomOf(4020), closeTo(phone.height - 8, _still));
+  });
+
+  for (final (name, away) in [('up', 700.0), ('down', -700.0)]) {
+    testWidgets('rows that changed out of sight pass under the finger, $name', (
+      tester,
+    ) async {
+      final rig = await open(
+        tester,
+        position: const TimelinePosition(2000, 0.5),
+      );
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(find.byType(CustomScrollView), Offset(0, away));
+        await tester.pumpAndSettle();
+      }
+      for (var id = 1900; id < 2100; id++) {
+        if (id % 11 == 3) rig.imageOf(id).value = 40.0 + (id * 91) % 400;
+      }
+      final finger = await tester.startGesture(const Offset(200, 400));
+      await finger.moveBy(Offset(0, -away.sign * 30));
+      await tester.pump(_frame);
+      for (var frame = 0; frame < 400; frame++) {
+        final rows = rig.visible();
+        final row = rows[rows.length ~/ 2];
+        await finger.moveBy(Offset(0, -away.sign * 17));
+        await tester.pump(_frame);
+        expect(
+          rig.topOf(row.id),
+          closeTo(row.top - away.sign * 17, _still),
+          reason: 'row ${row.id}, frame $frame',
+        );
+      }
+      await finger.up();
+    });
+  }
+
+  testWidgets('the text stays when the read item itself is removed', (
+    tester,
+  ) async {
+    final rig = await open(tester, position: const TimelinePosition(2000, 0.2));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
+    await tester.pumpAndSettle();
+    final read = rig.readRow();
+    await expectStill(
+      rig,
+      read + 1,
+      () => rig.replace([
+        for (final item in rig.items)
+          if (item.id != read) item,
+      ]),
+    );
+  });
+
+  testWidgets('the text stays when the read item gets a heading of its own', (
+    tester,
+  ) async {
+    final rig = await open(tester, position: const TimelinePosition(2000, 0));
+    rig.itemBuilder = (context, line) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (line.version == 1) const SizedBox(height: 40),
+        rig.buildLine(context, line),
+      ],
+    );
+    await rig.show();
+    expect(rig.readRow(), 2000);
+    await expectStill(
+      rig,
+      2001,
+      () => rig.replace([
+        for (final item in rig.items)
+          if (item.id == 2000)
+            Line(2000, item.time, version: 1)
+          else if (item.id != 1999)
+            item,
+      ]),
+    );
+  });
+
+  testWidgets(
+    'a page that arrives while the finger pulls past the top moves nothing',
+    (tester) async {
+      final rig = await open(tester, position: const TimelinePosition(0, 0.1));
+      final finger = await tester.startGesture(const Offset(200, 300));
+      for (var pull = 0; pull < 12; pull++) {
+        await finger.moveBy(const Offset(0, 30));
+        await tester.pump(_frame);
+      }
+      await expectStill(rig, 1, () => rig.replace(lines(-100, 3999)));
+      await finger.up();
+      await tester.pumpAndSettle();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
   testWidgets('the dragged text stays under the finger while items arrive', (
     tester,
   ) async {
@@ -228,16 +471,13 @@ void main() {
         tester,
       ) async {
         Future<List<Map<int, double>>> fling({required bool busy}) async {
-          final rig =
-              Rig(
-                  tester,
-                  items: lines(0, 3999),
-                  controller: TimelineController(
-                    position: const TimelinePosition(2000, 0.1),
-                  ),
-                )
-                ..timelineKey = UniqueKey()
-                ..useView();
+          final rig = Rig(
+            tester,
+            items: lines(0, 3999),
+            controller: TimelineController(
+              position: const TimelinePosition(2000, 0.1),
+            ),
+          )..useView();
           await rig.show();
           await tester.fling(
             find.byType(CustomScrollView),

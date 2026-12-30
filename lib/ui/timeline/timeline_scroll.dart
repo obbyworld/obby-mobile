@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/ui/timeline/timeline_layout.dart';
@@ -29,14 +31,12 @@ class TimelineScrollPosition extends ScrollPositionWithSingleContext {
     super.oldPosition,
   }) : super(initialPixels: layout.pixels, keepScrollOffset: false) {
     layout.moveScrollOffset = (pixels) => super.correctBy(pixels - this.pixels);
+    layout.isResting = () =>
+        layout.fingers == 0 &&
+        (activity is IdleScrollActivity || pixels > layout.max);
   }
 
-  static const _snapToEndWithin = 30.0;
-  static const _negligible = 0.001;
-
   final TimelineLayout layout;
-
-  bool get _resting => activity is IdleScrollActivity;
 
   @override
   double get minScrollExtent => layout.min;
@@ -56,22 +56,15 @@ class TimelineScrollPosition extends ScrollPositionWithSingleContext {
       min: minScrollExtent,
       pixels: pixels,
       viewport: viewportDimension,
-      resting: _resting,
     );
-    if (misplacement.abs() > _negligible) {
+    if (misplacement.abs() > TimelineLayout.negligible) {
       super.correctBy(misplacement);
       return false;
     }
     if (!super.applyContentDimensions(layout.min, layout.max)) return false;
-    layout.commit(resting: _resting);
+    layout.commit();
     return true;
   }
-
-  @override
-  bool correctForNewDimensions(
-    ScrollMetrics oldPosition,
-    ScrollMetrics newPosition,
-  ) => true;
 
   @override
   void didUpdateScrollPositionBy(double delta) {
@@ -79,33 +72,11 @@ class TimelineScrollPosition extends ScrollPositionWithSingleContext {
     super.didUpdateScrollPositionBy(delta);
   }
 
-  @override
-  void goBallistic(double velocity) {
-    if (!_settleAtEnd(velocity)) super.goBallistic(velocity);
-  }
-
-  /// A drag or fling that stops just above the end goes on to it, so the
-  /// newest message is never left cut off.
-  bool _settleAtEnd(double velocity) {
-    if (_resting || !hasContentDimensions || !layout.canFollow) return false;
-    final left = maxScrollExtent - pixels;
-    if (left < 0.5 || left > _snapToEndWithin) return false;
-    if (velocity.abs() > physics.toleranceFor(this).velocity) return false;
-    beginActivity(
-      BallisticScrollActivity(
-        this,
-        ScrollSpringSimulation(
-          physics.spring,
-          pixels,
-          maxScrollExtent,
-          velocity,
-        ),
-        context.vsync,
-        shouldIgnorePointer,
-      ),
-    );
-    return true;
-  }
+  /// Goes to what arrived at the end while a finger was down. The drag ends
+  /// later in the same event, so this waits until that is over.
+  void catchUp() => scheduleMicrotask(() {
+    if (activity != null && layout.hasEndToCatchUp) notifyListeners();
+  });
 }
 
 /// The rows on one side of the split.
@@ -153,6 +124,7 @@ class _RenderTimelineRows extends RenderSliverList {
       if (offset == null) continue;
       final extent = paintExtentOf(child);
       final row = above ? timeline.split - 1 - index : timeline.split + index;
+      if (row == timeline.rows.length) break;
       spans.add(
         TimelineSpan(
           key: timeline.rows.keyAt(row),
@@ -167,28 +139,5 @@ class _RenderTimelineRows extends RenderSliverList {
       extent: geometry!.scrollExtent,
       width: constraints.crossAxisExtent,
     );
-  }
-}
-
-/// The space under the newest row.
-class TimelineTrailingSliver extends SliverToBoxAdapter {
-  const new({required this.layout, required super.child, super.key});
-
-  final TimelineLayout layout;
-
-  @override
-  RenderSliverToBoxAdapter createRenderObject(BuildContext context) =>
-      _RenderTimelineTrailing(layout);
-}
-
-class _RenderTimelineTrailing extends RenderSliverToBoxAdapter {
-  new(this.timeline);
-
-  final TimelineLayout timeline;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    timeline.reportTrailingExtent(geometry!.scrollExtent);
   }
 }

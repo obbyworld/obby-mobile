@@ -20,7 +20,7 @@ class TimelineDay {
 
 /// The items and the day rows between them, oldest first.
 class TimelineRows {
-  new _(this._keys, this._items, this._times, this._days);
+  new _(this._keys, this._items, this._times, this._rowByKey);
 
   /// [nameFirstDay] adds the day above the oldest item. While older items may
   /// still arrive, that day can turn out to start further up.
@@ -33,13 +33,12 @@ class TimelineRows {
     final keys = <Object>[];
     final items = <int>[];
     final times = <int>[];
-    final days = <(int, TimelineDay)>[];
-    final seen = <Object>{};
+    final rowByKey = <Object, int>{};
     var latest = 0;
     var nextDay = 0;
     for (var item = 0; item < count; item++) {
       final id = idOf(item);
-      if (!seen.add(id)) {
+      if (rowByKey.containsKey(id)) {
         assert(false, 'Two timeline items share the id $id');
         continue;
       }
@@ -50,8 +49,8 @@ class TimelineRows {
       if (keys.isEmpty || latest >= nextDay) {
         final local = time.toLocal();
         final day = TimelineDay(DateTime(local.year, local.month, local.day));
-        days.add((keys.length, day));
         if (keys.isNotEmpty || nameFirstDay) {
+          rowByKey[day] = keys.length;
           keys.add(day);
           items.add(_dayRow);
           times.add(latest);
@@ -62,23 +61,21 @@ class TimelineRows {
           local.day + 1,
         ).microsecondsSinceEpoch;
       }
+      rowByKey[id] = keys.length;
       keys.add(id);
       items.add(item);
       times.add(latest);
     }
-    return TimelineRows._(keys, items, times, days);
+    return TimelineRows._(keys, items, times, rowByKey);
   }
 
-  static final empty = TimelineRows._(const [], const [], const [], const []);
+  static final empty = TimelineRows._(const [], const [], const [], const {});
   static const _dayRow = -1;
 
   final List<Object> _keys;
   final List<int> _items;
   final List<int> _times;
-  final List<(int, TimelineDay)> _days;
-  late final Map<Object, int> _rowByKey = {
-    for (var row = 0; row < _keys.length; row++) _keys[row]: row,
-  };
+  final Map<Object, int> _rowByKey;
 
   int get length => _keys.length;
   bool get isEmpty => _keys.isEmpty;
@@ -93,8 +90,10 @@ class TimelineRows {
   /// Microseconds since the epoch, never smaller than in the row above.
   int timeAt(int row) => _times[row];
 
-  TimelineDay dayAt(int row) =>
-      _days[partitionPoint(_days.length, (day) => _days[day].$1 <= row) - 1].$2;
+  TimelineDay dayAt(int row) {
+    final time = DateTime.fromMicrosecondsSinceEpoch(_times[row]);
+    return TimelineDay(DateTime(time.year, time.month, time.day));
+  }
 
   int? nextItemRow(int row) {
     final next = row + 1;

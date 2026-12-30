@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/ui/timeline/timeline.dart';
 import 'package:obby_mobile/ui/timeline/timeline_labels.dart';
 import 'package:obby_mobile/ui/timeline/timeline_position.dart';
 import 'package:obby_mobile/ui/timeline/timeline_range.dart';
@@ -226,7 +228,7 @@ void main() {
     tester,
   ) async {
     final asked = <DateTime>[];
-    final answer = Completer<bool>();
+    final answer = Completer<VoidCallback?>();
     final rig = await open(
       tester,
       first: 3500,
@@ -258,8 +260,7 @@ void main() {
     expect(thumbTop(tester), thumb);
     expect(find.byType(TimelineSkeleton), findsOneWidget);
     final id = asked.single.difference(start).inMinutes ~/ 97;
-    rig.give(lines(id - 60, id + 60));
-    answer.complete(true);
+    answer.complete(() => rig.give(lines(id - 60, id + 60)));
     await tester.pump(_frame);
     await tester.pump(_frame);
     expect(find.byType(TimelineSkeleton), findsNothing);
@@ -267,28 +268,36 @@ void main() {
     expect(asked, hasLength(1));
   });
 
-  testWidgets('history that cannot be loaded gives the old place back', (
-    tester,
-  ) async {
-    final rig = await open(
-      tester,
-      first: 3500,
-      range: rangeOf(lines(0, 3999)),
-      configure: (rig) => rig
-        ..loadOlder = (() => Completer<Never>().future)
-        ..loadAround = (_) async => false,
-    );
-    await wake(tester);
-    final before = rig.visible();
-    final finger = await tester.startGesture(tester.getCenter(_thumb));
-    await finger.moveBy(const Offset(0, -400));
-    await tester.pump(_frame);
-    await finger.up();
-    await tester.pump(_frame);
-    await tester.pump(_frame);
-    expect(find.byType(TimelineSkeleton), findsNothing);
-    expect(rig.visible(), before);
-  });
+  for (final (name, answer) in <(String, TimelineTargetLoader)>[
+    ('is not found', (_) async => null),
+    ('fails', (_) async => throw const FormatException('broken')),
+  ]) {
+    testWidgets('history that $name gives the old place back', (tester) async {
+      final errors = await uncaughtIn(() async {
+        final rig = await open(
+          tester,
+          first: 3500,
+          range: rangeOf(lines(0, 3999)),
+          configure: (rig) => rig
+            ..loadOlder = (() => Completer<Never>().future)
+            ..loadAround = answer,
+        );
+        await wake(tester);
+        final before = rig.visible();
+        final finger = await tester.startGesture(tester.getCenter(_thumb));
+        await finger.moveBy(const Offset(0, -400));
+        await tester.pump(_frame);
+        expect(find.byType(TimelineSkeleton), findsOneWidget);
+        await finger.up();
+        await tester.pump(_frame);
+        await tester.pump(_frame);
+        expect(find.byType(TimelineSkeleton), findsNothing);
+        expect(rig.visible(), before);
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+      });
+      expect(errors, name == 'fails' ? [isFormatException] : isEmpty);
+    });
+  }
 
   testWidgets('a drag ticks once for each month it crosses', (tester) async {
     final ticks = <Object?>[];
@@ -372,6 +381,22 @@ void main() {
     tester.semantics.decrease(find.semantics.byLabel('Date'));
     await tester.pump();
     expect(before - rig.visible().first.id, closeTo(200, 40));
+    semantics.dispose();
+  });
+
+  testWidgets('a screen reader hears the date of a history that grew', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final rig = await open(tester, configure: (rig) => rig.accessible = true);
+    rig.range = rangeOf(lines(0, 5999));
+    await rig.replace(lines(0, 5999));
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.semantics.byLabel('Date').evaluate().single.value,
+      DateFormat.yMMMd('en').format(timeOfLine(5999)),
+    );
     semantics.dispose();
   });
 

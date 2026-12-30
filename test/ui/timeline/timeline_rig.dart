@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +53,7 @@ class Rig extends ChangeNotifier {
     : controller = controller ?? TimelineController();
 
   final WidgetTester tester;
-  final TimelineController controller;
+  TimelineController controller;
   final RowCounters counters = RowCounters();
   final Map<int, ValueNotifier<double>> _images = {};
 
@@ -70,7 +72,6 @@ class Rig extends ChangeNotifier {
   Widget? beginning;
   Widget? jumpButtons;
   Widget Function(BuildContext context, Line line)? itemBuilder;
-  Key timelineKey = const ValueKey('timeline');
 
   ValueNotifier<double> imageOf(int id) =>
       _images[id] ??= ValueNotifier(120 + (id * 37) % 200);
@@ -129,7 +130,6 @@ class Rig extends ChangeNotifier {
         child: ListenableBuilder(
           listenable: this,
           builder: (_, _) => Timeline<Line>(
-            key: timelineKey,
             controller: controller,
             items: items,
             idOf: idOf,
@@ -155,7 +155,11 @@ class Rig extends ChangeNotifier {
     counters.builds++;
     return _CountLayouts(
       counters: counters,
-      child: LineBody(line, imageOf, key: ValueKey(line.id)),
+      child: DefaultTextStyle.merge(
+        // Real rows depend on the theme, which costs a build when they move.
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+        child: LineBody(line, imageOf, key: ValueKey(line.id)),
+      ),
     );
   }
 
@@ -194,6 +198,20 @@ class Rig extends ChangeNotifier {
         )
         .id;
   }
+}
+
+/// Runs [body] and returns the errors that nothing in it caught.
+Future<List<Object>> uncaughtIn(Future<void> Function() body) async {
+  final errors = <Object>[];
+  // An error cannot leave its zone on the future, so we carry a failed
+  // expectation out by hand.
+  final done = Completer<void>();
+  runZonedGuarded(
+    () => unawaited(body().then(done.complete, onError: done.completeError)),
+    (error, _) => errors.add(error),
+  );
+  await done.future;
+  return errors;
 }
 
 class LineBody extends StatefulWidget {

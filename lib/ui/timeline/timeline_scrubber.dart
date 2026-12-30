@@ -84,7 +84,11 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
   }
 
   void _adoptRangeWhenHidden(AnimationStatus status) {
-    if (status.isDismissed) _range = widget.range;
+    if (status.isDismissed ||
+        MediaQuery.accessibleNavigationOf(context) &&
+            widget.pending.value == null) {
+      _range = widget.range;
+    }
   }
 
   DateTime _dayAt(double fraction) =>

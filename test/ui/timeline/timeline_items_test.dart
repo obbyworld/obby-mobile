@@ -5,7 +5,6 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/timeline/timeline_controller.dart';
-import 'package:obby_mobile/ui/timeline/timeline_edge.dart';
 import 'package:obby_mobile/ui/timeline/timeline_jump_buttons.dart';
 import 'package:obby_mobile/ui/timeline/timeline_labels.dart';
 import 'package:obby_mobile/ui/timeline/timeline_position.dart';
@@ -216,6 +215,20 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('hears where the new items start', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final rig = await open(tester);
+      final unread = rig.visible().firstWhere((row) => row.id % 11 == 1).id;
+      rig.unreadId = unread;
+      await rig.show();
+      expect(
+        find.semantics.byLabel(RegExp('^New\nline $unread ')).evaluate(),
+        hasLength(1),
+      );
+      expect(find.semantics.byLabel(RegExp('^New')).evaluate(), hasLength(1));
+      semantics.dispose();
+    });
+
     testWidgets('finds each day as a heading', (tester) async {
       final semantics = tester.ensureSemantics();
       final rig = await open(tester);
@@ -323,7 +336,7 @@ void main() {
           ..accessible = true
           ..direction = direction
           ..range = TimelineRange.between(timeOfLine(0), timeOfLine(3999))
-          ..loadOlder = (() async => TimelinePage.failed)
+          ..loadOlder = (() async => false)
           ..unreadId = 1
           ..jumpButtons = TimelineJumpButtons(
             unread: 120,
