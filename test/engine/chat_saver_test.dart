@@ -91,7 +91,6 @@ void main() {
         ObbyEventModelChanged(
           change: ModelChangeMessageAdded(
             target: 'Bob',
-            key: secret.key,
             message: secret,
             mentions: 0,
             unread: 0,

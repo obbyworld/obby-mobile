@@ -202,7 +202,6 @@ final class Connection {
           ObbyEventBouncerNetworkChanged() ||
           ObbyEventBouncerNetworkRemoved() ||
           ObbyEventNickInUse() ||
-          ObbyEventCommandTimedOut() ||
           ObbyEventAllowedCommandsChanged() ||
           ObbyEventBotsChanged() ||
           ObbyEventAuthToken() ||

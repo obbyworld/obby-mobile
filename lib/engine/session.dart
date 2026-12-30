@@ -377,7 +377,6 @@ final class Session {
           ObbyEventNickInUse() ||
           ObbyEventLinkDead() ||
           ObbyEventReconnectAfter() ||
-          ObbyEventCommandTimedOut() ||
           ObbyEventAuthToken() ||
           ObbyEventServicesChanged() ||
           ObbyEventPushRegistered() ||
