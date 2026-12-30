@@ -29,12 +29,15 @@ final class Link {
       (chunk) {
         if (_incoming.hasListener) _incoming.add(chunk);
       },
-      onError: _incoming.addError,
-      onDone: () {
-        _ended.complete();
-        _incoming.close().ignore();
-      },
+      onError: (Object _) => _end(),
+      onDone: _end,
     )..pause();
+  }
+
+  void _end() {
+    if (_ended.isCompleted) return;
+    _ended.complete();
+    _incoming.close().ignore();
   }
 
   /// Throws an [IOException] or a [TimeoutException] when nobody answers,
@@ -61,6 +64,7 @@ final class Link {
     onResume: () => _reading.resume(),
   );
 
+  /// Ends with the link, for whatever reason.
   Stream<List<int>> get incoming => _incoming.stream;
 
   /// Takes one whole line.

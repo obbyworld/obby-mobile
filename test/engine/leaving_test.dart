@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/session.dart';
 
@@ -52,6 +53,23 @@ void main() {
         },
       );
     }
+  }
+
+  for (final isOn in [true, false]) {
+    test('never dials a server again that was forgotten, '
+        '${isOn ? 'on' : 'off'}', () async {
+      final server = await ScriptedServer.start();
+      final phone = await Phone.start()
+        ..addServer('one', port: server.port);
+      phone.values.of(Setting.isEnabled, server: 'one').value = isOn;
+      final connections = await phone.connect();
+      if (!isOn) connections['one']!.connect();
+      await connections.forget('one');
+      final visits = server.clients.length;
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(server.clients, hasLength(visits));
+      expect(visits, lessThan(2));
+    });
   }
 
   test('leaves a server that does not let go', () async {

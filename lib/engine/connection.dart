@@ -125,6 +125,8 @@ final class Connection {
     await Future<void>.delayed(Duration.zero);
     unawaited(_events.cancel());
     _driver.close();
+    // One of them can have asked for another attempt.
+    _stopTrying();
     _stopAsking();
     if (_link case final link?) _onLinkEnded(link);
     await _hangingUp;
