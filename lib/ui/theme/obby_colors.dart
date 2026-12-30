@@ -36,15 +36,15 @@ class ObbyColors extends ThemeExtension<ObbyColors> {
     rail: Color(0xFFDDDFEE),
     pane: Color(0xFFECEDF7),
     chat: Color(0xFFFBFBFF),
-    raised: Color(0xFFE3E5F3),
+    raised: Color(0xFFC9CDE6),
     text: Color(0xFF1B1D29),
-    muted: Color(0xFF5A5E75),
-    accent: Color(0xFF4450DB),
+    muted: Color(0xFF53566C),
+    accent: Color(0xFF3D48C5),
     onAccent: Color(0xFFFFFFFF),
-    mention: Color(0xFF8A5600),
-    danger: Color(0xFFB8232A),
-    ok: Color(0xFF116B43),
-    link: Color(0xFF1F5FC4),
+    mention: Color(0xFF7C4D00),
+    danger: Color(0xFFA92027),
+    ok: Color(0xFF10643F),
+    link: Color(0xFF1B54AD),
   );
 
   /// Tells channels and people without a picture apart. No amber, since that

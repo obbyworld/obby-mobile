@@ -35,5 +35,15 @@ void main() {
         greaterThanOrEqualTo(4.5),
       );
     });
+
+    test('$name rows and tiles stand out from what is behind them', () {
+      for (final surface in [colors.rail, colors.pane, colors.chat]) {
+        expect(
+          _contrast(colors.raised, surface),
+          greaterThanOrEqualTo(1.15),
+          reason: '$surface',
+        );
+      }
+    });
   }
 }

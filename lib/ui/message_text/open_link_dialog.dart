@@ -54,7 +54,7 @@ class OpenLinkDialog extends StatelessWidget {
             _Warning(warning),
           DecoratedBox(
             decoration: BoxDecoration(
-              color: colors.raised,
+              color: colors.pane,
               borderRadius: BorderRadius.circular(ObbyRadius.control),
             ),
             child: Row(

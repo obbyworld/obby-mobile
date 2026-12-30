@@ -55,7 +55,7 @@ ThemeData obbyTheme(Brightness brightness) {
           : SystemUiOverlayStyle.dark,
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: colors.pane,
+      backgroundColor: colors.raised,
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 640),
       elevation: 0,
@@ -66,7 +66,7 @@ ThemeData obbyTheme(Brightness brightness) {
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: colors.pane,
+      backgroundColor: colors.raised,
       barrierColor: Colors.black54,
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -80,6 +80,22 @@ ThemeData obbyTheme(Brightness brightness) {
         borderRadius: BorderRadius.circular(ObbyRadius.control),
         borderSide: BorderSide.none,
       ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: colors.raised,
+      contentTextStyle: text.bodyMedium,
+      actionTextColor: colors.accent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ObbyRadius.control),
+      ),
+    ),
+    badgeTheme: BadgeThemeData(
+      backgroundColor: colors.mention,
+      textColor: colors.onAccent,
+      textStyle: text.labelSmall!.copyWith(fontWeight: FontWeight.w700),
+      largeSize: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
     ),
     dividerTheme: DividerThemeData(color: colors.raised, space: 1),
   );
