@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/json_file.dart';
@@ -130,6 +131,7 @@ class _Value<T extends Object> extends ValueNotifier<T> {
 
   @override
   set value(T changed) {
+    if (const DeepCollectionEquality().equals(changed, value)) return;
     _save(changed);
     super.value = changed;
   }

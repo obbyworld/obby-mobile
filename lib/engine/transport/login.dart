@@ -1,7 +1,4 @@
-import 'dart:convert';
-
 import 'package:obby_client/obby_client.dart' hide Secret;
-import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -49,29 +46,6 @@ Future<({Config config, SecretProblem? problem})> loginOf(
     ),
     problem: problem,
   );
-}
-
-/// The stored encryption keys of the account, as the engine reads them. A
-/// server that never had any gets an empty store, which keys we cannot read
-/// must never be taken for. The [unsaved] ones are newer than the stored ones.
-Future<({String? keys, SecretProblem? problem})> encryptionKeysOf(
-  String server,
-  String account,
-  SecretStore secrets, {
-  required Secret? unsaved,
-}) async {
-  try {
-    final id = SecretId(server, SecretKind.encryptionKeys, account);
-    final saved = unsaved ?? await secrets.read(id);
-    return (
-      keys:
-          saved?.reveal() ??
-          jsonEncode(const SavedKeys(version: 1, peers: []).toJson()),
-      problem: null,
-    );
-  } on SecretException catch (error) {
-    return (keys: null, problem: error.problem);
-  }
 }
 
 /// The channels to join and the key of each that has one.

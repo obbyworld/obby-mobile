@@ -54,6 +54,7 @@ const _unused = {
   'CommandSendRawLine',
   'CommandEncryption',
   'CommandResetEncryptionIdentity',
+  'CommandQuit',
 };
 
 void main() {
@@ -78,15 +79,13 @@ void main() {
     };
     expect(commands, contains('CommandJoin'));
 
+    // The connections handle commands, and only the screens offer them.
     final app = [
-      for (final file
-          in Directory('lib')
-              .listSync(recursive: true)
-              .whereType<File>()
-              .where((file) => file.path.endsWith('.dart'))
-              // The connections handle commands and send only a few.
-              .where((file) => !file.path.endsWith('engine/session.dart')))
-        file.readAsStringSync(),
+      for (final folder in ['lib/app', 'lib/features'])
+        for (final file in Directory(
+          folder,
+        ).listSync(recursive: true).whereType<File>())
+          file.readAsStringSync(),
     ].join('\n');
     final unused = {
       for (final command in commands)

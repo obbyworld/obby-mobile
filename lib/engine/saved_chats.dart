@@ -41,7 +41,8 @@ Future<List<SavedTarget>> _readChats(
       ObbyClient.fold(name, casemapping: server.casemapping): name,
   };
   final people = summaries.keys.where(
-    (target) => !server.channelPrefixes.contains(target[0]),
+    (target) =>
+        target.isNotEmpty && !server.channelPrefixes.contains(target[0]),
   );
   return [
     for (final target in [...channels.keys, ...people])

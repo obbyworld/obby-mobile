@@ -12,6 +12,7 @@ import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
+import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/connections.dart';
@@ -29,6 +30,9 @@ final class LockableKeyStore extends TestFlutterSecureStoragePlatform {
 
   bool isLocked = false;
 
+  /// The names we were asked for.
+  final List<String> asked = [];
+
   Future<T> _ifOpen<T>(Future<T> Function() act) async =>
       isLocked ? throw PlatformException(code: 'locked') : await act();
 
@@ -36,7 +40,10 @@ final class LockableKeyStore extends TestFlutterSecureStoragePlatform {
   Future<String?> read({
     required String key,
     required Map<String, String> options,
-  }) => _ifOpen(() => super.read(key: key, options: options));
+  }) {
+    asked.add(key);
+    return _ifOpen(() => super.read(key: key, options: options));
+  }
 
   @override
   Future<Map<String, String>> readAll({required Map<String, String> options}) =>
@@ -105,12 +112,16 @@ final class Phone {
     ];
   }
 
+  bool get keysAreChanging =>
+      values.of(Setting.areKeysChanging, server: 'one').value;
+
   Future<void> savePassword(String server, String password) =>
       secrets.save(SecretId(server, .accountPassword), Secret(password));
 
   Future<Connections> connect() async => _connections = await Connections.start(
     values: values,
     secrets: secrets,
+    drafts: Drafts.open(values, Directory('${folder.path}/attachments')),
     disk: disk,
     memory: memory,
     networkChanges: networkChanges.stream,

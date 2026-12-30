@@ -52,48 +52,53 @@ final class _Worker {
   final HistoryStore _memory;
   bool _keepsHistory;
 
-  /// Each one waits for its saved chats, and its calls wait for it.
-  final Map<String, Future<Connection>> _connections = {};
+  /// Each one waits for its saved chats, and its calls wait for it. It is null
+  /// after something failed that never should.
+  final Map<String, Future<Connection?>> _connections = {};
 
   void handle(WorkerCall call) {
     switch (call) {
       case SetUp(:final server):
-        _connections[server] = _setUp(call, _connections[server]);
+        _connections[server] = _setUp(call, _connections[server])
+            .then<Connection?>((connection) => connection)
+            .onError<Object>((error, trace) {
+              Zone.current.handleUncaughtError(error, trace);
+              return null;
+            });
       case Connect(:final server):
-        _with(server, (connection) => connection.connect());
+        _with(server, (connection) => connection?.connect());
       case Send(:final server, :final command):
-        _with(server, (connection) => connection.send(command));
-      case Read(:final server, :final answer):
-        _with(server, (connection) => answer.send(connection.read(call)));
-        if (!_connections.containsKey(server)) answer.send(null);
+        _with(server, (connection) => connection?.send(command));
+      case Read(:final server):
+        _with(server, (connection) => call.answerFrom(connection?.client));
       case Remove(:final server, :final done):
-        unawaited(_remove(server).whenComplete(() => done.send(null)));
+        _with(server, (connection) async {
+          await connection?.close();
+          done.send(null);
+        });
+        unawaited(_connections.remove(server));
       case CheckLinks():
         for (final server in _connections.keys) {
-          _with(server, (connection) => connection.checkLink());
+          _with(server, (connection) => connection?.checkLink());
         }
       case KeepHistory(:final isOn):
         _keepsHistory = isOn;
         for (final server in _connections.keys) {
-          _with(server, (connection) => connection.saver.keepsHistory = isOn);
+          _with(server, (connection) => connection?.saver.keepsHistory = isOn);
         }
     }
   }
 
-  Future<void> _remove(String server) async =>
-      await (await _connections.remove(server))?.close();
+  void _with(String server, void Function(Connection? connection) act) =>
+      (_connections[server] ?? Future.value()).then(act);
 
-  void _with(String server, void Function(Connection connection) act) =>
-      _connections[server]?.then(act);
-
-  /// Another address or account is another network with chats of its own, so it
-  /// gets an engine of its own.
-  Future<Connection> _setUp(SetUp setUp, Future<Connection>? before) async {
-    if (await before case final known?) {
-      if (known.network == setUp.network) return known..update(setUp);
+  Future<Connection> _setUp(SetUp setUp, Future<Connection?>? before) async {
+    final known = await before;
+    if (known != null) {
+      if (known.engine == setUp.engine) return known..update(setUp);
       await known.close();
     }
-    final SetUp(:server, :network, :casemapping, :channelPrefixes) = setUp;
+    final SetUp(:engine, :network, :casemapping, :channelPrefixes) = setUp;
     return Connection(
       setUp,
       await savedChatsOf(setUp, _disk.read),
@@ -104,10 +109,12 @@ final class _Worker {
         casemapping: casemapping,
         channelPrefixes: channelPrefixes,
         keepsHistory: _keepsHistory,
-        onSaved: (changes) => _report(HistorySaved(server, changes)),
-        onFailure: (code) => _report(SavingFailed(server, code)),
+        onSaved: (changes) => _report(HistorySaved(engine, changes)),
+        onFailure: (code) => _report(SavingFailed(engine, code)),
       ),
       _report,
+      // It may have changed them after we were asked for the new one.
+      keys: known?.newestKeys ?? setUp.encryptionKeys,
     );
   }
 }

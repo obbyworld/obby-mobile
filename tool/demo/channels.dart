@@ -205,6 +205,7 @@ TargetSummary sampleTarget(
   mentions: mentions,
   readMarker: const ReadMarkerNeverRead(),
   typing: const [],
+  encryption: const EncryptionStateNone(),
 );
 
 final List<TargetSummary> _smallChannels = [

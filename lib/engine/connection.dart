@@ -1,10 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
+import 'package:obby_client/obby_client.dart';
 import 'package:obby_client/obby_client_async.dart';
-import 'package:obby_client/types.dart';
-import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
@@ -13,24 +14,32 @@ import 'package:obby_mobile/engine/worker_calls.dart';
 
 /// One server in the worker: its engine, its link and what it has to save.
 final class Connection {
-  new(SetUp setUp, List<SavedTarget> chats, this.saver, this._report)
-    : network = setUp.network,
-      _server = setUp.server,
-      _endpoint = setUp.endpoint,
-      _driver = ObbyAsyncClient(setUp.config) {
+  new(
+    SetUp setUp,
+    List<SavedTarget> chats,
+    this.saver,
+    this._report, {
+    required String? keys,
+  }) : engine = setUp.engine,
+       _endpoint = setUp.endpoint,
+       _driver = ObbyAsyncClient(setUp.config) {
     _events = _driver.events.listen(_onEvents);
-    _loadKeys(setUp.encryptionKeys);
+    _loadKeys(keys);
     for (final chat in chats) {
-      _driver.client.restore([chat]);
+      client.restore([chat]);
     }
   }
 
-  final NetworkKey network;
-  final String _server;
+  final int engine;
   final ChatSaver saver;
   final void Function(WorkerReport report) _report;
   final ObbyAsyncClient _driver;
   late final StreamSubscription<List<ObbyEvent>> _events;
+
+  ObbyClient get client => _driver.client;
+
+  /// The keys as JSON, once the engine changed them.
+  String? newestKeys;
 
   static const int _mostAtOnce = 8 * 1024;
 
@@ -46,7 +55,7 @@ final class Connection {
 
   void update(SetUp setUp) {
     _endpoint = setUp.endpoint;
-    _driver.client.updateConfig(setUp.config);
+    client.updateConfig(setUp.config);
     _driver.pump();
     final keys = setUp.encryptionKeys;
     if (keys != null && !saver.areKeysKnown) _loadKeys(keys);
@@ -55,15 +64,15 @@ final class Connection {
   /// Without the keys the engine refuses everything private, and the channels
   /// still work.
   void _loadKeys(String? saved) {
-    _driver.client.loadKeys(saved ?? '');
+    client.loadKeys(saved ?? '');
     // Which chats are encrypted has to be known before one of them is saved.
     saver.areKeysKnown = true;
-    _onEvents(_driver.client.pollEvents());
-    _report(KeysLoaded(_server));
+    _onEvents(client.pollEvents());
+    _report(KeysLoaded(engine));
   }
 
   void connect() {
-    _driver.client.reconnectNow();
+    client.reconnectNow();
     _driver.pump();
   }
 
@@ -77,16 +86,19 @@ final class Connection {
 
   void send(Command command) {
     if (command is CommandSend) saver.addSend(command);
-    if (command is CommandQuit && _link == null) _stopTrying();
+    if (command is CommandQuit && _link == null) {
+      _stopTrying();
+      _report(LinkChanged(engine));
+    }
     _driver.send(command);
   }
-
-  T? read<T extends Object>(Read<T> read) => read.from(_driver.client);
 
   /// Ends when everything is saved.
   Future<void> close() async {
     _stopTrying();
     if (_link != null) _driver.send(const CommandQuit());
+    // The last events are still on their way to us and can hold new keys.
+    await Future<void>.delayed(Duration.zero);
     unawaited(_events.cancel());
     _driver.close();
     if (_link case final link?) _onLinkEnded(link);
@@ -106,7 +118,7 @@ final class Connection {
     Link? link;
     try {
       link = await Link.open(endpoint);
-    } on UntrustedCertificate catch (refused) {
+    } on LinkProblem catch (refused) {
       problem = refused;
     } on IOException {
       problem = const Unreachable();
@@ -114,13 +126,15 @@ final class Connection {
       problem = const Unreachable();
     }
     if (!identical(attempt, _attempt)) return link?.close();
-    _report(LinkChanged(_server, problem));
+    _report(LinkChanged(engine, problem));
     if (link != null) {
       _link = link;
       _driver.attach(_paced(link), link.write, secure: endpoint.isSecure);
-    } else if (problem is Unreachable) {
-      _isWanted = false;
-      _driver.client.handleDisconnected();
+      return;
+    }
+    _isWanted = false;
+    if (problem is Unreachable) {
+      client.handleDisconnected();
       _driver.pump();
     }
   }
@@ -147,12 +161,12 @@ final class Connection {
     _link = null;
     link.close();
     _isWanted = false;
-    _report(LinkChanged(_server));
+    _report(LinkChanged(engine));
   }
 
   void _onEvents(List<ObbyEvent> events) {
     if (events.isEmpty) return;
-    _report(Happened(_server, network.login, events));
+    _report(Happened(engine, events));
     for (final event in events) {
       saver.encrypted.follow(event);
       _onEvent(event);
@@ -174,8 +188,9 @@ final class Connection {
       case ObbyEventIsupportToken(token: 'CASEMAPPING', :final value):
         saver.casemapping = value ?? '';
       case ObbyEventIsupportToken(token: 'CHANTYPES', :final value):
-        saver.channelPrefixes = value ?? '';
-      case ObbyEventKeysChanged():
+        saver.channelPrefixes = value ?? Setting.channelPrefixes.initial;
+      case ObbyEventKeysChanged(:final saved):
+        newestKeys = jsonEncode(saved.toJson());
         saver.areKeysKnown = true;
       case ObbyEventKeysRejected():
         saver.areKeysKnown = false;
@@ -189,43 +204,7 @@ final class Connection {
         saver.confirmSend(id);
       case ObbyEventSendFailed(:final id, :final reason):
         saver.failSend(id, reason);
-      case ObbyEventCapabilitiesAcknowledged() ||
-          ObbyEventRegistered() ||
-          ObbyEventIsupportToken() ||
-          ObbyEventLoggedIn() ||
-          ObbyEventLoggedOut() ||
-          ObbyEventLoginStep() ||
-          ObbyEventSaslFailed() ||
-          ObbyEventAccount() ||
-          ObbyEventTwoFactor() ||
-          ObbyEventPersistenceChanged() ||
-          ObbyEventBouncerNetworkChanged() ||
-          ObbyEventBouncerNetworkRemoved() ||
-          ObbyEventNickInUse() ||
-          ObbyEventAllowedCommandsChanged() ||
-          ObbyEventBotsChanged() ||
-          ObbyEventAuthToken() ||
-          ObbyEventServicesChanged() ||
-          ObbyEventPushRegistered() ||
-          ObbyEventPushUnregistered() ||
-          ObbyEventVoice() ||
-          ObbyEventCallOfferNeeded() ||
-          ObbyEventCallEnded() ||
-          ObbyEventTypingChanged() ||
-          ObbyEventPresenceChanged() ||
-          ObbyEventServerReply() ||
-          ObbyEventHistoryFailed() ||
-          ObbyEventMaskListed() ||
-          ObbyEventChannelListed() ||
-          ObbyEventInviteLinks() ||
-          ObbyEventNamedModesOffered() ||
-          ObbyEventInvited() ||
-          ObbyEventCommandRefused() ||
-          ObbyEventLineRefused() ||
-          ObbyEventEncryptionChanged() ||
-          ObbyEventMessageWithheld() ||
-          ObbyEventRawLine() ||
-          ObbyEventTagMessage():
+      default:
     }
   }
 

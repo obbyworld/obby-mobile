@@ -3,15 +3,15 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
-import 'package:obby_mobile/engine/encryption.dart';
 
 import 'engine_fixture.dart';
 import 'scripted_server.dart';
 
-const _keysId = SecretId('one', .encryptionKeys, '');
+const _keysId = SecretId('one', .encryptionKeys);
 
 /// We encrypted with bob before.
 final _knowsBob = Secret(
@@ -186,6 +186,68 @@ void main() {
     phone.networkChanges.add(null);
     await session.keys.until((keys) => keys == .ready);
     expect((await phone.secrets.read(_keysId))!.reveal(), contains('bob'));
+    expect(phone.keysAreChanging, isFalse);
+  });
+
+  test('stored keys that are out of date are not used', () async {
+    final server = await _startServer();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    var session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    await session.keys.until((keys) => keys == .ready);
+    phone.keyStore.isLocked = true;
+    session.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+    );
+    await session.keys.until((keys) => keys == .notSaved);
+
+    phone.keyStore.isLocked = false;
+    session = (await phone.restart())['one']!;
+    await session.untilRegistered();
+    expect(session.keys.value, KeysStatus.lost);
+    expect(
+      await session.say('bob', 'only for bob'),
+      _withheld(.keysUnavailable),
+    );
+
+    session.send(const CommandResetEncryptionIdentity());
+    await session.keys.until((keys) => keys == .ready);
+    expect(phone.keysAreChanging, isFalse);
+  });
+
+  test('a change of the keys just before we leave is stored', () async {
+    final server = await _startServer();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    session.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+    );
+    await phone.disconnect();
+    expect((await phone.secrets.read(_keysId))!.reveal(), contains('bob'));
+  });
+
+  test('somebody who logs in to an account keeps the keys', () async {
+    final server = await ScriptedServer.start(
+      offers: 'sasl=PLAIN message-tags',
+      answer: answerRegistration,
+    );
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
+    await phone.secrets.save(_keysId, _knowsBob);
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    await phone.savePassword('one', 'hunter2');
+    phone.values.of(Setting.account, server: 'one').value = 'ada';
+    final registered = session.events.firstWhere(
+      (events) => events.any((event) => event is ObbyEventRegistered),
+    );
+    session.connect();
+    await registered;
+    expect(await session.say('bob', 'only for bob'), _withheld(.notReady));
   });
 
   test('a new account goes on with the keys of the guest', () async {
@@ -196,9 +258,16 @@ void main() {
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
     phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
-    await phone.secrets.save(_keysId, _knowsBob);
     final session = (await phone.connect())['one']!;
     await session.untilRegistered();
+    await session.keys.until((keys) => keys == .ready);
+    // The newest keys count, also when the key store refused them.
+    phone.keyStore.isLocked = true;
+    session.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+    );
+    await session.keys.until((keys) => keys == .notSaved);
+    phone.keyStore.isLocked = false;
     session.send(
       const CommandRegister(registration: Registration(password: 'hunter2')),
     );

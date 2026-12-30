@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
@@ -132,5 +133,43 @@ void main() {
     ]);
     await forget('again');
     expect(await disk.texts(), isEmpty);
+  });
+
+  test('a new name moves along in every list, and only there', () {
+    ValueNotifier<T> of<T extends Object>(Setting<T> setting) =>
+        values.of(setting, server: 'home');
+    of(Setting.joinedChannels).value = ['#Tea', '#coffee'];
+    of(Setting.pinnedChats).value = ['#tea', 'bob'];
+    of(Setting.channelTree).value = [
+      '#coffee',
+      {
+        'id': 'x',
+        'items': ['#tea', 'bob'],
+      },
+    ];
+    var changes = 0;
+    for (final setting in [Setting.pinnedChats, Setting.channelTree]) {
+      of<Object>(setting).addListener(() => changes++);
+    }
+    renameChat(values, 'home', 'carol', 'dave');
+    expect(changes, 0);
+
+    renameChat(values, 'home', 'bob', 'robert');
+    renameChannel(
+      values,
+      'home',
+      '#TEA',
+      '#Cocoa',
+      fold: (name) => name.toLowerCase(),
+    );
+    expect(of(Setting.joinedChannels).value, ['#Cocoa', '#coffee']);
+    expect(of(Setting.pinnedChats).value, ['#cocoa', 'robert']);
+    expect(of(Setting.channelTree).value, [
+      '#coffee',
+      {
+        'id': 'x',
+        'items': ['#cocoa', 'robert'],
+      },
+    ]);
   });
 }

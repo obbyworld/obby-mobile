@@ -92,15 +92,10 @@ final class SecretStore {
   /// Returns null for a secret we never saved, and throws a [SecretException]
   /// when we cannot tell it.
   Future<Secret?> read(SecretId id) async {
-    final isKnown = (await _names()).contains(id._name);
-    try {
-      final value = await _ask(_keyStore.read(key: id._name));
-      if (value != null) return Secret(value);
-    } on SecretException {
-      if (isKnown) rethrow;
-    }
-    if (isKnown) throw const SecretException(.lost);
-    return null;
+    if (!(await _names()).contains(id._name)) return null;
+    final value = await _ask(_keyStore.read(key: id._name));
+    if (value == null) throw const SecretException(.lost);
+    return Secret(value);
   }
 
   /// Throws a [SecretException] when there is a secret we cannot read. The
@@ -116,15 +111,15 @@ final class SecretStore {
       if (error.problem != .lost || !replaceLost) rethrow;
     }
     // The name goes first, so the file never lacks one that is in the store.
-    final before = await _names();
+    final isKnown = (await _names()).contains(id._name);
     var isSaved = false;
     try {
-      await _saveNames({...before, id._name});
+      await _changeNames((names) => names.add(id._name));
       await _ask(_keyStore.write(key: id._name, value: secret.reveal()));
       isSaved = true;
     } finally {
-      if (!isSaved) {
-        _file.content['names'] = [...before];
+      if (!isSaved && !isKnown) {
+        _setNames(_savedNames!..remove(id._name));
         unawaited(_file.save());
       }
     }
@@ -144,7 +139,7 @@ final class SecretStore {
   Future<void> _delete(bool Function(String name) isChosen) async {
     for (final name in (await _names()).where(isChosen).toList()) {
       await _ask(_keyStore.delete(key: name));
-      await _saveNames({...await _names()}..remove(name));
+      await _changeNames((names) => names.remove(name));
     }
   }
 
@@ -168,7 +163,8 @@ final class SecretStore {
           ? <String>{}
           : (await _ask(_keyStore.readAll())).keys.toSet();
       _file.content.remove(_leftovers);
-      await _saveNames(names);
+      _setNames(names);
+      await _saveFile();
       return names;
     } finally {
       _finding = null;
@@ -183,10 +179,15 @@ final class SecretStore {
     }
   }
 
-  Future<void> _saveNames(Set<String> names) async {
-    _file.content['names'] = [...names];
+  /// Starts from the names of this moment, since two calls can overlap.
+  Future<void> _changeNames(void Function(Set<String> names) change) async {
+    final names = _savedNames!;
+    change(names);
+    _setNames(names);
     await _saveFile();
   }
+
+  void _setNames(Set<String> names) => _file.content['names'] = [...names];
 
   Future<void> _saveFile() async {
     await _file.save();

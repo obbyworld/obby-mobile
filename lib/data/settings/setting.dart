@@ -185,10 +185,14 @@ enum Setting<T extends Object> {
   /// The reader agreed to send everything to this server unencrypted.
   allowsPlainText<bool>(false, scope: .server),
 
+  /// Only for `EncryptionKeys`: the stored keys may be out of date.
+  areKeysChanging<bool>(false, scope: .server),
+
   /// One exact certificate the reader accepted, with the address it is for.
   acceptedCertificate<String>('', scope: .server),
 
-  /// The server wants encryption on this port, until that moment.
+  /// This host wants encryption on that port, until that moment.
+  stsHost<String>('', scope: .server),
   stsPort<int>(0, scope: .server),
   stsUntilMs<int>(0, scope: .server),
 

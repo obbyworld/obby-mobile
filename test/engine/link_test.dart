@@ -91,11 +91,48 @@ void main() {
     });
   }
 
-  test('a certificate accepted for one address is refused at another', () {
-    const one = Endpoint(host: 'one.example.org', port: 6697);
-    const other = Endpoint(host: 'two.example.org', port: 6697);
-    expect(one.certificateId('ab'), isNot(other.certificateId('ab')));
-  });
+  test(
+    'a certificate accepted for one address is refused at another',
+    () async {
+      final server = await ScriptedServer.start(identity: newIdentity());
+      final refused = await refusalOf(endpointOf(server, isSecure: true));
+      final again = await refusalOf(
+        Endpoint(
+          host: '127.0.0.1',
+          port: server.port,
+          acceptedCertificate: refused.id,
+        ),
+      );
+      expect(again.fingerprint, refused.fingerprint);
+    },
+  );
+
+  for (final path in ['', '/']) {
+    for (final (host, port) in [
+      ('', 6667),
+      ('a b', 6667),
+      ('a/b', 6667),
+      ('a%b', 6667),
+      ('[::1', 6667),
+      ('localhost', -1),
+      ('localhost', 0),
+      ('localhost', 70000),
+    ]) {
+      test('nobody can dial "$host" at $port$path', () async {
+        await expectLater(
+          Link.open(
+            Endpoint(
+              host: host,
+              port: port,
+              isSecure: false,
+              webSocketPath: path,
+            ),
+          ),
+          throwsA(isA<BadAddress>()),
+        );
+      });
+    }
+  }
 
   for (final protocol in ['binary.ircv3.net', 'text.ircv3.net']) {
     test('a websocket speaks $protocol when the server picks it', () async {

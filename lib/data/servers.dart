@@ -1,3 +1,4 @@
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -42,3 +43,86 @@ Future<void> forgetServer(
   await secrets.forgetServer(server);
   await values.forgetServer(server);
 }
+
+typedef FoldName = CaseFolded Function(String name);
+
+/// Keeps a channel for the next start.
+void addChannel(
+  ValueStore values,
+  String server,
+  String channel, {
+  required FoldName fold,
+}) {
+  final joined = values.of(Setting.joinedChannels, server: server);
+  if (joined.value.contains(channel)) return;
+  final key = fold(channel);
+  if (joined.value.any((name) => fold(name) == key)) return;
+  joined.value = [...joined.value, channel];
+}
+
+void removeChannel(
+  ValueStore values,
+  String server,
+  String channel, {
+  required FoldName fold,
+}) {
+  final key = fold(channel);
+  final joined = values.of(Setting.joinedChannels, server: server);
+  joined.value = [
+    for (final name in joined.value)
+      if (fold(name) != key) name,
+  ];
+}
+
+void renameChannel(
+  ValueStore values,
+  String server,
+  String from,
+  String to, {
+  required FoldName fold,
+}) {
+  final before = fold(from);
+  final joined = values.of(Setting.joinedChannels, server: server);
+  joined.value = [
+    for (final name in joined.value)
+      if (fold(name) == before) to else name,
+  ];
+  renameChat(values, server, before, fold(to));
+}
+
+/// Lets a chat keep its settings and its place in the lists. People change
+/// their nicks all the time, and most of them are on none of these.
+void renameChat(
+  ValueStore values,
+  String server,
+  CaseFolded from,
+  CaseFolded to,
+) {
+  values.renameChat(server, from, to);
+  final pinned = values.of(Setting.pinnedChats, server: server);
+  if (pinned.value.contains(from)) {
+    pinned.value = _replaced(pinned.value, from, to);
+  }
+  final tree = values.of(Setting.channelTree, server: server);
+  if (tree.value.any((node) => node == from || _itemsOf(node).contains(from))) {
+    tree.value = [
+      for (final node in tree.value)
+        if (node case final Map<Object?, Object?> folder)
+          {...folder, 'items': _replaced(_itemsOf(folder), from, to)}
+        else if (node == from)
+          to
+        else
+          node,
+    ];
+  }
+}
+
+List<Object?> _itemsOf(Object? node) => switch (node) {
+  {'items': final List<Object?> items} => items,
+  _ => const [],
+};
+
+List<T> _replaced<T>(List<T> items, T before, T after) => [
+  for (final item in items)
+    if (item == before) after else item,
+];

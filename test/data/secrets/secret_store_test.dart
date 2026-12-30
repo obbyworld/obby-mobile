@@ -167,6 +167,16 @@ void main() {
     );
   }
 
+  test('two secrets saved at once are both kept', () async {
+    final store = await open();
+    await [
+      store.save(password, const Secret('hunter2')),
+      store.save(channelKey, const Secret('letmein')),
+    ].wait;
+    expect(await store.read(password), found('hunter2'));
+    expect(await store.read(channelKey), found('letmein'));
+  });
+
   test('a failed first save leaves no loss behind', () async {
     final store = await open();
     Directory('${folder.path}/names.json.new').createSync();

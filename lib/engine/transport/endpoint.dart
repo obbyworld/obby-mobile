@@ -25,7 +25,9 @@ final class Endpoint {
       webSocketPath: of(Setting.webSocketPath),
       acceptedCertificate: of(Setting.acceptedCertificate),
     );
-    final hasPolicy = of(Setting.stsUntilMs) > now.millisecondsSinceEpoch;
+    final hasPolicy =
+        of(Setting.stsHost) == saved.host &&
+        of(Setting.stsUntilMs) > now.millisecondsSinceEpoch;
     return hasPolicy ? saved.encryptedAt(of(Setting.stsPort)) : saved;
   }
 

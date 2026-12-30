@@ -17,6 +17,7 @@ sealed class WorkerCall {
 final class SetUp extends WorkerCall {
   const new({
     required this.server,
+    required this.engine,
     required this.network,
     required this.endpoint,
     required this.config,
@@ -27,6 +28,10 @@ final class SetUp extends WorkerCall {
   });
 
   final String server;
+
+  /// Says which reports are about this one. Another address or account is
+  /// another network with chats of its own, so it gets an engine of its own.
+  final int engine;
   final NetworkKey network;
   final Endpoint endpoint;
   final Config config;
@@ -72,95 +77,59 @@ final class KeepHistory extends WorkerCall {
   final bool isOn;
 }
 
-/// Answers with what the engine knows, or with null for an unknown server.
-sealed class Read<T extends Object> extends WorkerCall {
-  const new(this.server, this.answer);
+/// Answers with what [read] gets from the engine, or with null for an unknown
+/// server.
+final class Read<T extends Object> extends WorkerCall {
+  const new(this.server, this.answer, this.read);
 
   final String server;
   final SendPort answer;
 
-  T? from(ObbyClient client);
+  /// Goes to another isolate with all it holds, which must not be a session.
+  final T? Function(ObbyClient client) read;
+
+  void answerFrom(ObbyClient? client) =>
+      answer.send(client == null ? null : read(client));
 }
 
-final class ReadState extends Read<ClientState> {
-  const new(super.server, super.answer);
-
-  @override
-  ClientState from(ObbyClient client) => client.state();
-}
-
-final class ReadTargets extends Read<List<TargetSummary>> {
-  const new(super.server, super.answer);
-
-  @override
-  List<TargetSummary> from(ObbyClient client) => client.targets();
-}
-
-final class ReadMembers extends Read<List<Member>> {
-  const new(super.server, super.answer, this.channel);
-
-  final String channel;
-
-  @override
-  List<Member> from(ObbyClient client) => client.members(channel);
-}
-
-final class ReadPerson extends Read<Person> {
-  const new(super.server, super.answer, this.nick);
-
-  final String nick;
-
-  @override
-  Person? from(ObbyClient client) => client.person(nick);
-}
-
-final class ReadSafetyNumber extends Read<String> {
-  const new(super.server, super.answer);
-
-  @override
-  String? from(ObbyClient client) => client.safetyNumber;
-}
-
-/// What the worker tells us about a server.
+/// What the worker tells us about one engine.
 @immutable
 sealed class WorkerReport {
-  const new(this.server);
+  const new(this.engine);
 
-  final String server;
+  final int engine;
 }
 
 /// Everything that came from one input.
 final class Happened extends WorkerReport {
-  const new(super.server, this.account, this.events);
+  const new(super.engine, this.events);
 
-  /// Who we are there, since the reader can change the account meanwhile.
-  final String account;
   final List<ObbyEvent> events;
 }
 
 /// The engine took the encryption keys, or has refused them in an event before
 /// this.
 final class KeysLoaded extends WorkerReport {
-  const new(super.server);
+  const new(super.engine);
 }
 
 /// The link opened, closed, or could not open because of a [problem].
 final class LinkChanged extends WorkerReport {
-  const new(super.server, [this.problem]);
+  const new(super.engine, [this.problem]);
 
   final LinkProblem? problem;
 }
 
 /// The saved history changed.
 final class HistorySaved extends WorkerReport {
-  const new(super.server, this.changes);
+  const new(super.engine, this.changes);
 
   final List<ChatChanges> changes;
 }
 
 /// SQLite refused to save, with its result code, or works again.
 final class SavingFailed extends WorkerReport {
-  const new(super.server, this.code);
+  const new(super.engine, this.code);
 
   final int? code;
 }

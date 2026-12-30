@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:obby_mobile/data/links/host_name.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
@@ -20,12 +21,18 @@ const _textProtocol = 'text.ircv3.net';
 final class Link {
   new _({required this.incoming, required this.write, required this.close});
 
-  /// Throws an [IOException] or a [TimeoutException] when nobody answers, and
-  /// [UntrustedCertificate] before anything was sent to a server we cannot
-  /// trust.
-  static Future<Link> open(Endpoint endpoint) => endpoint.webSocketPath.isEmpty
-      ? _openSocket(endpoint)
-      : _openWebSocket(endpoint);
+  /// Throws an [IOException] or a [TimeoutException] when nobody answers,
+  /// [BadAddress] when nobody can, and [UntrustedCertificate] before anything
+  /// was sent to a server we cannot trust.
+  static Future<Link> open(Endpoint endpoint) async {
+    final Endpoint(:host, :port, :webSocketPath) = endpoint;
+    if (asciiHost(host) == null || port < 1 || port > 65535) {
+      throw const BadAddress();
+    }
+    return webSocketPath.isEmpty
+        ? await _openSocket(endpoint)
+        : await _openWebSocket(endpoint);
+  }
 
   final Stream<List<int>> incoming;
 

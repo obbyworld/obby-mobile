@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:collection/collection.dart';
 import 'package:drift/isolate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:obby_client/types.dart';
+import 'package:obby_client/types.dart' hide Secret;
+import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
+import 'package:obby_mobile/data/servers.dart';
+import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
@@ -18,19 +22,21 @@ import 'package:obby_mobile/engine/worker_calls.dart';
 
 /// Every server of the reader, each with its [Session].
 final class Connections {
-  new _(this._values, this._secrets, this._disk, this._memory);
+  new _(this._values, this._secrets, this._drafts, this._disk, this._memory);
 
   /// Starts the worker and connects to every saved server that is on.
   ///
-  /// [networkChanges] only makes us check the links earlier.
+  /// [networkChanges] only makes us check the links earlier. Throws a
+  /// [ConnectionsError] when the worker cannot start.
   static Future<Connections> start({
     required ValueStore values,
     required SecretStore secrets,
+    required Drafts drafts,
     required HistoryStore disk,
     required HistoryStore memory,
     Stream<void> networkChanges = const Stream.empty(),
   }) async {
-    final connections = Connections._(values, secrets, disk, memory);
+    final connections = Connections._(values, secrets, drafts, disk, memory);
     await connections._start(networkChanges);
     values.of(Setting.servers).value.forEach(connections.add);
     return connections;
@@ -38,9 +44,13 @@ final class Connections {
 
   final ValueStore _values;
   final SecretStore _secrets;
+  final Drafts _drafts;
   final HistoryStore _disk;
   final HistoryStore _memory;
-  final Map<String, Session> _sessions = {};
+  final ValueNotifier<List<Session>> _sessions = ValueNotifier(const []);
+
+  /// Those we are leaving, which can still report something to store.
+  final Set<Session> _leaving = {};
   final ReceivePort _reports = ReceivePort();
   final ReceivePort _errors = ReceivePort();
   late final Isolate _isolate;
@@ -52,10 +62,14 @@ final class Connections {
   /// SQLite's result code while it refuses to save, such as 13 for a full disk.
   ValueListenable<int?> get savingFailure => _savingFailure;
 
-  Session? operator [](String server) => _sessions[server];
+  ValueListenable<List<Session>> get sessions => _sessions;
+
+  Session? operator [](String server) =>
+      _sessions.value.firstWhereOrNull((session) => session.server == server);
 
   /// Makes a saved server known, and connects to it when it is on.
-  Session add(String server) => _sessions.putIfAbsent(server, () {
+  Session add(String server) {
+    if (this[server] case final known?) return known;
     final session = Session(
       server,
       _worker.send,
@@ -64,14 +78,22 @@ final class Connections {
       disk: _disk,
       memory: _memory,
     );
+    _sessions.value = [..._sessions.value, session];
     _connectIfOn(session);
     return session;
-  });
+  }
 
-  /// Leaves a server. What we keep for it can be deleted after this.
-  Future<void> remove(String server) async {
-    await _sessions[server]?.close();
-    _sessions.remove(server);
+  /// Leaves a server and deletes all we keep for it. After an error this can be
+  /// repeated.
+  Future<void> forget(String server) async {
+    if (this[server] case final session?) await _leave(session);
+    await forgetServer(
+      server,
+      histories: [_disk, _memory],
+      drafts: _drafts,
+      secrets: _secrets,
+      values: _values,
+    );
   }
 
   /// Leaves every server and stops the worker. The history stays open.
@@ -80,7 +102,21 @@ final class Connections {
     _values.of(Setting.historyLimitMb).removeListener(_trim);
     _lifecycle.dispose();
     await _networkChanges.cancel();
-    await _sessions.keys.toList().map(remove).wait;
+    await _sessions.value.map(_leave).wait;
+    _stopWorker();
+  }
+
+  Future<void> _leave(Session session) async {
+    _sessions.value = [
+      for (final other in _sessions.value)
+        if (other != session) other,
+    ];
+    _leaving.add(session);
+    await session.close();
+    _leaving.remove(session);
+  }
+
+  void _stopWorker() {
     _isolate.kill();
     _reports.close();
     _errors.close();
@@ -98,14 +134,22 @@ final class Connections {
         _ => _onReport(report as WorkerReport),
       },
     );
-    _errors.listen(_onError);
+    _errors.listen((error) {
+      if (started.isCompleted) return _onError(error);
+      started.completeError(ConnectionsError(), _traceOf(error));
+    });
     _isolate = await startWorker((
       reports: _reports.sendPort,
       disk: _disk.ports,
       memory: _memory.ports,
       keepsHistory: _values.of(Setting.keepHistory).value,
     ), errors: _errors.sendPort);
-    _worker = await started.future;
+    try {
+      _worker = await started.future;
+    } on ConnectionsError {
+      _stopWorker();
+      rethrow;
+    }
 
     _values.of(Setting.keepHistory).addListener(_sendKeepHistory);
     _values.of(Setting.historyLimitMb).addListener(_trim);
@@ -115,7 +159,7 @@ final class Connections {
 
   void _checkLinks() {
     _worker.send(const CheckLinks());
-    for (final session in _sessions.values) {
+    for (final session in _sessions.value) {
       // The key store answers after the first unlock of the phone.
       if (session.problem.value case PasswordMissing(reason: .unavailable)) {
         _connectIfOn(session);
@@ -133,13 +177,23 @@ final class Connections {
   void _sendKeepHistory() =>
       _worker.send(KeepHistory(isOn: _values.of(Setting.keepHistory).value));
 
-  void _trim() => unawaited(
-    _tidy(
-      () => _disk.write.trim(
-        _values.of(Setting.historyLimitMb).value * 1024 * 1024,
-      ),
-    ),
-  );
+  static const int _bytesPerMb = 1024 * 1024;
+  static const int _mostInMemory = 50 * _bytesPerMb;
+
+  void _trim() {
+    final onDisk = _values.of(Setting.historyLimitMb).value * _bytesPerMb;
+    unawaited(_tidy(() => _disk.write.trim(onDisk)));
+    unawaited(_tidy(() => _memory.write.trim(_mostInMemory)));
+  }
+
+  int _untrimmed = 0;
+
+  void _trimSometimes(List<ChatChanges> changes) {
+    _untrimmed += changes.map((change) => change.added.length).sum;
+    if (_untrimmed < 5000) return;
+    _untrimmed = 0;
+    _trim();
+  }
 
   /// A full disk must not keep us offline.
   Future<void> _tidy(Future<void> Function() write) async {
@@ -152,19 +206,22 @@ final class Connections {
 
   void _onReport(WorkerReport report) {
     if (report case SavingFailed(:final code)) _savingFailure.value = code;
-    _sessions[report.server]?.handle(report);
+    if (report case HistorySaved(:final changes)) _trimSometimes(changes);
+    for (final session in {..._sessions.value, ..._leaving}) {
+      session.handle(report);
+    }
   }
 
+  void _onError(Object? error) =>
+      Zone.current.handleUncaughtError(ConnectionsError(), _traceOf(error));
+
   /// The text of an error may quote a message, so only its trace leaves.
-  void _onError(Object? error) {
+  static StackTrace _traceOf(Object? error) {
     final [_, trace as String?] = error! as List<Object?>;
-    Zone.current.handleUncaughtError(
-      ConnectionsError(),
-      StackTrace.fromString(trace ?? ''),
-    );
+    return StackTrace.fromString(trace ?? '');
   }
 }
 
 /// Something in the worker failed that should never fail. The stack trace says
 /// where.
-final class ConnectionsError extends Error;
+final class ConnectionsError implements Exception;

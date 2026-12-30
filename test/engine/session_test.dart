@@ -5,8 +5,12 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
+import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/engine/transport/endpoint.dart';
+import 'package:obby_mobile/engine/worker_calls.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import 'engine_fixture.dart';
@@ -26,6 +30,16 @@ void main() {
     await session.targets.until((targets) => targets.length == 1);
     final members = session.membersOf('#tea')..addListener(() {});
     await members.until((members) => members.length == 2);
+    final carol = session.personOf('Carol')..addListener(() {});
+    final dave = session.personOf('dave')..addListener(() {});
+    server.clients.single.say(':carol!u@h JOIN #tea');
+    await carol.until((carol) => carol != null);
+    server.clients.single.say(':carol!u@h NICK :Dave');
+    await dave.until((dave) => dave?.nick == 'Dave');
+    await carol.until((carol) => carol == null);
+    server.clients.single.say(':Dave!u@h PART #tea');
+    await members.until((members) => members.length == 2);
+    expect(dave.value, isNotNull);
 
     server.clients.single
       ..say(':bob!u@h PRIVMSG #tea :first')
@@ -179,7 +193,7 @@ void main() {
     final failed = await session.problem.until(
       (problem) => problem is LoginFailed,
     );
-    expect((failed! as LoginFailed).reason, isNotNull);
+    expect((failed! as LoginFailed).reason, SaslFailure.rejected);
     await soon(() => session.state.value.phase == .disconnected);
     expect(session.problem.value, isA<LoginFailed>());
   });
@@ -204,13 +218,22 @@ void main() {
   });
 
   test('checks every link when the network changes', () async {
-    final server = await ScriptedServer.start();
-    final phone = await Phone.start()
-      ..addServer('one', port: server.port);
-    final session = (await phone.connect())['one']!;
-    await session.untilRegistered();
+    final servers = [
+      await ScriptedServer.start(),
+      await ScriptedServer.start(),
+    ];
+    final phone = await Phone.start();
+    for (final (i, server) in servers.indexed) {
+      phone.addServer('$i', port: server.port);
+    }
+    final connections = await phone.connect();
+    for (final session in connections.sessions.value) {
+      await session.untilRegistered();
+    }
     phone.networkChanges.add(null);
-    await soon(() => server.clients.single.heard.last.startsWith('PING'));
+    for (final server in servers) {
+      await soon(() => server.clients.single.heard.last.startsWith('PING'));
+    }
   });
 
   test('keeps the channels, their keys and their new names', () async {
@@ -220,6 +243,7 @@ void main() {
     final session = (await phone.connect())['one']!;
     final joined = phone.values.of(Setting.joinedChannels, server: 'one');
     await session.untilRegistered();
+    phone.keyStore.asked.clear();
     session
       ..send(const CommandJoin(channel: '#tea', key: 'sesame'))
       ..send(const CommandJoin(channel: '#coffee'));
@@ -247,6 +271,234 @@ void main() {
 
     await phone.restart();
     await soon(() => server.clients.last.heard.contains('JOIN #tea sesame'));
+    for (final name in ['#coffee', '#cacao']) {
+      expect(phone.keyStore.asked, everyElement(isNot(contains(name))));
+    }
+  });
+
+  test('chats we cannot read do not keep us offline', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port, channels: ['#tea']);
+    var session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    server.clients.single.say(':bob!u@h PRIVMSG #tea :hello');
+    await session.untilSaved('#tea', (texts) => texts.contains('hello'));
+    await phone.disconnect();
+    sqlite3.open('${phone.folder.path}/history.db')
+      ..execute("UPDATE messages SET message = '{}' WHERE id = 1")
+      ..execute("INSERT INTO chats (network, target) VALUES (1, '')")
+      ..close();
+    session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    server.clients.last.say(':bob!u@h PRIVMSG #tea :again');
+    await session.untilSaved('#tea', (texts) => texts.contains('again'));
+  });
+
+  test('says at once that the worker cannot start', () async {
+    final phone = await Phone.start();
+    sqlite3.open('${phone.folder.path}/history.db')
+      ..execute('ALTER TABLE networks RENAME TO gone')
+      ..close();
+    await expectLater(phone.connect(), throwsA(isA<ConnectionsError>()));
+  });
+
+  test('waits for another address when nobody can dial this one', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: 70000);
+    final session = (await phone.connect())['one']!;
+    await session.problem.until((problem) => problem is BadAddress);
+    phone.values.of(Setting.port, server: 'one').value = server.port;
+    session.connect();
+    await session.untilRegistered();
+    expect(session.problem.value, isNull);
+  });
+
+  test('the wish for encryption belongs to one host', () async {
+    final phone = await Phone.start()
+      ..addServer('one', port: 6667);
+    void set<T extends Object>(Setting<T> setting, T value) =>
+        phone.values.of(setting, server: 'one').value = value;
+    final now = DateTime(2030);
+    set(Setting.stsHost, 'localhost');
+    set(Setting.stsPort, 6697);
+    set(Setting.stsUntilMs, now.millisecondsSinceEpoch + 1);
+    Endpoint endpoint() => Endpoint.of(phone.values, 'one', now: now);
+    expect((endpoint().port, endpoint().isSecure), (6697, true));
+    set(Setting.host, 'irc.lan');
+    expect((endpoint().port, endpoint().isSecure), (6667, false));
+  });
+
+  test('asks for the password when an account is confirmed later', () async {
+    final server = await ScriptedServer.start(
+      offers: 'sasl=PLAIN draft/account-registration',
+      answer: (client, line) {
+        if (!line.startsWith('VERIFY')) return false;
+        client.say(':irc.test VERIFY SUCCESS ada :Welcome');
+        return true;
+      },
+    );
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    session.send(const CommandVerify(account: 'ada', code: '123'));
+    await session.problem.until((problem) => problem is PasswordMissing);
+    expect(phone.values.of(Setting.account, server: 'one').value, 'ada');
+  });
+
+  test('stays away once it is turned off, until it is turned on', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    var session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    session.disconnect();
+    await soon(() => server.clients.single.heard.last.startsWith('QUIT'));
+    await session.state.until((state) => state.phase == .disconnected);
+    phone.networkChanges.add(null);
+
+    session = (await phone.restart())['one']!;
+    await session.safetyNumber();
+    expect(server.clients, hasLength(1));
+    session.connect();
+    await session.untilRegistered();
+    expect(phone.values.of(Setting.isEnabled, server: 'one').value, isTrue);
+  });
+
+  test('gives up a server that is down when it is turned off', () async {
+    final server = await ScriptedServer.start();
+    await server.stop();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    final session = (await phone.connect())['one']!;
+    await session.problem.until((problem) => problem is Unreachable);
+    session.disconnect();
+    await session.problem.until((problem) => problem == null);
+    final back = await ScriptedServer.start(port: server.port);
+    // The first retry would come within this time.
+    await Future<void>.delayed(const Duration(seconds: 3));
+    expect(back.clients, isEmpty);
+  });
+
+  group('one engine at a time', () {
+    late Phone phone;
+    late List<WorkerCall> calls;
+    late Session session;
+
+    Future<int> setUpEngine() async {
+      calls.clear();
+      session.setUp();
+      await soon(() => calls.isNotEmpty);
+      return (calls.single as SetUp).engine;
+    }
+
+    setUp(() async {
+      phone = await Phone.start()
+        ..addServer('one', port: 1, channels: ['#tea']);
+      calls = [];
+      session = Session(
+        'one',
+        (call) => call is SetUp ? calls.add(call) : null,
+        values: phone.values,
+        secrets: phone.secrets,
+        disk: phone.disk,
+        memory: phone.memory,
+      );
+    });
+
+    test('a login step waits until the server or the reader ends it', () async {
+      final engine = await setUpEngine();
+      session.handle(
+        Happened(engine, const [ObbyEventLoginStep(step: LoginStepTotp())]),
+      );
+      final problem = session.problem.value! as LoginStepNeeded;
+      expect(problem.step, isA<LoginStepTotp>());
+      session.handle(LinkChanged(engine));
+      expect(session.problem.value, isNull);
+    });
+
+    test('another address hears nothing of the one before', () async {
+      final before = await setUpEngine();
+      expect(await setUpEngine(), before);
+      phone.values.of(Setting.host, server: 'one').value = 'irc.lan';
+      final after = await setUpEngine();
+      expect(after, isNot(before));
+      session
+        ..handle(LinkChanged(before, const Unreachable()))
+        ..handle(
+          Happened(before, const [
+            ObbyEventModelChanged(
+              change: ModelChangeChannelJoined(channel: '#there'),
+            ),
+          ]),
+        );
+      expect(session.problem.value, isNull);
+      expect(phone.values.of(Setting.joinedChannels, server: 'one').value, [
+        '#tea',
+      ]);
+    });
+
+    test(
+      'a server that takes back its channel names has the usual ones',
+      () async {
+        final engine = await setUpEngine();
+        final prefixes = phone.values.of(
+          Setting.channelPrefixes,
+          server: 'one',
+        );
+        for (final (value, expected) in [('!', '!'), (null, '#&')]) {
+          session.handle(
+            Happened(engine, [
+              ObbyEventIsupportToken(token: 'CHANTYPES', value: value),
+            ]),
+          );
+          expect(prefixes.value, expected);
+        }
+      },
+    );
+  });
+
+  test('reads only the person who changed', () async {
+    var reads = <CaseFolded>[];
+    final people = LiveValues<String?>(null, (nick) async {
+      reads.add(nick);
+      return nick == 'nobody' ? null : 'about $nick';
+    });
+    for (final nick in ['ada', 'bob', 'nobody']) {
+      people[nick].addListener(() {});
+    }
+    await people['bob'].until((it) => it == 'about bob');
+    reads = [];
+    people.markStale('ada');
+    await soon(() => reads.isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(reads, ['ada']);
+  });
+
+  test('drops the values nobody uses, and revives one that is used', () async {
+    var version = 1;
+    final people = LiveValues<int>(0, (_) async => version);
+    void askForMany() =>
+        List.generate(1000, (i) => people['stranger$i'], growable: false);
+
+    final kept = people['ada'];
+    void listener() {}
+    kept.addListener(listener);
+    askForMany();
+    expect(people.length, lessThan(100));
+    expect(people['ada'], same(kept));
+
+    kept.removeListener(listener);
+    askForMany();
+    version = 2;
+    kept.addListener(listener);
+    await kept.until((it) => it == 2);
+    version = 3;
+    people.markStale('ada');
+    await kept.until((it) => it == 3);
   });
 
   test('a broken history does not keep us offline', () async {
@@ -302,6 +554,20 @@ void main() {
     final connections = await phone.connect();
     await connections['loud']!.untilRegistered();
     await connections['calm']!.untilRegistered();
+    final order = <String>[];
+    for (final session in connections.sessions.value) {
+      session.events.expand((events) => events).listen((event) {
+        if (event
+            case ObbyEventModelChanged(
+              change: ModelChangeMessageAdded(
+                message: ChatMessage(:final text),
+              ),
+            )
+            when text == 'hello' || text == '9999') {
+          order.add(text);
+        }
+      });
+    }
 
     loud.clients.single
       ..say('x' * 5000000)
@@ -310,15 +576,11 @@ void main() {
             .join('\r\n'),
       );
     calm.clients.single.say(':bob!u@h PRIVMSG #tea :hello');
-    await connections['calm']!.untilSaved(
-      '#tea',
-      (texts) => texts.contains('hello'),
-    );
-    expect(await connections['loud']!.texts('#tea'), isNot(contains('9999')));
     await connections['loud']!.untilSaved(
       '#tea',
       (texts) => texts.lastOrNull == '9999',
     );
+    expect(order, ['hello', '9999']);
     expect(loud.clients, hasLength(1));
   });
 
@@ -337,18 +599,29 @@ void main() {
 
   test('leaves a server and keeps the others', () async {
     final (one, two) = (
-      await ScriptedServer.start(),
+      await ScriptedServer.start(
+        offers: 'sasl=PLAIN draft/account-registration',
+        answer: answerRegistration,
+      ),
       await ScriptedServer.start(),
     );
     final phone = await Phone.start()
       ..addServer('one', port: one.port)
       ..addServer('two', port: two.port);
+    phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
     final connections = await phone.connect();
     await connections['one']!.untilRegistered();
     await connections['two']!.untilRegistered();
 
-    await connections.remove('one');
-    expect(connections['one'], isNull);
+    connections['one']!.send(
+      const CommandRegister(registration: Registration(password: 'hunter2')),
+    );
+    final leaving = connections.forget('one');
+    phone.networkChanges.add(null);
+    expect(connections.sessions.value.map((it) => it.server), ['two']);
+    await leaving;
+    expect(phone.values.of(Setting.servers).value, ['two']);
+    expect(phone.keyStore.data.keys, everyElement(isNot(contains('one'))));
     await soon(() => one.clients.single.heard.last.startsWith('QUIT'));
     connections['two']!.send(const CommandJoin(channel: '#still'));
     await soon(() => two.clients.single.heard.contains('JOIN #still'));
@@ -358,5 +631,6 @@ void main() {
           .value
           .contains('#still'),
     );
+    expect(one.clients, hasLength(1));
   });
 }

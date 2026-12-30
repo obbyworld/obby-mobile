@@ -35,7 +35,8 @@ directly in `engine`, `data` and `features`.
 - We never copy, rename or wrap an engine type. A class of ours holds only what the engine does not know, such as
   folders or mutes.
 - A `switch` over an engine type lists every case, without `default` or `_`. When we update the engine, the analyzer
-  then points at everything new.
+  then points at everything new. The one exception is the worker in `lib/engine`, which names the events it needs, since
+  `Session` goes through all of them.
 - Protocol logic that is missing or wrong gets fixed in the engine, never worked around here.
 
 ## Never leak the reader's IP address
