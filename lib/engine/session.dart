@@ -124,6 +124,8 @@ final class Session {
     services: Services(openFileHosts: [], tokenServices: {}),
   );
 
+  /// Shows in [events] what the engine or the server refuses, and in [keys]
+  /// when the disk does not let us encrypt.
   void send(Command command) {
     if (command case CommandJoin(:final channel, :final key)) {
       _channelKeys.remove(fold(channel));
@@ -133,7 +135,28 @@ final class Session {
             CommandSetPassword(:final password)) {
       _newPassword = Secret(password);
     }
-    _post(Send(server, command));
+    if (_encrypts(command)) {
+      _inOrder(() => _sendOnceNoted(command));
+    } else {
+      _post(Send(server, command));
+    }
+  }
+
+  static bool _encrypts(Command command) => switch (command) {
+    CommandResetEncryptionIdentity() ||
+    CommandEncryption(
+      action: EncryptionActionStart() ||
+          EncryptionActionAccept() ||
+          EncryptionActionTrustNewKey(),
+    ) => true,
+    _ => false,
+  };
+
+  Future<void> _sendOnceNoted(Command command) async {
+    if (!await _keys.expectChange()) return;
+    _call(Send(server, command));
+    await _answer((done) => _call(Read(server, done, _safetyNumberOf)));
+    _keys.onCommandDone();
   }
 
   /// Turns the server on and connects now, with the settings as they are now.
@@ -500,16 +523,18 @@ final class Session {
 
   Future<T?> _answerTo<T extends Object>(
     WorkerCall Function(SendPort answer) call,
-  ) async {
-    if (_isClosed) return null;
+  ) async =>
+      _isClosed ? null : await _answer((answer) => _post(call(answer))) as T?;
+
+  static Future<Object?> _answer(void Function(SendPort answer) ask) async {
     final answer = ReceivePort();
-    _post(call(answer.sendPort));
+    ask(answer.sendPort);
     return switch (await answer.first) {
       final RemoteError error => Error.throwWithStackTrace(
         error,
         error.stackTrace,
       ),
-      final found => found as T?,
+      final found => found,
     };
   }
 

@@ -114,7 +114,12 @@ final class Phone {
   }
 
   bool get keysAreChanging =>
-      values.of(Setting.areKeysChanging, server: 'one').value;
+      values.of(Setting.keysMark, server: 'one').value.isNotEmpty;
+
+  /// From now on no change of the settings can be written.
+  void fillDisk() => _blocker.createSync();
+  void emptyDisk() => _blocker.deleteSync();
+  Directory get _blocker => Directory('${folder.path}/values.json.new');
 
   Future<void> savePassword(String server, String password) =>
       secrets.save(SecretId(server, .accountPassword), Secret(password));

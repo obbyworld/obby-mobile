@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -219,6 +220,86 @@ void main() {
     await session.keys.until((keys) => keys == .ready);
     expect((await phone.secrets.read(_keysId))!.reveal(), contains('bob'));
     expect(phone.keysAreChanging, isFalse);
+  });
+
+  test(
+    'nothing is encrypted while the disk cannot take a note of it',
+    () async {
+      final server = await _startServer();
+      final phone = await Phone.start()
+        ..addServer('one', port: server.port);
+      var session = (await phone.connect())['one']!;
+      await session.untilRegistered();
+      await session.keys.until((keys) => keys == .ready);
+      const start = CommandEncryption(
+        nick: 'bob',
+        action: EncryptionActionStart(),
+      );
+      await phone.values.file.save();
+      phone.fillDisk();
+      for (final command in [start, const CommandResetEncryptionIdentity()]) {
+        session.send(command);
+        await session.keys.until((keys) => keys == .changeRefused);
+        phone.networkChanges.add(null);
+        await session.keys.until((keys) => keys == .ready);
+      }
+      expect(await session.safetyNumber(), isNull);
+      expect(server.clients.single.heard.join(), isNot(contains('TAGMSG')));
+
+      phone.emptyDisk();
+      session.send(start);
+      await session.untilEncryption<EncryptionStateNegotiating>('bob');
+      await soon(() => !phone.keysAreChanging);
+      session = (await phone.restart())['one']!;
+      await session.untilEncryption<EncryptionStateStopped>('bob');
+    },
+  );
+
+  test('a stop of the app never brings plain text back', () async {
+    final server = await _startServer();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    var session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    session.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+    );
+    await session.untilEncryption<EncryptionStateNegotiating>('bob');
+    await soon(() => !phone.keysAreChanging);
+    final stored = (await phone.secrets.read(_keysId))!;
+
+    Future<KeysStatus> statusAfter(String marked) async {
+      await phone.disconnect();
+      phone.values.of(Setting.keysMark, server: 'one').value = marked;
+      session = (await phone.restart())['one']!;
+      await session.untilRegistered();
+      return await session.keys.until((keys) => keys != .loading);
+    }
+
+    // It stopped after the keys were stored, and before that.
+    final hash = '${sha256.convert(utf8.encode(stored.reveal()))}';
+    expect(await statusAfter(hash), KeysStatus.ready);
+    expect(phone.keysAreChanging, isFalse);
+    for (final marked in ['changing', 'of other keys']) {
+      expect(await statusAfter(marked), KeysStatus.lost);
+      expect(await session.say('bob', 'secret'), _withheld(.keysUnavailable));
+    }
+  });
+
+  test('a command that changes no key leaves no mark', () async {
+    final server = await _startServer();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    final refused = session.events.firstWhere(
+      (events) => events.any((event) => event is ObbyEventCommandRefused),
+    );
+    session.send(
+      const CommandEncryption(nick: '#tea', action: EncryptionActionStart()),
+    );
+    await refused;
+    await soon(() => !phone.keysAreChanging);
   });
 
   test('stored keys that are out of date are not used', () async {

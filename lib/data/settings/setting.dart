@@ -192,8 +192,8 @@ enum Setting<T extends Object> {
   /// The reader agreed to send everything to this server unencrypted.
   allowsPlainText<bool>(false, scope: .server),
 
-  /// Only for `EncryptionKeys`: the stored keys may be out of date.
-  areKeysChanging<bool>(false, scope: .server),
+  /// Only for `EncryptionKeys`: set while the stored keys may be out of date.
+  keysMark<String>('', scope: .server),
 
   /// One exact certificate the reader accepted, with the address it is for.
   acceptedCertificate<String>('', scope: .server),
