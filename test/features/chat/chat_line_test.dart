@@ -32,7 +32,7 @@ void main() {
   group('a message says who wrote it again', () {
     final first = demoMessage('ada', 'one');
     final cases = {
-      'after another person': demoMessage('grace', 'two'),
+      'after another person': demoMessage('iris', 'two'),
       'after more than five minutes': demoMessage(
         'ada',
         'two',
@@ -52,7 +52,7 @@ void main() {
         'ada',
         'two',
         context: '#general',
-        recipient: 'matt',
+        recipient: 'maya',
       ),
       'when only operators see it': demoMessage(
         'ada',
@@ -90,7 +90,7 @@ void main() {
     });
 
     test('after an event', () {
-      expect(_starts([first, _event('grace', _join), first]).last, isTrue);
+      expect(_starts([first, _event('iris', _join), first]).last, isTrue);
     });
   });
 
@@ -124,21 +124,21 @@ void main() {
 
     test('of two people stays apart', () {
       expect(
-        _lines([_event('ada', _join), _event('grace', _join)]),
+        _lines([_event('ada', _join), _event('iris', _join)]),
         hasLength(2),
       );
     });
 
     test('when servers lose each other is one line for all', () {
-      const people = ['ada', 'grace', 'linus'];
+      const people = ['ada', 'iris', 'theo'];
       ChatMessage event(String nick, MessageKind kind, [String text = '']) =>
           _event(nick, kind, text: text, historical: false);
       final lines = _lines([
         for (final nick in people)
           event(nick, const MessageKindQuit(netsplit: true), 'hub leaf'),
-        event('margaret', const MessageKindQuit(netsplit: true), 'hub other'),
-        event('margaret', _quit, 'hub other'),
-        event('margaret', _join),
+        event('mila', const MessageKindQuit(netsplit: true), 'hub other'),
+        event('mila', _quit, 'hub other'),
+        event('mila', _join),
         for (final nick in people)
           event(nick, const MessageKindJoin(netjoin: true)),
       ]);
@@ -149,7 +149,7 @@ void main() {
   test('a hidden kind leaves no trace', () {
     final lines = _lines([
       demoMessage('ada', 'one'),
-      _event('grace', _join),
+      _event('iris', _join),
       demoMessage('ada', 'two'),
     ], shows: (kind) => kind is! MessageKindJoin);
     expect([for (final line in lines) line.startsGroup], [true, false]);
@@ -159,8 +159,8 @@ void main() {
     final original = demoMessage('ada', 'one', msgid: 'a');
     final lines = _lines([
       original,
-      demoMessage('grace', 'two', replyTo: 'a'),
-      demoMessage('grace', 'three', replyTo: 'gone'),
+      demoMessage('iris', 'two', replyTo: 'a'),
+      demoMessage('iris', 'three', replyTo: 'gone'),
     ]);
     expect(lines[1].repliedTo, same(original));
     expect(lines[2].repliedTo, isNull);

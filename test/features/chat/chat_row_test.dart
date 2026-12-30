@@ -56,17 +56,17 @@ void main() {
   testWidgets('a person goes by the name they chose, beside their nick', (
     tester,
   ) async {
-    await _show(tester, [demoMessage('grace', 'hi', account: 'grace')]);
-    expect(find.text('Grace Hopper'), findsOne);
-    expect(find.text('grace'), findsOne);
+    await _show(tester, [demoMessage('iris', 'hi', account: 'iris')]);
+    expect(find.text('Iris'), findsOne);
+    expect(find.text('iris'), findsOne);
     expect(find.bySemanticsLabel(RegExp('Verified account')), findsOne);
   });
 
   testWidgets('a nick is shown once when there is no other name', (
     tester,
   ) async {
-    await _show(tester, [demoMessage('linus', 'hi')]);
-    expect(find.text('linus'), findsOne);
+    await _show(tester, [demoMessage('theo', 'hi')]);
+    expect(find.text('theo'), findsOne);
     expect(find.bySemanticsLabel(RegExp('Verified account')), findsNothing);
     expect(find.bySemanticsLabel(RegExp('IRC operator')), findsOne);
   });
@@ -74,9 +74,9 @@ void main() {
   testWidgets('an old message does not get the name of who has the nick now', (
     tester,
   ) async {
-    await _show(tester, [demoMessage('grace', 'hi', account: 'someone')]);
-    expect(find.text('Grace Hopper'), findsNothing);
-    expect(find.text('grace'), findsOne);
+    await _show(tester, [demoMessage('iris', 'hi', account: 'someone')]);
+    expect(find.text('Iris'), findsNothing);
+    expect(find.text('iris'), findsOne);
   });
 
   testWidgets('a name appears when the server tells it', (tester) async {
@@ -105,18 +105,18 @@ void main() {
         onIrcLink: base.onIrcLink,
       ),
     );
-    expect(find.text('Lady Ada'), findsNothing);
-    person.value = demoPerson('ada', metadata: {'display-name': 'Lady Ada'});
+    expect(find.text('Ada'), findsNothing);
+    person.value = demoPerson('ada', metadata: {'display-name': 'Ada'});
     await tester.pump();
-    expect(find.text('Lady Ada'), findsOne);
+    expect(find.text('Ada'), findsOne);
   });
 
   testWidgets('a quote shows who said what, and goes there', (tester) async {
     final went = <String>[];
     await _show(tester, [
       demoMessage('ada', '**tea** at\nfive', msgid: 'a'),
-      demoMessage('grace', 'yes', replyTo: 'a'),
-      demoMessage('linus', 'late', replyTo: 'gone'),
+      demoMessage('iris', 'yes', replyTo: 'a'),
+      demoMessage('theo', 'late', replyTo: 'gone'),
     ], scope: demoScope(onReplyTo: went.add));
     expect(
       find.descendant(
@@ -136,13 +136,13 @@ void main() {
     const action = MessageKindCtcp(command: 'ACTION');
     await _show(tester, [
       demoMessage('ada', 'waves', kind: action),
-      demoMessage('linus', '```\ncode\n```', kind: action),
+      demoMessage('theo', '```\ncode\n```', kind: action),
     ]);
     expect(
       find.textContaining('ada\u2069 waves  9:30', findRichText: true),
       findsOne,
     );
-    expect(find.textContaining('linus', findRichText: true), findsOne);
+    expect(find.textContaining('theo', findRichText: true), findsOne);
   });
 
   testWidgets('a deleted message shows nothing of what it said', (
@@ -156,11 +156,11 @@ void main() {
         linkPreview: const LinkPreview(title: 'secret page'),
         redacted: const Redaction(by: 'ada'),
       ),
-      demoMessage('grace', 'what?', replyTo: 'a'),
+      demoMessage('iris', 'what?', replyTo: 'a'),
       demoMessage(
-        'linus',
+        'theo',
         'spam',
-        redacted: const Redaction(by: 'grace', reason: 'spam rules'),
+        redacted: const Redaction(by: 'iris', reason: 'spam rules'),
       ),
     ]);
     expect(find.textContaining('password'), findsNothing);
@@ -177,7 +177,7 @@ void main() {
         encryption: const MessageEncryptionUnreadable(),
       ),
       demoMessage(
-        'grace',
+        'iris',
         'in the open',
         encryption: const MessageEncryptionUnprotected(),
       ),
@@ -199,7 +199,7 @@ void main() {
             _ => false,
           },
         );
-    final message = demoMessage('ada', 'matt: hi', mentionsMe: true);
+    final message = demoMessage('ada', 'maya: hi', mentionsMe: true);
     await _show(tester, [message]);
     expect(isMarked(), isTrue);
     await _show(tester, [message], scope: demoScope(marksMentions: false));
@@ -249,11 +249,11 @@ void main() {
   ) async {
     final asked = <String>[];
     await _show(tester, [
-      demoMessage('grace', 'hi'),
+      demoMessage('iris', 'hi'),
     ], scope: demoScope(people: demoPeople, onPerson: asked.add));
-    await tester.tap(find.text('Grace Hopper'));
+    await tester.tap(find.text('Iris'));
     await tester.tap(find.byType(IdentityCircle));
-    expect(asked, ['grace', 'grace']);
+    expect(asked, ['iris', 'iris']);
   });
 
   testWidgets('a link to another network stays in the app', (tester) async {

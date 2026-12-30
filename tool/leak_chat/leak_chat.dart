@@ -88,7 +88,7 @@ class LeakChat extends StatelessWidget {
 
   ChatScope _scopeOf(LeakMessage message) => ChatScope(
     target: '#general',
-    me: 'matt',
+    me: 'maya',
     can: const Abilities(reply: true, react: true, unreact: true, delete: true),
     send: (_) {},
     sendAgain: (_) {},

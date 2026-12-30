@@ -35,8 +35,8 @@ void main() {
       'ada kicked bob (spam)',
     );
     expect(
-      _one(const MessageKindNick(newNick: 'lovelace')),
-      'ada is now known as lovelace',
+      _one(const MessageKindNick(newNick: 'adele')),
+      'ada is now known as adele',
     );
     expect(
       _one(const MessageKindTopic(), 'tea'),
@@ -67,14 +67,14 @@ void main() {
     expect(_text([quit, quit]), 'ada quit (x.example y.example)');
     expect(
       _text([
-        for (final nick in ['ada', 'grace', 'ada'])
+        for (final nick in ['ada', 'iris', 'ada'])
           event(const MessageKindQuit(netsplit: true), nick),
       ]),
       '2 people quit (x.example y.example)',
     );
     expect(
       _text([
-        for (final nick in ['ada', 'grace'])
+        for (final nick in ['ada', 'iris'])
           event(const MessageKindJoin(netjoin: true), nick),
       ]),
       '2 people came back',

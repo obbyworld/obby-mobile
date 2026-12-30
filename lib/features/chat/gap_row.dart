@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/timeline/timeline_edge.dart';
-import 'package:obby_mobile/ui/timeline/timeline_edge_row.dart';
 import 'package:obby_mobile/ui/timeline/timeline_rows.dart';
 
 /// Stands where messages are missing, and gets them once the reader comes near.
@@ -44,17 +43,29 @@ class _GapRowState extends State<GapRow> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Text(
-          L10n.of(context).chatMayBeMissing,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      alignment: Alignment.center,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text(
+            l10n.chatMayBeMissing,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (_edge.state == .failed)
+            TextButton(
+              onPressed: () => unawaited(_edge.load()),
+              child: Text(l10n.timelineRetry),
+            ),
+        ],
       ),
-      if (!_isLost) TimelineEdgeRow(_edge),
-    ],
-  );
+    );
+  }
 }

@@ -100,7 +100,7 @@ void main() {
   }
 
   final theirs = demoMessage('ada', 'see https://example.org', msgid: 'a');
-  final ours = demoMessage('Matt', 'oops', msgid: 'b', own: true);
+  final ours = demoMessage('Maya', 'oops', msgid: 'b', own: true);
 
   group('holding a message', () {
     testWidgets('offers a reply', (tester) async {
@@ -199,7 +199,7 @@ void main() {
 
   group('without', () {
     for (final (what, message, can) in [
-      ('a message id', demoMessage('Matt', 'hi', own: true), demoAbilities),
+      ('a message id', demoMessage('Maya', 'hi', own: true), demoAbilities),
       ('all of it on the server', ours, _nothing),
     ]) {
       testWidgets('$what there is only what works', (tester) async {
@@ -239,7 +239,7 @@ void main() {
         'psst',
         msgid: 'a',
         context: '#general',
-        recipient: 'Matt',
+        recipient: 'Maya',
       ),
     );
     await hold(tester);
@@ -253,7 +253,7 @@ void main() {
       'tea?',
       msgid: 'a',
       reactions: {
-        '❤️': ['grace', 'MATT'],
+        '❤️': ['iris', 'MAYA'],
         '👍': [for (var i = 0; i < 25; i++) 'nick$i'],
       },
     );
@@ -334,7 +334,7 @@ void main() {
           'tea?',
           msgid: 'a',
           reactions: const {
-            '❤': ['Matt'],
+            '❤': ['Maya'],
           },
         ),
       );
