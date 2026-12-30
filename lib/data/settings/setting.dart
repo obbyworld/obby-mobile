@@ -102,12 +102,6 @@ enum Setting<T extends Object> {
     searchWords: 'keyboard newline',
     needs: multilineInput,
   ),
-  splitWithoutMultiline<bool>(
-    true,
-    group: .input,
-    searchWords: 'fallback single line',
-    needs: multilineInput,
-  ),
   ignoreList<List<String>>(
     ['HistServ!*@*'],
     group: .privacy,
