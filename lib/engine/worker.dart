@@ -117,34 +117,28 @@ final class _Worker {
   }
 
   /// A guest who gets an account goes on with the same chats.
-  Future<void> _takeHistoryAlong(NetworkKey guest, SetUp setUp) async {
-    final account = setUp.network;
-    final isSamePerson =
-        guest.login.isEmpty &&
-        guest ==
-            (
-              address: account.address,
-              login: '',
-              bouncerNetwork: account.bouncerNetwork,
-            );
-    if (!isSamePerson) return;
+  Future<void> _takeHistoryAlong(NetworkKey before, SetUp setUp) async {
+    final SetUp(network: account, :engine) = setUp;
+    final (:address, login: _, :bouncerNetwork) = account;
+    final guest = (address: address, login: '', bouncerNetwork: bouncerNetwork);
+    if (before != guest) return;
     try {
-      await _disk.write.moveHistory(guest, account);
+      for (final history in [_disk, _memory]) {
+        await history.write.moveHistory(guest, account);
+        final chats = await history.read.summaries(account);
+        _report(
+          HistorySaved(engine, [
+            for (final ChatSummary(:target) in chats)
+              (
+                chat: (network: account, target: target),
+                added: const [],
+                edited: const [],
+              ),
+          ], null),
+        );
+      }
     } on DriftRemoteException {
-      // The chats start anew here, and the old ones stay with the guest.
-      return;
+      // The chats start anew, and the old ones stay with the guest.
     }
-    await _memory.write.moveHistory(guest, account);
-    _report(
-      HistorySaved(setUp.engine, [
-        for (final history in [_disk.read, _memory.read])
-          for (final ChatSummary(:target) in await history.summaries(account))
-            (
-              chat: (network: account, target: target),
-              added: const [],
-              edited: const [],
-            ),
-      ], null),
-    );
   }
 }
