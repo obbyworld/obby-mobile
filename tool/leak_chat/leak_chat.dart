@@ -55,7 +55,9 @@ class LeakChat extends StatelessWidget {
       historical: false,
       own: false,
       replyTo: message.path,
-      reactions: const {},
+      reactions: {
+        message.text: const ['mallory'],
+      },
       linkPreview: LinkPreview(
         title: message.text,
         snippet: message.text,
@@ -70,6 +72,13 @@ class LeakChat extends StatelessWidget {
   }
 
   ChatScope _scopeOf(LeakMessage message) => ChatScope(
+    target: '#general',
+    me: 'matt',
+    caps: const {'message-tags'},
+    send: (_) {},
+    onReply: (_) {},
+    recentEmoji: ValueNotifier(const []),
+    emojiTone: ValueNotifier(0),
     fold: (name) => name,
     personOf: (nick) => ValueNotifier(
       Person(

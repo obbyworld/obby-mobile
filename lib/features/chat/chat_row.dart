@@ -6,7 +6,9 @@ import 'package:obby_mobile/features/chat/chat_links.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/event_text.dart';
 import 'package:obby_mobile/features/chat/message_author.dart';
+import 'package:obby_mobile/features/chat/message_gestures.dart';
 import 'package:obby_mobile/features/chat/preview_card.dart';
+import 'package:obby_mobile/features/chat/reactions_bar.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
@@ -29,14 +31,24 @@ class ChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final event = eventTextOf(line, L10n.of(context), scope.parser);
     if (event != null) return _EventRow(event, line.time);
-    if (!line.startsGroup) return _MessageRow(line, null, scope: scope);
-    return ValueListenableBuilder(
-      valueListenable: scope.personOf(line.message.sender),
-      builder: (context, person, _) => _MessageRow(
-        line,
-        MessageAuthor(line.message, person, fold: scope.fold),
-        scope: scope,
-      ),
+    final message = line.message;
+    final row = line.startsGroup
+        ? ValueListenableBuilder(
+            valueListenable: scope.personOf(message.sender),
+            builder: (context, person, _) => _MessageRow(
+              line,
+              MessageAuthor(message, person, fold: scope.fold),
+              scope: scope,
+            ),
+          )
+        : _MessageRow(line, null, scope: scope);
+    return MessageGestures(
+      message,
+      scope,
+      label: line.startsGroup
+          ? null
+          : '${shownName(message.sender)}, ${timeText(context, line.time)}',
+      child: row,
     );
   }
 }
@@ -79,48 +91,42 @@ class _MessageRow extends StatelessWidget {
     final isMarked = scope.marksMentions && _message.mentionsMe;
     final width =
         MediaQuery.textScalerOf(context).scale(8) * _mostCharactersInLine;
-    return Semantics(
-      container: true,
-      label: author == null
-          ? '${shownName(_message.sender)}, ${timeText(context, line.time)}'
+    return Container(
+      margin: EdgeInsets.only(top: author == null ? 0 : _groupGap),
+      decoration: isMarked
+          ? BoxDecoration(
+              color: colors.mention.withValues(alpha: 0.08),
+              border: BorderDirectional(
+                start: BorderSide(color: colors.mention, width: 3),
+              ),
+            )
           : null,
-      child: Container(
-        margin: EdgeInsets.only(top: author == null ? 0 : _groupGap),
-        decoration: isMarked
-            ? BoxDecoration(
-                color: colors.mention.withValues(alpha: 0.08),
-                border: BorderDirectional(
-                  start: BorderSide(color: colors.mention, width: 3),
-                ),
-              )
-            : null,
-        padding: EdgeInsetsDirectional.fromSTEB(
-          _inset - (isMarked ? 3 : 0),
-          author == null ? 2 : 8,
-          _inset,
-          isMarked ? 8 : 2,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: _gap,
-          children: [
-            if (showsPictures(context))
-              SizedBox(width: _avatarSize, child: _buildAvatar()),
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.topStart,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: width),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 4,
-                    children: _buildContent(context),
-                  ),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        _inset - (isMarked ? 3 : 0),
+        author == null ? 2 : 8,
+        _inset,
+        isMarked ? 8 : 2,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: _gap,
+        children: [
+          if (showsPictures(context))
+            SizedBox(width: _avatarSize, child: _buildAvatar()),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: width),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 4,
+                  children: _buildContent(context),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -174,6 +180,7 @@ class _MessageRow extends StatelessWidget {
             address: scope.parser.parse(_message.text).firstLink,
             scope: scope,
           ),
+        if (_message.reactions.isNotEmpty) ReactionsBar(_message, scope),
       ],
     ];
   }

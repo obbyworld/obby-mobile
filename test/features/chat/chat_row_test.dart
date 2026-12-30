@@ -88,6 +88,13 @@ void main() {
       tester,
       [demoMessage('ada', 'hi')],
       scope: ChatScope(
+        target: base.target,
+        me: base.me,
+        caps: base.caps,
+        send: base.send,
+        onReply: base.onReply,
+        recentEmoji: base.recentEmoji,
+        emojiTone: base.emojiTone,
         fold: base.fold,
         personOf: (_) => person,
         parser: base.parser,

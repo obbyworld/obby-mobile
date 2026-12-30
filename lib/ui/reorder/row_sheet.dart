@@ -52,11 +52,13 @@ List<RowAction> moveActions(
 
 /// Lists what can be done with a row. An action does nothing once the widget
 /// that opened the sheet is gone, since it would act on another network.
+/// [header] stands above them.
 Future<void> showRowSheet(
   BuildContext opener, {
   required String title,
   required List<RowAction> actions,
   String subtitle = '',
+  Widget? header,
 }) => showObbySheet(
   opener,
   title: title,
@@ -76,6 +78,7 @@ Future<void> showRowSheet(
                 style: theme.textTheme.bodySmall,
               ),
             ),
+          ?header,
           for (final action in actions)
             ListTile(
               iconColor: action.isDanger ? theme.colorScheme.error : null,

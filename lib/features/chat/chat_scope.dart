@@ -10,6 +10,13 @@ import 'package:obby_mobile/ui/message_text/piece_spans.dart';
 @immutable
 final class ChatScope {
   const new({
+    required this.target,
+    required this.me,
+    required this.caps,
+    required this.send,
+    required this.onReply,
+    required this.recentEmoji,
+    required this.emojiTone,
     required this.fold,
     required this.personOf,
     required this.parser,
@@ -24,6 +31,20 @@ final class ChatScope {
     this.marksMentions = true,
   });
 
+  /// The channel or the person, as the server spells it.
+  final String target;
+
+  /// Our nick.
+  final String me;
+
+  /// The names of what the server can do.
+  final Set<String> caps;
+  final ValueChanged<Command> send;
+
+  /// Starts a reply to a message.
+  final ValueChanged<ChatMessage> onReply;
+  final ValueNotifier<List<String>> recentEmoji;
+  final ValueNotifier<int> emojiTone;
   final CaseFolded Function(String nick) fold;
   final ValueListenable<Person?> Function(String nick) personOf;
   final MessageParser parser;

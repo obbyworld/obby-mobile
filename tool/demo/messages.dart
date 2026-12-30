@@ -72,7 +72,18 @@ ChatScope demoScope({
   ValueChanged<String>? onPerson,
   ValueChanged<ServerLink>? onIrcLink,
   bool marksMentions = true,
+  Set<String> caps = const {'message-tags', 'draft/message-redaction'},
+  ValueChanged<Command>? send,
+  ValueChanged<ChatMessage>? onReply,
+  ValueNotifier<List<String>>? recentEmoji,
 }) => ChatScope(
+  target: '#general',
+  me: 'Matt',
+  caps: caps,
+  send: send ?? (_) {},
+  onReply: onReply ?? (_) {},
+  recentEmoji: recentEmoji ?? ValueNotifier(const []),
+  emojiTone: ValueNotifier(0),
   fold: (name) => name.toLowerCase(),
   personOf: (nick) => ValueNotifier(people[nick.toLowerCase()]),
   parser: MessageParser(
@@ -125,6 +136,10 @@ final List<ChatMessage> demoMessages = [
     msgid: 'c',
     replyTo: 'a',
     mentionsMe: true,
+    reactions: const {
+      '👀': ['Matt'],
+      '👍': ['ada', 'grace'],
+    },
   ),
   demoMessage('Matt', 'On it.', after: const Duration(minutes: 4), own: true),
   demoMessage(

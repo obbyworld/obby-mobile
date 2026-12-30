@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/features/chat/preview_card.dart';
+import 'package:obby_mobile/features/chat/reactions_bar.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
@@ -119,7 +120,7 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pump(const Duration(milliseconds: 300));
       }
-      for (final part in [ReplyQuote, PreviewCard]) {
+      for (final part in [ReplyQuote, PreviewCard, ReactionsBar]) {
         await tester.tap(find.descendant(of: row, matching: find.byType(part)));
         await tester.pump(const Duration(milliseconds: 300));
         if (find.byType(OpenLinkDialog).evaluate().isEmpty) continue;
@@ -135,12 +136,14 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
       }
 
-      await tester.longPressAt(tester.getTopLeft(text) + const Offset(8, 8));
-      await tester.pump(const Duration(milliseconds: 300));
-      for (final action in ['Select all', 'Copy']) {
-        if (find.text(action).evaluate().isEmpty) continue;
-        await tester.tap(find.text(action).first, warnIfMissed: false);
-        await tester.pump(const Duration(milliseconds: 300));
+      for (final action in ['Copy link', 'Copy']) {
+        await tester.longPressAt(tester.getTopLeft(text) + const Offset(8, 8));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(switch (find.text(action)) {
+          final entry when entry.evaluate().isNotEmpty => entry,
+          _ => find.text('View profile'),
+        });
+        await tester.pump(const Duration(milliseconds: 400));
       }
       await settle(tester);
     }
