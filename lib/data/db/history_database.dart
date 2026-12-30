@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/engine_json.dart';
@@ -9,6 +11,11 @@ part 'history_database.g.dart';
 
 /// A newer version of the app wrote this history. Nothing in it was changed.
 class HistoryTooNewException implements Exception {
+  const new();
+}
+
+/// This isolate has closed the history, or is about to.
+class HistoryClosedException implements Exception {
   const new();
 }
 
@@ -34,6 +41,30 @@ class HistoryDatabase extends _$HistoryDatabase {
       if (from > to) throw const HistoryTooNewException();
     },
   );
+
+  Future<void>? _closing;
+
+  /// Ends what was begun. Everything after that throws a
+  /// [HistoryClosedException].
+  @override
+  Future<void> close() => _closing ??= _close(
+    // drift gives the lock of the last read back a moment after that read
+    // returns, and closing before then fails.
+    customSelect('SELECT 1').get(),
+  );
+
+  Future<void> _close(Future<void> lastRead) async {
+    await lastRead;
+    await super.close();
+  }
+
+  /// drift calls this before each query and each transaction, but not for what
+  /// is inside a transaction.
+  @override
+  Future<T> doWhenOpened<T>(FutureOr<T> Function(QueryExecutor e) fn) =>
+      _closing == null
+      ? super.doWhenOpened(fn)
+      : Future.error(const HistoryClosedException(), StackTrace.current);
 
   Future<int?> networkIdOf(NetworkKey network) => networkId(
     network.address,

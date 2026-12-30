@@ -105,6 +105,35 @@ void main() {
     expect(textsOf(await scrollUp()), hasLength(901));
   });
 
+  test('a reader is told nothing when the files close', () async {
+    for (var i = 1; i <= 300; i++) {
+      add(said('$i', at: i, encryption: i == 150 ? _encrypted : null));
+    }
+    await saver.idle;
+    var isClosed = false;
+    Future<void> readOn() async {
+      while (true) {
+        final wasClosed = isClosed;
+        await scrollUp();
+        await timeline.firstUnread();
+        await timeline.days();
+        await timeline.sends();
+        await timeline.placeOf('unknown');
+        await searchBoth(memory, disk, const HistorySearch(text: '1'));
+        if (wasClosed) return;
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    final readers = [for (var i = 0; i < 20; i++) readOn()].wait;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await disk.close();
+    await memory.close();
+    isClosed = true;
+    await readers;
+    expect((await timeline.newest()).messages, isEmpty);
+  });
+
   test('finds the first unread message in both', () async {
     saver.markRead('#general', const ReadMarkerAt(timeMs: 1));
     for (var i = 1; i <= 300; i++) {

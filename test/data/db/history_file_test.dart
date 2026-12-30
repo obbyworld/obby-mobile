@@ -44,6 +44,26 @@ void main() {
     expect(await store.count(), 4000);
   });
 
+  test('closing ends what was begun and lets nothing else begin', () async {
+    final file = newHistoryFile();
+    final store = await HistoryStore.open(file);
+    final begun = [
+      for (var batch = 0; batch < 20; batch++)
+        store.save([
+          for (var i = 0; i < 100; i++) said('m', at: batch * 100 + i),
+        ]),
+    ].wait;
+    final closed = store.closeForAll();
+    await expectLater(
+      store.read.window(general),
+      throwsA(isA<HistoryClosedException>()),
+    );
+    await begun;
+    await closed;
+    final next = await openHistory(file);
+    expect(await next.count(), 2000);
+  });
+
   test('a stop anywhere in the first start leaves a file that opens', () async {
     final statements = await _statementsOfFirstStart();
     expect(statements.length, greaterThan(15));

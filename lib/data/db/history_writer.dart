@@ -449,6 +449,8 @@ final class HistoryWriter {
       _isJournalStale = row.read<int>('busy') != 0;
     } on DriftRemoteException {
       // The messages are saved by now, and the next write tries this again.
+    } on HistoryClosedException {
+      // SQLite empties it when the last connection closes.
     }
   }
 

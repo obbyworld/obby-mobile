@@ -2,10 +2,6 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:drift/isolate.dart';
-// We need the error of a read whose store closes, and drift exports it nowhere.
-// ignore: implementation_imports
-import 'package:drift/src/remote/communication.dart'
-    show ConnectionClosedException;
 import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -13,13 +9,20 @@ import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 
-/// What the disk has, or null when it cannot be read or is closing.
+/// What the disk has, or null when it cannot be read or was closed.
 Future<T?> ifReadable<T>(Future<T?> read) async {
   try {
-    return await read;
+    return await ifOpen(read);
   } on DriftRemoteException {
     return null;
-  } on ConnectionClosedException {
+  }
+}
+
+/// The same for the memory, which can always be read until it is closed.
+Future<T?> ifOpen<T>(Future<T?> read) async {
+  try {
+    return await read;
+  } on HistoryClosedException {
     return null;
   }
 }
@@ -131,13 +134,13 @@ final class ChatTimeline {
 
   /// Where the message with this msgid is, or null when we do not have it.
   Future<MessagePlace?> placeOf(String msgid) async =>
-      await _memory.read.placeOf(_key(), msgid) ??
+      await ifOpen(_memory.read.placeOf(_key(), msgid)) ??
       await ifReadable(_disk.read.placeOf(_key(), msgid));
 
   /// Where the first message from someone else after the read position is, or
   /// null when all are read.
   Future<MessagePlace?> firstUnread() async {
-    final inMemory = await _memory.read.firstUnread(_key());
+    final inMemory = await ifOpen(_memory.read.firstUnread(_key()));
     final onDisk = await ifReadable(_disk.read.firstUnread(_key()));
     if (inMemory == null || onDisk == null) return inMemory ?? onDisk;
     return inMemory.timeMs <= onDisk.timeMs ? inMemory : onDisk;
@@ -151,13 +154,15 @@ final class ChatTimeline {
           in await ifReadable(_disk.read.days(chat)) ?? const <DayCount>[])
         day: messages,
     };
-    for (final (:day, :messages) in await _memory.read.days(chat)) {
+    for (final (:day, :messages)
+        in await ifOpen(_memory.read.days(chat)) ?? const <DayCount>[]) {
       // Some are in both, at the same time in each.
       counts[day] = counts.containsKey(day)
           ? mergeMaps<int, int>(
               await ifReadable(_disk.read.timesOn(chat, day)) ??
                   const <int, int>{},
-              await _memory.read.timesOn(chat, day),
+              await ifOpen(_memory.read.timesOn(chat, day)) ??
+                  const <int, int>{},
               value: max,
             ).values.sum
           : messages;
@@ -186,6 +191,11 @@ final class ChatTimeline {
   }
 
   Future<HistoryWindow> _read(
+    MessagePlace? at,
+    Future<HistoryWindow> Function(HistoryReader history, ChatKey chat) read,
+  ) async => await ifOpen(_readBoth(at, read)) ?? HistoryWindow.nothing;
+
+  Future<HistoryWindow> _readBoth(
     MessagePlace? at,
     Future<HistoryWindow> Function(HistoryReader history, ChatKey chat) read,
   ) async {

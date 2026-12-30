@@ -15,6 +15,7 @@ import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
+import 'package:obby_mobile/engine/chat_timeline.dart' show ifOpen;
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker.dart';
@@ -197,7 +198,7 @@ final class Connections {
   /// A full disk must not keep us offline.
   Future<void> _tidy(Future<void> Function() write) async {
     try {
-      await write();
+      await ifOpen(write());
     } on DriftRemoteException catch (error) {
       _savingFailure.value = sqliteCodeOf(error);
     }

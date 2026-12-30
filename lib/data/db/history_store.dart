@@ -10,6 +10,9 @@ import 'package:obby_mobile/data/db/history_database.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_writer.dart';
 
+export 'package:obby_mobile/data/db/history_database.dart'
+    show HistoryClosedException;
+
 /// Reaches an open history from another isolate.
 typedef HistoryPorts = ({SendPort reader, SendPort writer});
 
@@ -80,12 +83,9 @@ final class HistoryStore {
 
   final Set<HistoryDatabase> _databases;
 
-  /// Disconnects this isolate.
+  /// Disconnects this isolate, once everything it began has ended.
   Future<void> close() async {
     for (final database in _databases) {
-      // drift gives the lock of the last read back a moment after that read
-      // returns, and closing before then fails.
-      await database.customSelect('SELECT 1').get();
       await database.close();
     }
   }
