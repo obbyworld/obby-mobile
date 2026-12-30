@@ -4,14 +4,18 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 /// One JSON object on the disk. Change [content], then call [save].
+///
+/// One isolate owns the file. A second one would write its own old content
+/// over the changes of the first.
 final class JsonFile {
   new _(this._file, this.content, {this.damaged});
 
   /// Reads the file at once, since the first screen needs it.
   ///
-  /// A file that holds no JSON object is set aside as [damaged]. Throws a
-  /// [FileSystemException] when the system refuses to read it, as iOS does
-  /// before the phone is first unlocked. Try again later in that case.
+  /// A file that holds no JSON object is set aside as [damaged], and we keep
+  /// one of those. Throws a [FileSystemException] when the system refuses to
+  /// read it, as iOS does before the phone is first unlocked. Try again later
+  /// in that case.
   factory open(File file) {
     if (!file.existsSync()) return JsonFile._(file, {});
     final bytes = file.readAsBytesSync();
@@ -22,9 +26,7 @@ final class JsonFile {
     } on FormatException {
       // The file is set aside below, like one with JSON of another shape.
     }
-    final aside =
-        '${file.path}.damaged-${DateTime.now().millisecondsSinceEpoch}';
-    return JsonFile._(file, {}, damaged: file.renameSync(aside));
+    return JsonFile._(file, {}, damaged: file.renameSync(_asideOf(file).path));
   }
 
   final File _file;
@@ -43,6 +45,14 @@ final class JsonFile {
     _isChanged = true;
     return _writing ??= _write();
   }
+
+  /// A file we set aside still holds what was in it.
+  Future<void> deleteDamaged() async {
+    final aside = _asideOf(_file);
+    if (aside.existsSync()) await aside.delete();
+  }
+
+  static File _asideOf(File file) => File('${file.path}.damaged');
 
   Future<void> _write() async {
     final draft = File('${_file.path}.new');

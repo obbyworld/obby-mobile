@@ -1,139 +1,107 @@
-import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
-import 'package:obby_mobile/data/settings/json_file.dart';
+import 'package:obby_mobile/data/settings/chat_state.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:path/path.dart' as p;
 
-/// What the reader wrote in a chat and has not sent.
-@immutable
-final class Draft {
-  const new({this.text = '', this.replyTo, this.attachments = const []});
-
-  final String text;
-
-  /// The msgid of the message it answers.
-  final String? replyTo;
-  final List<File> attachments;
-
-  bool get isEmpty => text.isEmpty && replyTo == null && attachments.isEmpty;
-}
-
-/// The draft of every chat. The drafts of encrypted chats and of services stay
-/// in memory.
+/// The draft of every chat. Only a chat whose messages are saved has its draft
+/// on the disk.
 final class Drafts {
-  /// Opens the drafts in [folder] and deletes the files none of them uses.
-  new open(Directory folder)
-    : this._(folder, JsonFile.open(File(p.join(folder.path, 'drafts.json'))));
-
-  new _(this._folder, this.file) {
-    _deleteUnusedFiles();
+  /// Deletes the copies in [_attachments] that no draft uses.
+  new open(this._values, this._attachments) {
+    _deleteUnusedCopies();
   }
 
-  final Directory _folder;
-  final JsonFile file;
-  final Map<(String, String), Draft> _unsaved = {};
+  final ValueStore _values;
+  final Directory _attachments;
+  final Map<(String, CaseFolded), Draft> _unsaved = {};
 
-  Directory get _attachments => Directory(p.join(_folder.path, 'attachments'));
+  Draft read(String server, CaseFolded chat) {
+    final draft = _unsaved[(server, chat)] ?? _saved(server, chat);
+    return Draft(
+      text: draft.text,
+      replyTo: draft.replyTo,
+      attachments: [
+        for (final attachment in draft.attachments)
+          if (fileOf(attachment).existsSync()) attachment,
+      ],
+    );
+  }
 
-  Draft read(String server, String target) =>
-      _unsaved[(server, target)] ??
-      switch (_draftsOf(server)?[target]) {
-        final Map<String, Object?> json => _fromJson(json),
-        _ => const Draft(),
-      };
-
-  /// Call this when the reader pauses or leaves, not for every key.
-  void write(String server, String target, Keeping keeping, Draft draft) {
-    _unsaved.remove((server, target));
-    _draftsOf(server)?.remove(target);
-    if (!draft.isEmpty) {
-      if (_mayKeep(keeping)) {
-        _createDraftsOf(server)[target] = _toJson(draft);
-      } else {
-        _unsaved[(server, target)] = draft;
-      }
+  /// Call this when the reader pauses or leaves, not for every key, and at once
+  /// when a chat may no longer be saved. Its attachments then have to be picked
+  /// again.
+  void write(String server, CaseFolded chat, Keeping keeping, Draft draft) {
+    final saved = _saved(server, chat);
+    final isSaved = keeping == Keeping.saved;
+    if (isSaved) {
+      _unsaved.remove((server, chat));
+    } else {
+      [...saved.attachments, ...draft.attachments].forEach(_deleteCopy);
+      _unsaved[(server, chat)] = draft;
     }
-    unawaited(file.save());
+    final toSave = isSaved ? draft : const Draft();
+    if (saved.isEmpty && toSave.isEmpty) return;
+    _values.of(Setting.draft, server: server, chat: chat).value = toSave;
   }
 
-  /// Copies a picked file, which the system may delete at any time.
-  Future<File> attach(File picked, Keeping keeping) async {
-    if (!_mayKeep(keeping)) return picked;
+  /// Copies a picked file, which the system may delete at any time, and returns
+  /// what to keep in the draft.
+  Future<String> attach(File picked, Keeping keeping) async {
+    if (keeping != Keeping.saved) return picked.absolute.path;
     await _attachments.create(recursive: true);
     final folder = await _attachments.createTemp();
-    return await picked.copy(p.join(folder.path, p.basename(picked.path)));
+    final copy = await picked.copy(
+      p.join(folder.path, p.basename(picked.path)),
+    );
+    // iOS moves the folders of an app when it is updated.
+    return p.relative(copy.path, from: _attachments.path);
   }
 
-  void forget(String server) {
+  File fileOf(String attachment) => File(p.join(_attachments.path, attachment));
+
+  /// Deletes the attachments of a server. The store deletes the drafts
+  /// themselves with the other values, so this can be repeated until then.
+  void forgetServer(String server) {
     _unsaved.removeWhere((chat, _) => chat.$1 == server);
-    _foldersUsedBy(server).forEach(_delete);
-    file.content.remove(server);
-    unawaited(file.save());
+    _attachmentsOf(server).forEach(_deleteCopy);
   }
 
-  static bool _mayKeep(Keeping keeping) => switch (keeping) {
-    Keeping.saved || Keeping.historyOff => true,
-    Keeping.never => false,
-  };
+  Draft _saved(String server, CaseFolded chat) =>
+      _values.of(Setting.draft, server: server, chat: chat).value;
 
-  Map<String, Object?>? _draftsOf(String server) =>
-      switch (file.content[server]) {
-        final Map<String, Object?> drafts => drafts,
+  Iterable<String> _attachmentsOf(String server) => _values
+      .chatsOf(server)
+      .expand((chat) => _saved(server, chat).attachments);
+
+  void _deleteUnusedCopies() {
+    // Without the drafts we cannot tell which files the reader still needs.
+    if (_values.file.damaged != null || !_attachments.existsSync()) return;
+    final used = _values.servers
+        .expand(_attachmentsOf)
+        .map(_copyFolderOf)
+        .toSet();
+    for (final entry in _attachments.listSync()) {
+      final name = p.basename(entry.path);
+      if (!used.contains(name)) entry.deleteSync(recursive: true);
+    }
+  }
+
+  void _deleteCopy(String attachment) {
+    final name = _copyFolderOf(attachment);
+    if (name == null) return;
+    final folder = Directory(p.join(_attachments.path, name));
+    if (folder.existsSync()) folder.deleteSync(recursive: true);
+  }
+
+  /// The folder of a copy we made, or null for a file of the reader.
+  static String? _copyFolderOf(String attachment) =>
+      switch (p.split(p.normalize(attachment))) {
+        [final folder, _] when folder != '..' && !p.isAbsolute(attachment) =>
+          folder,
         _ => null,
       };
-
-  Map<String, Object?> _createDraftsOf(String server) =>
-      _draftsOf(server) ?? (file.content[server] = <String, Object?>{});
-
-  // iOS moves the folders of an app when it is updated, so we save the
-  // attachments relative to ours.
-  Map<String, Object?> _toJson(Draft draft) => {
-    'text': draft.text,
-    'reply_to': draft.replyTo,
-    'attachments': [
-      for (final attachment in draft.attachments)
-        p.relative(attachment.path, from: _attachments.path),
-    ],
-  };
-
-  Draft _fromJson(Map<String, Object?> json) => Draft(
-    text: switch (json['text']) {
-      final String text => text,
-      _ => '',
-    },
-    replyTo: switch (json['reply_to']) {
-      final String msgid => msgid,
-      _ => null,
-    },
-    attachments: [
-      if (json['attachments'] case final List<Object?> paths)
-        for (final path in paths.whereType<String>())
-          if (File(p.join(_attachments.path, path)) case final attachment
-              when attachment.existsSync())
-            attachment,
-    ],
-  );
-
-  Set<String> _foldersUsedBy(String server) => {
-    for (final draft in _draftsOf(server)?.values ?? const <Object?>[])
-      if (draft is Map<String, Object?>)
-        for (final attachment in _fromJson(draft).attachments)
-          attachment.parent.path,
-  };
-
-  void _deleteUnusedFiles() {
-    // Without the drafts we cannot tell which files the reader still needs.
-    if (file.damaged != null || !_attachments.existsSync()) return;
-    final used = file.content.keys.expand(_foldersUsedBy).toSet();
-    _attachments
-        .listSync()
-        .map((folder) => folder.path)
-        .where((path) => !used.contains(path))
-        .forEach(_delete);
-  }
-
-  static void _delete(String folder) =>
-      Directory(folder).deleteSync(recursive: true);
 }

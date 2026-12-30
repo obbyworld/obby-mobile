@@ -1,57 +1,104 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/json_file.dart';
-import 'package:obby_mobile/data/settings/stored_value.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 
-/// Keeps every `Setting` and `AppMemory`.
+typedef _Owner = ({String? server, CaseFolded? chat});
+
+/// Keeps the value of every [Setting].
 ///
 /// What this version cannot use reads as the initial value and stays in the
 /// file until the reader picks something else.
 final class ValueStore {
-  new open(File file) : this._(JsonFile.open(file));
-
-  new _(this.file);
+  new open(File file) : file = JsonFile.open(file);
 
   final JsonFile file;
-  final Map<(StoredValue<Object>, Place), _Stored<Object>> _values = {};
+  final Map<(Setting<Object>, _Owner), _Value<Object>> _values = {};
 
   /// Read, change and listen to a value here. Changes are saved.
   ValueNotifier<T> of<T extends Object>(
-    StoredValue<T> value, [
-    Place place = Place.app,
-  ]) {
-    if (value.scope != place.scope) {
-      throw ArgumentError.value(place.scope, value.name, 'has another scope');
+    Setting<T> setting, {
+    String? server,
+    CaseFolded? chat,
+  }) {
+    final scope = switch ((server, chat)) {
+      (null, null) => SettingScope.app,
+      (_?, null) => SettingScope.server,
+      (_?, _?) => SettingScope.chat,
+      (null, _?) => null,
+    };
+    if (scope != setting.scope) {
+      throw ArgumentError.value(scope, setting.name, 'has another scope');
     }
-    final stored = _values.putIfAbsent(
-      (value, place),
-      () => _Stored<T>(
-        value.kind.fromJson(_follow(_pathOf(place))?[value.name]),
-        value.initial,
+    final owner = (server: server, chat: chat);
+    final path = _pathOf(owner);
+    final value = _values.putIfAbsent(
+      (setting, owner),
+      () => _Value<T>(
+        load: () =>
+            setting.fromJson(_follow(path)?[setting.name]) ?? setting.initial,
         save: (changed) {
-          _create(_pathOf(place))[value.name] = value.kind.toJson(changed);
+          // What cannot be written has to fail before it is in the content.
+          final json = jsonDecode(
+            jsonEncode(changed is Enum ? changed.name : changed),
+          );
+          _create(path)[setting.name] = json;
           unawaited(file.save());
         },
       ),
     );
-    return stored as ValueNotifier<T>;
+    return value as ValueNotifier<T>;
   }
 
-  /// Removes all we know about a server and its chats.
-  void forgetServer(String id) {
-    _follow(['servers'])?.remove(id);
-    for (final MapEntry(key: (_, place), value: stored) in _values.entries) {
-      if (place.server == id) stored.reset();
+  /// Every server that has a value, on the list or not.
+  Iterable<String> get servers => [
+    ...?_follow(['servers'])?.keys,
+  ];
+
+  /// The chats of a server that have a value.
+  Iterable<CaseFolded> chatsOf(String server) => [
+    ...?_follow(['servers', server, 'chats'])?.keys,
+  ];
+
+  /// Lets a chat keep its values under a new name. When that name already has
+  /// values, both stay as they are.
+  void renameChat(String server, CaseFolded from, CaseFolded to) {
+    final chats = _follow(['servers', server, 'chats']);
+    if (chats == null || chats.containsKey(to) || !chats.containsKey(from)) {
+      return;
     }
+    chats[to] = chats.remove(from);
+    _reload((owner) => owner.server == server);
     unawaited(file.save());
   }
 
-  static List<String> _pathOf(Place place) => switch (place.scope) {
-    ValueScope.app => ['app'],
-    ValueScope.server => ['servers', place.server!, 'values'],
-    ValueScope.chat => ['servers', place.server!, 'chats', place.target!],
+  /// Removes all we know about a server and its chats.
+  Future<void> forgetServer(String id) async {
+    of(Setting.servers).value = [
+      for (final server in of(Setting.servers).value)
+        if (server != id) server,
+    ];
+    if (of(Setting.openServer).value == id) of(Setting.openServer).value = '';
+    _follow(['servers'])?.remove(id);
+    _reload((owner) => owner.server == id);
+    await file.save();
+    await file.deleteDamaged();
+  }
+
+  void _reload(bool Function(_Owner owner) isChanged) {
+    for (final MapEntry(key: (_, owner), :value) in _values.entries.toList()) {
+      if (isChanged(owner)) value.reload();
+    }
+  }
+
+  static List<String> _pathOf(_Owner owner) => switch (owner) {
+    (server: null, chat: _) => ['app'],
+    (:final server?, chat: null) => ['servers', server, 'values'],
+    (:final server?, :final chat?) => ['servers', server, 'chats', chat],
   };
 
   Map<String, Object?>? _follow(List<String> path) {
@@ -75,11 +122,10 @@ final class ValueStore {
   }
 }
 
-class _Stored<T extends Object> extends ValueNotifier<T> {
-  new(T? saved, this._initial, {required this._save})
-    : super(saved ?? _initial);
+class _Value<T extends Object> extends ValueNotifier<T> {
+  new({required this._load, required this._save}) : super(_load());
 
-  final T _initial;
+  final T Function() _load;
   final void Function(T changed) _save;
 
   @override
@@ -88,5 +134,5 @@ class _Stored<T extends Object> extends ValueNotifier<T> {
     super.value = changed;
   }
 
-  void reset() => super.value = _initial;
+  void reload() => super.value = _load();
 }

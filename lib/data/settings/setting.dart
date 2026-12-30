@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:obby_mobile/data/settings/stored_value.dart';
+import 'package:obby_mobile/data/net/gate.dart' show MediaLevel;
+import 'package:obby_mobile/data/settings/chat_state.dart';
 
 enum SettingGroup {
   language,
@@ -18,195 +19,234 @@ enum SettingGroup {
   operator,
 }
 
-enum PushMethod { google, unifiedPush, background }
+/// Whether there is one value for the app, one for each server or one for each
+/// chat.
+enum SettingScope { app, server, chat }
 
-/// How much the reader lets load by itself.
-enum MediaLevel { off, safe, trustedSources, external }
+enum PushMethod { google, unifiedPush, background }
 
 enum CameraFacing { front, back }
 
-/// Everything the reader can set. The settings page and its search are made
-/// from this list.
-enum Setting<T extends Object> implements StoredValue<T> {
-  language<String>('', Language(), SettingGroup.language, 'locale translate'),
-  awayMessage<String>('', Line(), SettingGroup.statusMessages, 'afk busy'),
-  quitMessage<String>('', Line(), SettingGroup.statusMessages, 'leave bye'),
+/// Everything the app remembers, besides secrets and messages.
+///
+/// The name on the disk is the name of the value here, so renaming one forgets
+/// what the reader chose. The settings page and its search are made from the
+/// values with a [group].
+enum Setting<T extends Object> {
+  language<String>('', group: .language, searchWords: 'locale translate'),
+  awayMessage<String>('', group: .statusMessages, searchWords: 'afk busy'),
+  quitMessage<String>('', group: .statusMessages, searchWords: 'leave bye'),
   showNotifications<bool>(
     false,
-    Toggle(),
-    SettingGroup.alerts,
-    'push alert banner',
+    group: .alerts,
+    searchWords: 'push alert banner',
   ),
   pushMethod<PushMethod>(
     PushMethod.google,
-    Choice(PushMethod.values),
-    SettingGroup.alerts,
-    'firebase fcm unifiedpush battery',
+    group: .alerts,
+    searchWords: 'firebase fcm unifiedpush battery',
+    options: PushMethod.values,
     needs: showNotifications,
     onlyOn: TargetPlatform.android,
   ),
-  playSounds<bool>(true, Toggle(), SettingGroup.sounds, 'audio ring silent'),
+  playSounds<bool>(true, group: .sounds, searchWords: 'audio ring silent'),
   notificationSound<String>(
     '',
-    Sound(),
-    SettingGroup.sounds,
-    'audio ringtone file',
+    group: .sounds,
+    searchWords: 'audio ringtone file',
     needs: playSounds,
   ),
   highlightMentions<bool>(
     true,
-    Toggle(),
-    SettingGroup.mentions,
-    'ping nick highlight',
+    group: .mentions,
+    searchWords: 'ping nick highlight',
   ),
   mentionWords<List<String>>(
     [],
-    Words(),
-    SettingGroup.mentions,
-    'keywords ping highlight',
+    group: .mentions,
+    searchWords: 'keywords ping highlight',
   ),
-  sendTyping<bool>(true, Toggle(), SettingGroup.chat, 'typing privacy'),
-  renderMarkdown<bool>(false, Toggle(), SettingGroup.chat, 'format bold code'),
-  showMotd<bool>(true, Toggle(), SettingGroup.chat, 'message of the day'),
-  showEvents<bool>(true, Toggle(), SettingGroup.events, 'system noise'),
+  sendTyping<bool>(true, group: .chat, searchWords: 'typing privacy'),
+  renderMarkdown<bool>(true, group: .chat, searchWords: 'format bold code'),
+  showMotd<bool>(true, group: .chat, searchWords: 'message of the day'),
+  showEvents<bool>(true, group: .events, searchWords: 'system noise'),
   showNickChanges<bool>(
     true,
-    Toggle(),
-    SettingGroup.events,
-    'rename',
+    group: .events,
+    searchWords: 'rename',
     needs: showEvents,
   ),
   showJoinsParts<bool>(
     true,
-    Toggle(),
-    SettingGroup.events,
-    'enter leave',
+    group: .events,
+    searchWords: 'enter leave',
     needs: showEvents,
   ),
   showQuits<bool>(
     true,
-    Toggle(),
-    SettingGroup.events,
-    'disconnect leave',
+    group: .events,
+    searchWords: 'disconnect leave',
     needs: showEvents,
   ),
   showKicks<bool>(
     true,
-    Toggle(),
-    SettingGroup.events,
-    'remove ban',
+    group: .events,
+    searchWords: 'remove ban',
     needs: showEvents,
   ),
-  multilineInput<bool>(true, Toggle(), SettingGroup.input, 'newline enter'),
+  multilineInput<bool>(true, group: .input, searchWords: 'newline enter'),
   newLineOnShiftEnter<bool>(
     true,
-    Toggle(),
-    SettingGroup.input,
-    'keyboard newline',
+    group: .input,
+    searchWords: 'keyboard newline',
     needs: multilineInput,
   ),
   splitWithoutMultiline<bool>(
     true,
-    Toggle(),
-    SettingGroup.input,
-    'fallback single line',
+    group: .input,
+    searchWords: 'fallback single line',
     needs: multilineInput,
   ),
   ignoreList<List<String>>(
     ['HistServ!*@*'],
-    Words(),
-    SettingGroup.privacy,
-    'block mute hide user',
+    group: .privacy,
+    searchWords: 'block mute hide user',
   ),
   keepHistory<bool>(
     true,
-    Toggle(),
-    SettingGroup.history,
-    'save messages offline storage',
+    group: .history,
+    searchWords: 'save messages offline storage',
   ),
   historyLimitMb<int>(
     500,
-    Amount([100, 250, 500, 1000, 2000, 5000]),
-    SettingGroup.history,
-    'disk space storage size',
+    group: .history,
+    searchWords: 'disk space storage size',
+    options: [100, 250, 500, 1000, 2000, 5000],
     needs: keepHistory,
   ),
   mediaLevel<MediaLevel>(
     MediaLevel.safe,
-    Choice(MediaLevel.values),
-    SettingGroup.media,
-    'images videos previews privacy',
+    group: .media,
+    searchWords: 'images videos previews privacy',
+    options: MediaLevel.values,
   ),
   cameraFacing<CameraFacing>(
     CameraFacing.front,
-    Choice(CameraFacing.values),
-    SettingGroup.camera,
-    'video call selfie',
+    group: .camera,
+    searchWords: 'video call selfie',
+    options: CameraFacing.values,
   ),
   echoCancellation<bool>(
     true,
-    Toggle(),
-    SettingGroup.callAudio,
-    'microphone voice',
+    group: .callAudio,
+    searchWords: 'microphone voice',
   ),
   noiseSuppression<bool>(
     true,
-    Toggle(),
-    SettingGroup.callAudio,
-    'microphone voice background',
+    group: .callAudio,
+    searchWords: 'microphone voice background',
   ),
   autoGain<bool>(
     true,
-    Toggle(),
-    SettingGroup.callAudio,
-    'microphone voice volume',
+    group: .callAudio,
+    searchWords: 'microphone voice volume',
   ),
   operName<String>(
     '',
-    Line(),
-    SettingGroup.operator,
-    'ircop admin',
-    scope: ValueScope.server,
+    group: .operator,
+    searchWords: 'ircop admin',
+    scope: SettingScope.server,
   ),
   operOnConnect<bool>(
     false,
-    Toggle(),
-    SettingGroup.operator,
-    'ircop admin login',
-    scope: ValueScope.server,
+    group: .operator,
+    searchWords: 'ircop admin login',
+    scope: SettingScope.server,
   ),
   muted<bool>(
     false,
-    Toggle(),
-    SettingGroup.alerts,
-    'silence notifications',
-    scope: ValueScope.chat,
-  );
+    group: .alerts,
+    searchWords: 'silence notifications',
+    scope: SettingScope.chat,
+  ),
+
+  /// The ids of the servers, in the reader's order.
+  servers<List<String>>([]),
+  openServer<String>(''),
+
+  serverName<String>('', scope: .server),
+  host<String>('', scope: .server),
+  port<int>(6697, scope: .server),
+  isSecure<bool>(true, scope: .server),
+
+  /// The path of a WebSocket, or empty for a plain connection.
+  webSocketPath<String>('', scope: .server),
+
+  /// The reader agreed to send everything to this server unencrypted.
+  allowsPlainText<bool>(false, scope: .server),
+  nick<String>('', scope: .server),
+  account<String>('', scope: .server),
+  realName<String>('', scope: .server),
+  isEnabled<bool>(true, scope: .server),
+
+  /// The bouncer's own id of this network, or empty for any other server.
+  bouncerNetwork<String>('', scope: .server),
+
+  /// An ARGB colour, or 0 for our own choice.
+  accentColour<int>(0, scope: .server),
+  dismissedStrips<List<String>>([], scope: .server),
+  joinedChannels<List<String>>([], scope: .server),
+
+  /// Order, folders and collapsed state of the channel list.
+  channelTree<List<Object?>>([], scope: .server),
+  pinnedChats<List<String>>([], scope: .server),
+  openChat<String>('', scope: .server),
+
+  scrollPosition<ScrollPosition>(.newest, scope: .chat),
+
+  /// Only for `Drafts`, which knows what may be saved.
+  draft<Draft>(Draft(), scope: .chat);
 
   new(
-    this.initial,
-    this.kind,
+    this.initial, {
+    this.scope = SettingScope.app,
     this.group,
-    this.searchWords, {
-    this.scope = ValueScope.app,
+    this.searchWords = '',
+    this.options,
     this.needs,
     this.onlyOn,
   });
 
-  @override
   final T initial;
-  @override
-  final ValueKind<T> kind;
-  @override
-  final ValueScope scope;
-  final SettingGroup group;
+  final SettingScope scope;
+
+  /// Where its row is on the settings page, or null for a value without one.
+  final SettingGroup? group;
 
   /// More words that find this one, besides its label.
   final String searchWords;
+
+  /// The only values it can have, or null for any.
+  final List<T>? options;
 
   /// This one has no effect while that one is off.
   final Setting<bool>? needs;
 
   /// The only system that has this one, or null for all.
   final TargetPlatform? onlyOn;
+
+  /// Returns null for anything this version cannot use.
+  T? fromJson(Object? json) {
+    final value = switch (initial) {
+      Enum() =>
+        options!.where((option) => (option as Enum).name == json).firstOrNull,
+      List<String>() when json is List<Object?> => List<String>.unmodifiable(
+        json.whereType<String>(),
+      ),
+      ScrollPosition() => ScrollPosition.fromJson(json),
+      Draft() => Draft.fromJson(json),
+      _ => json,
+    };
+    return value is T && (options?.contains(value) ?? true) ? value : null;
+  }
 }
