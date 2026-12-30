@@ -90,10 +90,11 @@ void main() {
     isFreshInstall: isFreshInstall,
   );
 
-  Matcher found(String value) => isA<SecretFound>().having(
-    (read) => read.secret.reveal(),
-    'secret',
-    value,
+  Matcher found(String value) =>
+      isA<Secret>().having((secret) => secret.reveal(), 'text', value);
+
+  Matcher fails(SecretProblem problem) => throwsA(
+    isA<SecretException>().having((error) => error.problem, 'why', problem),
   );
 
   test('a secret shows nothing when printed and has no JSON', () {
@@ -115,14 +116,14 @@ void main() {
     'secrets survive a restart and only their names are in a file',
     () async {
       final store = await open(isFreshInstall: true);
-      expect(await store.read(password), isA<SecretAbsent>());
+      expect(await store.read(password), isNull);
       await store.save(password, const Secret('hunter2'));
       await store.save(channelKey, const Secret('letmein'));
 
       final after = await open();
       expect(await after.read(password), found('hunter2'));
       expect(await after.read(channelKey), found('letmein'));
-      expect(await after.read(identity), isA<SecretAbsent>());
+      expect(await after.read(identity), isNull);
       final files = folder.listSync(recursive: true).whereType<File>();
       expect(files, isNotEmpty);
       for (final file in files) {
@@ -138,40 +139,32 @@ void main() {
     await (await open()).save(identity, const Secret('old'));
     keyStore.data.clear();
     final store = await open();
-    expect(await store.read(identity), isA<SecretLost>());
-    await expectLater(
-      store.save(identity, const Secret('new')),
-      throwsA(isA<SecretNotReplaced>()),
-    );
+    await expectLater(store.read(identity), fails(.lost));
+    await expectLater(store.save(identity, const Secret('new')), fails(.lost));
     expect(keyStore.data, isEmpty);
     await store.save(identity, const Secret('new'), replaceLost: true);
     expect(await store.read(identity), found('new'));
   });
 
-  test('a key store that fails deletes nothing', () async {
-    final store = await open();
-    await store.save(identity, const Secret('old'));
-    keyStore.refusal = broken;
-    expect(await store.read(identity), isA<SecretLost>());
-    expect(await (await open()).read(identity), isA<SecretLost>());
-    await expectLater(
-      store.save(identity, const Secret('new')),
-      throwsA(isA<SecretNotReplaced>()),
+  for (final (name, refusal) in [('broken', broken), ('locked', locked)]) {
+    test(
+      'a $name key store is not a loss, even when asked to replace',
+      () async {
+        final store = await open();
+        await store.save(identity, const Secret('old'));
+        keyStore.refusal = refusal;
+        await expectLater(store.read(identity), fails(.unavailable));
+        await expectLater((await open()).read(password), fails(.unavailable));
+        await expectLater(
+          store.save(identity, const Secret('new'), replaceLost: true),
+          fails(.unavailable),
+        );
+        await expectLater(store.delete(identity), fails(.unavailable));
+        keyStore.refusal = null;
+        expect(await store.read(identity), found('old'));
+      },
     );
-    keyStore.refusal = null;
-    expect(await store.read(identity), found('old'));
-  });
-
-  test('a locked phone is not a loss, even when asked to replace', () async {
-    final store = await open();
-    await store.save(identity, const Secret('old'));
-    keyStore.refusal = locked;
-    expect(await store.read(identity), isA<SecretLocked>());
-    await expectLater(
-      store.save(identity, const Secret('new'), replaceLost: true),
-      throwsA(isA<SecretNotReplaced>()),
-    );
-  });
+  }
 
   test('a failed first save leaves no loss behind', () async {
     final store = await open();
@@ -181,7 +174,7 @@ void main() {
       throwsA(isA<FileSystemException>()),
     );
     expect(keyStore.data, isEmpty);
-    expect(await store.read(password), isA<SecretAbsent>());
+    expect(await store.read(password), isNull);
     Directory('${folder.path}/names.json.new').deleteSync();
     await store.save(password, const Secret('hunter2'));
     expect(await (await open()).read(password), found('hunter2'));
@@ -194,17 +187,38 @@ void main() {
       await store.save(password, const Secret('hunter2'));
       keyStore.refusal = broken;
       await store.startOver();
-      expect(await store.read(password), isA<SecretLost>());
+      await expectLater(store.read(password), fails(.lost));
       await store.save(password, const Secret('again'), replaceLost: true);
       expect(await store.read(password), found('again'));
     },
   );
 
-  test('a fresh install deletes what an earlier one left', () async {
-    keyStore.data['old'] = 'secret';
-    await open(isFreshInstall: true);
+  test('a fresh install never sees what an earlier one left', () async {
+    keyStore.data['["home","accountPassword"]'] = 'secret';
+    final store = await open(isFreshInstall: true);
+    expect(await store.read(password), isNull);
     expect(keyStore.data, isEmpty);
   });
+
+  test(
+    'the secrets of an earlier install go once the key store lets us',
+    () async {
+      keyStore.data['["home","accountPassword"]'] = 'secret';
+      keyStore.refusal = locked;
+      final store = await open(isFreshInstall: true);
+      await expectLater(store.read(password), fails(.unavailable));
+
+      final after = await open();
+      keyStore.refusal = null;
+      expect(await Future.wait([after.read(password), after.read(other)]), [
+        isNull,
+        isNull,
+      ]);
+      expect(keyStore.data, isEmpty);
+      await after.save(password, const Secret('hunter2'));
+      expect(await (await open()).read(password), found('hunter2'));
+    },
+  );
 
   test('a damaged list of names never deletes a secret', () async {
     await (await open()).save(password, const Secret('hunter2'));
@@ -214,7 +228,7 @@ void main() {
       found('hunter2'),
     );
     keyStore.data.clear();
-    expect(await (await open()).read(password), isA<SecretLost>());
+    await expectLater((await open()).read(password), fails(.lost));
   });
 
   test('forgetting a server deletes all its secrets and no others', () async {
@@ -225,7 +239,7 @@ void main() {
     await store.forgetServer('home');
     expect(keyStore.data, hasLength(1));
     final after = await open();
-    expect(await after.read(password), isA<SecretAbsent>());
+    expect(await after.read(password), isNull);
     expect(await after.read(other), found('hunter2'));
     await after.delete(other);
     expect(keyStore.data, isEmpty);
