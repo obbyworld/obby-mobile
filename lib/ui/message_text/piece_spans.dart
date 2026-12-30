@@ -97,7 +97,13 @@ class PieceSpans {
     final target = piece.target;
     return TextSpan(
       text: piece.text,
-      style: _styleOf(piece.style, base, ink),
+      style: textStyleOf(
+        piece.style,
+        base,
+        colors,
+        surface: colors.chat,
+        ink: ink,
+      ),
       recognizer: onTap == null || target == null
           ? null
           : (recognizerOf(target)..onTap = onTap),
@@ -154,25 +160,33 @@ class PieceSpans {
       ),
     );
   }
+}
 
-  TextStyle _styleOf(RunStyle style, TextStyle base, Color? ink) {
-    var senderInk = style.ink;
-    var fill = style.fill;
-    if (style.reverse) {
-      (senderInk, fill) = (fill ?? colors.chat, senderInk ?? colors.text);
-    }
-    final shown = ink ?? senderInk ?? (fill == null ? null : colors.text);
-    final color = shown == null ? null : readableOn(shown, fill ?? colors.chat);
-    return (style.mono ? base.mono : base).copyWith(
-      color: color,
-      decorationColor: color,
-      backgroundColor: fill,
-      fontWeight: style.bold ? FontWeight.w700 : null,
-      fontStyle: style.italic ? FontStyle.italic : null,
-      decoration: TextDecoration.combine([
-        if (style.underline || ink == colors.link) TextDecoration.underline,
-        if (style.strike) TextDecoration.lineThrough,
-      ]),
-    );
+/// How a text in [style] looks on [surface]. An [ink] replaces the colour that
+/// the sender picked.
+TextStyle textStyleOf(
+  RunStyle style,
+  TextStyle base,
+  ObbyColors colors, {
+  required Color surface,
+  Color? ink,
+}) {
+  var senderInk = style.ink;
+  var fill = style.fill;
+  if (style.reverse) {
+    (senderInk, fill) = (fill ?? surface, senderInk ?? colors.text);
   }
+  final shown = ink ?? senderInk ?? (fill == null ? null : colors.text);
+  final color = shown == null ? null : readableOn(shown, fill ?? surface);
+  return (style.mono ? base.mono : base).copyWith(
+    color: color,
+    decorationColor: color,
+    backgroundColor: fill,
+    fontWeight: style.bold ? FontWeight.w700 : null,
+    fontStyle: style.italic ? FontStyle.italic : null,
+    decoration: TextDecoration.combine([
+      if (style.underline || ink == colors.link) TextDecoration.underline,
+      if (style.strike) TextDecoration.lineThrough,
+    ]),
+  );
 }

@@ -14,8 +14,10 @@ import 'package:obby_mobile/features/chat/chat_history.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
+import 'package:obby_mobile/features/chat/composer/composer.dart';
 import 'package:obby_mobile/features/chat/gap_row.dart';
 import 'package:obby_mobile/features/chat/read_state.dart';
+import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/after_wait.dart';
@@ -37,6 +39,7 @@ class ChatView extends StatefulWidget {
     required this.avatars,
     required this.onPerson,
     required this.onIrcLink,
+    required this.onOpen,
     this.unread,
     this.previewImages,
     this.emoji,
@@ -56,6 +59,9 @@ class ChatView extends StatefulWidget {
 
   /// What waits in each chat of this server.
   final ValueListenable<Map<CaseFolded, ({int unread, int mentions})>>? unread;
+
+  /// Opens another chat of the same server.
+  final ValueChanged<String> onOpen;
   final PictureBuilder? previewImages;
   final PictureBuilder? emoji;
   final PictureBuilder? pictures;
@@ -436,7 +442,31 @@ class _ChatViewState extends State<ChatView> {
       };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Column(
+      children: [
+        Expanded(child: _buildMessages(context)),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: constraints.maxHeight),
+          child: Composer(
+            session: _session,
+            chat: widget.chat,
+            answering: _answering,
+            quote: _buildAnswered,
+            onOpen: widget.onOpen,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildAnswered(ChatMessage message) => ReplyQuote(
+    message,
+    _scope,
+    onTap: () => unawaited(_goTo(message.msgid!)),
+  );
+
+  Widget _buildMessages(BuildContext context) {
     final history = _history;
     if (history == null || !history.isOpen) return const SizedBox.expand();
     final timeline = Timeline<ChatItem>(

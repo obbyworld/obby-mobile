@@ -1,0 +1,178 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+
+import 'composer_fixture.dart';
+
+void main() {
+  testWidgets('sends a text as it is, for the engine to split', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show();
+    await it.focus();
+    final text = '${'a long line ' * 100}\n\n  ```\n  code\n  ```';
+    await it.keyboardSays(text);
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(it.sent.single.target, '#garden');
+    expect(it.sent.single.text, text);
+  });
+
+  testWidgets('sends nothing for spaces and lines', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show();
+    await it.focus();
+    await it.keyboardSays('  \n ');
+    await tester.tap(it.sendButton);
+    await tester.sendKeyEvent(.enter);
+    expect(it.sent, isEmpty);
+  });
+
+  testWidgets('never sends a command as a message', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show();
+    await it.focus();
+    for (final text in ['/', '/ oper ada secret']) {
+      await it.keyboardSays(text);
+      await tester.tap(it.sendButton);
+      expect(it.text, text);
+    }
+    expect(it.commands, isEmpty);
+    await it.keyboardSays('// is how a comment starts');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(it.sent.single.text, '// is how a comment starts');
+  });
+
+  testWidgets('sends a reply as a message where tags are missing', (
+    tester,
+  ) async {
+    final it = await ComposerFixture.start(tester);
+    await it.know(canReply: false);
+    await it.show();
+    it.answering.value = messageOf('bob', 'hi');
+    await tester.pump();
+    await it.keyboardSays('hello');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(it.sent.single.replyTo, isNull);
+  });
+
+  group('a chat that takes no messages', () {
+    testWidgets('says that we are not connected and keeps the text', (
+      tester,
+    ) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.know(phase: .disconnected, targets: []);
+      expect(find.text('Not connected'), findsOne);
+      await it.focus();
+      await it.keyboardSays('hello');
+      expect(find.text('Not connected').hitTestable(), findsNothing);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      expect(it.commands, isEmpty);
+      expect(it.text, 'hello');
+      expect(find.text('Not connected').hitTestable(), findsOne);
+
+      await it.know();
+      expect(find.text('Not connected'), findsNothing);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      expect(it.sent.single.text, 'hello');
+    });
+
+    testWidgets('says that we are not in the channel', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      expect(find.text('Message #garden'), findsOne);
+      await it.know(targets: []);
+      expect(find.text('You are no longer in this channel'), findsOne);
+      await it.know(targets: [targetOf('#Garden', memberCount: 0)]);
+      expect(find.text('You are no longer in this channel'), findsOne);
+      await it.know(targets: [targetOf('#Garden')]);
+      expect(find.text('Message #garden'), findsOne);
+    });
+
+    testWidgets('is never a person', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.know(targets: []);
+      await it.show(chat: 'bob');
+      expect(find.text('Message bob'), findsOne);
+    });
+  });
+
+  group('typing', () {
+    testWidgets('is told every three seconds at most', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      for (var i = 1; i <= 7; i++) {
+        await it.keyboardSays('a' * i);
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(it.typing, ['active', 'active', 'active']);
+      await tester.pump(const Duration(seconds: 10));
+      expect(it.typing, hasLength(3));
+    });
+
+    testWidgets('ends when the text is gone, after the pause', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      await it.keyboardSays('a');
+      await it.keyboardSays('');
+      expect(it.typing, ['active']);
+      await tester.pump(const Duration(seconds: 3));
+      expect(it.typing, ['active', 'done']);
+      await tester.pump(const Duration(seconds: 3));
+      await it.keyboardSays('b');
+      await tester.pump(const Duration(seconds: 4));
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      expect(it.typing, ['active', 'done', 'active', 'done']);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('goes on when we write again within the pause', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      await it.keyboardSays('a');
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      await it.keyboardSays('b');
+      await tester.pump(const Duration(seconds: 4));
+      expect(it.typing, ['active']);
+    });
+
+    testWidgets('is not told for a command', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      await it.keyboardSays('/');
+      await it.keyboardSays('/join');
+      expect(it.typing, isEmpty);
+    });
+
+    testWidgets('is not told when the reader does not want it', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.set(Setting.sendTyping, false);
+      await it.show();
+      await it.focus();
+      await it.keyboardSays('hello');
+      expect(it.typing, isEmpty);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('is not told for a draft that we only open', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      await it.keyboardSays('hello');
+      await it.show(chat: 'bob');
+      await it.show();
+      await tester.pump(const Duration(seconds: 4));
+      expect(it.text, 'hello');
+      expect(it.typing, ['active']);
+    });
+  });
+}

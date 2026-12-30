@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -97,6 +98,51 @@ void main() {
     }
     await tester.until(() => said('Too late').evaluate().isNotEmpty);
     expect(said('a typo'), findsOneWidget);
+    await tester.leave();
+  });
+
+  testWidgets('a reply waits in its chat over a restart, then goes out', (
+    tester,
+  ) async {
+    final tea = HistoryServer()..add(3);
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: tea.answer,
+    );
+    final folders = await phoneOn(server.port, change: openTea);
+    await tester.open(folders);
+    await tester.until(() => said('line 2').evaluate().isNotEmpty);
+    await tester.longPress(said('line 2'));
+    await tester.until(() => find.text('Reply').evaluate().isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Reply'));
+    await tester.until(() => find.byType(ReplyQuote).evaluate().isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.enterText(find.byType(TextField), 'about the second');
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.leave();
+
+    await tester.open(folders);
+    await tester.until(() => find.byType(ReplyQuote).evaluate().isNotEmpty);
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(find.text('about the second'), findsOne);
+    await tester.until(() => hasJoined(server, '#tea'));
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.until(
+      () => server.clients.last.heard.any(
+        (line) =>
+            line.contains('+draft/reply=m2') &&
+            line.endsWith('PRIVMSG #tea :about the second'),
+      ),
+    );
+    await tester.until(() => said('about the second').evaluate().isNotEmpty);
+    expect(find.byType(EditableText), findsOne);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      isEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.leave();
   });
 

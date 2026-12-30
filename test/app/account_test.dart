@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 
@@ -160,6 +161,12 @@ void main() {
   String accountOf(ValueStore values) =>
       values.of(Setting.account, server: 'one').value;
 
+  bool isLoggedIn(WidgetTester tester) {
+    final app = tester.state<ObbyAppState>(find.byType(ObbyApp));
+    final session = app.startup!.connections!['one'];
+    return session?.state.value.me.account == 'maya';
+  }
+
   testWidgets('a guest registers their nick and is logged in with it', (
     tester,
   ) async {
@@ -275,10 +282,9 @@ void main() {
     await tester.untilShown("Passwords don't match.");
     await write(tester, 'Confirm new password', 'correct');
     await tester.tapText('Set new password');
-    await tester.until(() => accountOf(values) == 'maya');
-    await tester.until(
-      () => server.clients.last.heard.contains('AUTHENTICATE PLAIN'),
-    );
+    await tester.until(() => isLoggedIn(tester));
+    expect(accountOf(values), 'maya');
+    expect(server.clients.last.heard, contains('AUTHENTICATE PLAIN'));
     await openOwnMenu(tester, 'Change password');
     await tester.leave();
   });

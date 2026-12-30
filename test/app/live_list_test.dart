@@ -124,6 +124,7 @@ void main() {
       () => find.text('Robert').hitTestable().evaluate().isNotEmpty,
     );
     expect(values.of(Setting.openChat, server: 'one').value, 'Robert');
+    await tester.untilShown('psst');
     await tester.leave();
   });
 
