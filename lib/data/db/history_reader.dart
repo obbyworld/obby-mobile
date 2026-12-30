@@ -71,6 +71,13 @@ final class HistoryReader {
     },
   );
 
+  /// The read position and the gaps of a chat, or null when it is not here.
+  Future<({int? readMs, List<HistoryGap> gaps})?> about(ChatKey chat) async {
+    final row = await _db.findChat(chat);
+    if (row == null) return null;
+    return (readMs: row.readMs, gaps: (await _db.readGaps(row.id)).all);
+  }
+
   /// The number of messages on each day of the reader's calendar that has any.
   Future<List<DayCount>> days(ChatKey chat) async {
     final row = await _db.findChat(chat);

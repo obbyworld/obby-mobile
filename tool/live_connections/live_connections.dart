@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
-import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 
@@ -120,46 +119,39 @@ void main() {
       phone.addServer(name, port: 6697, isSecure: true, nick: '$name$run');
     }
     final connections = await phone.connect();
-    for (final name in ['connada', 'connbob']) {
-      final session = connections[name]!;
-      await _enter(session);
+    final (ada, bob) = (connections['connada']!, connections['connbob']!);
+    await _enter(ada);
+    await _enter(bob);
+    await _encrypt(ada, bob);
+    for (final session in [ada, bob]) {
       session.send(
         CommandRegister(
           registration: Registration(password: 'conn-password-$run'),
         ),
       );
-      accounts.add('$name$run');
+      accounts.add('${session.server}$run');
       // It connects again by itself, now with the account.
       await session.events.firstWhere(
         (events) => events.any((event) => event is ObbyEventLoggedIn),
       );
       await phone.values
-          .of(Setting.account, server: name)
+          .of(Setting.account, server: session.server)
           .until((account) => account.isNotEmpty);
       await session.state.until((it) => it.phase != .registered);
       final state = await session.state.until((it) => it.phase == .registered);
-      print('$name: logged in as ${state.me.account}');
+      print('${session.server}: logged in as ${state.me.account}');
     }
-    final (ada, bob) = (connections['connada']!, connections['connbob']!);
-    ada.send(
-      CommandSend(
-        id: Session.newId(),
-        target: 'connbob$run',
-        text: 'hello bob',
-      ),
-    );
-    await bob.untilSaved('connada$run', (texts) => texts.contains('hello bob'));
-    await ada.untilSaved('connbob$run', (texts) => texts.contains('hello bob'));
+    await _goOnEncrypted(ada, bob, 'as accounts');
 
     final again = await phone.restart();
-    for (final name in ['connada', 'connbob']) {
-      final session = again[name]!;
+    for (final session in again.sessions.value) {
       await session.state.until(
         (it) => it.phase == ConnectionPhase.registered && it.me.account != null,
       );
       expect(session.problem.value, isNull);
     }
-    await _checkEncryption(phone, again, 'connada', 'connbob');
+    await _goOnEncrypted(again['connada']!, again['connbob']!, 'after a stop');
+    await _checkDisk(phone);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('an encrypted chat between two guests', () async {
@@ -171,47 +163,58 @@ void main() {
     final connections = await phone.connect();
     await _enter(connections['guest1']!);
     await _enter(connections['guest2']!);
-    await _checkEncryption(phone, connections, 'guest1', 'guest2');
+    await _encrypt(connections['guest1']!, connections['guest2']!);
+    final again = await phone.restart();
+    await _goOnEncrypted(again['guest1']!, again['guest2']!, 'after a stop');
+    await _checkDisk(phone);
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
 
-/// Two people encrypt, start the app again and go on, and nothing they said is
-/// on the disk.
-Future<void> _checkEncryption(
-  Phone phone,
-  Connections connections,
-  String first,
-  String second,
-) async {
-  var (ada, bob) = (connections[first]!, connections[second]!);
+/// Two people encrypt a chat, and what they said before stays readable.
+Future<void> _encrypt(Session ada, Session bob) async {
   final (adaNick, bobNick) = (ada.state.value.me.nick, bob.state.value.me.nick);
   expect(await ada.say(bobNick, 'said in the open'), isNull);
   await ada.encryptWith(bob);
   final waited = Stopwatch()..start();
-  expect(await ada.say(bobNick, 'the first secret'), isNull);
+  expect(await ada.say(bobNick, 'secret at first'), isNull);
   print('the first private text took ${waited.elapsedMilliseconds} ms');
-  await bob.untilSaved(adaNick, (texts) => texts.contains('the first secret'));
-  final number = await ada.safetyNumber();
-  expect(bob.encryption.value[bob.fold(adaNick)]!.safetyNumber, number);
+  for (final (session, nick) in [(ada, bobNick), (bob, adaNick)]) {
+    await session.untilSaved(nick, (texts) => texts.length > 1);
+    expect(await session.texts(nick), ['said in the open', 'secret at first']);
+  }
+  final chat = await bob.untilEncryption<EncryptionStateEstablished>(adaNick);
+  expect(chat.safetyNumber, await ada.safetyNumber());
+}
 
-  final again = await phone.restart();
-  (ada, bob) = (again[first]!, again[second]!);
+/// The chat is still encrypted after both came back, and waits for the other
+/// one before anything private leaves.
+Future<void> _goOnEncrypted(Session ada, Session bob, String when) async {
   await ada.untilRegistered();
   await bob.untilRegistered();
+  final (adaNick, bobNick) = (ada.state.value.me.nick, bob.state.value.me.nick);
   await ada.untilEncryption<EncryptionStateStopped>(bobNick);
-  expect(await ada.safetyNumber(), number);
-  expect(await ada.say(bobNick, 'too early'), isA<SendFailureWithheld>());
-  await ada.untilEncryption<EncryptionStateEstablished>(bobNick);
-  expect(await ada.say(bobNick, 'the second secret'), isNull);
-  await bob.untilSaved(adaNick, (texts) => texts.contains('the second secret'));
-  expect(await bob.say(adaNick, 'the answer'), isNull);
-  await ada.untilSaved(bobNick, (texts) => texts.contains('the answer'));
+  expect(
+    await ada.say(bobNick, 'secret too early'),
+    isA<SendFailureWithheld>(),
+  );
+  final chat = await ada.untilEncryption<EncryptionStateEstablished>(bobNick);
+  expect(chat.safetyNumber, await bob.safetyNumber());
+  expect(await ada.say(bobNick, 'secret $when'), isNull);
+  await bob.untilSaved(adaNick, (texts) => texts.contains('secret $when'));
+  expect(await bob.say(adaNick, 'secret answer $when'), isNull);
+  await ada.untilSaved(
+    bobNick,
+    (texts) => texts.contains('secret answer $when'),
+  );
+  for (final (session, nick) in [(ada, bobNick), (bob, adaNick)]) {
+    expect(await session.texts(nick), contains('said in the open'));
+  }
+}
 
+Future<void> _checkDisk(Phone phone) async {
   await phone.disconnect();
   expect(phone.hasOnDisk('said in the open'), isTrue);
-  for (final secret in ['the first', 'too early', 'the second', 'the answer']) {
-    expect(phone.hasOnDisk(secret), isFalse, reason: secret);
-  }
+  expect(phone.hasOnDisk('secret'), isFalse);
 }
 
 /// Accepts the server's certificate, unless the system trusts it.
@@ -272,14 +275,12 @@ Future<void> _compare(
   String channel,
 ) async {
   final real = await other.historyOf(channel);
-  final history = session.historyOf(channel).read;
-  Future<HistoryWindow> read() =>
-      history.window(session.keyOf(channel), limit: 500);
+  final timeline = session.timelineOf(channel);
   final waited = Stopwatch()..start();
   late HistoryWindow window;
   late List<ChatMessage> ours;
   do {
-    window = await read();
+    window = await timeline.newest(limit: 500);
     ours = [
       for (final row in window.messages)
         if (row.message.kind is MessageKindPrivmsg) row.message,

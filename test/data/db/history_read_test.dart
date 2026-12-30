@@ -57,13 +57,13 @@ void main() {
       final store = await withMessages(between(1, 10));
       await store.save([said('mine', at: 11, own: true)]);
       await store.save([
-        said('', at: 12, kind: const MessageKindJoin()),
+        said('', at: 12, kind: const MessageKindJoin(netjoin: false)),
         said('unread', at: 13),
       ]);
       expect(await store.read.firstUnread(general), isNull);
-      await store.write.markRead(general, Keeping.saved, 10);
+      await store.write.markRead(general, 10);
       expect((await store.read.firstUnread(general))!.timeMs, 13);
-      await store.write.markRead(general, Keeping.saved, 13);
+      await store.write.markRead(general, 13);
       expect(await store.read.firstUnread(general), isNull);
     });
   });

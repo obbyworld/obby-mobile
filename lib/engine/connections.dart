@@ -19,6 +19,7 @@ import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
+import 'package:sqlite3/common.dart' show SqlError;
 
 /// Every server of the reader, each with its [Session].
 final class Connections {
@@ -205,8 +206,14 @@ final class Connections {
   }
 
   void _onReport(WorkerReport report) {
-    if (report case SavingFailed(:final code)) _savingFailure.value = code;
-    if (report case HistorySaved(:final changes)) _trimSometimes(changes);
+    if (report case HistorySaved(:final changes, :final diskResult)) {
+      if (diskResult != null) {
+        _savingFailure.value = diskResult == SqlError.SQLITE_OK
+            ? null
+            : diskResult;
+      }
+      _trimSometimes(changes);
+    }
     for (final session in {..._sessions.value, ..._leaving}) {
       session.handle(report);
     }

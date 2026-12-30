@@ -7,6 +7,8 @@ import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/engine/chat_timeline.dart';
+import 'package:obby_mobile/engine/session.dart';
 
 import 'engine_fixture.dart';
 import 'scripted_server.dart';
@@ -76,16 +78,18 @@ void main() {
         'ada',
         (texts) => texts.lastOrNull == 'the first secret',
       );
-      expect(ada.keepingOf('Bob'), Keeping.never);
+      expect(await ada.isKept('Bob'), isFalse);
+      expect(await ada.texts('bob'), ['in the open', 'the first secret']);
       final number = await ada.safetyNumber();
-      expect(number, bob.encryption.value['ada']!.safetyNumber);
+      final chat = await bob.untilEncryption<EncryptionStateEstablished>('ada');
+      expect(chat.safetyNumber, number);
 
       connections = await phone.restart();
       (ada, bob) = (connections['one']!, connections['two']!);
       await ada.untilRegistered();
       await bob.untilRegistered();
       await ada.untilEncryption<EncryptionStateStopped>('bob');
-      expect(ada.keepingOf('bob'), Keeping.never);
+      expect(await ada.isKept('bob'), isFalse);
       expect(await ada.safetyNumber(), number);
       // The first message only offers a new session.
       expect(await ada.say('bob', 'too early'), _withheld(.notReady));
@@ -125,7 +129,7 @@ void main() {
         await session.say(nick, 'only for $nick'),
         _withheld(.keysUnavailable),
       );
-      expect(session.keepingOf(nick), Keeping.historyOff);
+      expect(await session.isKept(nick), isFalse);
     }
 
     phone.keyStore.isLocked = false;
@@ -134,14 +138,42 @@ void main() {
     await session.untilEncryption<EncryptionStateStopped>('bob');
     expect(await session.say('carol', 'hello carol'), isNull);
     expect(await session.say('bob', 'only for bob'), _withheld(.notReady));
-    expect(session.keepingOf('carol'), Keeping.saved);
-    expect(session.keepingOf('bob'), Keeping.never);
+    expect(await session.isKept('carol'), isTrue);
+    expect(await session.isKept('bob'), isFalse);
 
     expect(server.clients, hasLength(1));
     expect(server.clients.single.heard.join(), isNot(contains('only for')));
     await phone.disconnect();
     expect(phone.hasOnDisk('hello carol'), isTrue);
     expect(phone.hasOnDisk('only for'), isFalse);
+  });
+
+  test('what may be secret stays off the disk, however it is sent', () async {
+    final server = await _startServer();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    await phone.secrets.save(_keysId, _knowsBob);
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    await session.untilEncryption<EncryptionStateStopped>('bob');
+    for (final target in [
+      'BOB',
+      'bob!u@h',
+      'bob@irc.test',
+      'carol,bob',
+      'NickServ',
+      'NickServ@services.example.org',
+      '',
+    ]) {
+      expect(await session.isKept(target), isFalse, reason: target);
+      session.send(
+        CommandSend(id: Session.newId(), target: target, text: 'secret'),
+      );
+    }
+    expect(await session.say('carol', 'in the open'), isNull);
+    await phone.disconnect();
+    expect(phone.hasOnDisk('in the open'), isTrue);
+    expect(phone.hasOnDisk('secret'), isFalse);
   });
 
   test('damaged keys wait for the reader to start over', () async {
@@ -260,6 +292,10 @@ void main() {
     phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
     final session = (await phone.connect())['one']!;
     await session.untilRegistered();
+    server.clients.single.say(':carol!u@h PRIVMSG ada :before');
+    await session.untilSaved('carol', (texts) => texts.contains('before'));
+    server.clients.single.say(':NickServ!u@h PRIVMSG ada :a code');
+    await session.untilSaved('nickserv', (texts) => texts.isNotEmpty);
     await session.keys.until((keys) => keys == .ready);
     // The newest keys count, also when the key store refused them.
     phone.keyStore.isLocked = true;
@@ -268,14 +304,24 @@ void main() {
     );
     await session.keys.until((keys) => keys == .notSaved);
     phone.keyStore.isLocked = false;
+    final registered = session.events.firstWhere(
+      (events) => events.any((event) => event is ObbyEventRegistered),
+    );
     session.send(
       const CommandRegister(registration: Registration(password: 'hunter2')),
     );
-    await phone.values
-        .of(Setting.account, server: 'one')
-        .until((account) => account == 'ada');
-    await soon(() => server.clients.length == 2);
-    await session.untilRegistered();
+    await registered;
+    expect(phone.values.of(Setting.account, server: 'one').value, 'ada');
     await session.untilEncryption<EncryptionStateStopped>('bob');
+    server.clients.last.say(':carol!u@h PRIVMSG ada :after');
+    await session.untilSaved('carol', (texts) => texts.contains('after'));
+    // What carol said while we connected again may be missing in between.
+    final window = await session.timelineOf('carol').newest();
+    final gap = (window.older as MissingHere).gap;
+    final past = await session
+        .timelineOf('carol')
+        .before(ChatTimeline.pastGap(gap));
+    expect(past.messages.single.message.text, 'before');
+    expect(await session.texts('nickserv'), ['a code']);
   });
 }

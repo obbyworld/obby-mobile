@@ -94,7 +94,7 @@ void main() {
       said('hello ada', at: 30, mentionsMe: true),
       said('sure', at: 40, mentionsMe: true, replyTo: 'mine'),
       said('hello bob', at: 50),
-      said('', at: 60, kind: const MessageKindJoin()),
+      said('', at: 60, kind: const MessageKindJoin(netjoin: false)),
     ]);
     expect(await find(store, const HistorySearch(hasLink: true)), [
       'get https://example.org/a.zip',

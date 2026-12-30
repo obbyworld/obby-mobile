@@ -105,7 +105,6 @@ Future<void> _write(HistoryStore store, String target, int batch) =>
     store.write.apply([
       ChatWrites(
         (network: _network, target: target),
-        Keeping.saved,
         messages: [
           for (var i = 0; i < _batch; i++) _message(batch * _batch + i),
         ],

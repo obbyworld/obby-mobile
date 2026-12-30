@@ -28,25 +28,14 @@ final class SavedMessage {
   MessagePlace get place => (timeMs: message.key.timeMs, id: id);
 }
 
-/// Whether a chat may be written to the disk. Whoever writes has to say so for
-/// each chat, each time.
-enum Keeping {
-  saved,
-
-  /// The reader turned saving off. What is there stays.
-  historyOff,
-
-  /// For encrypted chats, and for services, which get passwords by message.
-  never,
-}
-
 /// What happened in one chat since the last write.
 @immutable
 final class ChatWrites {
   const new(
-    this.chat,
-    this.keeping, {
+    this.chat, {
+    this.isKept = true,
     this.messages = const [],
+    this.ids = const [],
     this.edits = const [],
     this.page,
     this.gap,
@@ -54,10 +43,16 @@ final class ChatWrites {
   });
 
   final ChatKey chat;
-  final Keeping keeping;
+
+  /// Without this, the messages only say where some are missing. Of the rest we
+  /// keep what was deleted and confirmed.
+  final bool isKept;
 
   /// In the order they arrived.
   final List<ChatMessage> messages;
+
+  /// The ids of [messages] in the history they are copied from, or empty.
+  final List<int> ids;
   final List<ModelChangeMessageEdited> edits;
 
   /// Set when [messages] are the server's answer to a request for history.

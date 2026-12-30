@@ -105,7 +105,8 @@ extension HistoryHelpers on HistoryStore {
   Future<ChatChanges?> save(
     List<ChatMessage> messages, {
     ChatKey chat = general,
-    Keeping keeping = Keeping.saved,
+    bool isKept = true,
+    List<int> ids = const [],
     List<ModelChangeMessageEdited> edits = const [],
     ServerPage? page,
     ({int fromMs, int toMs})? gap,
@@ -113,8 +114,9 @@ extension HistoryHelpers on HistoryStore {
   }) async => (await write.apply([
     ChatWrites(
       chat,
-      keeping,
+      isKept: isKept,
       messages: messages,
+      ids: ids,
       edits: edits,
       page: page,
       gap: gap,

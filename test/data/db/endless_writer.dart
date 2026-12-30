@@ -19,7 +19,6 @@ Future<void> main(List<String> arguments) async {
           ),
           target: '#general',
         ),
-        Keeping.saved,
         messages: [
           for (var i = 0; i < 50; i++)
             ChatMessage(

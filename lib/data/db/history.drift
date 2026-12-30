@@ -95,6 +95,10 @@ addNetworkRow: INSERT OR IGNORE INTO networks (address, login, bouncer_network)
 networkId: SELECT id FROM networks
   WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
 
+-- Leaves both alone when the account already has a history.
+moveHistory: UPDATE OR IGNORE networks SET login = :new_login
+  WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
+
 dropNetworkRow: DELETE FROM networks WHERE id = :network;
 
 addChat: INSERT OR IGNORE INTO chats (network, target) VALUES (:network, :target);

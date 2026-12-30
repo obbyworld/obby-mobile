@@ -50,10 +50,10 @@ void main() {
     session.targets.addListener(() => changes++);
     final burst = await _watch(() async {
       server.flood.send(5000);
-      await session.saved.firstWhere(
-        (saved) =>
-            saved.any((chat) => chat.added.lastOrNull?.message.text == '4999'),
-      );
+      await session
+          .timelineOf('#tea')
+          .changes
+          .firstWhere((it) => it.added.lastOrNull?.message.text == '4999');
     });
     print('idle: $idle');
     print('burst: $burst, $changes changes of the list');
@@ -72,11 +72,12 @@ void main() {
 
     Future<int> delivery(int number) async {
       final wait = Stopwatch()..start();
-      final arrived = session.saved.firstWhere(
-        (saved) => saved.any(
-          (chat) => chat.added.any((row) => row.message.text == 'calm $number'),
-        ),
-      );
+      final arrived = session
+          .timelineOf('#tea')
+          .changes
+          .firstWhere(
+            (it) => it.added.any((row) => row.message.text == 'calm $number'),
+          );
       calm.clients.single.say(':bob!u@h PRIVMSG #tea :calm $number');
       await arrived;
       return wait.elapsedMilliseconds;

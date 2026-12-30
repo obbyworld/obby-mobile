@@ -2,13 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:drift/isolate.dart';
 import 'package:obby_client/obby_client.dart';
+import 'package:obby_mobile/data/db/chat_merge.dart';
+import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/db/history_writer.dart';
-import 'package:obby_mobile/engine/encryption.dart';
-import 'package:obby_mobile/engine/keeping.dart';
+import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:sqlite3/common.dart';
 
 /// All of the error that may leave the history, since the rest can quote
@@ -20,6 +22,10 @@ int sqliteCodeOf(DriftRemoteException error) => switch (error.remoteCause) {
 
 /// Saves the chats of one server in the order things happened.
 ///
+/// A chat stays on the disk alone until something in it may not be saved, or
+/// the disk refuses it. From then on all of it also goes to the memory, and the
+/// disk only notes what it misses.
+///
 /// One write runs at a time and takes all that came during the one before it,
 /// so a burst costs few writes, and the servers take turns.
 final class ChatSaver {
@@ -27,126 +33,118 @@ final class ChatSaver {
     required this._disk,
     required this._memory,
     required this._network,
+    required this._inMemory,
     required this.casemapping,
-    required this.channelPrefixes,
     required this.keepsHistory,
+    required this._mayKeep,
     required this._onSaved,
-    required this._onFailure,
   });
 
   final HistoryStore _disk;
-
-  /// Holds the chats that may not reach the disk.
   final HistoryStore _memory;
   final NetworkKey _network;
-  final void Function(List<ChatChanges> changes) _onSaved;
 
-  /// Gets SQLite's result code, or null when saving works again.
-  final void Function(int? code) _onFailure;
+  /// The chats that are also in the memory.
+  final Set<CaseFolded> _inMemory;
+
+  /// The engine's answer to whether we may store what is written to a target.
+  final bool Function(String target) _mayKeep;
+
+  /// Also gets SQLite's result code when the disk was asked to save something.
+  final void Function(List<ChatChanges> changes, int? diskResult) _onSaved;
 
   String casemapping;
-  String channelPrefixes;
   bool keepsHistory;
 
-  final EncryptedChats encrypted = EncryptedChats();
-  bool areKeysKnown = false;
-
   static const _mostWaiting = 2000;
-  static const _pauseAfterFailure = Duration(seconds: 5);
-
-  /// The disk is full or busy, which can pass.
-  static const Set<int> _passingFailures = {
-    SqlError.SQLITE_BUSY,
-    SqlError.SQLITE_IOERR,
-    SqlError.SQLITE_FULL,
-    SqlError.SQLITE_CANTOPEN,
-  };
+  static const _mostMissed = 1000;
+  static const _pauseAfterRefusal = Duration(seconds: 5);
 
   List<_Step> _steps = [];
   int _waiting = 0;
   Future<void>? _saving;
   Future<void> _write = Future.value();
-  int? _failure;
-  bool _isClosed = false;
   final Map<int, String> _sends = {};
+  int? _diskResult;
 
-  /// Completes when there is room for more. It takes about as long as one
-  /// write, and never waits for a disk that refuses.
+  /// Runs while we leave the disk alone after it refused.
+  Timer? _pause;
+
+  /// What to tell the disk after the pause.
+  Map<CaseFolded, ChatWrites> _missed = {};
+  bool _isClosed = false;
+
+  /// Completes when there is room for more, after about as long as one write.
   Future<void> hasRoom() async {
-    while (_waiting > _mostWaiting && _failure == null) {
+    while (_waiting > _mostWaiting) {
       await _write;
     }
   }
 
+  /// Ends when nothing waits to be saved.
+  Future<void> get idle async => await _saving;
+
   /// Ends when everything is saved, or when the disk refuses it.
   Future<void> close() async {
     _isClosed = true;
+    _endPause();
     await _saving;
   }
 
-  void addMessage(String target, ChatMessage message) {
-    _liveIn(target).messages.add(message);
-    _saveSoon();
-  }
+  void addMessage(String target, ChatMessage message) =>
+      _liveIn(target).messages.add(message);
 
-  void addEdit(ModelChangeMessageEdited change) {
-    _liveIn(change.target).edits.add(change);
-    _saveSoon();
-  }
+  void addEdit(ModelChangeMessageEdited change) =>
+      _liveIn(change.target).edits.add(change);
 
-  void addGap(ObbyEventHistoryGap gap) => _addWrites(
-    ChatWrites(
+  void addGap(ObbyEventHistoryGap gap) => _addPart(
+    _Part(
       _keyOf(gap.target),
-      _keepingOf(gap.target),
+      isKept: _isKept(gap.target),
       gap: (fromMs: gap.afterMs, toMs: gap.beforeMs),
     ),
   );
 
-  void addPage(ObbyEventHistoryPage page) {
-    final keeping = _keepingOf(page.target);
-    _addWrites(
-      ChatWrites(
+  void addPage(ObbyEventHistoryPage page) => _addPart(
+    _Part(
         _keyOf(page.target),
-        keeping,
-        messages: [
-          for (final message in page.messages)
-            if (message.encryption == null || keeping != Keeping.saved) message,
-        ],
-        edits: [
-          for (final HistoryEdit(:msgid, :edit) in page.edits)
-            ModelChangeMessageEdited(
-              target: page.target,
-              msgid: msgid,
-              edit: edit,
-            ),
-        ],
+        isKept: _isKept(page.target),
         page: _stretchOf(page),
-      ),
-    );
-  }
+      )
+      ..messages.addAll(page.messages)
+      ..edits.addAll([
+        for (final HistoryEdit(:msgid, :edit) in page.edits)
+          ModelChangeMessageEdited(
+            target: page.target,
+            msgid: msgid,
+            edit: edit,
+          ),
+      ]),
+  );
 
   void addSend(CommandSend command) {
-    _sends[command.id] = command.target;
+    final CommandSend(:id, :target, :file) = command;
+    _sends[id] = target;
+    final chat = _keyOf(target);
     final timeMs = DateTime.now().millisecondsSinceEpoch;
-    _change(
-      command.target,
-      (write, chat, keeping) =>
-          write.addSend(chat, keeping, timeMs: timeMs, command: command),
+    _changeBoth(
+      chat,
+      (write) => write.addSend(chat, timeMs: timeMs, command: command),
+      // A file comes with the key it is encrypted with.
+      isKept: file == null && _isKept(target),
     );
   }
 
   void confirmSend(int id) {
     final target = _sends.remove(id);
-    if (target == null) return;
-    _liveIn(target).confirmed.add(id);
-    _saveSoon();
+    if (target != null) _liveIn(target).confirmed.add(id);
   }
 
   void failSend(int id, SendFailure reason) {
     final target = _sends.remove(id);
     if (target == null) return;
     final failure = jsonEncode(reason.toJson());
-    _change(target, (write, _, _) => write.failSend(id, failure));
+    _changeBoth(_keyOf(target), (write) => write.failSend(id, failure));
   }
 
   void markRead(String target, ReadMarker marker) {
@@ -156,87 +154,93 @@ final class ChatSaver {
       ReadMarkerAt(:final timeMs) => timeMs,
     };
     if (timeMs == null) return;
-    _change(
-      target,
-      (write, chat, keeping) => write.markRead(chat, keeping, timeMs),
-    );
+    final chat = _keyOf(target);
+    final isKept = _isKept(target);
+    _changeBoth(chat, (write) => write.markRead(chat, timeMs, isKept: isKept));
   }
 
   void renameChat(String from, String to) {
-    final target = _fold(to);
-    _change(from, (write, chat, _) => write.renameChat(chat, target));
+    final chat = _keyOf(from);
+    final renamed = _keyOf(to);
+    _change(() async {
+      final isFree = await _onDisk(
+        () => _disk.write.renameChat(chat, renamed.target),
+      );
+      if (_inMemory.contains(chat.target) &&
+          isFree != false &&
+          await _memory.write.renameChat(chat, renamed.target)) {
+        _inMemory
+          ..remove(chat.target)
+          ..add(renamed.target);
+      }
+      return [_touched(chat), _touched(renamed)];
+    });
   }
 
-  CaseFolded _fold(String name) =>
-      ObbyClient.fold(name, casemapping: casemapping);
-
-  ChatKey _keyOf(String name) => (network: _network, target: _fold(name));
-
-  Keeping _keepingOf(String name) => keepingFor(
-    _fold(name),
-    keepsHistory: keepsHistory,
-    encrypted: encrypted,
-    areKeysKnown: areKeysKnown,
-    channelPrefixes: channelPrefixes,
-    fold: _fold,
+  ChatKey _keyOf(String name) => (
+    network: _network,
+    target: ObbyClient.fold(name, casemapping: casemapping),
   );
 
-  _Writes get _lastWrites {
-    if (_steps.lastOrNull case final _Writes writes) return writes;
-    final writes = _Writes();
-    _steps.add(writes);
-    return writes;
-  }
+  bool _isKept(String target) => keepsHistory && _mayKeep(target);
 
-  _Live _liveIn(String name) {
-    _waiting++;
-    final writes = _lastWrites;
+  /// Where to add what happens in a chat now.
+  _Part _liveIn(String name) {
     final chat = _keyOf(name);
-    final keeping = _keepingOf(name);
-    if (writes.live[chat.target] case final live?
-        when live.keeping == keeping) {
-      return live;
+    final isKept = _isKept(name);
+    if (_steps.lastOrNull case _Parts(:final live)) {
+      if (live[chat.target] case final part? when part.isKept == isKept) {
+        _waiting++;
+        return part;
+      }
     }
-    final live = writes.live[chat.target] = _Live(keeping);
-    writes.all.add(
-      ChatWrites(
-        chat,
-        keeping,
-        messages: live.messages,
-        edits: live.edits,
-        confirmed: live.confirmed,
-      ),
-    );
-    return live;
+    final part = _Part(chat, isKept: isKept);
+    _addPart(part).live[chat.target] = part;
+    return part;
   }
 
-  void _addWrites(ChatWrites writes) {
-    _waiting += writes.messages.length + 1;
-    _lastWrites
-      ..all.add(writes)
-      // What comes after this belongs behind it.
-      ..live.remove(writes.chat.target);
+  _Parts _addPart(_Part part) {
+    if (_steps.lastOrNull is! _Parts) _steps.add(_Parts());
+    _waiting += part.messages.length + 1;
     _saveSoon();
+    return (_steps.last as _Parts)
+      ..all.add(part)
+      // What comes after this belongs behind it.
+      ..live.remove(part.chat.target);
   }
 
-  void _change(
-    String name,
-    Future<void> Function(HistoryWriter write, ChatKey chat, Keeping keeping)
-    change,
-  ) {
-    final chat = _keyOf(name);
-    final keeping = _keepingOf(name);
-    _steps.add(_Change((write) => change(write, chat, keeping), keeping));
+  void _change(Future<List<ChatChanges>> Function() run) {
+    _steps.add(_Change(run));
     _waiting++;
     _saveSoon();
   }
+
+  void _changeBoth(
+    ChatKey chat,
+    Future<void> Function(HistoryWriter write) run, {
+    bool isKept = true,
+  }) => _change(() async {
+    final isOnDisk =
+        isKept &&
+        await _onDisk(() async {
+              await run(_disk.write);
+              return true;
+            }) !=
+            null;
+    if (!isOnDisk) await _bringToMemory(chat);
+    if (_inMemory.contains(chat.target)) await run(_memory.write);
+    return [_touched(chat)];
+  });
+
+  static ChatChanges _touched(ChatKey chat) =>
+      (chat: chat, added: const [], edited: const []);
 
   void _saveSoon() => _saving ??= _saveAll();
 
   Future<void> _saveAll() async {
     // The rest of this input belongs in the same write.
     await null;
-    while (_steps.isNotEmpty) {
+    while (_steps.isNotEmpty || (_missed.isNotEmpty && _pause == null)) {
       final steps = _steps;
       _steps = [];
       _waiting = 0;
@@ -246,52 +250,156 @@ final class ChatSaver {
   }
 
   Future<void> _saveSteps(List<_Step> steps) async {
+    await _tellMissed();
     for (final step in steps) {
-      final changes = <ChatChanges>[];
-      switch (step) {
-        case _Writes(:final all):
-          final unsaved = [
-            for (final writes in all)
-              if (writes.keeping != Keeping.saved) writes,
-          ];
-          for (final (store, writes) in [(_disk, all), (_memory, unsaved)]) {
-            changes.addAll(
-              await _untilSaved(
-                    () => store.write.apply(writes, applyEdit: _applyEdit),
-                  ) ??
-                  const [],
-            );
-          }
-        case _Change(:final run, :final keeping):
-          await _untilSaved(() => run(_disk.write));
-          if (keeping != Keeping.saved) {
-            await _untilSaved(() => run(_memory.write));
-          }
-      }
-      _onSaved(changes);
+      final changes = await switch (step) {
+        _Parts(:final all) => _saveParts(all),
+        _Change(:final run) => run(),
+      };
+      _onSaved(changes, _diskResult);
+      _diskResult = null;
     }
   }
+
+  /// The memory comes first, so what a reader copies from the disk meanwhile is
+  /// known there.
+  Future<List<ChatChanges>> _saveParts(List<_Part> parts) async {
+    for (final part in parts) {
+      if (part.needsMemory) await _bringToMemory(part.chat);
+    }
+    final inMemory = [
+      for (final part in parts)
+        if (_inMemory.contains(part.chat.target)) part,
+    ];
+    final changes = await _remember(inMemory);
+    final forDisk = [for (final part in parts) part.forDisk];
+    final onDisk = await _onDisk(
+      () => _disk.write.apply(forDisk, applyEdit: _applyEdit),
+      provesDisk: forDisk.any((writes) => writes.isKept),
+    );
+    if (onDisk == null) {
+      forDisk.forEach(_miss);
+      final others = [
+        for (final part in parts)
+          if (!inMemory.contains(part)) part,
+      ];
+      for (final part in others) {
+        await _bringToMemory(part.chat);
+      }
+      return [...changes, ...await _remember(others)];
+    }
+    return [
+      ...changes,
+      for (final change in onDisk)
+        if (_inMemory.contains(change.chat.target))
+          // The memory has reported what was added.
+          (chat: change.chat, added: const [], edited: change.edited)
+        else
+          change,
+    ];
+  }
+
+  Future<List<ChatChanges>> _remember(List<_Part> parts) => _memory.write.apply(
+    [for (final part in parts) part.forMemory],
+    applyEdit: _applyEdit,
+  );
+
+  /// Copies the newest messages. A reader copies older ones when it gets there.
+  Future<void> _bringToMemory(ChatKey chat) async {
+    if (!_inMemory.add(chat.target)) return;
+    final about = await ifReadable(_disk.read.about(chat));
+    final HistoryWindow(:messages) =
+        await ifReadable(_disk.read.window(chat)) ?? HistoryWindow.nothing;
+    await _memory.write.apply([
+      for (final HistoryGap(:afterMs, :beforeMs, :isLost)
+          in about?.gaps ?? const <HistoryGap>[]) ...[
+        ChatWrites(chat, gap: (fromMs: afterMs, toMs: beforeMs)),
+        if (isLost)
+          ChatWrites(
+            chat,
+            page: (covered: (fromMs: afterMs, toMs: beforeMs), isEmpty: true),
+          ),
+      ],
+      ChatWrites(
+        chat,
+        messages: [for (final row in messages) row.message],
+        ids: [for (final row in messages) row.id],
+      ),
+    ], applyEdit: _applyEdit);
+    if (about?.readMs case final readMs?) {
+      await _memory.write.markRead(chat, readMs);
+    }
+  }
+
+  /// Writes to the disk, or returns null and starts a pause when it refuses.
+  Future<T?> _onDisk<T extends Object>(
+    Future<T> Function() write, {
+    bool provesDisk = true,
+  }) async {
+    if (_pause != null) return null;
+    try {
+      final result = await write();
+      if (provesDisk) _diskResult = SqlError.SQLITE_OK;
+      return result;
+    } on DriftRemoteException catch (error) {
+      _diskResult = sqliteCodeOf(error);
+      if (!_isClosed) _pause = Timer(_pauseAfterRefusal, _endPause);
+      return null;
+    }
+  }
+
+  void _endPause() {
+    _pause?.cancel();
+    _pause = null;
+    if (_missed.isNotEmpty) _saveSoon();
+  }
+
+  Future<void> _tellMissed() async {
+    final missed = _missed;
+    if (missed.isEmpty || _pause != null) return;
+    _missed = {};
+    final isTold = await _onDisk(
+      () => _disk.write.apply([...missed.values], applyEdit: _applyEdit),
+    );
+    if (isTold == null && !_isClosed) _missed = missed;
+    _onSaved(const [], _diskResult);
+    _diskResult = null;
+  }
+
+  /// Of what the disk did not take we only keep where the hole is, and what was
+  /// deleted and confirmed.
+  void _miss(ChatWrites writes) {
+    final ChatWrites(:chat, :gap, :messages, :edits, :confirmed) = writes;
+    final before = _missed[chat.target];
+    final times = messages.map((message) => message.key.timeMs);
+    final spans = [
+      ?before?.gap,
+      ?gap,
+      if (writes.page == null && times.isNotEmpty)
+        (fromMs: times.min - 1, toMs: times.max + 1),
+    ];
+    _missed[chat.target] = ChatWrites(
+      chat,
+      isKept: false,
+      gap: spans.isEmpty
+          ? null
+          : (
+              fromMs: spans.map((span) => span.fromMs).min,
+              toMs: spans.map((span) => span.toMs).max,
+            ),
+      edits: _newest([
+        ...?before?.edits,
+        ...edits.where((change) => isRedaction(change.edit)),
+      ]),
+      confirmed: _newest([...?before?.confirmed, ...confirmed]),
+    );
+  }
+
+  static List<T> _newest<T>(List<T> all) =>
+      all.sublist(max(0, all.length - _mostMissed));
 
   ChatMessage _applyEdit(ChatMessage message, MessageEdit edit) =>
       ObbyClient.edited(message, edit, casemapping: casemapping);
-
-  /// Repeats a write that a full disk refuses, and gives up on one that can
-  /// never work.
-  Future<T?> _untilSaved<T>(Future<T> Function() write) async {
-    while (true) {
-      try {
-        final result = await write();
-        if (_failure != null) _onFailure(_failure = null);
-        return result;
-      } on DriftRemoteException catch (error) {
-        final code = sqliteCodeOf(error);
-        _onFailure(code);
-        _failure = code;
-        if (_isClosed || !_passingFailures.contains(code)) return null;
-      }
-      await Future<void>.delayed(_pauseAfterFailure);
-    }
-  }
 
   /// The engine leaves out both ends of a stretch, the history includes them.
   static ServerPage _stretchOf(ObbyEventHistoryPage page) {
@@ -305,26 +413,56 @@ final class ChatSaver {
 
 sealed class _Step;
 
-/// Writes that go to the disk together.
-final class _Writes extends _Step {
-  final List<ChatWrites> all = [];
+final class _Change extends _Step {
+  new(this.run);
 
-  /// The chats among them that take what happens now.
-  final Map<CaseFolded, _Live> live = {};
+  final Future<List<ChatChanges>> Function() run;
 }
 
-final class _Live {
-  new(this.keeping);
+/// What is saved together.
+final class _Parts extends _Step {
+  final List<_Part> all = [];
 
-  final Keeping keeping;
+  /// The parts among them that take what happens now.
+  final Map<CaseFolded, _Part> live = {};
+}
+
+/// What happened in one chat, all of it.
+final class _Part {
+  new(this.chat, {required this.isKept, this.gap, this.page});
+
+  final ChatKey chat;
+
+  /// Whether the disk may have it, except for encrypted messages.
+  final bool isKept;
+  final TimeSpan? gap;
+  final ServerPage? page;
   final List<ChatMessage> messages = [];
   final List<ModelChangeMessageEdited> edits = [];
   final List<int> confirmed = [];
-}
 
-final class _Change extends _Step {
-  new(this.run, this.keeping);
+  bool get needsMemory =>
+      messages.any((it) => !isKept || it.encryption != null);
 
-  final Future<void> Function(HistoryWriter write) run;
-  final Keeping keeping;
+  ChatWrites get forDisk => ChatWrites(
+    chat,
+    isKept: isKept,
+    messages: [
+      for (final message in messages)
+        if (message.encryption == null) message,
+    ],
+    edits: edits,
+    page: page,
+    gap: gap,
+    confirmed: confirmed,
+  );
+
+  ChatWrites get forMemory => ChatWrites(
+    chat,
+    messages: messages,
+    edits: edits,
+    page: page,
+    gap: gap,
+    confirmed: confirmed,
+  );
 }

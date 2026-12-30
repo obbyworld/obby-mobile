@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:obby_client/types.dart';
-import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -34,24 +33,28 @@ final class Drafts {
   /// Call this when the reader pauses or leaves, not for every key, and at once
   /// when a chat may no longer be saved. Its attachments then have to be picked
   /// again.
-  void write(String server, CaseFolded chat, Keeping keeping, Draft draft) {
+  void write(
+    String server,
+    CaseFolded chat,
+    Draft draft, {
+    required bool isKept,
+  }) {
     final saved = _saved(server, chat);
-    final isSaved = keeping == Keeping.saved;
-    if (isSaved) {
+    if (isKept) {
       _unsaved.remove((server, chat));
     } else {
       [...saved.attachments, ...draft.attachments].forEach(_deleteCopy);
       _unsaved[(server, chat)] = draft;
     }
-    final toSave = isSaved ? draft : const Draft();
+    final toSave = isKept ? draft : const Draft();
     if (saved.isEmpty && toSave.isEmpty) return;
     _values.of(Setting.draft, server: server, chat: chat).value = toSave;
   }
 
   /// Copies a picked file, which the system may delete at any time, and returns
   /// what to keep in the draft.
-  Future<String> attach(File picked, Keeping keeping) async {
-    if (keeping != Keeping.saved) return picked.absolute.path;
+  Future<String> attach(File picked, {required bool isKept}) async {
+    if (!isKept) return picked.absolute.path;
     await _attachments.create(recursive: true);
     final folder = await _attachments.createTemp();
     final copy = await picked.copy(

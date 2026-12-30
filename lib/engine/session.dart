@@ -12,8 +12,7 @@ import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
-import 'package:obby_mobile/engine/encryption.dart';
-import 'package:obby_mobile/engine/keeping.dart';
+import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
@@ -57,20 +56,12 @@ final class Session {
   /// Why we are not connected, or null.
   ValueListenable<LinkProblem?> get problem => _problem;
 
-  /// How far each private chat is encrypted. A chat that is not in here is not.
-  ValueListenable<Map<CaseFolded, ObbyEventEncryptionChanged>> get encryption =>
-      _encryption;
-
   /// Whether private messages can be sent, and why not.
   ValueListenable<KeysStatus> get keys => _keys.status;
 
   /// Everything the engine reports, together for each input. Use it for what
   /// happens once, such as a refusal.
   Stream<List<ObbyEvent>> get events => _events.stream;
-
-  /// The messages that were added or changed in the saved history. The list is
-  /// empty when only a waiting message or a read position changed.
-  Stream<List<ChatChanges>> get saved => _saved.stream;
 
   late final LiveValue<ClientState> _state = LiveValue(
     _notConnected,
@@ -81,10 +72,7 @@ final class Session {
     () => _read(_targetsOf),
   );
   final ValueNotifier<LinkProblem?> _problem = ValueNotifier(null);
-  final ValueNotifier<Map<CaseFolded, ObbyEventEncryptionChanged>> _encryption =
-      ValueNotifier(const {});
   late final _keys = EncryptionKeys(server, _values, _secrets);
-  EncryptedChats _encrypted = EncryptedChats();
   late final LiveValues<List<Member>> _members = LiveValues(
     const [],
     (channel) => _read(_membersOf(channel)),
@@ -94,7 +82,7 @@ final class Session {
     (nick) => _read(_personOf(nick)),
   );
   final _events = StreamController<List<ObbyEvent>>.broadcast();
-  final _saved = StreamController<List<ChatChanges>>.broadcast();
+  final _changes = StreamController<ChatChanges>.broadcast();
 
   /// An id for a command that has one. It never comes twice, since a message
   /// that failed keeps its id on the disk.
@@ -129,6 +117,7 @@ final class Session {
     commands: [],
     bots: [],
     watched: [],
+    services: Services(openFileHosts: [], tokenServices: {}),
   );
 
   void send(Command command) {
@@ -177,21 +166,24 @@ final class Session {
   /// the first encrypted chat.
   Future<String?> safetyNumber() => _read(_safetyNumberOf);
 
-  Keeping keepingOf(String chat) => keepingFor(
-    fold(chat),
-    keepsHistory: _values.of(Setting.keepHistory).value,
-    encrypted: _encrypted,
-    areKeysKnown: keys.value.areKnown,
-    channelPrefixes: _of(Setting.channelPrefixes).value,
-    fold: fold,
+  /// Whether a text to [target], such as a draft, may reach the disk. Ask each
+  /// time, since the answer changes.
+  Future<bool> isKept(String target) async =>
+      _values.of(Setting.keepHistory).value &&
+      (await _read(_mayKeep(target)) ?? false);
+
+  /// What was said in a chat. It costs nothing until something is read.
+  ChatTimeline timelineOf(String chat) => ChatTimeline(
+    disk: _disk,
+    memory: _memory,
+    key: () => keyOf(chat),
+    casemapping: () => _of(Setting.casemapping).value,
+    changes: _changes.stream,
   );
 
+  /// The name of this chat in the search over all saved chats.
   ChatKey keyOf(String chat) =>
       (network: networkOf(_values, server), target: fold(chat));
-
-  /// Where the messages of this chat are.
-  HistoryStore historyOf(String chat) =>
-      keepingOf(chat) == Keeping.saved ? _disk : _memory;
 
   void handle(WorkerReport report) {
     if (report case Happened(:final engine, :final events)
@@ -208,7 +200,7 @@ final class Session {
       case KeysLoaded():
         _keys.onLoaded();
       case HistorySaved(:final changes):
-        _saved.add(changes);
+        changes.forEach(_changes.add);
       case LinkChanged(:final problem):
         _problem.value =
             problem ??
@@ -225,7 +217,6 @@ final class Session {
         _markAllStale();
         _extendPolicy();
         _stsDurationS = null;
-      case SavingFailed():
     }
   }
 
@@ -240,11 +231,10 @@ final class Session {
     _state.dispose();
     _targets.dispose();
     _problem.dispose();
-    _encryption.dispose();
     _members.dispose();
     _people.dispose();
     unawaited(_events.close());
-    unawaited(_saved.close());
+    unawaited(_changes.close());
   }
 
   ValueNotifier<T> _of<T extends Object>(Setting<T> setting) =>
@@ -266,8 +256,6 @@ final class Session {
       _network = network;
       _engines.add(newId());
       _stsPort = _stsDurationS = null;
-      _encrypted = EncryptedChats();
-      _encryption.value = const {};
     }
     _endpoint = Endpoint.of(_values, server, now: DateTime.now());
     _problem.value = problem == null ? null : PasswordMissing(problem);
@@ -294,10 +282,7 @@ final class Session {
   }
 
   void _onEvent(ObbyEvent event) {
-    _encrypted.follow(event);
     switch (event) {
-      case ObbyEventEncryptionChanged(:final nick):
-        _encryption.value = {..._encryption.value, fold(nick): event};
       case ObbyEventKeysRejected(:final reason):
         _keys.onRejected(reason);
       case ObbyEventLoggedIn():
@@ -314,11 +299,14 @@ final class Session {
       case ObbyEventIsupportToken(:final token, :final value):
         _keepNameRule(token, value);
         _state.markStale();
+        _targets.markStale();
       case ObbyEventAccount(:final update):
         _onAccount(update);
       case ObbyEventModelChanged(:final change):
         _onChange(change);
-      case ObbyEventTypingChanged() || ObbyEventHistoryPage():
+      case ObbyEventTypingChanged() ||
+          ObbyEventHistoryPage() ||
+          ObbyEventEncryptionChanged():
         _targets.markStale();
       case ObbyEventEventsLost():
         _markAllStale();
@@ -492,6 +480,8 @@ final class Session {
     return await answer.first as T?;
   }
 
+  static bool Function(ObbyClient) _mayKeep(String target) =>
+      (client) => client.mayKeep(target);
   static ClientState _stateOf(ObbyClient client) => client.state();
   static List<TargetSummary> _targetsOf(ObbyClient client) => client.targets();
   static String? _safetyNumberOf(ObbyClient client) => client.safetyNumber;

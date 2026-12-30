@@ -1,0 +1,242 @@
+import 'package:drift/isolate.dart';
+import 'package:obby_client/obby_client.dart';
+import 'package:obby_mobile/data/db/history_gaps.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_reader.dart';
+import 'package:obby_mobile/data/db/history_store.dart';
+
+/// What the disk has, or null when it cannot be read.
+Future<T?> ifReadable<T>(Future<T?> read) async {
+  try {
+    return await read;
+  } on DriftRemoteException {
+    return null;
+  }
+}
+
+/// All we know of what was said in one chat.
+///
+/// A chat that is on the disk alone is read from there. Any other is read from
+/// the memory, and the disk fills in what is missing there, as a server would.
+/// A message has the same id in both. A disk that cannot be read counts as
+/// empty.
+final class ChatTimeline {
+  new({
+    required this._disk,
+    required this._memory,
+    required this._key,
+    required this._casemapping,
+    required this._changes,
+  });
+
+  final HistoryStore _disk;
+  final HistoryStore _memory;
+
+  /// Another account has another history, and the same chat to a reader.
+  final ChatKey Function() _key;
+  final String Function() _casemapping;
+  final Stream<ChatChanges> _changes;
+
+  static const MessagePlace _end = (
+    timeMs: 0x7fffffffffffffff,
+    id: 0x7fffffffffffffff,
+  );
+
+  /// The messages that were added or edited, some of which you may not show.
+  /// Without any, a waiting message, the read position or a gap changed.
+  Stream<ChatChanges> get changes =>
+      _changes.where((change) => change.chat == _key());
+
+  Future<HistoryWindow> newest({int limit = 100}) =>
+      _read(null, (history, chat) => history.window(chat, limit: limit));
+
+  /// The messages around [place], which is the first one of the newer half.
+  Future<HistoryWindow> around(MessagePlace place, {int limit = 100}) => _read(
+    place,
+    (history, chat) => history.window(chat, at: place, limit: limit),
+  );
+
+  /// Where to read on [before] a gap that the server cannot fill.
+  static MessagePlace pastGap(HistoryGap gap) =>
+      (timeMs: gap.afterMs, id: _end.id);
+
+  /// The messages just before [place].
+  Future<HistoryWindow> before(MessagePlace place, {int limit = 100}) => _read(
+    place,
+    (history, chat) => history.before(chat, place, limit: limit),
+  );
+
+  /// The messages just after [place].
+  Future<HistoryWindow> after(MessagePlace place, {int limit = 100}) =>
+      _read(place, (history, chat) => history.after(chat, place, limit: limit));
+
+  /// Where the message with this msgid is, or null when we do not have it.
+  Future<MessagePlace?> placeOf(String msgid) async =>
+      await _memory.read.placeOf(_key(), msgid) ??
+      await ifReadable(_disk.read.placeOf(_key(), msgid));
+
+  /// Where the first message from someone else after the read position is, or
+  /// null when all are read.
+  Future<MessagePlace?> firstUnread() async {
+    final inMemory = await _memory.read.firstUnread(_key());
+    final onDisk = await ifReadable(_disk.read.firstUnread(_key()));
+    if (inMemory == null || onDisk == null) return inMemory ?? onDisk;
+    return inMemory.timeMs <= onDisk.timeMs ? inMemory : onDisk;
+  }
+
+  /// Our own messages the server has not confirmed, in the order we sent them.
+  Future<List<PendingSend>> sends() async => {
+    for (final store in [_disk, _memory])
+      for (final send
+          in await ifReadable(store.read.sends(_key())) ??
+              const <PendingSend>[])
+        send.id: send,
+  }.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+
+  /// Removes one of [sends] that failed.
+  Future<void> removeSend(int id) async {
+    for (final store in [_disk, _memory]) {
+      await store.write.removeSend(id);
+    }
+  }
+
+  Future<HistoryWindow> _read(
+    MessagePlace? at,
+    Future<HistoryWindow> Function(HistoryReader history, ChatKey chat) read,
+  ) async {
+    final chat = _key();
+    if (await _memory.read.about(chat) == null) {
+      return await _fromDisk(read(_disk.read, chat));
+    }
+    if (at != null && !await _isInMemory(chat, at)) {
+      final HistoryWindow(:messages) = await _fromDisk(
+        _disk.read.window(chat, at: at),
+      );
+      if (messages.isNotEmpty) await _copy(chat, messages);
+    }
+    while (true) {
+      final window = await read(_memory.read, chat);
+      final HistoryWindow(:messages, :lost) = window;
+      final older = await _fillBefore(
+        chat,
+        messages.firstOrNull?.place ?? at ?? _end,
+        window.older,
+      );
+      final newer = await _fillAfter(
+        chat,
+        messages.lastOrNull?.place ?? at ?? _end,
+        window.newer,
+      );
+      if (older != null && newer != null) {
+        return HistoryWindow(
+          messages: messages,
+          older: older,
+          newer: newer,
+          lost: lost,
+        );
+      }
+    }
+  }
+
+  Future<bool> _isInMemory(ChatKey chat, MessagePlace place) async {
+    final near = await _memory.read.window(chat, at: place, limit: 2);
+    return near.messages.any((message) => message.id == place.id);
+  }
+
+  /// Copies what the disk has before [place], and returns null when the memory
+  /// is worth another look. Otherwise returns what really lies there.
+  Future<HistoryEdge?> _fillBefore(
+    ChatKey chat,
+    MessagePlace place,
+    HistoryEdge edge,
+  ) async {
+    if (edge is MoreSaved) return edge;
+    if (edge is MissingHere) {
+      // The disk may not know of the gap when it does not know this message.
+      final known = await ifReadable(_disk.read.placeFrom(chat, place.timeMs));
+      if (known?.timeMs != place.timeMs) return edge;
+    }
+    var from = place;
+    while (true) {
+      final HistoryWindow(:messages, :older) = await _fromDisk(
+        _disk.read.before(chat, from),
+      );
+      if (messages.isNotEmpty) {
+        from = messages.first.place;
+        final isNew = await _copy(
+          chat,
+          messages,
+          toMs: place == _end ? null : place.timeMs,
+        );
+        final closesGap =
+            edge is MissingHere && from.timeMs <= edge.gap.afterMs;
+        if (isNew || closesGap) return null;
+      }
+      switch (older) {
+        case MoreSaved():
+          break;
+        // What only the disk misses came after the chat was copied, so the
+        // memory has it.
+        case MissingHere(:final gap) when edge is NothingSaved:
+          from = pastGap(gap);
+        case MissingHere():
+          return older;
+        case NothingSaved():
+          return edge;
+      }
+    }
+  }
+
+  /// The same for what comes after [place], where the memory only misses what
+  /// it has a gap for.
+  Future<HistoryEdge?> _fillAfter(
+    ChatKey chat,
+    MessagePlace place,
+    HistoryEdge edge,
+  ) async {
+    if (edge is! MissingHere) return edge;
+    var from = (timeMs: place.timeMs, id: -1);
+    while (true) {
+      final HistoryWindow(:messages, :newer) = await _fromDisk(
+        _disk.read.after(chat, from),
+      );
+      if (messages.isNotEmpty) {
+        from = messages.last.place;
+        final isNew = await _copy(chat, messages, fromMs: place.timeMs);
+        if (isNew || from.timeMs >= edge.gap.beforeMs) return null;
+      }
+      if (newer is! MoreSaved) return newer is MissingHere ? newer : edge;
+    }
+  }
+
+  static Future<HistoryWindow> _fromDisk(Future<HistoryWindow> read) async =>
+      await ifReadable(read) ?? HistoryWindow.nothing;
+
+  /// Copies messages with nothing missing between them, and says whether one of
+  /// them was new to the memory.
+  Future<bool> _copy(
+    ChatKey chat,
+    List<SavedMessage> messages, {
+    int? fromMs,
+    int? toMs,
+  }) async {
+    final changes = await _memory.write.apply([
+      ChatWrites(
+        chat,
+        messages: [for (final row in messages) row.message],
+        ids: [for (final row in messages) row.id],
+        page: (
+          covered: (
+            fromMs: fromMs ?? messages.first.place.timeMs,
+            toMs: toMs ?? messages.last.place.timeMs,
+          ),
+          isEmpty: false,
+        ),
+      ),
+    ], applyEdit: _applyEdit);
+    return changes.any((change) => change.added.isNotEmpty);
+  }
+
+  ChatMessage _applyEdit(ChatMessage message, MessageEdit edit) =>
+      ObbyClient.edited(message, edit, casemapping: _casemapping());
+}

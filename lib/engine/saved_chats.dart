@@ -1,7 +1,7 @@
 import 'package:drift/isolate.dart';
 import 'package:obby_client/obby_client.dart';
-import 'package:obby_mobile/data/db/history_model.dart';
-import 'package:obby_mobile/data/db/history_reader.dart';
+import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
 
 /// The chats to give a new engine: our channels, and everyone we talked to.
@@ -9,11 +9,12 @@ import 'package:obby_mobile/engine/worker_calls.dart';
 /// A history we cannot read must not keep us offline, so then these are the
 /// channels alone.
 Future<List<SavedTarget>> savedChatsOf(
-  SetUp server,
-  HistoryReader history,
-) async {
+  SetUp server, {
+  required HistoryStore disk,
+  required HistoryStore memory,
+}) async {
   try {
-    return await _readChats(server, history);
+    return await _readChats(server, disk, memory);
   } on DriftRemoteException {
     return [
       for (final MapEntry(key: name, value: key) in server.channels.entries)
@@ -30,11 +31,13 @@ Future<List<SavedTarget>> savedChatsOf(
 
 Future<List<SavedTarget>> _readChats(
   SetUp server,
-  HistoryReader history,
+  HistoryStore disk,
+  HistoryStore memory,
 ) async {
   final summaries = {
-    for (final summary in await history.summaries(server.network))
-      summary.target: summary,
+    for (final history in [disk.read, memory.read])
+      for (final summary in await history.summaries(server.network))
+        summary.target: summary,
   };
   final channels = {
     for (final name in server.channels.keys)
@@ -47,8 +50,14 @@ Future<List<SavedTarget>> _readChats(
   return [
     for (final target in [...channels.keys, ...people])
       await _savedChat(
-        (network: server.network, target: target),
-        history,
+        ChatTimeline(
+          disk: disk,
+          memory: memory,
+          key: () => (network: server.network, target: target),
+          casemapping: () => server.casemapping,
+          changes: const Stream.empty(),
+        ),
+        target,
         channel: channels[target],
         key: server.channels[channels[target]],
         readMs: summaries[target]?.readMs,
@@ -57,19 +66,19 @@ Future<List<SavedTarget>> _readChats(
 }
 
 Future<SavedTarget> _savedChat(
-  ChatKey chat,
-  HistoryReader history, {
+  ChatTimeline chat,
+  CaseFolded target, {
   required String? channel,
   required String? key,
   required int? readMs,
 }) async {
   final messages = [
-    for (final row in (await history.window(chat)).messages) row.message,
+    for (final row in (await chat.newest()).messages) row.message,
   ];
   // Only their own messages show how they spell their nick.
   final spelled = messages.where((message) => !message.own).lastOrNull?.sender;
   return SavedTarget(
-    name: channel ?? spelled ?? chat.target,
+    name: channel ?? spelled ?? target,
     isChannel: channel != null,
     key: key,
     readMarker: switch (readMs) {

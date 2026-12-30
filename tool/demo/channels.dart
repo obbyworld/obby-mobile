@@ -158,6 +158,7 @@ ClientState sampleState(ConnectionPhase phase) => ClientState(
   isupport: const {},
   commands: const [],
   bots: const [],
+  services: const Services(openFileHosts: [], tokenServices: {}),
   watched: const [
     Watched(nick: 'theo', online: true),
     Watched(nick: 'kasper', online: true),

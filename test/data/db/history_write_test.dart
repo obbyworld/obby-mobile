@@ -266,42 +266,33 @@ void main() {
   group('keeping', () {
     const redact = MessageEditRedact(by: 'op');
 
-    for (final keeping in [Keeping.historyOff, Keeping.never]) {
-      test('nothing of a chat that is ${keeping.name} is saved', () async {
-        final store = await openHistory();
-        await store.save([said('secret', at: 10)], keeping: keeping);
-        await store.write.markRead(general, keeping, 10);
-        await store.write.addSend(
-          general,
-          keeping,
-          timeMs: 10,
-          command: const CommandSend(id: 1, target: '#general', text: 'secret'),
-        );
-        expect(await store.read.sends(general), isEmpty);
-        expect(await store.count(), 0);
-        expect(await store.read.summaries(network), isEmpty);
-      });
+    test('nothing of a chat that may not be saved is saved', () async {
+      final store = await openHistory();
+      await store.save([said('secret', at: 10)], isKept: false);
+      await store.write.markRead(general, 10, isKept: false);
+      expect(await store.count(), 0);
+      expect(await store.read.summaries(network), isEmpty);
+    });
 
-      test('a chat that becomes ${keeping.name} keeps its past, and '
-          'deletions still reach it', () async {
-        final store = await openHistory();
-        await store.save([
-          said('stays', at: 10, msgid: 'a'),
-          said('goes', at: 20, msgid: 'b'),
-        ]);
-        await store.save(
-          [said('unsaved', at: 30)],
-          edits: [edited('b', redact)],
-          keeping: keeping,
-        );
-        expect(await store.texts(), ['stays', '']);
-      });
-    }
+    test('a chat that may no longer be saved keeps its past, and '
+        'deletions still reach it', () async {
+      final store = await openHistory();
+      await store.save([
+        said('stays', at: 10, msgid: 'a'),
+        said('goes', at: 20, msgid: 'b'),
+      ]);
+      await store.save(
+        [said('unsaved', at: 30)],
+        edits: [edited('b', redact)],
+        isKept: false,
+      );
+      expect(await store.texts(), ['stays', '']);
+    });
 
     test('what was said while saving was off is a gap', () async {
       final store = await openHistory();
       await store.save([said('before', at: 10)]);
-      await store.save([said('unsaved', at: 20)], keeping: Keeping.historyOff);
+      await store.save([said('unsaved', at: 20)], isKept: false);
       await store.save([said('after', at: 30)]);
       final window = await store.read.window(general);
       expect(window.texts, ['after']);
@@ -311,7 +302,7 @@ void main() {
     test('unsaved messages that arrive out of order are a gap too', () async {
       final store = await openHistory();
       await store.save([said('m10', at: 10), said('m50', at: 50)]);
-      await store.save([said('unsaved', at: 40)], keeping: Keeping.historyOff);
+      await store.save([said('unsaved', at: 40)], isKept: false);
       final window = await store.read.window(general);
       expect(window.texts, ['m50']);
       expect((window.older as MissingHere).gap, const HistoryGap(39, 41));
@@ -320,11 +311,7 @@ void main() {
     test('a gap is recorded while saving is off', () async {
       final store = await openHistory();
       await store.save([said('before', at: 10)]);
-      await store.save(
-        [],
-        gap: (fromMs: 10, toMs: 50),
-        keeping: Keeping.historyOff,
-      );
+      await store.save([], gap: (fromMs: 10, toMs: 50), isKept: false);
       await store.save([said('after', at: 50)]);
       expect(await store.texts(), ['after']);
     });
@@ -341,13 +328,25 @@ void main() {
       },
     );
 
-    test('a history in memory keeps every chat', () async {
-      final store = await HistoryStore.openInMemory();
-      addTearDown(store.closeForAll);
-      await store.save([said('secret', at: 10)], keeping: Keeping.never);
-      final row = (await store.read.window(general)).messages.single;
-      expect(row.message.text, 'secret');
-      expect(row.id, greaterThan(1 << 40));
+    test('a copy keeps its id, and a message comes once', () async {
+      final disk = await openHistory();
+      final memory = await HistoryStore.openInMemory();
+      addTearDown(memory.closeForAll);
+      final twins = [said('hello', at: 10), said('hello', at: 10)];
+      await disk.save(twins);
+      await memory.save([said('hello', at: 10)]);
+      final onDisk = (await disk.read.window(general)).messages;
+      for (final expected in [1, 0]) {
+        final copied = await memory.save(
+          [for (final row in onDisk) row.message],
+          ids: [for (final row in onDisk) row.id],
+          page: (covered: (fromMs: 10, toMs: 10), isEmpty: false),
+        );
+        expect(copied?.added ?? const [], hasLength(expected));
+      }
+      final [copy, own] = (await memory.read.window(general)).messages;
+      expect(copy.id, onDisk.last.id);
+      expect(own.id, greaterThan(1 << 40));
     });
   });
 
@@ -360,17 +359,17 @@ void main() {
       await store.save([said('hello', at: 10)]);
       expect((await summary(store)).readMs, isNull);
       expect((await summary(store)).unread, 0);
-      await store.write.markRead(general, Keeping.saved, 0);
+      await store.write.markRead(general, 0);
       expect((await summary(store)).unread, 1);
     });
 
     test('only what others said after the marker counts', () async {
       final store = await openHistory();
-      await store.write.markRead(general, Keeping.saved, 10);
+      await store.write.markRead(general, 10);
       await store.save([
         said('read', at: 10),
         said('mine', at: 20, own: true),
-        said('', at: 30, kind: const MessageKindJoin()),
+        said('', at: 30, kind: const MessageKindJoin(netjoin: false)),
         said('hello', at: 40, msgid: 'a'),
         said('hello ada', at: 50, mentionsMe: true),
       ]);
@@ -386,7 +385,7 @@ void main() {
 
     test('a reply to us counts as a mention', () async {
       final store = await openHistory();
-      await store.write.markRead(general, Keeping.saved, 0);
+      await store.write.markRead(general, 0);
       await store.save([said('mine', at: 10, msgid: 'a', own: true)]);
       await store.save([said('sure', at: 20, replyTo: 'a')]);
       expect((await summary(store)).mentions, 1);
@@ -394,8 +393,8 @@ void main() {
 
     test('the marker never moves back', () async {
       final store = await openHistory();
-      await store.write.markRead(general, Keeping.saved, 50);
-      await store.write.markRead(general, Keeping.saved, 20);
+      await store.write.markRead(general, 50);
+      await store.write.markRead(general, 20);
       expect((await summary(store)).readMs, 50);
     });
   });
@@ -404,12 +403,7 @@ void main() {
     final file = newHistoryFile();
     final first = await HistoryStore.open(file);
     const command = CommandSend(id: 7, target: '#general', text: 'hello');
-    await first.write.addSend(
-      general,
-      Keeping.saved,
-      timeMs: 10,
-      command: command,
-    );
+    await first.write.addSend(general, timeMs: 10, command: command);
     await first.closeForAll();
 
     final second = await openHistory(file);
@@ -430,7 +424,7 @@ void main() {
     addTearDown(database.close);
     final writer = HistoryWriter(database, isInMemory: false);
     final changes = await writer.apply([
-      ChatWrites(general, Keeping.saved, messages: [said('hello', at: 10)]),
+      ChatWrites(general, messages: [said('hello', at: 10)]),
     ], applyEdit: applyEdit);
     expect(changes.single.added, hasLength(1));
   });
@@ -440,7 +434,6 @@ void main() {
     for (final id in [1, 2]) {
       await store.write.addSend(
         general,
-        Keeping.saved,
         timeMs: 10,
         command: CommandSend(id: id, target: '#general', text: 'hello'),
       );
@@ -448,8 +441,25 @@ void main() {
     await store.save([said('hello', at: 11, own: true)], confirmed: [1]);
     expect(await store.texts(), ['hello']);
     expect((await store.read.sends(general)).single.id, 2);
-    await store.save([], confirmed: [2], keeping: Keeping.historyOff);
+    await store.save([], confirmed: [2], isKept: false);
     expect(await store.read.sends(general), isEmpty);
+  });
+
+  test('an account without a history gets the one of the guest', () async {
+    ChatKey chatOf(String login) => (
+      network: (address: 'a', login: login, bouncerNetwork: ''),
+      target: '#general',
+    );
+    final store = await openHistory();
+    await store.save([said('hello', at: 10)], chat: chatOf(''));
+    await store.write.moveHistory(chatOf('').network, chatOf('ada').network);
+    expect(await store.texts(chatOf('ada')), ['hello']);
+    expect(await store.texts(chatOf('')), isEmpty);
+
+    await store.save([said('guest', at: 20)], chat: chatOf(''));
+    await store.write.moveHistory(chatOf('').network, chatOf('ada').network);
+    expect(await store.texts(chatOf('ada')), ['hello']);
+    expect(await store.texts(chatOf('')), ['guest']);
   });
 
   group('a renamed channel', () {
@@ -490,7 +500,7 @@ void main() {
       final store = await openHistory();
       for (final chat in [general, other, elsewhere]) {
         await store.save([said('apple', at: 10)], chat: chat);
-        await store.write.markRead(chat, Keeping.saved, 5);
+        await store.write.markRead(chat, 5);
       }
       return store;
     }

@@ -102,6 +102,14 @@ void main() {
 
     final problem = await session.problem.until((problem) => problem != null);
     expect(server.clients.expand((client) => client.heard), isEmpty);
+    var tries = 0;
+    void count() => tries++;
+    session.problem.addListener(count);
+    phone.networkChanges.add(null);
+    // Another network can lead to the real server.
+    await soon(() => tries == 1);
+    session.problem.removeListener(count);
+    expect(server.clients.expand((client) => client.heard), isEmpty);
     session.accept(problem! as UntrustedCertificate);
     await session.untilRegistered();
     expect(session.problem.value, isNull);
@@ -524,6 +532,46 @@ void main() {
       () => server.clients.firstOrNull?.heard.contains('JOIN #tea') ?? false,
     );
     await connections.savingFailure.until((code) => code != null);
+    server.clients.single.say(':bob!u@h PRIVMSG #tea :hello');
+    await connections['one']!.untilSaved(
+      '#tea',
+      (texts) => texts.contains('hello'),
+    );
+  });
+
+  test('says when it cannot save, and when it can again', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port, channels: ['#tea']);
+    final connections = await phone.connect();
+    final session = connections['one']!;
+    await session.untilRegistered();
+    final other = sqlite3.open('${phone.folder.path}/history.db')
+      ..execute('''
+        CREATE TRIGGER refuse BEFORE INSERT ON messages
+        BEGIN SELECT RAISE(ABORT, 'no'); END''');
+    addTearDown(other.close);
+    server.clients.single.say(':bob!u@h PRIVMSG #tea :one');
+    await connections.savingFailure.until((code) => code != null);
+    await session.untilSaved('#tea', (texts) => texts.contains('one'));
+    other.execute('DROP TRIGGER refuse');
+    server.clients.single.say(':bob!u@h PRIVMSG #tea :two');
+    await connections.savingFailure.until((code) => code == null);
+    expect(await session.texts('#tea'), ['one', 'two']);
+  });
+
+  test('says in which chat something else changed', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port, channels: ['#tea']);
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    final timeline = session.timelineOf('#Tea');
+    final changed = timeline.changes.first;
+    session.send(
+      CommandSend(id: Session.newId(), target: '#tea', text: 'hello'),
+    );
+    expect((await changed).added, isEmpty);
   });
 
   test('draws many changes at once', () async {

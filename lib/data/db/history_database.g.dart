@@ -2129,6 +2129,25 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     ).map((QueryRow row) => row.read<int>('id'));
   }
 
+  Future<int> moveHistory(
+    String newLogin,
+    String address,
+    String login,
+    String bouncerNetwork,
+  ) {
+    return customUpdate(
+      'UPDATE OR IGNORE networks SET login = ?1 WHERE address = ?2 AND login = ?3 AND bouncer_network = ?4',
+      variables: [
+        Variable<String>(newLogin),
+        Variable<String>(address),
+        Variable<String>(login),
+        Variable<String>(bouncerNetwork),
+      ],
+      updates: {this.networks},
+      updateKind: UpdateKind.update,
+    );
+  }
+
   Future<int> dropNetworkRow(int network) {
     return customUpdate(
       'DELETE FROM networks WHERE id = ?1',

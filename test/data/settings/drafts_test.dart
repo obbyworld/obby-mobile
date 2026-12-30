@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -36,13 +35,13 @@ void main() {
 
   test('a draft survives a restart with its reply and attachments', () async {
     final source = picked('cat.png');
-    final attachment = await drafts.attach(source, Keeping.saved);
+    final attachment = await drafts.attach(source, isKept: true);
     source.deleteSync();
     drafts.write(
       'home',
       '#general',
-      Keeping.saved,
       Draft(text: 'look', replyTo: 'a', attachments: [attachment]),
+      isKept: true,
     );
     await values.file.save();
 
@@ -56,43 +55,41 @@ void main() {
     expect(drafts.read('home', '#other').isEmpty, isTrue);
   });
 
-  for (final keeping in [Keeping.never, Keeping.historyOff]) {
-    test('a draft of a chat with ${keeping.name} stays in memory', () async {
-      final copy = await drafts.attach(picked('open.png'), Keeping.saved);
-      drafts.write(
-        'home',
-        'bob',
-        Keeping.saved,
-        Draft(text: 'open words', attachments: [copy]),
-      );
-      final source = picked('secret.png');
-      final attachment = await drafts.attach(source, keeping);
-      drafts.write(
-        'home',
-        'bob',
-        keeping,
-        Draft(text: 'secret words', attachments: [copy, attachment]),
-      );
-      await values.file.save();
-      final draft = drafts.read('home', 'bob');
-      expect(draft.text, 'secret words');
-      expect(drafts.fileOf(draft.attachments.single).path, source.path);
-      expect(isOnDisk('words'), isFalse);
-      expect(isOnDisk('content of'), isFalse);
-      expect(source.existsSync(), isTrue);
-    });
-  }
+  test('a draft that may not be saved stays in memory', () async {
+    final copy = await drafts.attach(picked('open.png'), isKept: true);
+    drafts.write(
+      'home',
+      'bob',
+      Draft(text: 'open words', attachments: [copy]),
+      isKept: true,
+    );
+    final source = picked('secret.png');
+    final attachment = await drafts.attach(source, isKept: false);
+    drafts.write(
+      'home',
+      'bob',
+      Draft(text: 'secret words', attachments: [copy, attachment]),
+      isKept: false,
+    );
+    await values.file.save();
+    final draft = drafts.read('home', 'bob');
+    expect(draft.text, 'secret words');
+    expect(drafts.fileOf(draft.attachments.single).path, source.path);
+    expect(isOnDisk('words'), isFalse);
+    expect(isOnDisk('content of'), isFalse);
+    expect(source.existsSync(), isTrue);
+  });
 
   test('copies that no draft uses are deleted at the next start', () async {
-    final attachment = await drafts.attach(picked('cat.png'), Keeping.saved);
+    final attachment = await drafts.attach(picked('cat.png'), isKept: true);
     drafts
       ..write(
         'home',
         '#general',
-        Keeping.saved,
         Draft(attachments: [attachment]),
+        isKept: true,
       )
-      ..write('home', '#general', Keeping.saved, const Draft());
+      ..write('home', '#general', const Draft(), isKept: true);
     await values.file.save();
     expect(drafts.fileOf(attachment).existsSync(), isTrue);
     reopen();
@@ -100,7 +97,7 @@ void main() {
   });
 
   test('copies stay when the drafts themselves are damaged', () async {
-    final attachment = await drafts.attach(picked('cat.png'), Keeping.saved);
+    final attachment = await drafts.attach(picked('cat.png'), isKept: true);
     File('${folder.path}/values.json').writeAsStringSync('{');
     reopen();
     expect(values.file.damaged, isNotNull);
@@ -109,12 +106,12 @@ void main() {
 
   test('forgetting a server deletes its copies only', () async {
     Future<File> save(String server) async {
-      final copy = await drafts.attach(picked('$server.png'), Keeping.saved);
+      final copy = await drafts.attach(picked('$server.png'), isKept: true);
       drafts.write(
         server,
         '#general',
-        Keeping.saved,
         Draft(text: server, attachments: [copy]),
+        isKept: true,
       );
       return drafts.fileOf(copy);
     }
@@ -122,7 +119,7 @@ void main() {
     final home = await save('home');
     final work = await save('work');
     drafts
-      ..write('home', 'bob', Keeping.never, const Draft(text: 'secret'))
+      ..write('home', 'bob', const Draft(text: 'secret'), isKept: false)
       ..forgetServer('home')
       ..forgetServer('home');
     expect(home.existsSync(), isFalse);
@@ -142,9 +139,14 @@ void main() {
       '',
       'x/../../keep.txt',
     ];
-    final other = await drafts.attach(picked('other.png'), Keeping.saved);
-    for (final keeping in [Keeping.saved, Keeping.never]) {
-      drafts.write('home', 'bob', keeping, Draft(attachments: attachments));
+    final other = await drafts.attach(picked('other.png'), isKept: true);
+    for (final isKept in [true, false]) {
+      drafts.write(
+        'home',
+        'bob',
+        Draft(attachments: attachments),
+        isKept: isKept,
+      );
     }
     values.of(Setting.draft, server: 'home', chat: 'bob').value = Draft(
       attachments: attachments,

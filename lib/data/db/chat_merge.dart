@@ -17,11 +17,11 @@ final class ChatMerge {
     required this._applyEdit,
     required this._isPage,
   }) {
-    final entries = {
-      for (final SavedMessage(:id, :message) in saved) id: _Entry(message, id),
-    };
-    _unmatched.addAll(entries.values);
-    for (final entry in entries.values) {
+    for (final SavedMessage(:id, :message) in saved) {
+      _byId[id] = _Entry(message, id);
+    }
+    _unmatched.addAll(_byId.values);
+    for (final entry in _unmatched) {
       if (entry.message.msgid case final msgid?) _byMsgid[msgid] = entry;
     }
   }
@@ -31,6 +31,7 @@ final class ChatMerge {
 
   /// The messages and edits are the server's answer to a request for history.
   final bool _isPage;
+  final Map<int, _Entry> _byId = {};
   final Map<String, _Entry> _byMsgid = {};
 
   /// The saved messages that no arriving message was a copy of so far.
@@ -40,7 +41,10 @@ final class ChatMerge {
   final Set<_Entry> _edited = {};
   final List<ModelChangeMessageEdited> _stillWaiting = [];
 
-  Iterable<ChatMessage> get added => _added.map((entry) => entry.message);
+  /// A copy has to get the id it comes with.
+  List<({ChatMessage message, int? id})> get added => [
+    for (final entry in _added) (message: entry.message, id: entry.copiedId),
+  ];
 
   List<SavedMessage> get edited => [
     for (final entry in _edited)
@@ -62,9 +66,9 @@ final class ChatMerge {
 
   bool isOwn(String? msgid) => _byMsgid[msgid]?.message.own ?? false;
 
-  void add(ChatMessage message) {
+  void add(ChatMessage message, {int? id}) {
     final msgid = message.msgid;
-    final known = _byMsgid[msgid] ?? _copyOf(message);
+    final known = _byMsgid[msgid] ?? _byId[id] ?? _copyOf(message);
     _unmatched.remove(known);
     if (known != null && (msgid == null || known.message.msgid != null)) {
       if (message.redacted case final redacted?) {
@@ -72,7 +76,7 @@ final class ChatMerge {
       }
       return;
     }
-    final entry = known ?? _Entry(message, null);
+    final entry = known ?? _Entry(message, null, copiedId: id);
     if (known == null) _added.add(entry);
     _replace(entry, _withoutText(message, message.redacted));
     if (msgid == null) return;
@@ -97,7 +101,7 @@ final class ChatMerge {
       .where(
         (known) =>
             (known.message.msgid == null || message.msgid == null) &&
-            (known.message.historical || message.historical) &&
+            (_isPage || known.message.historical || message.historical) &&
             _isSame(known.message, message),
       )
       .firstOrNull;
@@ -115,9 +119,10 @@ final class ChatMerge {
 }
 
 class _Entry {
-  new(this.message, this.id);
+  new(this.message, this.id, {this.copiedId});
 
   ChatMessage message;
+  final int? copiedId;
 
   /// Null for a message that is not in the database yet.
   final int? id;

@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:drift/isolate.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
-import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:obby_mobile/engine/connection.dart';
 import 'package:obby_mobile/engine/saved_chats.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -97,24 +98,53 @@ final class _Worker {
     if (known != null) {
       if (known.engine == setUp.engine) return known..update(setUp);
       await known.close();
+      await _takeHistoryAlong(known.network, setUp);
     }
-    final SetUp(:engine, :network, :casemapping, :channelPrefixes) = setUp;
     return Connection(
       setUp,
-      await savedChatsOf(setUp, _disk.read),
-      ChatSaver(
-        disk: _disk,
-        memory: _memory,
-        network: network,
-        casemapping: casemapping,
-        channelPrefixes: channelPrefixes,
-        keepsHistory: _keepsHistory,
-        onSaved: (changes) => _report(HistorySaved(engine, changes)),
-        onFailure: (code) => _report(SavingFailed(engine, code)),
-      ),
       _report,
+      chats: await savedChatsOf(setUp, disk: _disk, memory: _memory),
+      disk: _disk,
+      memory: _memory,
+      inMemory: {
+        for (final chat in await _memory.read.summaries(setUp.network))
+          chat.target,
+      },
+      keepsHistory: _keepsHistory,
       // It may have changed them after we were asked for the new one.
       keys: known?.newestKeys ?? setUp.encryptionKeys,
+    );
+  }
+
+  /// A guest who gets an account goes on with the same chats.
+  Future<void> _takeHistoryAlong(NetworkKey guest, SetUp setUp) async {
+    final account = setUp.network;
+    final isSamePerson =
+        guest.login.isEmpty &&
+        guest ==
+            (
+              address: account.address,
+              login: '',
+              bouncerNetwork: account.bouncerNetwork,
+            );
+    if (!isSamePerson) return;
+    try {
+      await _disk.write.moveHistory(guest, account);
+    } on DriftRemoteException {
+      // The chats start anew here, and the old ones stay with the guest.
+      return;
+    }
+    await _memory.write.moveHistory(guest, account);
+    _report(
+      HistorySaved(setUp.engine, [
+        for (final history in [_disk.read, _memory.read])
+          for (final ChatSummary(:target) in await history.summaries(account))
+            (
+              chat: (network: account, target: target),
+              added: const [],
+              edited: const [],
+            ),
+      ], null),
     );
   }
 }

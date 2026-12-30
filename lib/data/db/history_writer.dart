@@ -17,7 +17,6 @@ final class HistoryWriter {
 
   final HistoryDatabase _db;
 
-  /// Nothing here reaches the disk, so every chat may be kept.
   final bool _isInMemory;
 
   /// Deleted text also sits in SQLite's journal until that is emptied, which
@@ -43,36 +42,30 @@ final class HistoryWriter {
   }
 
   /// Moves the read position forward. It never moves back.
-  Future<void> markRead(ChatKey chat, Keeping keeping, int timeMs) =>
+  Future<void> markRead(ChatKey chat, int timeMs, {bool isKept = true}) =>
       _db.transaction(() async {
-        final row = _keeps(keeping)
-            ? await _addChat(chat)
-            : await _db.findChat(chat);
+        final row = isKept ? await _addChat(chat) : await _db.findChat(chat);
         if (row != null) await _db.markRead(timeMs, row.id);
       });
 
   /// Keeps what we are about to send, so a stop of the app does not lose it.
   Future<void> addSend(
-    ChatKey chat,
-    Keeping keeping, {
+    ChatKey chat, {
     required int timeMs,
     required CommandSend command,
-  }) async {
-    if (!_keeps(keeping)) return;
-    await _db.transaction(() async {
-      final row = await _addChat(chat);
-      await _db
-          .into(_db.sends)
-          .insert(
-            SendsCompanion.insert(
-              id: Value(command.id),
-              chat: row.id,
-              timeMs: timeMs,
-              command: command,
-            ),
-          );
-    });
-  }
+  }) => _db.transaction(() async {
+    final row = await _addChat(chat);
+    await _db
+        .into(_db.sends)
+        .insert(
+          SendsCompanion.insert(
+            id: Value(command.id),
+            chat: row.id,
+            timeMs: timeMs,
+            command: command,
+          ),
+        );
+  });
 
   Future<void> failSend(int id, String failure) => _db.failSend(failure, id);
 
@@ -83,11 +76,20 @@ final class HistoryWriter {
   Future<void> removeSend(int id) => _db.removeSends(jsonEncode([id]));
 
   /// Lets a chat keep its history under a new name. When that name already has
-  /// a history, both stay as they are.
-  Future<void> renameChat(ChatKey chat, CaseFolded target) async {
-    final row = await _db.findChat(chat);
-    if (row != null) await _db.renameChat(target, row.id);
-  }
+  /// a history, both stay as they are and this is false.
+  Future<bool> renameChat(ChatKey chat, CaseFolded target) =>
+      _db.transaction(() async {
+        final taken = (network: chat.network, target: target);
+        if (await _db.findChat(taken) != null) return false;
+        final row = await _db.findChat(chat);
+        if (row != null) await _db.renameChat(target, row.id);
+        return true;
+      });
+
+  /// Gives an account the history of the guest who took it, unless the account
+  /// has one here.
+  Future<void> moveHistory(NetworkKey from, NetworkKey to) =>
+      _db.moveHistory(to.login, from.address, from.login, from.bouncerNetwork);
 
   /// Deletes what was said in a chat and keeps its read position.
   Future<void> clearChat(ChatKey chat) async {
@@ -141,14 +143,12 @@ final class HistoryWriter {
 
   static const _mostWaitingEdits = 1000;
 
-  bool _keeps(Keeping keeping) => _isInMemory || keeping == Keeping.saved;
-
-  bool _mayChangeAnything(ChatWrites writes) =>
-      _keeps(writes.keeping) ||
+  static bool _mayChangeAnything(ChatWrites writes) =>
+      writes.isKept ||
       _redactionsIn(writes).isNotEmpty ||
       writes.confirmed.isNotEmpty ||
       writes.gap != null ||
-      (writes.keeping == Keeping.historyOff && writes.messages.isNotEmpty);
+      writes.messages.isNotEmpty;
 
   static List<ModelChangeMessageEdited> _redactionsIn(ChatWrites writes) => [
     for (final change in writes.edits)
@@ -156,7 +156,7 @@ final class HistoryWriter {
   ];
 
   Future<ChatChanges?> _applyTo(ChatWrites writes, ApplyEdit applyEdit) async {
-    final keeps = _keeps(writes.keeping);
+    final keeps = writes.isKept;
     final chat = keeps
         ? await _addChat(writes.chat)
         : await _db.findChat(writes.chat);
@@ -175,6 +175,7 @@ final class HistoryWriter {
       writes.chat,
       chat.id,
       messages,
+      writes.ids,
       edits,
       applyEdit,
       isPage: writes.page != null,
@@ -184,9 +185,14 @@ final class HistoryWriter {
 
     return (
       chat: writes.chat,
-      added: messages.isEmpty
-          ? const <SavedMessage>[]
-          : await _db.messagesAddedAfter(newestId, chat.id).get(),
+      added: switch (messages) {
+        [] => const <SavedMessage>[],
+        _ when writes.ids.isNotEmpty => [
+          for (final (:message, :id) in merge.added)
+            SavedMessage(id: id!, message: message),
+        ],
+        _ => await _db.messagesAddedAfter(newestId, chat.id).get(),
+      },
       edited: merge.edited,
     );
   }
@@ -195,6 +201,7 @@ final class HistoryWriter {
     ChatKey key,
     int chat,
     List<ChatMessage> messages,
+    List<int> ids,
     List<ModelChangeMessageEdited> edits,
     ApplyEdit applyEdit, {
     required bool isPage,
@@ -228,7 +235,9 @@ final class HistoryWriter {
       applyEdit: applyEdit,
       isPage: isPage,
     );
-    messages.forEach(merge.add);
+    for (final (i, message) in messages.indexed) {
+      merge.add(message, id: ids.elementAtOrNull(i));
+    }
     edits.forEach(merge.edit);
     return merge;
   }
@@ -244,7 +253,8 @@ final class HistoryWriter {
     }
     await _db.batch((batch) {
       batch.insertAll(_db.messages, [
-        for (final message in merge.added) _rowOf(message, chat, merge),
+        for (final (:message, :id) in merge.added)
+          _rowOf(message, chat, merge, id: id),
       ]);
       for (final SavedMessage(:id, :message) in merge.edited) {
         batch.update(
@@ -291,8 +301,9 @@ final class HistoryWriter {
   static MessagesCompanion _rowOf(
     ChatMessage message,
     ChatRow chat,
-    ChatMerge merge,
-  ) {
+    ChatMerge merge, {
+    required int? id,
+  }) {
     final repliesToMe = !message.own && merge.isOwn(message.replyTo);
     final (:words, :marks) = indexedTextOf(
       message,
@@ -303,6 +314,7 @@ final class HistoryWriter {
     final counts =
         isSpoken(message.kind) && !message.own && message.redacted == null;
     return MessagesCompanion.insert(
+      id: Value.absentIfNull(id),
       chat: chat.id,
       timeMs: message.key.timeMs,
       msgid: Value(message.msgid),
@@ -344,7 +356,7 @@ final class HistoryWriter {
     return result;
   }
 
-  /// Messages that came while saving was off are missing once it is on again.
+  /// Messages we may not save are missing once we may again.
   static HistoryGaps _gapsAfterUnsaved(
     ChatWrites writes,
     KnownRangeResult range,
@@ -355,10 +367,9 @@ final class HistoryWriter {
     var result = gaps;
     if (writes.gap case final gap?) result = result.recorded(gap);
     final unsaved = [
-      if (writes.keeping == Keeping.historyOff)
-        for (final ChatMessage(key: MessageKey(:timeMs), :historical)
-            in writes.messages)
-          if (!historical || timeMs > newestMs) timeMs,
+      for (final ChatMessage(key: MessageKey(:timeMs), :historical)
+          in writes.messages)
+        if (!historical || timeMs > newestMs) timeMs,
     ];
     if (unsaved.isEmpty) return result;
     return result.recorded((

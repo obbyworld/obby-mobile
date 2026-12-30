@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -49,12 +48,12 @@ void main() {
     values.of(Setting.host, server: id).value = 'IRC.example.org';
     values.of(Setting.account, server: id).value = account;
     final picked = File('${folder.path}/$id.png')..writeAsStringSync(id);
-    final copy = await drafts.attach(picked, Keeping.saved);
+    final copy = await drafts.attach(picked, isKept: true);
     drafts.write(
       id,
       '#general',
-      Keeping.saved,
       Draft(text: 'draft on $id', attachments: [copy]),
+      isKept: true,
     );
     await secrets.save(
       SecretId(id, SecretKind.accountPassword),

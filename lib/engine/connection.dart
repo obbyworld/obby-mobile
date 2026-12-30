@@ -5,7 +5,8 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:obby_client/obby_client.dart';
 import 'package:obby_client/obby_client_async.dart';
-import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
@@ -16,13 +17,28 @@ import 'package:obby_mobile/engine/worker_calls.dart';
 final class Connection {
   new(
     SetUp setUp,
-    List<SavedTarget> chats,
-    this.saver,
     this._report, {
+    required List<SavedTarget> chats,
+    required HistoryStore disk,
+    required HistoryStore memory,
+    required Set<CaseFolded> inMemory,
+    required bool keepsHistory,
     required String? keys,
   }) : engine = setUp.engine,
+       network = setUp.network,
        _endpoint = setUp.endpoint,
        _driver = ObbyAsyncClient(setUp.config) {
+    saver = ChatSaver(
+      disk: disk,
+      memory: memory,
+      network: network,
+      inMemory: inMemory,
+      casemapping: setUp.casemapping,
+      keepsHistory: keepsHistory,
+      mayKeep: client.mayKeep,
+      onSaved: (changes, diskResult) =>
+          _report(HistorySaved(engine, changes, diskResult)),
+    );
     _events = _driver.events.listen(_onEvents);
     _loadKeys(keys);
     for (final chat in chats) {
@@ -31,7 +47,8 @@ final class Connection {
   }
 
   final int engine;
-  final ChatSaver saver;
+  final NetworkKey network;
+  late final ChatSaver saver;
   final void Function(WorkerReport report) _report;
   final ObbyAsyncClient _driver;
   late final StreamSubscription<List<ObbyEvent>> _events;
@@ -40,6 +57,8 @@ final class Connection {
 
   /// The keys as JSON, once the engine changed them.
   String? newestKeys;
+
+  bool _areKeysKnown = false;
 
   static const int _mostAtOnce = 8 * 1024;
 
@@ -50,23 +69,19 @@ final class Connection {
   /// The attempt to connect that counts. An older one hangs up when it ends.
   Object? _attempt;
 
-  /// The engine wants a link, so a change of the network is worth a new try.
-  bool _isWanted = false;
-
   void update(SetUp setUp) {
     _endpoint = setUp.endpoint;
     client.updateConfig(setUp.config);
     _driver.pump();
     final keys = setUp.encryptionKeys;
-    if (keys != null && !saver.areKeysKnown) _loadKeys(keys);
+    if (keys != null && !_areKeysKnown) _loadKeys(keys);
   }
 
   /// Without the keys the engine refuses everything private, and the channels
   /// still work.
   void _loadKeys(String? saved) {
     client.loadKeys(saved ?? '');
-    // Which chats are encrypted has to be known before one of them is saved.
-    saver.areKeysKnown = true;
+    _areKeysKnown = true;
     _onEvents(client.pollEvents());
     _report(KeysLoaded(engine));
   }
@@ -76,13 +91,7 @@ final class Connection {
     _driver.pump();
   }
 
-  void checkLink() {
-    if (_link != null) {
-      _driver.checkLink();
-    } else if (_isWanted) {
-      connect();
-    }
-  }
+  void checkLink() => _driver.checkLink();
 
   void send(Command command) {
     if (command is CommandSend) saver.addSend(command);
@@ -106,7 +115,6 @@ final class Connection {
   }
 
   void _stopTrying() {
-    _isWanted = false;
     _attempt = null;
     _retry?.cancel();
   }
@@ -132,11 +140,7 @@ final class Connection {
       _driver.attach(_paced(link), link.write, secure: endpoint.isSecure);
       return;
     }
-    _isWanted = false;
-    if (problem is Unreachable) {
-      client.handleDisconnected();
-      _driver.pump();
-    }
+    if (problem is Unreachable) _driver.connectFailed();
   }
 
   /// Gives the other servers their turn after each part of a burst, and reads
@@ -160,17 +164,13 @@ final class Connection {
     if (!identical(link, _link)) return;
     _link = null;
     link.close();
-    _isWanted = false;
     _report(LinkChanged(engine));
   }
 
   void _onEvents(List<ObbyEvent> events) {
     if (events.isEmpty) return;
     _report(Happened(engine, events));
-    for (final event in events) {
-      saver.encrypted.follow(event);
-      _onEvent(event);
-    }
+    events.forEach(_onEvent);
   }
 
   void _onEvent(ObbyEvent event) {
@@ -179,7 +179,6 @@ final class Connection {
         if (_link case final link?) _onLinkEnded(link);
         _driver.detach();
       case ObbyEventReconnectAfter(:final afterMs):
-        _isWanted = true;
         _attempt = null;
         _retry?.cancel();
         _retry = Timer(Duration(milliseconds: afterMs), _dial);
@@ -187,13 +186,11 @@ final class Connection {
         if (port != null) _endpoint = _endpoint.encryptedAt(port);
       case ObbyEventIsupportToken(token: 'CASEMAPPING', :final value):
         saver.casemapping = value ?? '';
-      case ObbyEventIsupportToken(token: 'CHANTYPES', :final value):
-        saver.channelPrefixes = value ?? Setting.channelPrefixes.initial;
       case ObbyEventKeysChanged(:final saved):
         newestKeys = jsonEncode(saved.toJson());
-        saver.areKeysKnown = true;
+        _areKeysKnown = true;
       case ObbyEventKeysRejected():
-        saver.areKeysKnown = false;
+        _areKeysKnown = false;
       case ObbyEventModelChanged(:final change):
         _onChange(change);
       case ObbyEventHistoryPage():

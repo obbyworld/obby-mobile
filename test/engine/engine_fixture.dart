@@ -158,11 +158,13 @@ final class Phone {
 
 extension SessionHelpers on Session {
   /// Waits for how far the chat with [nick] is encrypted.
-  Future<ObbyEventEncryptionChanged> untilEncryption<T extends EncryptionState>(
+  Future<TargetSummary> untilEncryption<T extends EncryptionState>(
     String nick,
   ) async {
-    final all = await encryption.until((it) => it[fold(nick)]?.state is T);
-    return all[fold(nick)]!;
+    TargetSummary? find(List<TargetSummary> targets) => targets
+        .where((it) => fold(it.name) == fold(nick) && it.encryption is T)
+        .firstOrNull;
+    return find(await targets.until((targets) => find(targets) != null))!;
   }
 
   /// Offers and accepts encryption, as both people have to.
@@ -203,7 +205,7 @@ extension SessionHelpers on Session {
       state.until((state) => state.phase == ConnectionPhase.registered);
 
   Future<List<String>> texts(String chat) async => [
-    for (final row in (await historyOf(chat).read.window(keyOf(chat))).messages)
+    for (final row in (await timelineOf(chat).newest()).messages)
       row.message.text,
   ];
 

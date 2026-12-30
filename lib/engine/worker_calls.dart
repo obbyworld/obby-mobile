@@ -120,16 +120,12 @@ final class LinkChanged extends WorkerReport {
   final LinkProblem? problem;
 }
 
-/// The saved history changed.
+/// The history changed.
 final class HistorySaved extends WorkerReport {
-  const new(super.engine, this.changes);
+  const new(super.engine, this.changes, this.diskResult);
 
   final List<ChatChanges> changes;
-}
 
-/// SQLite refused to save, with its result code, or works again.
-final class SavingFailed extends WorkerReport {
-  const new(super.engine, this.code);
-
-  final int? code;
+  /// SQLite's result code when the disk was asked to save something.
+  final int? diskResult;
 }

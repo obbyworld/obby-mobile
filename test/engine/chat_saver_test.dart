@@ -7,6 +7,7 @@ import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../data/db/history_fixture.dart';
+import 'engine_fixture.dart';
 
 const ChatKey bob = (network: network, target: 'bob');
 const ChatKey services = (network: network, target: 'nickserv');
@@ -15,25 +16,31 @@ void main() {
   late HistoryStore disk;
   late HistoryStore memory;
   late List<List<ChatChanges>> saved;
-  late List<int?> failures;
+  late List<int> diskResults;
 
-  ChatSaver newSaver({bool keepsHistory = true}) => ChatSaver(
+  ChatSaver newSaver({
+    bool keepsHistory = true,
+    Set<String> secrets = const {},
+  }) => ChatSaver(
     disk: disk,
     memory: memory,
     network: network,
+    inMemory: {},
     casemapping: 'ascii',
-    channelPrefixes: '#',
     keepsHistory: keepsHistory,
-    onSaved: saved.add,
-    onFailure: failures.add,
-  )..areKeysKnown = true;
+    mayKeep: (target) => !secrets.contains(target),
+    onSaved: (changes, diskResult) {
+      saved.add(changes);
+      if (diskResult != null) diskResults.add(diskResult);
+    },
+  );
 
   setUp(() async {
     disk = await openHistory();
     memory = await HistoryStore.openInMemory();
     addTearDown(memory.closeForAll);
     saved = [];
-    failures = [];
+    diskResults = [];
   });
 
   test('a hole is saved together with the message behind it', () async {
@@ -67,40 +74,46 @@ void main() {
     expect(saved.length, lessThan(11));
   });
 
-  test('what services say never reaches the disk', () async {
-    final saver = newSaver()
+  test('what we may not keep never reaches the disk', () async {
+    final saver = newSaver(secrets: {'NickServ', 'nickserv'})
       ..addMessage('NickServ', said('your code is 1234', at: 1, by: 'NickServ'))
       ..addSend(
         const CommandSend(id: 1, target: 'nickserv', text: 'IDENTIFY hunter2'),
-      );
+      )
+      ..markRead('nickserv', const ReadMarkerAt(timeMs: 1));
     await saver.close();
     expect(await disk.read.summaries(network), isEmpty);
-    expect(await disk.read.sends(services), isEmpty);
     expect(await memory.texts(services), ['your code is 1234']);
+    expect(await memory.read.sends(services), hasLength(1));
   });
 
-  test('an encrypted message never joins the plain ones before it', () async {
-    final secret = said(
-      'secret',
-      at: 2,
-      encryption: const MessageEncryptionEncrypted(),
+  test('a file waits in memory, since it comes with its key', () async {
+    const file = EncryptedFile(
+      url: 'https://irc.example.org/1',
+      key: 'key',
+      nonce: 'nonce',
+      mime: 'image/png',
+      name: 'cat.png',
+      size: 1,
     );
     final saver = newSaver()
-      ..addMessage('bob', said('plain', at: 1))
-      ..encrypted.follow(
-        ObbyEventModelChanged(
-          change: ModelChangeMessageAdded(
-            target: 'Bob',
-            message: secret,
-            mentions: 0,
-            unread: 0,
-          ),
-        ),
-      )
-      ..addMessage('Bob', secret);
+      ..addSend(const CommandSend(id: 1, target: 'bob', text: '', file: file));
     await saver.close();
-    expect(await disk.texts(bob), ['plain']);
-    expect(await memory.texts(bob), ['secret']);
+    expect(await disk.read.sends(bob), isEmpty);
+    expect(await memory.read.sends(bob), hasLength(1));
+  });
+
+  test('a message is confirmed wherever it waits', () async {
+    final saver = newSaver()
+      ..addSend(const CommandSend(id: 1, target: '#general', text: 'one'))
+      ..keepsHistory = false
+      ..addSend(const CommandSend(id: 2, target: '#general', text: 'two'))
+      ..confirmSend(1)
+      ..confirmSend(2);
+    await saver.close();
+    for (final store in [disk, memory]) {
+      expect(await store.read.sends(general), isEmpty);
+    }
   });
 
   test('a page of a chat that was encrypted once', () async {
@@ -195,26 +208,44 @@ void main() {
 
     answer([said('missed', at: 3000)], afterMs: 999);
     await saver.close();
-    expect(await disk.texts(), ['old', 'missed', 'missed', 'new']);
+    expect(await disk.texts(), ['old', 'missed', 'new']);
   });
 
-  test(
-    'a write that can never work is left out, and the rest goes on',
-    () async {
-      final file = newHistoryFile();
-      disk = await openHistory(file);
-      final other = sqlite3.open(file.path)
-        ..execute('''
+  test('a disk that refuses holds nothing back, and notes the hole', () async {
+    final file = newHistoryFile();
+    disk = await openHistory(file);
+    final other = sqlite3.open(file.path);
+    addTearDown(other.close);
+    final saver = newSaver()
+      ..addMessage('#general', said('before', at: 1))
+      ..addMessage('#general', said('deleted', at: 2, msgid: 'a'));
+    await saver.idle;
+    other.execute('''
         CREATE TRIGGER refuse BEFORE INSERT ON messages
         BEGIN SELECT RAISE(ABORT, 'no'); END''');
-      addTearDown(other.close);
-      final saver = newSaver()..addMessage('#general', said('secret', at: 1));
-      await saver.close();
-      other.execute('DROP TRIGGER refuse');
-      saver.addMessage('#general', said('kept', at: 2));
-      await saver.close();
-      expect(failures, [SqlError.SQLITE_CONSTRAINT, null]);
-      expect(await disk.texts(), ['kept']);
-    },
-  );
+    for (final (i, text) in ['one', 'two'].indexed) {
+      saver
+        ..addMessage('#general', said(text, at: 10 + i))
+        ..addEdit(edited('a', const MessageEditRedact(by: 'op')));
+      await saver.idle;
+      expect(await memory.texts(), [
+        'before',
+        '',
+        ...['one', 'two'].take(i + 1),
+      ]);
+    }
+    expect(diskResults, [SqlError.SQLITE_OK, SqlError.SQLITE_CONSTRAINT]);
+    expect(await disk.texts(), ['before', 'deleted']);
+
+    other.execute('DROP TRIGGER refuse');
+    await soon(() => diskResults.last == SqlError.SQLITE_OK);
+    saver.addMessage('#general', said('after', at: 20));
+    await saver.close();
+    final window = await disk.read.window(general);
+    expect(window.texts, ['after']);
+    expect((window.older as MissingHere).gap, const HistoryGap(9, 12));
+    final past = await disk.read.before(general, (timeMs: 9, id: 0));
+    expect(past.texts, ['before', '']);
+    expect(await memory.texts(), ['before', '', 'one', 'two', 'after']);
+  });
 }
