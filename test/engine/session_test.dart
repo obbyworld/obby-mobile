@@ -227,6 +227,57 @@ void main() {
     await soon(() => server.clients.last.heard.contains('JOIN #tea'));
   });
 
+  test('a server cannot give us another account unasked', () async {
+    void sayAll(ScriptedClient client) {
+      for (final line in [
+        'REGISTER SUCCESS mallory :Welcome',
+        'VERIFY SUCCESS mallory :Welcome',
+        'REGISTER VERIFICATION_REQUIRED mallory :Look at your mail',
+        'NOTE SETPASS SUCCESS ada :Done',
+      ]) {
+        client.say(':irc.test $line');
+      }
+    }
+
+    final server = await ScriptedServer.start(
+      offers: 'sasl=PLAIN draft/account-registration',
+      answer: (client, line) {
+        if (line.startsWith('JOIN') || line.startsWith('REGISTER')) {
+          sayAll(client);
+        }
+        return answerRegistration(client, line);
+      },
+    );
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port, channels: ['#tea']);
+    phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
+    final account = phone.values.of(Setting.account, server: 'one');
+    final session = (await phone.connect())['one']!;
+    final told = <AccountUpdate>[];
+    session.events.listen(
+      (events) => told.addAll(
+        events.whereType<ObbyEventAccount>().map((event) => event.update),
+      ),
+    );
+    await session.untilRegistered();
+    await soon(() => server.clients.last.heard.contains('JOIN #tea'));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(server.clients, hasLength(1));
+    expect(account.value, isEmpty);
+    expect(told, isEmpty);
+
+    session.send(
+      const CommandRegister(registration: Registration(password: 'hunter2')),
+    );
+    final login = base64.encode(utf8.encode('\x00ada\x00hunter2'));
+    await soon(() => server.clients.last.heard.contains('AUTHENTICATE $login'));
+    await soon(() => server.clients.last.heard.contains('JOIN #tea'));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(server.clients, hasLength(2));
+    expect(account.value, 'ada');
+    expect(told, [isA<AccountUpdateRegistered>()]);
+  });
+
   test('checks every link when the network changes', () async {
     final servers = [
       await ScriptedServer.start(),

@@ -61,7 +61,8 @@ final class Session {
   ValueListenable<KeysStatus> get keys => _keys.status;
 
   /// Everything the engine reports, together for each input. Use it for what
-  /// happens once, such as a refusal.
+  /// happens once, such as a refusal. What a server says about an account comes
+  /// only as the answer to [send].
   Stream<List<ObbyEvent>> get events => _events.stream;
 
   /// What was saved in any chat, for counts over all of them.
@@ -107,6 +108,9 @@ final class Session {
   /// What we sent and may have to save, once the server took it.
   final Map<CaseFolded, Secret> _channelKeys = {};
   Secret? _newPassword;
+
+  /// What we asked about an account on this connection, and the nick we had.
+  ({Command command, String nick})? _accountRequest;
   Future<void> _savingSecrets = Future.value();
 
   /// What the server asked for with `sts` on this connection.
@@ -135,6 +139,14 @@ final class Session {
         case CommandRegister(registration: Registration(:final password)) ||
             CommandSetPassword(:final password)) {
       _newPassword = Secret(password);
+    }
+    if (command
+        case CommandRegister() ||
+            CommandVerify() ||
+            CommandRequestRecovery() ||
+            CommandConfirmRecovery() ||
+            CommandSetPassword()) {
+      _accountRequest = (command: command, nick: state.value.me.nick);
     }
     if (_encrypts(command)) {
       _inOrder(() => _sendOnceNoted(command));
@@ -251,8 +263,8 @@ final class Session {
     if (report.engine != _engines.lastOrNull) return;
     switch (report) {
       case Happened(:final events):
-        events.forEach(_onEvent);
-        _events.add(events);
+        final heard = events.where(_isExpected).toList()..forEach(_onEvent);
+        _events.add(heard);
       case KeysLoaded():
         _keys.onLoaded();
       case HistorySaved(:final changes):
@@ -273,7 +285,33 @@ final class Session {
         _markAllStale();
         _extendPolicy();
         _stsDurationS = null;
+        _accountRequest = null;
     }
+  }
+
+  /// A server can say at any time that an account is ours. Only the answer to
+  /// our own question counts, and only once.
+  bool _isExpected(ObbyEvent event) {
+    if (event is! ObbyEventAccount) return true;
+    final isAnswer = switch ((_accountRequest?.command, event.update)) {
+      (
+        CommandRegister(registration: Registration(:final account)),
+        AccountUpdateRegistered(account: final answered) ||
+            AccountUpdateVerificationRequired(account: final answered),
+      ) =>
+        fold(account ?? _accountRequest!.nick) == fold(answered),
+      (
+        CommandVerify(:final account),
+        AccountUpdateVerified(account: final answered),
+      ) =>
+        fold(account) == fold(answered),
+      (CommandRequestRecovery(), AccountUpdateRecoveryCodeSent()) ||
+      (CommandConfirmRecovery(), AccountUpdateRecoveryVerified()) ||
+      (CommandSetPassword(), AccountUpdatePasswordChanged()) => true,
+      _ => false,
+    };
+    if (isAnswer) _accountRequest = null;
+    return isAnswer;
   }
 
   /// Leaves the server, and ends once all of it is saved.
