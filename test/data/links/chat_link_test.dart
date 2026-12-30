@@ -42,6 +42,8 @@ void main() {
       'mailto:nobody',
       'mailto:a@b.example?attach=/etc/passwd',
       'mailto:%ff@b.example',
+      'mailto:a@b.example?cc=c@d.example',
+      'mailto:a@b.example?bcc=c@d.example',
       'https://host/${'a' * 5000}',
       '',
     ]) {
@@ -59,7 +61,8 @@ void main() {
       ('https://user:pw@evil.example/', 'evil.example'),
       ('https://good.example@evil.example/', 'evil.example'),
       ('https://evil.example:8443/', 'evil.example:8443'),
-      ('https://[::1]/', '::1'),
+      ('https://[::1]/', '[::1]'),
+      ('https://[::1]:8443/', '[::1]:8443'),
       ('https://еxample.com/', 'xn--xample-2of.com'),
       ('https://münchen.example/', 'xn--mnchen-3ya.example'),
       ('https://例え.テスト/', 'xn--r8jz45g.xn--zckzah'),
@@ -148,9 +151,11 @@ void main() {
       ('evil.example, not good.example', true),
       ('v1.2', false),
       ('日本', false),
+      ('bаnk.example', true),
+      ('bаnk.example%20', true),
     ]) {
       test('${revealHidden(text)} is ${claims ? 'another' : 'no other'}', () {
-        expect(claimsAnotherHost(text, link), claims);
+        expect(claimedHost(text, link), claims ? isNotNull : isNull);
       });
     }
   });

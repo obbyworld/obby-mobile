@@ -94,7 +94,14 @@ class LeakChat extends StatelessWidget {
     final confirmed = await confirmLink(
       link,
       shownText: shownText,
-      ask: (question) => askToOpenLink(context, question),
+      ask: (link, shownAs) => askToOpenLink(context, (
+        host: link.host,
+        address: link.address,
+        shownAs: shownAs,
+        hasLogin: link.hasLogin,
+        isLookalike: link.isLookalike,
+        isPlaintext: link.isPlaintext,
+      )),
     );
     if (confirmed != null) await openLink(confirmed);
   }

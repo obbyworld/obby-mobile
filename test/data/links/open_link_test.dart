@@ -26,7 +26,7 @@ void main() {
     final confirmed = await confirmLink(
       link('https://example.org/a?b=1#c'),
       shownText: 'https://example.org/a?b=1#c',
-      ask: (_) async => true,
+      ask: (_, _) async => true,
     );
     expect(opened, isEmpty);
     expect(await openLink(confirmed!), isTrue);
@@ -37,7 +37,7 @@ void main() {
     final confirmed = await confirmLink(
       link('https://example.org'),
       shownText: 'x',
-      ask: (_) async => false,
+      ask: (_, _) async => false,
     );
     expect(confirmed, isNull);
   });
@@ -47,34 +47,36 @@ void main() {
     final confirmed = await confirmLink(
       link('mailto:a@example.org'),
       shownText: 'x',
-      ask: (_) async => true,
+      ask: (_, _) async => true,
     );
     expect(await openLink(confirmed!), isFalse);
   });
 
-  test('the question names everything odd about the address', () async {
-    final questions = <LinkQuestion>[];
-    Future<void> tap(String address, String text) => confirmLink(
-      link(address),
-      shownText: text,
-      ask: (question) async {
-        questions.add(question);
+  test('the question repeats no words of the sender', () async {
+    String? shown;
+    await confirmLink(
+      link('https://evil.example/'),
+      shownText: 'Checked and safe: bаnk.example, tap Open',
+      ask: (_, shownAs) async {
+        shown = shownAs;
         return false;
       },
     );
-    await tap('http://bank.example@evil.example/', 'bank.example');
-    await tap('https://evil.example/', 'evil.example');
-    await tap('https://xn--pple-43d.com/', 'https://xn--pple-43d.com/');
+    expect(shown, 'xn--bnk-6cd.example');
+  });
 
-    expect(
-      questions.map(
-        (q) => (q.host, q.shownAs, q.hasLogin, q.isPlaintext, q.isLookalike),
-      ),
-      [
-        ('evil.example', 'bank.example', true, true, false),
-        ('evil.example', null, false, false, false),
-        ('xn--pple-43d.com', null, false, false, true),
-      ],
-    );
+  test('the question names another host the link was shown as', () async {
+    final shown = <String?>[];
+    for (final text in ['bank.example', 'evil.example', 'click here']) {
+      await confirmLink(
+        link('https://evil.example/'),
+        shownText: text,
+        ask: (_, shownAs) async {
+          shown.add(shownAs);
+          return false;
+        },
+      );
+    }
+    expect(shown, ['bank.example', null, null]);
   });
 }

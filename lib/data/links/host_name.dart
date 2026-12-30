@@ -2,7 +2,7 @@ import 'dart:io';
 
 final _plainLabel = RegExp(r'^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?$');
 final _wordLabel = RegExp(r'^[\p{L}\p{M}\p{N}-]+$', unicode: true);
-final _strayPercent = RegExp('%(?![0-9a-fA-F]{2})');
+final _undecodable = RegExp(r'%(?![0-9a-fA-F]{2})|[^\x00-\x7f]');
 final _compatibilityForm = RegExp(r'[\uf900-\ufaff\ufb00-\ufb4f\uff00-\uffef]');
 
 /// The ASCII form of a host as it goes into a lookup, or null when it is not a
@@ -36,7 +36,8 @@ bool isNumericHost(String host) =>
 /// [text] with its percent encoding undone, or null when it hides bytes that
 /// are not text.
 String? percentDecoded(String text) {
-  if (_strayPercent.hasMatch(text)) return null;
+  if (!text.contains('%')) return text;
+  if (_undecodable.hasMatch(text)) return null;
   try {
     return Uri.decodeComponent(text);
   } on FormatException {

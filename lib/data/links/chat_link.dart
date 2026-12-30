@@ -3,7 +3,7 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/links/host_name.dart';
 
 const _longestAddress = 4096;
-const _mailFields = {'subject', 'body', 'cc', 'bcc'};
+const _mailFields = {'subject', 'body'};
 
 final _unsafeCharacter = RegExp(r'[\s\\\x00-\x1f\x7f-\x9f]');
 final _hostInText = RegExp(
@@ -43,7 +43,9 @@ sealed class ChatLink {
     return WebLink._(
       contactUri: contact,
       address: '$contact',
-      host: contact.hasPort ? '$host:${contact.port}' : host,
+      host: contact.hasPort
+          ? '${_inAddress(host)}:${contact.port}'
+          : _inAddress(host),
       label: _compact(_withHost(text, host)),
     );
   }
@@ -141,18 +143,21 @@ final class ServerLink extends ChatLink {
   }) : super._();
 }
 
-/// Whether [text] reads as the name of a host other than the one of [link].
-bool claimsAnotherHost(String text, ExternalLink link) {
+/// The first host [text] names that is not the one of [link], if any.
+String? claimedHost(String text, ExternalLink link) {
   final target = _withoutWww(link.host.split('@').last.split(':').first);
   return _hostInText
       .allMatches(removeHidden(text))
       .map((match) => asciiHost(match[0]!.replaceAll(RegExp('[。．]'), '.')))
       .nonNulls
-      .any((claimed) => _withoutWww(claimed) != target);
+      .where((claimed) => _withoutWww(claimed) != target)
+      .firstOrNull;
 }
 
 bool _hasUsablePort(Uri uri) =>
     !uri.hasPort || (uri.port > 0 && uri.port < 65536);
+
+String _inAddress(String host) => host.contains(':') ? '[$host]' : host;
 
 String _withoutWww(String host) =>
     host.startsWith('www.') ? host.substring(4) : host;
@@ -167,11 +172,10 @@ String _withHost(String text, String host) {
   final authority = text.substring(start, end);
   final login = authority.lastIndexOf('@') + 1;
   final port = RegExp(r':\d*$').firstMatch(authority)?[0] ?? '';
-  final shownHost = host.contains(':') ? '[$host]' : host;
   return text.replaceRange(
     start,
     end,
-    '${authority.substring(0, login)}$shownHost$port',
+    '${authority.substring(0, login)}${_inAddress(host)}$port',
   );
 }
 
