@@ -2,17 +2,23 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:drift/isolate.dart';
+// We need the error of a read whose store closes, and drift exports it nowhere.
+// ignore: implementation_imports
+import 'package:drift/src/remote/communication.dart'
+    show ConnectionClosedException;
 import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 
-/// What the disk has, or null when it cannot be read.
+/// What the disk has, or null when it cannot be read or is closing.
 Future<T?> ifReadable<T>(Future<T?> read) async {
   try {
     return await read;
   } on DriftRemoteException {
+    return null;
+  } on ConnectionClosedException {
     return null;
   }
 }

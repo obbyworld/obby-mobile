@@ -34,10 +34,9 @@ extension LiveApp on WidgetTester {
   Future<void> leave() async {
     final startup = state<ObbyAppState>(find.byType(ObbyApp)).startup!;
     await until(() => startup.connections != null);
+    await pumpWidget(const SizedBox());
     await startup.close();
     await startup.values.file.save();
-    await pump();
-    await pumpWidget(const SizedBox());
   }
 }
 

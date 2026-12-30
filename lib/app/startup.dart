@@ -101,7 +101,10 @@ final class Startup extends ChangeNotifier {
   }
 
   /// Leaves every server and closes the files.
-  Future<void> close() async {
+  Future<void> close() => _closing ??= _close();
+  Future<void>? _closing;
+
+  Future<void> _close() async {
     gate.close();
     for (final news in _news.values) {
       news.dispose();
