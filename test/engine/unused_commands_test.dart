@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// when a screen sends it.
 const _unused = {
   'CommandSetTopic',
-  'CommandSetTyping',
   'CommandHistory',
   'CommandKick',
   'CommandSetMode',

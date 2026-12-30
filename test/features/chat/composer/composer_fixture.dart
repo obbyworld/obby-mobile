@@ -13,9 +13,12 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
 import 'package:obby_mobile/features/chat/composer/composer.dart';
+import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:provider/provider.dart';
+
+import '../../../../tool/demo/messages.dart';
 
 const server = 'home';
 
@@ -263,6 +266,8 @@ final class ComposerFixture {
                         session: session,
                         chat: chat,
                         answering: answering,
+                        quote: (message) =>
+                            ReplyQuote(message, demoScope(), onTap: () {}),
                         onOpen: opened.add,
                       ),
                     ),

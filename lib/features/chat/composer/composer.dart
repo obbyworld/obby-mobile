@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -15,7 +16,6 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/completion.dart';
 import 'package:obby_mobile/features/chat/composer/format_sheet.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
-import 'package:obby_mobile/features/chat/composer/reply_quote.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
 import 'package:obby_mobile/features/chat/composer/styled_text.dart';
 import 'package:obby_mobile/features/chat/composer/suggestion_list.dart';
@@ -35,6 +35,7 @@ class Composer extends StatefulWidget {
     required this.session,
     required this.chat,
     required this.answering,
+    required this.quote,
     required this.onOpen,
     super.key,
   });
@@ -46,6 +47,9 @@ class Composer extends StatefulWidget {
 
   /// The message being replied to. The composer clears it.
   final ValueNotifier<ChatMessage?> answering;
+
+  /// Shows the message being replied to.
+  final Widget Function(ChatMessage message) quote;
 
   /// Opens another chat, which a command led to.
   final ValueChanged<String> onOpen;
@@ -103,6 +107,9 @@ class _ComposerState extends State<Composer> {
   late String _chat = widget.chat;
   Timer? _draftSoon;
 
+  /// The message that the draft replies to, until we have read it.
+  String? _repliesTo;
+
   /// The last answer to whether a text of this chat may reach the disk.
   bool _isKept = false;
   TextDirection? _direction;
@@ -123,10 +130,12 @@ class _ComposerState extends State<Composer> {
   @override
   void initState() {
     super.initState();
-    _text.readRaw(_drafts.read(_session.server, _session.fold(_chat)).text);
+    final draft = _drafts.read(_session.server, _session.fold(_chat));
+    _text.readRaw(draft.text);
     _direction = directionOfText(_text.text);
     _text.addListener(_followDirection);
     widget.answering.addListener(_onAnswering);
+    if (draft.replyTo case final msgid?) unawaited(_readAnswered(msgid));
     _events = _session.events.expand((events) => events).listen(_onEvent);
     _lifecycle = AppLifecycleListener(onInactive: _keepDraft);
     _values.of(Setting.keepHistory).addListener(_onKeepingChanged);
@@ -135,7 +144,9 @@ class _ComposerState extends State<Composer> {
 
   @override
   void dispose() {
-    _keepDraft();
+    _draftSoon?.cancel();
+    // A session that has ended would say that nothing may be kept.
+    _store(_session.fold(_chat), _draft);
     _ranLongAgo?.cancel();
     _typing.dispose();
     _lifecycle.dispose();
@@ -247,7 +258,24 @@ class _ComposerState extends State<Composer> {
   }
 
   void _onAnswering() {
-    if (widget.answering.value != null) _focus.requestFocus();
+    final msgid = widget.answering.value?.msgid;
+    // A chat that opens with a draft leaves the keyboard closed.
+    if (msgid != null && msgid != _repliesTo) _focus.requestFocus();
+    _repliesTo = null;
+  }
+
+  Future<void> _readAnswered(String msgid) async {
+    _repliesTo = msgid;
+    final timeline = _session.timelineOf(_chat);
+    final place = await timeline.placeOf(msgid);
+    final window = place == null
+        ? null
+        : await timeline.around(place, limit: 2);
+    if (!mounted || _repliesTo != msgid) return;
+    widget.answering.value = window?.messages
+        .map((it) => it.message)
+        .firstWhereOrNull((it) => it.msgid == msgid);
+    _repliesTo = null;
   }
 
   void _onTyped(String text) {
@@ -295,9 +323,12 @@ class _ComposerState extends State<Composer> {
       .split('')
       .any(name.startsWith);
 
+  Draft get _draft =>
+      Draft(text: _raw, replyTo: widget.answering.value?.msgid ?? _repliesTo);
+
   void _keepDraft() {
     _draftSoon?.cancel();
-    _saveDraft(Draft(text: _raw, replyTo: widget.answering.value?.msgid));
+    _saveDraft(_draft);
   }
 
   void _saveDraft(Draft draft) {
@@ -616,9 +647,19 @@ class _ComposerState extends State<Composer> {
         valueListenable: widget.answering,
         builder: (context, message, _) => message == null
             ? const SizedBox.shrink()
-            : ReplyQuote(
-                message,
-                onCancel: () => widget.answering.value = null,
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
+                child: Row(
+                  children: [
+                    Expanded(child: widget.quote(message)),
+                    IconButton(
+                      tooltip: L10n.of(context).composerCancelReply,
+                      color: ObbyColors.of(context).muted,
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => widget.answering.value = null,
+                    ),
+                  ],
+                ),
               ),
       ),
     ],

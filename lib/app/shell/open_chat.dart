@@ -28,6 +28,8 @@ class OpenChat extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: shell,
     builder: (context, _) => SafeArea(
+      // Where we write keeps its own distance.
+      bottom: shell.chat == null,
       child: switch ((shell.server, shell.chat)) {
         (final server?, final chat?) => Column(
           children: [
@@ -110,6 +112,7 @@ class _Messages extends StatelessWidget {
           ),
           onPerson: (nick) => _showPerson(context, nick),
           onIrcLink: (link) => _showServerLink(context, link),
+          onOpen: _open,
           channelAction: (channel) =>
               () => _openChannel(session, channel),
         ),
