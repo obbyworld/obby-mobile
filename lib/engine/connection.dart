@@ -202,6 +202,36 @@ final class Connection {
     if (events.isEmpty) return;
     _report(Happened(engine, events));
     events.forEach(_onEvent);
+    if (events.any(_bringsChannel)) _startReading();
+  }
+
+  static bool _bringsChannel(ObbyEvent event) => switch (event) {
+    ObbyEventModelChanged(
+      change: ModelChangeChannelJoined() ||
+          ModelChangeReadMarkerMoved(readMarker: ReadMarkerNeverRead()),
+    ) =>
+      true,
+    _ => false,
+  };
+
+  /// A channel we never read starts with what comes next, or all of its history
+  /// would count as unread.
+  void _startReading() {
+    final ClientState(:caps, :me) = client.state();
+    final serverTellsMarker =
+        me.account != null &&
+        caps.any((cap) => cap.name == 'draft/read-marker');
+    for (final TargetSummary(:name, :isChannel, :readMarker, :newest)
+        in client.targets()) {
+      final isNew = switch (readMarker) {
+        ReadMarkerNeverRead() => true,
+        ReadMarkerNotTold() => !serverTellsMarker,
+        ReadMarkerAt() => false,
+      };
+      if (!isChannel || !isNew) continue;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      _driver.send(CommandMarkRead(target: name, atMs: newest?.timeMs ?? now));
+    }
   }
 
   void _onEvent(ObbyEvent event) {

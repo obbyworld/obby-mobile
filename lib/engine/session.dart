@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/obby_client.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
@@ -230,6 +231,15 @@ final class Session {
   /// The name of this chat in the search over all saved chats.
   ChatKey keyOf(String chat) =>
       (network: networkOf(_values, server), target: fold(chat));
+
+  /// Finds what was said, newest first: in one chat by its [keyOf], on one
+  /// server by the network in it, or everywhere. Pass the last page's `next`
+  /// for more.
+  Future<SearchPage> search(
+    HistorySearch search, {
+    MessagePlace? from,
+    int limit = 50,
+  }) => searchBoth(_memory, _disk, search, from: from, limit: limit);
 
   void handle(WorkerReport report) {
     if (report case Happened(:final engine, :final events)

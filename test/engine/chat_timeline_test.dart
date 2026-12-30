@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
@@ -121,6 +122,47 @@ void main() {
     await saver.idle;
     final place = await timeline.firstUnread();
     expect(place?.timeMs, 1000);
+  });
+
+  test('a search finds what is in either store once', () async {
+    for (var i = 1; i <= 120; i++) {
+      add(said('apple $i', at: i, msgid: i.isEven ? '$i' : null));
+    }
+    await saver.idle;
+    add(said('secret apple', at: 200, encryption: _encrypted));
+    add(said('apple in both', at: 201));
+    saver.addMessage('bob', said('apple', at: 7, encryption: _encrypted));
+    await saver.idle;
+
+    Future<List<String>> find(HistorySearch search) async {
+      final found = <String>[];
+      MessagePlace? from;
+      do {
+        final page = await searchBoth(
+          memory,
+          disk,
+          search,
+          from: from,
+          limit: 30,
+        );
+        found.addAll(page.hits.map((hit) => hit.message.message.text));
+        from = page.next;
+      } while (from != null);
+      return found;
+    }
+
+    final all = [
+      'apple in both',
+      'secret apple',
+      for (var i = 120; i > 0; i--) 'apple $i',
+    ];
+    expect(await find(const HistorySearch(text: 'apple', chat: general)), all);
+    const bob = (network: network, target: 'bob');
+    expect(await find(const HistorySearch(chat: bob)), ['apple']);
+    expect(
+      await find(const HistorySearch(text: 'apple', network: network)),
+      unorderedEquals([...all, 'apple']),
+    );
   });
 
   test('a failed send goes from the memory when the disk refuses', () async {

@@ -10,6 +10,7 @@ import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
+import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 
 /// What the disk has, or null when it cannot be read or is closing.
@@ -22,6 +23,36 @@ Future<T?> ifReadable<T>(Future<T?> read) async {
     return null;
   }
 }
+
+/// Searches both stores. What is in the two of them is found once.
+Future<SearchPage> searchBoth(
+  HistoryStore memory,
+  HistoryStore disk,
+  HistorySearch search, {
+  MessagePlace? from,
+  int limit = 50,
+}) async {
+  final pages = [
+    for (final store in [memory, disk])
+      ?await ifReadable(store.read.search(search, from: from, limit: limit)),
+  ];
+  final all = [for (final page in pages) ...page.hits]
+    ..sort((a, b) => _compare(b.message.place, a.message.place));
+  final seen = <Object>{};
+  final hits = [
+    for (final hit in all)
+      if (hit.message.message
+          case ChatMessage(:final key, :final msgid, :final sender, :final text)
+          when seen.add((hit.chat, key.timeMs, msgid, sender, text)))
+        hit,
+  ];
+  final hasMore = hits.length > limit || pages.any((page) => page.next != null);
+  final shown = hits.take(limit).toList();
+  return (hits: shown, next: hasMore ? shown.last.message.place : null);
+}
+
+int _compare(MessagePlace a, MessagePlace b) =>
+    a.timeMs == b.timeMs ? a.id - b.id : a.timeMs - b.timeMs;
 
 /// All we know of what was said in one chat.
 ///
