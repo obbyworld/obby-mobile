@@ -209,21 +209,25 @@ void main() {
     });
   }
 
-  testWidgets('without animations a sheet does not slide', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
-    await pumpPage(tester);
-    showObbySheet<void>(
-      page,
-      child: const SizedBox(key: ValueKey('content'), height: 200),
-    ).ignore();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 32));
-    final early = top(tester);
-    await tester.pumpAndSettle();
-    expect(top(tester), early);
-  });
+  for (final (setting, features) in const [
+    ('animations are off', FakeAccessibilityFeatures(disableAnimations: true)),
+    ('motion is reduced', FakeAccessibilityFeatures(reduceMotion: true)),
+  ]) {
+    testWidgets('when $setting a sheet does not slide', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await pumpPage(tester);
+      showObbySheet<void>(
+        page,
+        child: const SizedBox(key: ValueKey('content'), height: 200),
+      ).ignore();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      final early = top(tester);
+      await tester.pumpAndSettle();
+      expect(top(tester), early);
+    });
+  }
 
   testWidgets('a sheet meets the touch and label guidelines at 200 % text', (
     tester,

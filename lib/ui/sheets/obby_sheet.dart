@@ -51,6 +51,9 @@ Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) =>
       useRootNavigator: true,
       useSafeArea: true,
       isScrollControlled: true,
+      sheetAnimationStyle: MediaQuery.of(context).reduceMotion
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => Padding(
         padding: MediaQuery.viewInsetsOf(context),
         child: builder(context),
