@@ -334,7 +334,7 @@ class _DemoMessage extends StatelessWidget {
                 ),
                 Text('A message with some text in it. ' * (index % 4 + 1)),
                 if (index % 7 == 2)
-                  SidewaysGesture.scroller(
+                  SidewaysGesture(
                     child: SingleChildScrollView(
                       key: ValueKey('code-$index'),
                       scrollDirection: Axis.horizontal,

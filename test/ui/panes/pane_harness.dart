@@ -130,10 +130,8 @@ class _Host extends StatefulWidget {
 }
 
 class _HostState extends State<_Host> with SingleTickerProviderStateMixin {
-  late final PaneController controller = PaneController(
-    vsync: this,
-    initialPane: widget.initialPane,
-  );
+  late final PaneController controller = PaneController(vsync: this)
+    ..show(widget.initialPane);
   double _listWidth = PaneLayout.minListWidth;
 
   @override
@@ -178,14 +176,14 @@ class _Chat extends StatelessWidget {
     onBuilt?.call();
     return const Column(
       children: [
-        SidewaysGesture.scroller(
+        SidewaysGesture(
           child: SingleChildScrollView(
             key: ValueKey('code'),
             scrollDirection: Axis.horizontal,
             child: SizedBox(width: 1500, height: 100, child: Placeholder()),
           ),
         ),
-        SidewaysGesture.scroller(
+        SidewaysGesture(
           child: SingleChildScrollView(
             key: ValueKey('short code'),
             scrollDirection: Axis.horizontal,

@@ -41,21 +41,16 @@ enum _Motion { rest, held, settling }
 /// It tells its listeners when [pane] or [isMoving] changes. Listen to
 /// [position] to follow every frame.
 class PaneController extends ChangeNotifier {
-  new({required TickerProvider vsync, Pane initialPane = Pane.list})
-    : _pane = initialPane,
-      _origin = initialPane,
-      _motion = AnimationController.unbounded(
-        vsync: vsync,
-        value: initialPane.index.toDouble(),
-      ) {
+  new({required TickerProvider vsync})
+    : _motion = AnimationController.unbounded(vsync: vsync) {
     _motion.addStatusListener((status) {
       if (status.isCompleted && _state == _Motion.settling) _rest();
     });
   }
 
   final AnimationController _motion;
-  Pane _pane;
-  Pane _origin;
+  Pane _pane = Pane.list;
+  Pane _origin = Pane.list;
   _Motion _state = _Motion.rest;
 
   /// Where the finger would have put the pane without limits, so a drag past
@@ -100,12 +95,9 @@ class PaneController extends ChangeNotifier {
 
   void show(Pane pane) => _settle(pane, 0);
 
-  /// Goes to the pane behind this one. Returns false when there is none.
-  bool back() {
-    final previous = _layout?.behind(_pane);
-    if (previous == null) return false;
-    show(previous);
-    return true;
+  /// Goes to the pane behind this one, if there is one.
+  void back() {
+    if (_layout?.behind(_pane) case final previous?) show(previous);
   }
 
   /// Keeps the gesture that starts with [pointer] away from the panes.

@@ -26,6 +26,7 @@ PaneLayout _layout(
   ),
   direction: direction,
   hasSide: hasSide,
+  listWidth: PaneLayout.minListWidth,
 );
 
 typedef _Shape = ({

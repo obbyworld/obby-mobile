@@ -30,31 +30,25 @@ class PaneScope extends InheritedWidget {
 
 /// Keeps a touch that starts on [child] from ever moving the panes.
 ///
-/// Wrap everything that has its own sideways gesture: sliders, maps, image
-/// strips. The panes stay put at the end of a scroller too, until the finger
-/// lifts and swipes again.
+/// Wrap everything that has its own sideways gesture: code, tables, image
+/// strips, sliders. The panes stay put at the end of a scroller too, until the
+/// finger lifts and swipes again. A scroller that fits lets the panes move.
 class SidewaysGesture extends StatefulWidget {
-  const new({required this.child, super.key}) : _onlyWhenScrollable = false;
-
-  /// For a block that scrolls only when it is wider than the screen, like code
-  /// or a table. While it fits, a swipe on it moves the panes.
-  const new scroller({required this.child, super.key})
-    : _onlyWhenScrollable = true;
+  const new({required this.child, super.key});
 
   final Widget child;
-  final bool _onlyWhenScrollable;
 
   @override
   State<SidewaysGesture> createState() => _SidewaysGestureState();
 }
 
 class _SidewaysGestureState extends State<SidewaysGesture> {
-  bool _overflows = false;
+  bool _fits = false;
 
   bool _measure(ScrollMetricsNotification notification) {
     final metrics = notification.metrics;
     if (metrics.axis == Axis.horizontal) {
-      _overflows = metrics.maxScrollExtent > metrics.minScrollExtent;
+      _fits = metrics.maxScrollExtent <= metrics.minScrollExtent;
     }
     return false;
   }
@@ -65,7 +59,7 @@ class _SidewaysGestureState extends State<SidewaysGesture> {
         onNotification: _measure,
         child: Listener(
           onPointerDown: (event) {
-            if (widget._onlyWhenScrollable && !_overflows) return;
+            if (_fits) return;
             PaneScope.maybeOf(context)?.controller.claim(event.pointer);
           },
           child: widget.child,

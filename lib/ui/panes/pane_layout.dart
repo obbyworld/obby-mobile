@@ -54,7 +54,7 @@ class PaneLayout {
     MediaQueryData media, {
     required TextDirection direction,
     required bool hasSide,
-    double listWidth = minListWidth,
+    required double listWidth,
   }) {
     final width = media.size.width;
     final insets = _directional(media.viewPadding, direction);
@@ -143,8 +143,7 @@ class PaneLayout {
 
   /// The position after the panes moved [distance] towards the side pane.
   double shift(double position, double distance) {
-    double toPixels(double position) =>
-        (position - 1) * (position < 1 ? listWidth : sideWidth);
+    double toPixels(double position) => (position - 1) * travelAt(position);
     final pixels = toPixels(position) + distance;
     return 1 + pixels / (pixels < 0 ? listWidth : sideWidth);
   }
