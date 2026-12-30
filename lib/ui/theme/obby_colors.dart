@@ -1,0 +1,91 @@
+import 'package:material_ui/material_ui.dart';
+
+@immutable
+class ObbyColors extends ThemeExtension<ObbyColors> {
+  const new({
+    required this.rail,
+    required this.pane,
+    required this.chat,
+    required this.raised,
+    required this.text,
+    required this.muted,
+    required this.accent,
+    required this.onAccent,
+    required this.mention,
+    required this.danger,
+    required this.ok,
+    required this.link,
+  });
+
+  static const dark = ObbyColors(
+    rail: Color(0xFF121319),
+    pane: Color(0xFF1A1B24),
+    chat: Color(0xFF21232E),
+    raised: Color(0xFF2C2F3D),
+    text: Color(0xFFE6E7F0),
+    muted: Color(0xFFA2A5B8),
+    accent: Color(0xFF8E98FF),
+    onAccent: Color(0xFF12131C),
+    mention: Color(0xFFF2B84B),
+    danger: Color(0xFFFF7A7D),
+    ok: Color(0xFF4CC38A),
+    link: Color(0xFF7DB7FF),
+  );
+
+  static const light = ObbyColors(
+    rail: Color(0xFFDDDFEE),
+    pane: Color(0xFFECEDF7),
+    chat: Color(0xFFFBFBFF),
+    raised: Color(0xFFE3E5F3),
+    text: Color(0xFF1B1D29),
+    muted: Color(0xFF5A5E75),
+    accent: Color(0xFF4450DB),
+    onAccent: Color(0xFFFFFFFF),
+    mention: Color(0xFF8A5600),
+    danger: Color(0xFFB8232A),
+    ok: Color(0xFF116B43),
+    link: Color(0xFF1F5FC4),
+  );
+
+  static ObbyColors of(BuildContext context) =>
+      Theme.of(context).extension<ObbyColors>()!;
+
+  final Color rail;
+  final Color pane;
+  final Color chat;
+  final Color raised;
+  final Color text;
+  final Color muted;
+  final Color accent;
+  final Color onAccent;
+  final Color mention;
+  final Color danger;
+  final Color ok;
+  final Color link;
+
+  List<Color> get surfaces => [rail, pane, chat, raised];
+  List<Color> get inks => [text, muted, accent, mention, danger, ok, link];
+
+  @override
+  ObbyColors copyWith() => this;
+
+  @override
+  ObbyColors lerp(ObbyColors? other, double t) {
+    if (other == null) return this;
+    Color mix(Color from, Color to) => Color.lerp(from, to, t)!;
+    return ObbyColors(
+      rail: mix(rail, other.rail),
+      pane: mix(pane, other.pane),
+      chat: mix(chat, other.chat),
+      raised: mix(raised, other.raised),
+      text: mix(text, other.text),
+      muted: mix(muted, other.muted),
+      accent: mix(accent, other.accent),
+      onAccent: mix(onAccent, other.onAccent),
+      mention: mix(mention, other.mention),
+      danger: mix(danger, other.danger),
+      ok: mix(ok, other.ok),
+      link: mix(link, other.link),
+    );
+  }
+}

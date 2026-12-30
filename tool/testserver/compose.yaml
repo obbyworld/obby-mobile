@@ -1,0 +1,66 @@
+# A throwaway Obby server for development. Every secret here is public, so keep it on your own machine.
+name: obby-mobile-test
+
+services:
+  obbyircd:
+    image: obbyworld/obbyircd:6.2.8.6
+    ports:
+      - "127.0.0.1:16697:6697"
+      - "127.0.0.1:16667:6667"
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - conf:/home/obbyircd/obby/conf
+      - voice:/run/obbyirc
+    configs:
+      - source: extras
+        target: /etc/obbyircd/conf-defaults/spamfilter.conf
+    environment:
+      SERVER_NAME: irc.test.local
+      NETWORK_NAME: ObbyTest
+      OPER_NAME: admin
+      OPER_PASSWORD: test-oper-password
+      RPC_PASSWORD: test-rpc-password
+      VOICE_BRIDGE_SOCKET: /run/obbyirc/voice.sock
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 8080"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  obby-api:
+    image: obbyworld/obby-api:0.1.5
+    depends_on:
+      obbyircd:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18081:8080"
+      - "13478:13478/udp"
+      - "50200-50250:50200-50250/udp"
+    volumes:
+      - voice:/run/obbyirc
+    environment:
+      PORT: "8080"
+      JWT_SECRET: test-jwt-secret-for-local-use-only
+      IRC_SERVER_KEY: test-server-key
+      UNREALIRCD_WS_URL: ws://obbyircd:8600
+      UNREALIRCD_API_USERNAME: admin
+      UNREALIRCD_API_PASSWORD: test-rpc-password
+      FILEHOST_PUBLIC_URL: http://localhost:18081
+      VOICE_BRIDGE_SOCKET: /run/obbyirc/voice.sock
+      VOICE_TURN_SECRET: test-turn-secret
+      VOICE_TURN_PORT: "13478"
+      VOICE_PUBLIC_IP: ${LAN_IP:-127.0.0.1}
+      VOICE_WEBRTC_PORT_MIN: "50200"
+      VOICE_WEBRTC_PORT_MAX: "50250"
+
+configs:
+  # The image includes spamfilter.conf from its config, so replacing it also turns the spam filter off.
+  extras:
+    content: |
+      listen { ip *; port 6667; };
+      filehosts { host 'http://localhost:18081'; };
+      authtoken { service "FILEHOST" { url 'http://localhost:18081'; require-account yes; }; };
+
+volumes:
+  conf:
+  voice:

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+message="$(grep -v '^#' "$1" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+
+if [[ "$message" == Merge\ * || "$message" == Revert\ * ]]; then
+  exit 0
+fi
+
+if [[ "$(wc -l <<<"$message")" -ne 1 ]]; then
+  echo "Write the commit message as one line." >&2
+  exit 1
+fi
+
+if ! grep -qE '^(feat|fix|chore|refactor|test|docs|perf|ci)(\([a-z0-9-]+\))?: [a-z].*[^.]$' <<<"$message"; then
+  echo "Write the commit message as 'type(scope): lowercase summary', for example: fix(join): keep saved channels" >&2
+  exit 1
+fi

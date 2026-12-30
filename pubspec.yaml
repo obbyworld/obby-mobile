@@ -1,0 +1,35 @@
+name: obby_mobile
+description: Obby, a chat client for IRC
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+  flutter: 3.50.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  go_router: ^18.2.1
+  intl: any
+  material_ui: ^1.1.0
+  provider: ^6.1.6
+
+dev_dependencies:
+  dart_code_linter: ^4.4.5
+  dependency_validator: ^5.1.1
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^11.1.0
+
+flutter:
+  generate: true
+  uses-material-design: true
+  assets:
+    - assets/fonts/Recursive-OFL.txt
+  fonts:
+    - family: Recursive
+      fonts:
+        - asset: assets/fonts/Recursive.ttf
