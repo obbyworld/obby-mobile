@@ -33,6 +33,7 @@ void saveServer(
   String server, {
   String name = '',
   int port = 6697,
+  bool isSecure = false,
   List<String> channels = const [],
 }) {
   void set<T extends Object>(Setting<T> setting, T value) =>
@@ -40,7 +41,7 @@ void saveServer(
   set(Setting.serverName, name);
   set(Setting.host, 'localhost');
   set(Setting.port, port);
-  set(Setting.isSecure, false);
+  set(Setting.isSecure, isSecure);
   set(Setting.nick, 'maya');
   set(Setting.joinedChannels, channels);
   values.of(Setting.servers).value = [

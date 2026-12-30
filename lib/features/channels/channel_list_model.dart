@@ -18,6 +18,7 @@ final class ChannelListModel {
     required this.state,
     required this.targets,
     required this.fold,
+    this.isEncrypted = true,
     this.unread = const {},
     this.order = const OrderTree(),
     this.muted = const {},
@@ -35,6 +36,7 @@ final class ChannelListModel {
   final String networkId;
   final String networkName;
   final String host;
+  final bool isEncrypted;
 
   /// How the connection is doing, where [state] cannot tell a server we are
   /// about to reach from one we lost.

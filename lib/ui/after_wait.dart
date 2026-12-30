@@ -2,17 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-/// Shows [child] only once it has been here for two seconds, so that what is
-/// over sooner never shows.
+/// Shows [child] only once it has been here for a while, so that what is over
+/// sooner never shows.
 class AfterWait extends StatefulWidget {
   const new({
     required this.child,
     this.before = const SizedBox.shrink(),
+    this.wait = const Duration(seconds: 2),
     super.key,
   });
 
   final Widget before;
   final Widget child;
+  final Duration wait;
 
   @override
   State<AfterWait> createState() => _AfterWaitState();
@@ -25,10 +27,7 @@ class _AfterWaitState extends State<AfterWait> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(
-      const Duration(seconds: 2),
-      () => setState(() => _isOver = true),
-    );
+    _timer = Timer(widget.wait, () => setState(() => _isOver = true));
   }
 
   @override

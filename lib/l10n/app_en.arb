@@ -1,6 +1,29 @@
 {
   "@@locale": "en",
   "cancel": "Cancel",
+  "certificateChanged": "{host} shows another certificate than the one you trusted. Compare the fingerprint with the one the network publishes, and trust it only if they match.",
+  "@certificateChanged": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "certificateCheck": "Check the certificate",
+  "certificateCopy": "Copy fingerprint",
+  "certificateFingerprint": "SHA-256 fingerprint",
+  "certificateIssuer": "Issued by",
+  "certificateSubject": "Issued to",
+  "certificateTrust": "Trust this certificate",
+  "certificateUnknown": "Your device does not trust the certificate of {host}. Compare the fingerprint with the one the network publishes, and trust it only if they match.",
+  "@certificateUnknown": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "certificateValid": "Valid",
   "channelsAddChannel": "Add channel",
   "channelsAlerts": "Open Server Notices to see what went wrong",
   "channelsAway": "Away",
@@ -42,6 +65,7 @@
   "channelsNewFolder": "new folder",
   "channelsNickname": "Nickname",
   "channelsNotConnected": "Not connected",
+  "channelsNotEncrypted": "Not encrypted",
   "channelsNotices": "Server Notices",
   "channelsOffline": "Offline",
   "channelsOnline": "Online",
@@ -150,6 +174,10 @@
   },
   "messageCopied": "Copied",
   "messageCopy": "Copy",
+  "problemBadAddress": "No server answers at this address. Check the host and the port",
+  "problemCertificateChanged": "The server shows another certificate. Check it before you connect",
+  "problemCertificateUnknown": "Unknown certificate. Check it before you connect",
+  "problemUnreachable": "Connection lost. Reconnect to keep chatting",
   "reorderMoreActions": "More actions",
   "reorderMoveDown": "Move down",
   "reorderMoveToFolder": "Move to folder",

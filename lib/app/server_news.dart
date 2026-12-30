@@ -8,6 +8,7 @@ import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart' show ifReadable;
+import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
@@ -24,6 +25,7 @@ final class ServerNews {
       ..addListener(_count);
     _session.targets.addListener(_count);
     _session.state.addListener(_keepPicture);
+    _session.problem.addListener(_onProblem);
     _saves = _session.changes.listen((_) => _saved.markStale());
     _events = _session.events.listen((events) => events.forEach(_onEvent));
   }
@@ -60,6 +62,13 @@ final class ServerNews {
     _closingOf(id).value = max(1, _newestMs(target, _savedOf(id)));
   }
 
+  /// The problem the reader does not want to hear of until it is over.
+  final hiddenProblem = ValueNotifier<LinkProblem?>(null);
+
+  void _onProblem() {
+    if (_session.problem.value == null) hiddenProblem.value = null;
+  }
+
   void dismiss(ObbyEventInvited invite) => _removeInvites(invite.channel);
 
   void dispose() {
@@ -67,6 +76,7 @@ final class ServerNews {
     unawaited(_events.cancel());
     _session.targets.removeListener(_count);
     _session.state.removeListener(_keepPicture);
+    _session.problem.removeListener(_onProblem);
     for (final isMuted in _mutes) {
       isMuted.removeListener(_addUp);
     }
@@ -78,6 +88,7 @@ final class ServerNews {
     _unread.dispose();
     _invites.dispose();
     _closed.dispose();
+    hiddenProblem.dispose();
   }
 
   /// The next start shows it before we are connected.

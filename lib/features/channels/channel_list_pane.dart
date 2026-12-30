@@ -199,6 +199,7 @@ class _ChannelListPaneState extends State<ChannelListPane> {
             NetworkHeader(
               name: _model.networkName,
               host: _model.host,
+              isEncrypted: _model.isEncrypted,
               phase: _model.phase,
               onOpenMenu: widget.onOpenNetworkMenu,
             ),

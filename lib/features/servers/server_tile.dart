@@ -159,7 +159,10 @@ class ServerTile extends StatelessWidget {
     ];
   }
 
-  Widget? _linkMark(ObbyColors colors) => server.isOff
+  /// An alert already says that something is wrong.
+  Widget? _linkMark(ObbyColors colors) => server.hasAlert
+      ? null
+      : server.isOff
       ? _Badge(
           child: Icon(
             Icons.power_settings_new_rounded,

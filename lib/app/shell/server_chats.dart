@@ -6,14 +6,14 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/server_news.dart';
+import 'package:obby_mobile/app/shell/problem_strip.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
-import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
-import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/name_dialog.dart';
@@ -135,6 +135,11 @@ class _ServerChatsState extends State<ServerChats> {
         networkId: widget.server,
         networkName: nameOfServer(_values, widget.server),
         host: _of(Setting.host).value,
+        isEncrypted: Endpoint.of(
+          _values,
+          widget.server,
+          now: DateTime.now(),
+        ).isSecure,
         phase: phaseOf(_startup, widget.server),
         state: _state,
         targets: targets,
@@ -166,7 +171,8 @@ class _ServerChatsState extends State<ServerChats> {
           _actionsFor(targets.firstWhere((target) => _fold(target.name) == id)),
       strips: [
         ...widget.strips,
-        ?_problemStrip(),
+        if ((_session, _news) case (final session?, final news?))
+          ProblemStrip(session, news),
         for (final invite in _news?.invites.value ?? <ObbyEventInvited>[])
           _inviteStrip(invite),
       ],
@@ -198,21 +204,6 @@ class _ServerChatsState extends State<ServerChats> {
     _session?.send(CommandJoin(channel: channel));
     _open(channel);
   }
-
-  Widget? _problemStrip() => switch (_session?.problem.value) {
-    PasswordMissing(reason: SecretProblem.unavailable) => ActionStrip(
-      L10n.of(context).channelsPasswordUnreadable,
-      action: L10n.of(context).startTryAgain,
-      onAction: _session?.connect,
-    ),
-    PasswordMissing(reason: SecretProblem.lost) ||
-    Unreachable() ||
-    BadAddress() ||
-    UntrustedCertificate() ||
-    LoginStepNeeded() ||
-    LoginFailed() ||
-    null => null,
-  };
 
   Widget _inviteStrip(ObbyEventInvited invite) {
     final l10n = L10n.of(context);

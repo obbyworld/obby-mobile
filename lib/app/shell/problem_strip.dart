@@ -1,0 +1,97 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:obby_mobile/app/server_news.dart';
+import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/secrets/secret_store.dart';
+import 'package:obby_mobile/engine/link_problem.dart';
+import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/engine/transport/endpoint.dart';
+import 'package:obby_mobile/features/servers/certificate_check.dart';
+import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/after_wait.dart';
+import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
+import 'package:obby_mobile/ui/strips/action_strip.dart';
+import 'package:provider/provider.dart';
+
+/// Says why a server is not connected, with the action that helps.
+class ProblemStrip extends StatelessWidget {
+  const new(this.session, this.news, {super.key});
+
+  final Session session;
+  final ServerNews news;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([session.problem, news.hiddenProblem]),
+    builder: (context, _) {
+      final l10n = L10n.of(context);
+      final problem = session.problem.value;
+      if (problem == null || identical(problem, news.hiddenProblem.value)) {
+        return const SizedBox.shrink();
+      }
+      void hide() => news.hiddenProblem.value = problem;
+      return switch (problem) {
+        Unreachable() => AfterWait(
+          wait: const Duration(seconds: 4),
+          child: ActionStrip(
+            l10n.problemUnreachable,
+            action: l10n.channelsReconnect,
+            onAction: session.connect,
+            onDismiss: hide,
+          ),
+        ),
+        BadAddress() => ActionStrip(
+          l10n.problemBadAddress,
+          action: l10n.channelsReconnect,
+          onAction: session.connect,
+          onDismiss: hide,
+        ),
+        UntrustedCertificate() => ActionStrip(
+          _hasChanged(context, problem)
+              ? l10n.problemCertificateChanged
+              : l10n.problemCertificateUnknown,
+          action: l10n.certificateCheck,
+          onAction: () => _check(context, problem),
+        ),
+        PasswordMissing(reason: SecretProblem.unavailable) => ActionStrip(
+          l10n.channelsPasswordUnreadable,
+          action: l10n.startTryAgain,
+          onAction: session.connect,
+        ),
+        PasswordMissing(reason: SecretProblem.lost) ||
+        LoginStepNeeded() ||
+        LoginFailed() => const SizedBox.shrink(),
+      };
+    },
+  );
+
+  Endpoint _endpoint(BuildContext context) => Endpoint.of(
+    context.read<Startup>().values,
+    session.server,
+    now: DateTime.now(),
+  );
+
+  /// Whether the reader trusted another certificate at this address.
+  bool _hasChanged(BuildContext context, UntrustedCertificate certificate) {
+    final endpoint = _endpoint(context);
+    return endpoint.acceptedCertificate.isNotEmpty &&
+        endpoint.acceptedCertificate.startsWith(endpoint.certificateId(''));
+  }
+
+  void _check(BuildContext context, UntrustedCertificate certificate) {
+    unawaited(
+      showObbySheet<void>(
+        context,
+        title: L10n.of(context).certificateCheck,
+        child: CertificateCheck(
+          certificate,
+          host: shownName(_endpoint(context).host),
+          hasChanged: _hasChanged(context, certificate),
+          onTrust: () => session.accept(certificate),
+        ),
+      ),
+    );
+  }
+}

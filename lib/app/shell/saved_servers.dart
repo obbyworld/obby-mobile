@@ -5,6 +5,7 @@ import 'package:obby_mobile/app/shell/add_server.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/features/servers/server_rail.dart';
 import 'package:obby_mobile/features/servers/server_rail_model.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
@@ -73,6 +74,14 @@ class SavedServers extends StatelessWidget {
       name: nameOfServer(values, server),
       phase: phaseOf(startup, server),
       isOff: !values.of(Setting.isEnabled, server: server).value,
+      hasAlert: switch (startup.connections?[server]?.problem.value) {
+        BadAddress() ||
+        UntrustedCertificate() ||
+        PasswordMissing() ||
+        LoginStepNeeded() ||
+        LoginFailed() => true,
+        Unreachable() || null => false,
+      },
       unread: news?.unread ?? 0,
       mentions: news?.mentions ?? 0,
     );

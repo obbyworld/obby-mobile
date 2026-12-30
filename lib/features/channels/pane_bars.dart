@@ -14,6 +14,7 @@ class NetworkHeader extends StatelessWidget {
   const new({
     required this.name,
     required this.host,
+    required this.isEncrypted,
     required this.phase,
     required this.onOpenMenu,
     super.key,
@@ -21,6 +22,7 @@ class NetworkHeader extends StatelessWidget {
 
   final String name;
   final String host;
+  final bool isEncrypted;
   final ConnectionPhase phase;
   final VoidCallback onOpenMenu;
 
@@ -29,7 +31,19 @@ class NetworkHeader extends StatelessWidget {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
     final colors = ObbyColors.of(context);
-    final address = OneLine(host, style: text.bodySmall!.mono);
+    final address = Row(
+      spacing: 4,
+      children: [
+        if (!isEncrypted)
+          Icon(
+            Icons.lock_open_rounded,
+            size: 14,
+            color: colors.danger,
+            semanticLabel: l10n.channelsNotEncrypted,
+          ),
+        Expanded(child: OneLine(host, style: text.bodySmall!.mono)),
+      ],
+    );
     return Semantics(
       button: true,
       onTapHint: l10n.channelsOpenNetworkOptions,
