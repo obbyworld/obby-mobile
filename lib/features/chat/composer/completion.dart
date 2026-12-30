@@ -128,7 +128,7 @@ final class Completion extends ChangeNotifier {
 
     final isNick = word.isNotEmpty && (word[0] == '@' || start == _nickAt);
     _followMembers(isNeeded: isNick && _isChannel(chat));
-    final found = switch (word) {
+    var found = switch (word) {
       '' => const <Suggestion>[],
       _ when isNick => _nicks(
         word[0] == '@' ? word.substring(1) : word,
@@ -139,6 +139,8 @@ final class Completion extends ChangeNotifier {
       _ when _isChannel(word) => _channels(word),
       _ => const <Suggestion>[],
     };
+    // Enter has to run or send a name that is complete.
+    if (found.any((it) => it.inserted == word)) found = const [];
     if (found.isEmpty && !isOpen) return;
     _suggestions = found;
     if (_chosen >= found.length) _chosen = 0;
@@ -185,7 +187,7 @@ final class Completion extends ChangeNotifier {
 
   List<Suggestion> _channels(String word) => _best(
     word,
-    _session.targets.value.where((it) => it.isChannel && it.name != word),
+    _session.targets.value.where((it) => it.isChannel),
     inside: word.substring(1),
     names: (it) => [it.name, _displayNameOf(it.metadata)],
     suggest: (it) => (
@@ -212,11 +214,12 @@ final class Completion extends ChangeNotifier {
 
   List<Suggestion> _commands(String query) {
     final texts = _texts();
-    final ClientState(:bots, :commands) = _session.state.value;
+    final ClientState(:commands, :caps) = _session.state.value;
     final own = {
       'me': texts.composerCommandMe,
       'msg': texts.composerCommandMsg,
-      if (_isChannel(chat)) 'whisper': texts.composerCommandWhisper,
+      if (_isChannel(chat) && caps.any((cap) => cap.name == 'message-tags'))
+        'whisper': texts.composerCommandWhisper,
       'join': texts.composerCommandJoin,
       'part': texts.composerCommandPart,
       'nick': texts.composerCommandNick,
@@ -227,9 +230,6 @@ final class Completion extends ChangeNotifier {
       query,
       {
         ...own,
-        for (final bot in bots)
-          for (final command in bot.commands)
-            '${command.name}@${bot.nick}': command.description ?? '',
         for (final command in commands)
           if (!own.containsKey(command.toLowerCase()))
             command.toLowerCase(): texts.composerCommandOfServer,

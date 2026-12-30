@@ -19,7 +19,13 @@ import 'package:provider/provider.dart';
 
 const server = 'home';
 
-ChatMessage messageOf(String sender, String text) => ChatMessage(
+ChatMessage messageOf(
+  String sender,
+  String text, {
+  String? context,
+  String? recipient,
+  bool own = false,
+}) => ChatMessage(
   key: const MessageKey(timeMs: 1, seq: 1),
   msgid: 'm1',
   sender: sender,
@@ -28,7 +34,9 @@ ChatMessage messageOf(String sender, String text) => ChatMessage(
   mentionsMe: false,
   tags: const {},
   historical: false,
-  own: false,
+  own: own,
+  context: context,
+  recipient: recipient,
   reactions: const {},
 );
 
@@ -113,6 +121,9 @@ final class ComposerFixture {
   final List<WorkerCall> _calls;
   final ValueNotifier<ChatMessage?> answering = ValueNotifier(null);
 
+  /// The chats that the composer opened.
+  final List<String> opened = [];
+
   late ClientState _state;
   late List<TargetSummary> _targets;
   List<Member> members = const [];
@@ -147,16 +158,16 @@ final class ComposerFixture {
     ConnectionPhase phase = ConnectionPhase.registered,
     List<String> caps = const ['message-tags'],
     List<String> commands = const [],
-    List<Bot> bots = const [],
+    String? away,
     List<TargetSummary>? targets,
   }) async {
     _state = ClientState(
       phase: phase,
-      me: const LocalUser(nick: 'ada', modes: '', metadata: {}),
+      me: LocalUser(nick: 'ada', modes: '', metadata: const {}, away: away),
       caps: [for (final name in caps) Capability(name: name)],
       isupport: const {},
       commands: commands,
-      bots: bots,
+      bots: const [],
       watched: const [],
     );
     _targets = targets ?? [targetOf('#garden')];
@@ -240,6 +251,7 @@ final class ComposerFixture {
                         session: session,
                         chat: chat,
                         answering: answering,
+                        onOpen: opened.add,
                       ),
                     ),
                   ],

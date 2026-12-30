@@ -30,12 +30,12 @@ void main() {
     final it = await ComposerFixture.start(tester);
     await it.show();
     await it.focus();
-    await it.keyboardSays('/oper ada secret');
-    await tester.tap(it.sendButton);
-    await tester.sendKeyEvent(.enter);
-    await tester.pump(const Duration(seconds: 4));
+    for (final text in ['/', '/ oper ada secret']) {
+      await it.keyboardSays(text);
+      await tester.tap(it.sendButton);
+      expect(it.text, text);
+    }
     expect(it.commands, isEmpty);
-    expect(it.text, '/oper ada secret');
     await it.keyboardSays('// is how a comment starts');
     await tester.tap(it.sendButton);
     await tester.pump();

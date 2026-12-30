@@ -12,8 +12,10 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/completion.dart';
+import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/composer/reply_quote.dart';
 import 'package:obby_mobile/features/chat/composer/suggestion_list.dart';
+import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/features/chat/composer/typing_notices.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/text_direction.dart';
@@ -27,6 +29,7 @@ class Composer extends StatefulWidget {
     required this.session,
     required this.chat,
     required this.answering,
+    required this.onOpen,
     super.key,
   });
 
@@ -38,12 +41,25 @@ class Composer extends StatefulWidget {
   /// The message being replied to. The composer clears it.
   final ValueNotifier<ChatMessage?> answering;
 
+  /// Opens another chat, which a command led to.
+  final ValueChanged<String> onOpen;
+
   @override
   State<Composer> createState() => _ComposerState();
 }
 
+/// What was said here is in the timeline, also when it failed. A command can
+/// say something in another chat, which then opens.
+typedef _Sent = ({
+  String text,
+  ChatMessage? answering,
+  bool isHere,
+  String? opens,
+});
+
 class _ComposerState extends State<Composer> {
   static const _writingPause = Duration(seconds: 1);
+  static const _answerTime = Duration(seconds: 10);
 
   /// The part of the height that the text may take on a phone on its side.
   static const double _mostForText = 2 / 3;
@@ -65,7 +81,14 @@ class _ComposerState extends State<Composer> {
   );
 
   /// What we sent, until the engine says how that ended.
-  final Map<int, ({String text, ChatMessage? answering})> _sent = {};
+  final Map<int, _Sent> _sent = {};
+
+  /// The last command, while an answer to it can come.
+  String? _ran;
+  Timer? _ranLongAgo;
+
+  /// The channel that we open once we are in it.
+  CaseFolded? _joining;
 
   /// It changes when the channel or the person gets a new name.
   late String _chat = widget.chat;
@@ -99,6 +122,7 @@ class _ComposerState extends State<Composer> {
   @override
   void dispose() {
     _keepDraft();
+    _ranLongAgo?.cancel();
     _typing.dispose();
     _lifecycle.dispose();
     unawaited(_events.cancel());
@@ -111,12 +135,9 @@ class _ComposerState extends State<Composer> {
 
   void _onEvent(ObbyEvent event) {
     if (event case ObbyEventSendConfirmed(:final id)) {
-      _sent.remove(id);
+      if (_sent.remove(id)?.opens case final chat?) _open(chat);
     } else if (event case ObbyEventSendFailed(:final id, :final reason)) {
-      final sent = _sent.remove(id);
-      if (sent == null || reason is! SendFailureWithheld) return;
-      final notice = _noticeOf(reason.reason);
-      if (notice != null) _takeBack(sent.text, sent.answering, notice);
+      if (_sent.remove(id) case final sent?) _onFailed(sent, reason);
     } else if (event
         case ObbyEventModelChanged(
           change: ModelChangeNickChanged(:final from, :final to) ||
@@ -124,7 +145,47 @@ class _ComposerState extends State<Composer> {
         )
         when _session.fold(from) == _session.fold(_chat)) {
       _follow(to);
+    } else if (event
+        case ObbyEventModelChanged(
+          change: ModelChangeChannelJoined(:final channel),
+        )
+        when _session.fold(channel) == _joining) {
+      _joining = null;
+      _open(channel);
+    } else if (_ran case final line?) {
+      final notice = refusalOf(event, line, L10n.of(context));
+      if (notice == null) return;
+      _forgetCommand();
+      // A password does not come back on the screen, and a command does not mix
+      // with what was typed since.
+      final isDropped = canHoldSecret(line) || _text.text.isNotEmpty;
+      _takeBack(isDropped ? '' : line, null, notice);
     }
+  }
+
+  void _onFailed(_Sent sent, SendFailure reason) {
+    final texts = L10n.of(context);
+    final notice = switch (reason) {
+      SendFailureWithheld(:final reason) => _noticeOf(reason),
+      _ when sent.isHere => null,
+      SendFailureRefused(:final text) => shownName(text),
+      SendFailureMissingCapability() => texts.composerNotOffered,
+      SendFailureInvalid() => texts.composerInvalid,
+      SendFailureUnanswered() => texts.composerUnanswered,
+      SendFailureDisconnected() => texts.composerNotConnected,
+    };
+    if (notice != null) _takeBack(sent.text, sent.answering, notice);
+  }
+
+  /// Whoever writes already stays here.
+  void _open(String chat) {
+    if (_text.text.isEmpty) widget.onOpen(chat);
+  }
+
+  void _forgetCommand() {
+    _ranLongAgo?.cancel();
+    _ran = null;
+    _joining = null;
   }
 
   /// Null when the message may have arrived, so the reader has to decide on it
@@ -141,7 +202,9 @@ class _ComposerState extends State<Composer> {
   }
 
   void _takeBack(String text, ChatMessage? answering, String notice) {
-    _write([text, if (_text.text.isNotEmpty) _text.text].join('\n'));
+    if (text.isNotEmpty) {
+      _write([text, if (_text.text.isNotEmpty) _text.text].join('\n'));
+    }
     widget.answering.value ??= answering;
     setState(() => _notice = notice);
     _keepDraft();
@@ -180,8 +243,10 @@ class _ComposerState extends State<Composer> {
   });
 
   static bool _isMessage(String text) =>
-      text.trim().isNotEmpty &&
-      (!text.startsWith('/') || text.startsWith('//'));
+      text.trim().isNotEmpty && TypedCommand.read(text) == null;
+
+  static bool _canSend(String text) =>
+      _isMessage(text) || (TypedCommand.read(text)?.name.isNotEmpty ?? false);
 
   void _sayTyping(TypingState state) {
     if (_hasTags && _problem == null && _values.of(Setting.sendTyping).value) {
@@ -192,23 +257,26 @@ class _ComposerState extends State<Composer> {
   bool get _hasTags =>
       _session.state.value.caps.any((cap) => cap.name == 'message-tags');
 
+  bool get _isConnected => _session.state.value.phase == .registered;
+
   /// Why the chat takes no messages now, or null when it does.
   String? get _problem {
     final texts = L10n.of(context);
-    if (_session.state.value.phase != .registered) {
-      return texts.composerNotConnected;
-    }
-    final prefixes = _values
-        .of(Setting.channelPrefixes, server: _session.server)
-        .value;
+    if (!_isConnected) return texts.composerNotConnected;
     final key = _session.fold(_chat);
     final isIn =
-        !prefixes.split('').any(_chat.startsWith) ||
+        !_isChannel(_chat) ||
         _session.targets.value.any(
           (it) => it.memberCount > 0 && _session.fold(it.name) == key,
         );
     return isIn ? null : texts.composerNotInChannel;
   }
+
+  bool _isChannel(String name) => _values
+      .of(Setting.channelPrefixes, server: _session.server)
+      .value
+      .split('')
+      .any(name.startsWith);
 
   void _keepDraft() {
     _draftSoon?.cancel();
@@ -220,28 +288,77 @@ class _ComposerState extends State<Composer> {
 
   void _send() {
     final text = _text.text;
-    if (!_isMessage(text)) return;
-    if (_problem != null) {
+    if (!_canSend(text)) return;
+    final command = TypedCommand.read(text);
+    final (:commands, :missing) =
+        command?.resolve(chat: _chat, isChannel: _isChannel, say: _say) ??
+        (commands: [_say(text, .message)], missing: null);
+    if (missing != null) {
+      setState(() => _notice = _noticeOfMissing(missing, '/${command!.name}'));
+      return;
+    }
+    final saysHere = command == null || command.name == 'me';
+    if (_problem != null && (saysHere || !_isConnected)) {
       setState(() => _isHeld = true);
       return;
     }
-    final id = Session.newId();
-    final answering = widget.answering.value;
-    _sent[id] = (text: text, answering: answering);
-    _session.send(
-      CommandSend(
-        id: id,
-        target: _chat,
-        text: text,
-        // The engine refuses a reply that the server cannot carry.
-        replyTo: _hasTags ? answering?.msgid : null,
-      ),
-    );
+    if (command != null) _awaitAnswer(text, commands);
+    for (final command in commands) {
+      if (command is CommandSend) {
+        _sent[command.id] = (
+          text: text,
+          answering: saysHere ? widget.answering.value : null,
+          isHere: saysHere,
+          opens: saysHere || command.context != null ? null : command.target,
+        );
+      }
+      _session.send(command);
+    }
+    if (saysHere) {
+      widget.answering.value = null;
+      if (_session.state.value.me.away != null) {
+        _session.send(const CommandSetAway());
+      }
+    }
     _text.clear();
-    widget.answering.value = null;
     _typing.end();
     _dropNotice();
     _keepDraft();
+  }
+
+  /// Who reads what we say. An answer to a message that only some people read
+  /// goes to the same people.
+  String get _readers => switch (widget.answering.value) {
+    ChatMessage(context: != null, own: false, :final sender) => sender,
+    final message => message?.recipient ?? _chat,
+  };
+
+  CommandSend _say(String text, SendKind kind) => CommandSend(
+    id: Session.newId(),
+    target: _readers,
+    text: text,
+    kind: kind,
+    context: widget.answering.value?.context,
+    // The engine refuses a reply that the server cannot carry.
+    replyTo: _hasTags ? widget.answering.value?.msgid : null,
+  );
+
+  void _awaitAnswer(String text, List<Command> commands) {
+    _forgetCommand();
+    _ran = text;
+    _ranLongAgo = Timer(_answerTime, _forgetCommand);
+    if (commands case [CommandJoin(:final channel), ...]) {
+      _joining = _session.fold(channel);
+    }
+  }
+
+  String _noticeOfMissing(Missing missing, String command) {
+    final texts = L10n.of(context);
+    return switch (missing) {
+      .channel => texts.composerAddChannel(command),
+      .nick => texts.composerAddNick(command),
+      .text => texts.composerAddText(command),
+    };
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -387,6 +504,7 @@ class _ComposerState extends State<Composer> {
     listenable: Listenable.merge([
       _whatWeMaySend,
       _values.of(Setting.multilineInput),
+      widget.answering,
     ]),
     builder: (context, _) => TextField(
       controller: _text,
@@ -410,7 +528,7 @@ class _ComposerState extends State<Composer> {
           bottom: _textPadding,
         ),
         hintText:
-            _problem ?? L10n.of(context).composerMessage(shownName(_chat)),
+            _problem ?? L10n.of(context).composerMessage(shownName(_readers)),
         hintMaxLines: 1,
         hintStyle: TextStyle(color: ObbyColors.of(context).muted),
       ),
@@ -431,7 +549,7 @@ class _ComposerState extends State<Composer> {
           tooltip: L10n.of(context).composerSend,
           color: ObbyColors.of(context).accent,
           icon: const Icon(Icons.send_rounded),
-          onPressed: _isMessage(value.text) ? _send : null,
+          onPressed: _canSend(value.text) ? _send : null,
         ),
       ),
     );

@@ -111,6 +111,30 @@
   "chatViewProfile": "View profile",
   "chatWhisperTo": "Whisper to {nick}",
   "close": "Close",
+  "composerAddChannel": "Add a channel after {command}",
+  "@composerAddChannel": {
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "composerAddNick": "Add a nick after {command}",
+  "@composerAddNick": {
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "composerAddText": "Add a text after {command}",
+  "@composerAddText": {
+    "placeholders": {
+      "command": {
+        "type": "String"
+      }
+    }
+  },
   "composerCancelReply": "Cancel reply",
   "composerCommandAway": "Mark yourself as away",
   "composerCommandBack": "Mark yourself as back",
@@ -121,6 +145,8 @@
   "composerCommandOfServer": "Command provided by the IRC server",
   "composerCommandPart": "Leave a channel",
   "composerCommandWhisper": "Whisper to a user in the current channel context",
+  "composerInsecureLink": "Not sent, because the connection is not secure",
+  "composerInvalid": "Not sent. Check the names and try again",
   "composerMessage": "Message {name}",
   "@composerMessage": {
     "placeholders": {
@@ -131,7 +157,9 @@
   },
   "composerNotConnected": "Not connected",
   "composerNotInChannel": "You are no longer in this channel",
+  "composerNotOffered": "This server does not support that",
   "composerSend": "Send message",
+  "composerUnanswered": "The server did not answer",
   "composerWithheldKeyChanged": "Message not sent: the encryption key changed. Verify the new key, or end encryption to send unencrypted.",
   "composerWithheldKeysUnavailable": "Message not sent: this device could not read your encryption keys.",
   "composerWithheldNotEncryptable": "Message not sent: it could not be encrypted. Shorten it and try again.",

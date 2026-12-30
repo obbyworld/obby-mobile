@@ -33,13 +33,6 @@ Future<ComposerFixture> _start(
       targetOf('bob'),
     ],
     commands: ['JOIN', 'TOPIC'],
-    bots: const [
-      Bot(
-        nick: 'dice',
-        fromConfig: false,
-        commands: [BotCommand(name: 'roll', description: 'Roll the dice')],
-      ),
-    ],
   );
   await it.show(chat: chat);
   await it.focus();
@@ -231,17 +224,23 @@ void main() {
   });
 
   group('a command', () {
-    testWidgets('is ours, of a bot or of the server', (tester) async {
+    testWidgets('is ours or of the server', (tester) async {
       final it = await _start(tester);
       await it.keyboardSays('/jo');
       expect(find.text('/join'), findsOne);
       expect(find.text('Join a channel'), findsOne);
       await it.keyboardSays('/top');
       expect(find.text('/topic'), findsOne);
-      await it.keyboardSays('/ro');
-      expect(find.text('Roll the dice'), findsOne);
       await tester.sendKeyEvent(.tab);
-      expect(it.text, '/roll@dice ');
+      expect(it.text, '/topic ');
+    });
+
+    testWidgets('that is complete lets Enter run it', (tester) async {
+      final it = await _start(tester);
+      await it.keyboardSays('/away');
+      await tester.sendKeyEvent(.enter);
+      expect(it.commands.last, isA<CommandSetAway>());
+      expect(it.text, isEmpty);
     });
 
     testWidgets('comes only at the start', (tester) async {
@@ -262,6 +261,9 @@ void main() {
       await it.focus();
       await it.keyboardSays('/w');
       expect(find.text('/whisper'), findsOne);
+      await it.know(caps: []);
+      await it.keyboardSays('/wh');
+      expect(find.text('/whisper'), findsNothing);
     });
   });
 
