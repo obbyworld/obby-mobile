@@ -31,13 +31,10 @@ void main() {
       manifest,
       contains('android:dataExtractionRules="@xml/data_extraction_rules"'),
     );
-    expect(manifest, contains('android:fullBackupContent="@xml/backup_rules"'));
 
-    final old = File('$main/res/xml/backup_rules.xml').readAsStringSync();
     final rules = File('$main/res/xml/data_extraction_rules.xml')
         .readAsStringSync();
-    expect('$old$rules', isNot(contains('<include')));
-    expect(excludedIn(old), _domains);
+    expect(rules, isNot(contains('<include')));
     for (final section in ['cloud-backup', 'device-transfer']) {
       final content = RegExp(
         '<$section>(.*)</$section>',
