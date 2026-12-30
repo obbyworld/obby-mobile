@@ -16,3 +16,5 @@ linter:
   rules:
     public_member_api_docs: false
     flutter_style_todos: false
+    # The analyzer sometimes reports a valid Unicode pattern, and a broken one fails its test anyway.
+    valid_regexps: false

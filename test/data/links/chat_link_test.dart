@@ -179,5 +179,15 @@ void main() {
       expect(removeHidden('a $family $pirate'), 'a $family $pirate');
       expect(removeHidden('a\u200d$family'), 'a$family');
     });
+
+    test('a Persian name keeps the joiner that people can see', () {
+      const name = '\u0639\u0644\u06cc\u200c\u0631\u0636\u0627';
+      expect(shownName(name), name);
+    });
+
+    test('a joiner that nobody can see is marked', () {
+      expect(shownName('ob\u200cby'), 'ob\ufffdby');
+      expect(shownName('\u0631\u200c\u0636\u0627'), '\u0631\ufffd\u0636\u0627');
+    });
   });
 }

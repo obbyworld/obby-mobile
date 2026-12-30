@@ -10,9 +10,13 @@ final _hidden = RegExp(
   unicode: true,
 );
 
-final _emojiJoiner = RegExp(
+/// The joiners that people type: inside an emoji, and in Persian after a letter
+/// that would otherwise connect to the next one, where the break is visible.
+final _visibleJoiner = RegExp(
   r'(?<=[\p{Extended_Pictographic}\u{fe0f}\u{1f3fb}-\u{1f3ff}])\u{200d}'
-  r'(?=\p{Extended_Pictographic})',
+  r'(?=\p{Extended_Pictographic})'
+  r'|(?<=(?![\u{622}-\u{625}\u{627}\u{629}\u{62f}-\u{632}\u{648}\u{698}])'
+  r'(?=\p{L})\p{Script=Arabic})\u{200c}(?=(?=\p{L})\p{Script=Arabic})',
   unicode: true,
 );
 
@@ -39,7 +43,7 @@ String shownName(String name) => _replaceHidden(
 
 String _replaceHidden(String text, String mark) {
   final joiners = {
-    for (final match in _emojiJoiner.allMatches(text)) match.start,
+    for (final match in _visibleJoiner.allMatches(text)) match.start,
   };
   return text.replaceAllMapped(
     _hidden,
