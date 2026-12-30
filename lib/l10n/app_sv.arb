@@ -50,6 +50,7 @@
   "chatDeleted": "Meddelandet har raderats",
   "chatDeletedBy": "Meddelandet raderades av {nick}",
   "chatEncryptedMessage": "Krypterat meddelande",
+  "chatEventCameBack": "{count, plural, one {{count} person kom tillbaka} other {{count} personer kom tillbaka}}",
   "chatEventCtcp": "{nick} skickade en {command}-begäran",
   "chatEventJoined": "{nick} gick med",
   "chatEventJoinedAndLeft": "{nick} gick med och lämnade",

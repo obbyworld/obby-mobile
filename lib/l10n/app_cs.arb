@@ -50,6 +50,7 @@
   "chatDeleted": "Zpráva smazána",
   "chatDeletedBy": "Zprávu smazal(a) {nick}",
   "chatEncryptedMessage": "Zašifrovaná zpráva",
+  "chatEventCameBack": "{count, plural, one {Vrátil se {count} člověk} few {Vrátili se {count} lidé} other {Vrátilo se {count} lidí}}",
   "chatEventCtcp": "{nick} posílá požadavek {command}",
   "chatEventJoined": "{nick} vstupuje",
   "chatEventJoinedAndLeft": "{nick} vstupuje a odchází",

@@ -50,6 +50,7 @@
   "chatDeleted": "Bericht verwijderd",
   "chatDeletedBy": "Bericht verwijderd door {nick}",
   "chatEncryptedMessage": "Versleuteld bericht",
+  "chatEventCameBack": "{count, plural, one {{count} persoon is terug} other {{count} personen zijn terug}}",
   "chatEventCtcp": "{nick} stuurde een {command}-verzoek",
   "chatEventJoined": "{nick} doet mee",
   "chatEventJoinedAndLeft": "{nick} deed mee en vertrok",

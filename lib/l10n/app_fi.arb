@@ -50,6 +50,7 @@
   "chatDeleted": "Viesti poistettu",
   "chatDeletedBy": "{nick} poisti viestin",
   "chatEncryptedMessage": "Salattu viesti",
+  "chatEventCameBack": "{count, plural, one {{count} henkilö palasi} other {{count} henkilöä palasi}}",
   "chatEventCtcp": "{nick} lähetti pyynnön {command}",
   "chatEventJoined": "{nick} liittyi",
   "chatEventJoinedAndLeft": "{nick} liittyi ja poistui",

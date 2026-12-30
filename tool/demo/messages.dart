@@ -112,7 +112,12 @@ final Map<String, Person> demoPeople = {
 };
 
 final List<ChatMessage> demoMessages = [
-  demoMessage('ada', '', kind: const MessageKindJoin(), historical: true),
+  demoMessage(
+    'ada',
+    '',
+    kind: const MessageKindJoin(netjoin: false),
+    historical: true,
+  ),
   demoMessage(
     'grace',
     'The bridge dropped again last night, **right after** the cert renewal.',

@@ -50,6 +50,7 @@
   "chatDeleted": "Mensaje eliminado",
   "chatDeletedBy": "Mensaje eliminado por {nick}",
   "chatEncryptedMessage": "Mensaje cifrado",
+  "chatEventCameBack": "{count, plural, one {{count} persona volvió} other {{count} personas volvieron}}",
   "chatEventCtcp": "{nick} envió una solicitud {command}",
   "chatEventJoined": "{nick} se unió",
   "chatEventJoinedAndLeft": "{nick} se unió y salió",

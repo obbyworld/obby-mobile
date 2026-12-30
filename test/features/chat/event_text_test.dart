@@ -24,10 +24,13 @@ String? _one(MessageKind kind, [String text = '']) =>
 
 void main() {
   test('each event is a sentence', () {
-    expect(_one(const MessageKindJoin()), 'ada joined');
+    expect(_one(const MessageKindJoin(netjoin: false)), 'ada joined');
     expect(_one(const MessageKindPart()), 'ada left');
     expect(_one(const MessageKindPart(), 'lunch'), 'ada left (lunch)');
-    expect(_one(const MessageKindQuit(), 'bye'), 'ada quit (bye)');
+    expect(
+      _one(const MessageKindQuit(netsplit: false), 'bye'),
+      'ada quit (bye)',
+    );
     expect(
       _one(const MessageKindKick(target: 'bob'), 'spam'),
       'ada kicked bob (spam)',
@@ -57,15 +60,25 @@ void main() {
   test('a run of visits says how it ended', () {
     ChatMessage event(MessageKind kind, [String nick = 'ada']) =>
         demoMessage(nick, 'x.example y.example', kind: kind, historical: true);
-    final join = event(const MessageKindJoin());
-    final quit = event(const MessageKindQuit());
+    final join = event(const MessageKindJoin(netjoin: false));
+    final quit = event(const MessageKindQuit(netsplit: false));
     expect(_text([join, quit]), 'ada joined and left');
     expect(_text([quit, join]), 'ada reconnected (1 time)');
     expect(_text([quit, join, quit, join]), 'ada reconnected (2 times)');
     expect(_text([quit, quit]), 'ada quit (x.example y.example)');
     expect(
-      _text([quit, event(const MessageKindQuit(), 'grace')]),
+      _text([
+        for (final nick in ['ada', 'grace', 'ada'])
+          event(const MessageKindQuit(netsplit: true), nick),
+      ]),
       '2 people quit (x.example y.example)',
+    );
+    expect(
+      _text([
+        for (final nick in ['ada', 'grace'])
+          event(const MessageKindJoin(netjoin: true), nick),
+      ]),
+      '2 people came back',
     );
   });
 

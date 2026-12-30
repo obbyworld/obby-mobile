@@ -50,6 +50,7 @@
   "chatDeleted": "メッセージは削除されました",
   "chatDeletedBy": "{nick} がメッセージを削除しました",
   "chatEncryptedMessage": "暗号化されたメッセージ",
+  "chatEventCameBack": "{count, plural, other {{count} 人が戻りました}}",
   "chatEventCtcp": "{nick} が {command} リクエストを送信しました",
   "chatEventJoined": "{nick} が参加しました",
   "chatEventJoinedAndLeft": "{nick} が参加して退出しました",

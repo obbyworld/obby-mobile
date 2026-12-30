@@ -67,19 +67,20 @@ List<ChatLine> linesOf(
   return lines;
 }
 
-/// The reason that servers give when they lose each other.
-final _splitReason = RegExp(r'^[\w*-]+(\.[\w*-]+)+ [\w*-]+(\.[\w*-]+)+$');
-
-bool _isSplit(ChatMessage message) =>
-    message.kind is MessageKindQuit && _splitReason.hasMatch(message.text);
-
 bool _joinsRow(
   ChatMessage above,
   ChatMessage message,
   CaseFolded Function(String nick) fold,
-) =>
-    _isSameVisit(above, message, fold) ||
-    _isSplit(message) && _isSplit(above) && above.text == message.text;
+) => _isSameVisit(above, message, fold) || _isSameSplit(above, message);
+
+/// Servers that lose or find each other move many people at once.
+bool _isSameSplit(ChatMessage above, ChatMessage message) =>
+    switch ((above.kind, message.kind)) {
+      (MessageKindQuit(netsplit: true), MessageKindQuit(netsplit: true)) =>
+        above.text == message.text,
+      (MessageKindJoin(netjoin: true), MessageKindJoin(netjoin: true)) => true,
+      _ => false,
+    };
 
 /// Coming and going in the past is one line. What happens now stays apart, so
 /// a row the reader has seen does not change.

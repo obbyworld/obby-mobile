@@ -50,6 +50,7 @@
   "chatDeleted": "Mesaj silindi",
   "chatDeletedBy": "Mesajı {nick} sildi",
   "chatEncryptedMessage": "Şifrelenmiş mesaj",
+  "chatEventCameBack": "{count, plural, one {{count} kişi geri geldi} other {{count} kişi geri geldi}}",
   "chatEventCtcp": "{nick} bir {command} isteği gönderdi",
   "chatEventJoined": "{nick} katıldı",
   "chatEventJoinedAndLeft": "{nick} katıldı ve ayrıldı",

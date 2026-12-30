@@ -50,6 +50,7 @@
   "chatDeleted": "消息已删除",
   "chatDeletedBy": "{nick} 删除了消息",
   "chatEncryptedMessage": "已加密的消息",
+  "chatEventCameBack": "{count, plural, other {{count} 人已回来}}",
   "chatEventCtcp": "{nick} 发送了 {command} 请求",
   "chatEventJoined": "{nick} 已加入",
   "chatEventJoinedAndLeft": "{nick} 加入后离开",

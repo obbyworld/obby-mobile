@@ -50,6 +50,7 @@
   "chatDeleted": "메시지가 삭제됨",
   "chatDeletedBy": "{nick}님이 메시지를 삭제함",
   "chatEncryptedMessage": "암호화된 메시지",
+  "chatEventCameBack": "{count, plural, other {{count}명이 돌아옴}}",
   "chatEventCtcp": "{nick}님이 {command} 요청을 보냄",
   "chatEventJoined": "{nick}님이 들어옴",
   "chatEventJoinedAndLeft": "{nick}님이 들어왔다 나감",

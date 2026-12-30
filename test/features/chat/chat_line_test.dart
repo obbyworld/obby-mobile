@@ -24,9 +24,9 @@ ChatMessage _event(
   bool historical = true,
 }) => demoMessage(nick, text, kind: kind, historical: historical);
 
-const _join = MessageKindJoin();
+const _join = MessageKindJoin(netjoin: false);
 const _part = MessageKindPart();
-const _quit = MessageKindQuit();
+const _quit = MessageKindQuit(netsplit: false);
 
 void main() {
   group('a message says who wrote it again', () {
@@ -130,17 +130,19 @@ void main() {
     });
 
     test('when servers lose each other is one line for all', () {
+      const people = ['ada', 'grace', 'linus'];
+      ChatMessage event(String nick, MessageKind kind, [String text = '']) =>
+          _event(nick, kind, text: text, historical: false);
       final lines = _lines([
-        for (final nick in ['ada', 'grace', 'linus'])
-          _event(
-            nick,
-            _quit,
-            text: 'hub.example.org leaf.example.org',
-            historical: false,
-          ),
-        _event('margaret', _quit, text: 'good night all', historical: false),
+        for (final nick in people)
+          event(nick, const MessageKindQuit(netsplit: true), 'hub leaf'),
+        event('margaret', const MessageKindQuit(netsplit: true), 'hub other'),
+        event('margaret', _quit, 'hub other'),
+        event('margaret', _join),
+        for (final nick in people)
+          event(nick, const MessageKindJoin(netjoin: true)),
       ]);
-      expect([for (final line in lines) line.saved.length], [3, 1]);
+      expect([for (final line in lines) line.saved.length], [3, 1, 1, 1, 3]);
     });
   });
 

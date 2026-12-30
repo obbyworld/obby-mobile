@@ -50,6 +50,7 @@
   "chatDeleted": "Mesaj șters",
   "chatDeletedBy": "Mesaj șters de {nick}",
   "chatEncryptedMessage": "Mesaj criptat",
+  "chatEventCameBack": "{count, plural, one {S-a întors {count} persoană} few {S-au întors {count} persoane} other {S-au întors {count} de persoane}}",
   "chatEventCtcp": "{nick} a trimis o cerere {command}",
   "chatEventJoined": "{nick} a intrat",
   "chatEventJoinedAndLeft": "{nick} a intrat și a ieșit",

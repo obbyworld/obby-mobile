@@ -18,6 +18,9 @@ String? eventTextOf(ChatLine line, L10n l10n, MessageParser parser) {
       _isolated(shownName(command)),
       nick,
     ),
+    MessageKindJoin() when _peopleIn(line) > 1 => l10n.chatEventCameBack(
+      _peopleIn(line),
+    ),
     MessageKindJoin() => switch (_goneIn(line)) {
       0 => l10n.chatEventJoined(nick),
       final times => l10n.chatEventReconnected(times, nick),

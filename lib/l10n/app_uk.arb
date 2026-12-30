@@ -50,6 +50,7 @@
   "chatDeleted": "Повідомлення видалено",
   "chatDeletedBy": "{nick} видаляє повідомлення",
   "chatEncryptedMessage": "Зашифроване повідомлення",
+  "chatEventCameBack": "{count, plural, one {Повернулася {count} особа} few {Повернулися {count} особи} other {Повернулося {count} осіб}}",
   "chatEventCtcp": "{nick} надсилає запит {command}",
   "chatEventJoined": "{nick} заходить",
   "chatEventJoinedAndLeft": "{nick} заходить і виходить",
