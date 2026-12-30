@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
 import 'package:obby_mobile/ui/message_text/open_link_dialog.dart';
-import 'package:obby_mobile/ui/message_text/trusted_pictures.dart';
 
 import 'pump_message.dart';
 
@@ -75,11 +74,12 @@ void main() {
             parser.parse(text),
             onLink: (_, _) {},
             channelAction: (_) => () {},
-            emoji: TrustedPictures<Color>(
-              trust: (code) => code == 'wave' ? Colors.orange : null,
-              build: (_, color) =>
-                  AspectRatio(aspectRatio: 1, child: ColoredBox(color: color)),
-            ),
+            emoji: (_, code) => code == 'wave'
+                ? const AspectRatio(
+                    aspectRatio: 1,
+                    child: ColoredBox(color: Colors.orange),
+                  )
+                : null,
           ),
           size: size,
           brightness: brightness,

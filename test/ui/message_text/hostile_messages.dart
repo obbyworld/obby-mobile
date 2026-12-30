@@ -48,6 +48,8 @@ final Map<String, String> hostileMessages = {
   }.entries)
     name: part.isEmpty ? _codeRuns : part * (100000 ~/ part.length),
   'wide table': '${'|a' * 20}|\n${'|-' * 20}|\n${'${'|x' * 20}|\n' * 180}',
+  'long closing fence': '```\n${'`' * 3990}x',
+  'long closing tildes': '~~~\n${'~' * 3990}x',
   'code to colour': '```js\n${r'"\"' * 1500}\n```',
   'code with comments': '```js\n${'/*' * 2000}\n```',
 };

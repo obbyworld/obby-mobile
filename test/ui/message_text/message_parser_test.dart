@@ -142,6 +142,8 @@ void main() {
         r'<channel:$live|$live>',
     'a#b & &c # x': 'a#b & &c # x',
     '#a#b': '<channel:#a#b|#a#b>',
+    '#a\u200bb #a\u3164': '#a\u200bb #a\u3164',
+    '#\u2764\ufe0f': '<channel:#\u2764\ufe0f|#\u2764\ufe0f>',
     '`#a`': '<code|#a>',
     'https://example.org/#a': '<link:https://example.org/#a|example.org/#a>',
     ':wave: 10:30:15': '<emoji:wave|:wave:> 10<emoji:30|:30:>15',
@@ -319,5 +321,16 @@ void main() {
       parser.parse('$i');
     }
     expect(parser.parse('https://example.org'), isNot(same(first)));
+  });
+
+  test('no address is looked at once the message is full of links', () {
+    var asked = 0;
+    MessageParser(
+      linkLabel: (address) {
+        asked++;
+        return address;
+      },
+    ).parse('https://a.example [b](https://b.example) ' * 90);
+    expect(asked, 50);
   });
 }

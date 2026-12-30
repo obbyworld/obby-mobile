@@ -6,7 +6,6 @@ import 'package:obby_mobile/data/net/gated_image.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
 import 'package:obby_mobile/ui/message_text/open_link_dialog.dart';
-import 'package:obby_mobile/ui/message_text/trusted_pictures.dart';
 
 import 'leak_messages.dart';
 
@@ -41,14 +40,8 @@ class LeakChat extends StatelessWidget {
     title: MessageText(
       _parser.parse(message.text),
       onLink: (address, shownText) => _open(context, address, shownText),
-      emoji: TrustedPictures<TrustedUrl>(
-        trust: (_) => _emojiOf(message),
-        build: (_, url) => _image(url),
-      ),
-      pictures: TrustedPictures<TrustedUrl>(
-        trust: (address) => _trusted(address, MediaUse.media),
-        build: (_, url) => _image(url),
-      ),
+      emoji: (_, _) => _picture(_emojiOf(message)),
+      pictures: (_, address) => _picture(_trusted(address, MediaUse.media)),
     ),
     subtitle: Column(
       children: [
@@ -77,8 +70,10 @@ class LeakChat extends StatelessWidget {
     };
   }
 
-  Widget _image(TrustedUrl? url) => url == null
-      ? const SizedBox.shrink()
+  Widget _image(TrustedUrl? url) => _picture(url) ?? const SizedBox.shrink();
+
+  Widget? _picture(TrustedUrl? url) => url == null
+      ? null
       : Image(
           image: GatedImage(url, gate: gate, longestSide: 300),
           errorBuilder: (_, _, _) => const SizedBox.shrink(),

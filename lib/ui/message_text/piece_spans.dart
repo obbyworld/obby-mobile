@@ -2,13 +2,21 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/run_style.dart';
-import 'package:obby_mobile/ui/message_text/trusted_pictures.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:obby_mobile/ui/theme/readable_color.dart';
 
 const _emojiHeight = 1.25;
 const _pictureSize = 150.0;
+
+// Without these, a right-to-left message puts the parts of an address in
+// another order.
+const _startOfLink = TextSpan(text: '\u2066');
+const _endOfLink = TextSpan(text: '\u2069');
+
+/// Draws the emoji with a name or the picture at an address, or returns null to
+/// leave it as text. It decides whether the address may load.
+typedef PictureBuilder = Widget? Function(BuildContext context, String value);
 
 /// Turns the pieces of a message into spans.
 class PieceSpans {
@@ -30,8 +38,8 @@ class PieceSpans {
   final TapGestureRecognizer Function(PieceTarget target) recognizerOf;
   final void Function(String address, String shownText) onLink;
   final VoidCallback? Function(String channel)? channelAction;
-  final TrustedPictures? emoji;
-  final TrustedPictures? pictures;
+  final PictureBuilder? emoji;
+  final PictureBuilder? pictures;
 
   TextSpan build(List<Piece> pieces, TextStyle base) {
     final shownTexts = <PieceTarget, String>{};
@@ -42,11 +50,22 @@ class PieceSpans {
     return TextSpan(
       style: base,
       children: [
-        for (final piece in pieces)
+        for (final (index, piece) in pieces.indexed) ...[
+          if (_isLink(piece) &&
+              (index == 0 || pieces[index - 1].target != piece.target))
+            _startOfLink,
           _spanOf(piece, base, shownTexts[piece.target] ?? piece.text),
+          if (_isLink(piece) &&
+              pieces.elementAtOrNull(index + 1)?.target != piece.target)
+            _endOfLink,
+        ],
       ],
     );
   }
+
+  static bool _isLink(Piece piece) =>
+      piece.target?.kind == TargetKind.link ||
+      piece.target?.kind == TargetKind.picture;
 
   /// A link of several styles is several pieces, and [shownText] is all of it.
   InlineSpan _spanOf(Piece piece, TextStyle base, String shownText) {
@@ -105,7 +124,7 @@ class PieceSpans {
   }
 
   InlineSpan _picture(Piece piece, PieceTarget target, TextStyle base) {
-    final picture = pictures?.draw(context, target.value);
+    final picture = pictures?.call(context, target.value);
     if (picture == null) return _link(piece, target, base, piece.text);
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
@@ -124,7 +143,7 @@ class PieceSpans {
   }
 
   InlineSpan _emoji(Piece piece, PieceTarget target, TextStyle base) {
-    final picture = emoji?.draw(context, target.value);
+    final picture = emoji?.call(context, target.value);
     if (picture == null) return _text(piece, base);
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,

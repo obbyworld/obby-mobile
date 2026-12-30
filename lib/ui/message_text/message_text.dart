@@ -6,7 +6,6 @@ import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/piece_spans.dart';
 import 'package:obby_mobile/ui/message_text/table_box.dart';
 import 'package:obby_mobile/ui/message_text/text_direction.dart';
-import 'package:obby_mobile/ui/message_text/trusted_pictures.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 const _gap = 8.0;
@@ -34,8 +33,8 @@ class MessageText extends StatefulWidget {
 
   /// What a tap on a channel name does. A name without one is plain text.
   final VoidCallback? Function(String channel)? channelAction;
-  final TrustedPictures? emoji;
-  final TrustedPictures? pictures;
+  final PictureBuilder? emoji;
+  final PictureBuilder? pictures;
 
   /// Shows the rest of a message that was cut.
   final VoidCallback? onShowMore;

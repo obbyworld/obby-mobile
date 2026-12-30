@@ -205,7 +205,7 @@ class _BlockReader {
   /// A fence with nothing behind it runs to the end of the message.
   ({CodeBlock block, int next})? _readCode(int index, RegExpMatch fence) {
     final mark = fence[1]!;
-    final closing = RegExp('${mark[0]}{${mark.length},} *\$');
+    final closing = RegExp('(?<!${mark[0]})${mark[0]}{${mark.length},} *\$');
     final first = lines[index + 1].start;
     CodeBlock block(int end) => CodeBlock(
       text.substring(first, end < first ? first : end),

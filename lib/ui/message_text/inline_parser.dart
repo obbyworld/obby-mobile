@@ -32,6 +32,13 @@ final _address = RegExp(
 const _channelPrefixes = r'#$^';
 
 final _channelName = RegExp(r'[#$^][^\s,:]+');
+
+/// Characters that nobody sees, so two channels with them look the same. The
+/// ones that choose the colour of an emoji are fine.
+final _invisible = RegExp(
+  r'(?![\u{fe00}-\u{fe0f}])[\p{Default_Ignorable_Code_Point}\u{2800}]',
+  unicode: true,
+);
 final _shortcode = RegExp(':([A-Za-z0-9._-]{1,64}):');
 final _title = RegExp(r' "[^"\n]{0,200}"\)');
 final Set<int> _trailing = {...'.,!?;:\'")]}>'.codeUnits};
@@ -161,8 +168,9 @@ class InlineParser {
     if (close == null || close > end) return null;
 
     final address = _text.substring(addressStart, addressEnd);
-    final shown = linkLabel(address);
-    if (shown == null || !_takeLink()) return null;
+    final shown = _hasRoom ? linkLabel(address) : null;
+    if (shown == null) return null;
+    _links++;
     if (isPicture) {
       final description = _text.substring(open + 1, labelEnd).trim();
       _labels[_aim(
@@ -210,8 +218,9 @@ class InlineParser {
     final address = text.toLowerCase().startsWith('www.')
         ? 'https://$text'
         : text;
-    final shown = linkLabel(address);
-    if (shown == null || !_takeLink()) return found;
+    final shown = _hasRoom ? linkLabel(address) : null;
+    if (shown == null) return found;
+    _links++;
     _labels[_aim(at, last, TargetKind.link, address)] = shown;
     return last;
   }
@@ -260,7 +269,8 @@ class InlineParser {
             _marks[at] & _hidden != 0 ||
             _raw.styleAt(at).mono,
       );
-      if (isFree && _takeLink()) {
+      if (isFree && _hasRoom) {
+        _links++;
         _aim(match.start, match.end, TargetKind.name, match[0]!);
       }
     }
@@ -275,10 +285,13 @@ class InlineParser {
     final last = _withoutTrailing(at, next);
     if (!_any(at, last, (at) => !_channelPrefixes.contains(_text[at])) ||
         _any(at, last, (at) => _marks[at] & _settled != 0) ||
-        !_takeLink()) {
+        !_hasRoom) {
       return next;
     }
-    _aim(at, last, TargetKind.channel, _text.substring(at, last));
+    final name = _text.substring(at, last);
+    if (_invisible.hasMatch(name)) return next;
+    _links++;
+    _aim(at, last, TargetKind.channel, name);
     return next;
   }
 
@@ -418,7 +431,7 @@ class InlineParser {
     }
   }
 
-  bool _takeLink() => _links++ < _mostTargets;
+  bool get _hasRoom => _links < _mostTargets;
 
   int _runEnd(int at, int end) {
     final unit = _text.codeUnitAt(at);

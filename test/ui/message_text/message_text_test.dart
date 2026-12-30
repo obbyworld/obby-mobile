@@ -1,10 +1,11 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
 import 'package:obby_mobile/ui/message_text/open_link_dialog.dart';
-import 'package:obby_mobile/ui/message_text/trusted_pictures.dart';
+import 'package:obby_mobile/ui/message_text/piece_spans.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/readable_color.dart';
 
@@ -17,8 +18,8 @@ void main() {
 
   MessageText message(
     String text, {
-    TrustedPictures? emoji,
-    TrustedPictures? pictures,
+    PictureBuilder? emoji,
+    PictureBuilder? pictures,
     VoidCallback? onShowMore,
   }) => MessageText(
     parser.parse(text),
@@ -56,6 +57,27 @@ void main() {
     ]);
   });
 
+  testWidgets('a right-to-left message leaves an address in its order', (
+    tester,
+  ) async {
+    await pumpApp(tester, message('שלום https://example.org/שלום/end'));
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.byType(RichText),
+    );
+    final shown = paragraph.text.toPlainText();
+    double leftOf(String part) {
+      final start = shown.indexOf(part);
+      return paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: start, extentOffset: start + part.length),
+          )
+          .first
+          .left;
+    }
+
+    expect(leftOf('example.org'), lessThan(leftOf('end')));
+  });
+
   testWidgets('only a channel with an action can be tapped', (tester) async {
     await pumpApp(tester, message('#known #other'));
     await tester.tapOnText(find.textRange.ofSubstring('#known'));
@@ -73,37 +95,24 @@ void main() {
     expect(tapped, ['example.org > https://example.org']);
   });
 
-  testWidgets('a picture nobody trusts is never built', (tester) async {
-    final built = <String>[];
-    TrustedPictures<String> trusting(String? Function(String) trust) =>
-        TrustedPictures(
-          trust: trust,
-          build: (_, value) {
-            built.add(value);
-            return const SizedBox.square(dimension: 20);
-          },
-        );
+  testWidgets('a picture without a drawing stays text', (tester) async {
     const text = ':wave: ![cat](https://example.org/c.png)';
     await pumpApp(
       tester,
-      message(
-        text,
-        emoji: trusting((_) => null),
-        pictures: trusting((_) => null),
-      ),
+      message(text, emoji: (_, _) => null, pictures: (_, _) => null),
     );
-    expect(built, isEmpty);
-    expect(find.textContaining(':wave: cat'), findsOneWidget);
+    await tester.tapOnText(find.textRange.ofSubstring('cat'));
+    expect(tapped, ['cat > https://example.org/c.png']);
+    expect(find.textContaining(':wave:'), findsOneWidget);
 
-    await pumpApp(
-      tester,
-      message(
-        text,
-        emoji: trusting((code) => 'emoji $code'),
-        pictures: trusting((address) => 'picture $address'),
-      ),
-    );
-    expect(built, ['emoji wave', 'picture https://example.org/c.png']);
+    final drawn = <String>[];
+    Widget draw(BuildContext context, String value) {
+      drawn.add(value);
+      return const SizedBox.square(dimension: 20);
+    }
+
+    await pumpApp(tester, message(text, emoji: draw, pictures: draw));
+    expect(drawn, ['wave', 'https://example.org/c.png']);
     expect(find.bySemanticsLabel(':wave:'), findsOneWidget);
     expect(find.bySemanticsLabel('cat'), findsOneWidget);
   });
