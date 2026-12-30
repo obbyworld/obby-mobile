@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../data/db/history_fixture.dart';
 
+const ChatKey bob = (network: network, target: 'bob');
 const ChatKey services = (network: network, target: 'nickserv');
 
 void main() {
@@ -21,10 +22,11 @@ void main() {
     memory: memory,
     network: network,
     casemapping: 'ascii',
+    channelPrefixes: '#',
     keepsHistory: keepsHistory,
     onSaved: saved.add,
     onFailure: failures.add,
-  );
+  )..areKeysKnown = true;
 
   setUp(() async {
     disk = await openHistory();
@@ -75,6 +77,54 @@ void main() {
     expect(await disk.read.summaries(network), isEmpty);
     expect(await disk.read.sends(services), isEmpty);
     expect(await memory.texts(services), ['your code is 1234']);
+  });
+
+  test('an encrypted message never joins the plain ones before it', () async {
+    final secret = said(
+      'secret',
+      at: 2,
+      encryption: const MessageEncryptionEncrypted(),
+    );
+    final saver = newSaver()
+      ..addMessage('bob', said('plain', at: 1))
+      ..encrypted.follow(
+        ObbyEventModelChanged(
+          change: ModelChangeMessageAdded(
+            target: 'Bob',
+            key: secret.key,
+            message: secret,
+            mentions: 0,
+            unread: 0,
+          ),
+        ),
+      )
+      ..addMessage('Bob', secret);
+    await saver.close();
+    expect(await disk.texts(bob), ['plain']);
+    expect(await memory.texts(bob), ['secret']);
+  });
+
+  test('a page of a chat that was encrypted once', () async {
+    final saver = newSaver()
+      ..addPage(
+        ObbyEventHistoryPage(
+          target: 'bob',
+          messages: [
+            said(
+              'secret',
+              at: 1,
+              encryption: const MessageEncryptionEncrypted(),
+            ),
+            said('plain', at: 2),
+          ],
+          edits: const [],
+          afterMs: 0,
+          beforeMs: 3,
+          isEmpty: false,
+        ),
+      );
+    await saver.close();
+    expect(await disk.texts(bob), ['plain']);
   });
 
   test('without history a message stays in memory', () async {

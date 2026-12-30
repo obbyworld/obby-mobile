@@ -12,6 +12,7 @@ import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/encryption.dart';
 import 'package:obby_mobile/engine/keeping.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/live_value.dart';
@@ -46,6 +47,13 @@ final class Session {
   /// Why we are not connected, or null.
   ValueListenable<LinkProblem?> get problem => _problem;
 
+  /// How far each private chat is encrypted. A chat that is not in here is not.
+  ValueListenable<Map<CaseFolded, ObbyEventEncryptionChanged>> get encryption =>
+      _encryption;
+
+  /// Whether private messages can be sent, and why not.
+  ValueListenable<KeysStatus> get keys => _keys;
+
   /// Everything the engine reports, together for each input. Use it for what
   /// happens once, such as a login step or a refusal.
   Stream<List<ObbyEvent>> get events => _events.stream;
@@ -63,6 +71,10 @@ final class Session {
     () => _read((answer) => ReadTargets(server, answer)),
   );
   final ValueNotifier<LinkProblem?> _problem = ValueNotifier(null);
+  final ValueNotifier<Map<CaseFolded, ObbyEventEncryptionChanged>> _encryption =
+      ValueNotifier(const {});
+  final ValueNotifier<KeysStatus> _keys = ValueNotifier(.loading);
+  EncryptedChats _encrypted = EncryptedChats();
   final Map<CaseFolded, LiveValue<List<Member>>> _members = {};
   final _events = StreamController<List<ObbyEvent>>.broadcast();
   final _saved = StreamController<List<ChatChanges>>.broadcast();
@@ -75,6 +87,13 @@ final class Session {
 
   /// Reading the passwords takes a moment, and all calls stay in order.
   Future<void> _calls = Future.value();
+
+  /// The network that the worker has an engine for.
+  NetworkKey? _network;
+
+  /// Reports wait here while the encryption keys before them are stored.
+  Future<void>? _storing;
+  ({SecretId id, Secret keys})? _unsavedKeys;
 
   /// What we sent and may have to save, once the server took it.
   final Map<CaseFolded, Secret> _channelKeys = {};
@@ -139,9 +158,18 @@ final class Session {
   CaseFolded fold(String name) =>
       ObbyClient.fold(name, casemapping: _of(Setting.casemapping).value);
 
+  /// The number others compare to be sure they encrypt with us, or null before
+  /// the first encrypted chat.
+  Future<String?> safetyNumber() =>
+      _read((answer) => ReadSafetyNumber(server, answer));
+
   Keeping keepingOf(String chat) => keepingFor(
     fold(chat),
     keepsHistory: _values.of(Setting.keepHistory).value,
+    encrypted: _encrypted,
+    areKeysKnown: _keys.value.areKnown,
+    channelPrefixes: _of(Setting.channelPrefixes).value,
+    fold: fold,
   );
 
   ChatKey keyOf(String chat) =>
@@ -152,10 +180,39 @@ final class Session {
       keepingOf(chat) == Keeping.saved ? _disk : _memory;
 
   void handle(WorkerReport report) {
+    if (report case Happened(:final account, :final events)) {
+      final changed = events.whereType<ObbyEventKeysChanged>().lastOrNull;
+      if (changed != null) {
+        final id = SecretId(server, .encryptionKeys, account);
+        final keys = Secret(jsonEncode(changed.saved.toJson()));
+        _afterStoring(() => _saveKeys(id, keys));
+      }
+    }
+    if (_storing == null) {
+      _take(report);
+    } else {
+      _afterStoring(() async => _take(report));
+    }
+  }
+
+  void _afterStoring(Future<void> Function() act) {
+    late final Future<void> done;
+    done = _storing = (_storing ?? Future.value())
+        .then((_) => act())
+        .whenComplete(() {
+          if (identical(done, _storing)) _storing = null;
+        });
+  }
+
+  void _take(WorkerReport report) {
     switch (report) {
       case Happened(:final events):
         events.forEach(_onEvent);
         _events.add(events);
+      case KeysLoaded():
+        if (_keys.value == .loading) {
+          _keys.value = _unsavedOfAccount == null ? .ready : .notSaved;
+        }
       case HistorySaved(:final changes):
         _saved.add(changes);
       case LinkChanged(:final problem):
@@ -180,9 +237,12 @@ final class Session {
     final done = ReceivePort();
     _post(Remove(server, done.sendPort));
     await done.first;
+    await _storing;
     _state.dispose();
     _targets.dispose();
     _problem.dispose();
+    _encryption.dispose();
+    _keys.dispose();
     for (final members in _members.values) {
       members.dispose();
     }
@@ -198,24 +258,89 @@ final class Session {
   /// Takes the settings as they are now, for the next connection.
   void setUp() => _calls = _calls.then((_) async {
     final (:config, :problem) = await loginOf(server, _values, _secrets);
+    await _storing;
+    final (:keys, problem: keysProblem) = await encryptionKeysOf(
+      server,
+      _of(Setting.account).value,
+      _secrets,
+      unsaved: _unsavedOfAccount,
+    );
+    final network = networkOf(_values, server);
+    if (network != _network) {
+      _network = network;
+      _encrypted = EncryptedChats();
+      _encryption.value = const {};
+      _keys.value = .loading;
+    }
+    if (!_keys.value.areKnown) {
+      _keys.value = switch (keysProblem) {
+        null => .loading,
+        .lost => .lost,
+        .unavailable => .unavailable,
+      };
+    }
     _problem.value = problem == null ? null : PasswordMissing(problem);
     _call(
       SetUp(
         server: server,
-        network: networkOf(_values, server),
+        network: network,
         endpoint: Endpoint.of(_values, server, now: DateTime.now()),
         config: config,
         channels: await channelsOf(server, _values, _secrets),
         casemapping: _of(Setting.casemapping).value,
         channelPrefixes: _of(Setting.channelPrefixes).value,
+        encryptionKeys: keys,
       ),
     );
     _state.markStale();
     _targets.markStale();
   });
 
+  /// Tries again what the key store refused.
+  void retryKeys() {
+    if (_keys.value == .unavailable) setUp();
+    if (_unsavedKeys case (:final id, :final keys)) {
+      _afterStoring(() => _saveKeys(id, keys));
+    }
+  }
+
+  Secret? get _unsavedOfAccount => switch (_unsavedKeys) {
+    (:final id, :final keys) when id.owner == _of(Setting.account).value =>
+      keys,
+    _ => null,
+  };
+
+  Future<void> _saveKeys(SecretId id, Secret keys) async {
+    final isSaved = await _saveSecret(id, keys);
+    if (id.owner != _of(Setting.account).value) return;
+    _unsavedKeys = isSaved ? null : (id: id, keys: keys);
+    _keys.value = isSaved ? .ready : .notSaved;
+  }
+
+  /// The same person goes on with the account, so who may not get plain text
+  /// has to stay known, or known to be unknown.
+  Future<bool> _takeKeysTo(String account) async {
+    final before = _of(Setting.account).value;
+    if (account == before) return true;
+    Secret? keys;
+    try {
+      keys = await _secrets.read(SecretId(server, .encryptionKeys, before));
+    } on SecretException {
+      keys = const Secret('');
+    }
+    return keys == null ||
+        await _saveSecret(SecretId(server, .encryptionKeys, account), keys);
+  }
+
   void _onEvent(ObbyEvent event) {
+    _encrypted.follow(event);
     switch (event) {
+      case ObbyEventEncryptionChanged(:final nick):
+        _encryption.value = {..._encryption.value, fold(nick): event};
+      case ObbyEventKeysRejected(:final reason):
+        if (_keys.value == .loading) {
+          _keys.value = reason == .unsupportedVersion ? .tooNew : .damaged;
+        }
       case ObbyEventLoggedIn():
         _problem.value = null;
         _state.markStale();
@@ -269,6 +394,8 @@ final class Session {
           ObbyEventInvited() ||
           ObbyEventCommandRefused() ||
           ObbyEventLineRefused() ||
+          ObbyEventKeysChanged() ||
+          ObbyEventMessageWithheld() ||
           ObbyEventRawLine() ||
           ObbyEventTagMessage():
     }
@@ -336,8 +463,8 @@ final class Session {
       case AccountUpdateRegistered(:final account) ||
           AccountUpdateVerified(:final account):
         unawaited(
-          _savePassword().then((isSaved) {
-            if (!isSaved) return;
+          _savePassword().then((isSaved) async {
+            if (!isSaved || !await _takeKeysTo(account)) return;
             _of(Setting.account).value = account;
             connect();
           }),

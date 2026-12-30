@@ -11,6 +11,7 @@ import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
+import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -63,9 +64,7 @@ final class Connections {
       disk: _disk,
       memory: _memory,
     );
-    _values.of(Setting.isEnabled, server: server).value
-        ? session.connect()
-        : session.setUp();
+    _connectIfOn(session);
     return session;
   });
 
@@ -114,7 +113,22 @@ final class Connections {
     _networkChanges = networkChanges.listen((_) => _checkLinks());
   }
 
-  void _checkLinks() => _worker.send(const CheckLinks());
+  void _checkLinks() {
+    _worker.send(const CheckLinks());
+    for (final session in _sessions.values) {
+      // The key store answers after the first unlock of the phone.
+      if (session.problem.value case PasswordMissing(reason: .unavailable)) {
+        _connectIfOn(session);
+      } else {
+        session.retryKeys();
+      }
+    }
+  }
+
+  void _connectIfOn(Session session) =>
+      _values.of(Setting.isEnabled, server: session.server).value
+      ? session.connect()
+      : session.setUp();
 
   void _sendKeepHistory() =>
       _worker.send(KeepHistory(isOn: _values.of(Setting.keepHistory).value));

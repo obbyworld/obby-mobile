@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
@@ -21,17 +23,48 @@ void drawFrames() {
   runApp(const SizedBox());
 }
 
+/// The key store of a phone, which refuses while the phone is locked.
+final class LockableKeyStore extends TestFlutterSecureStoragePlatform {
+  new() : super({});
+
+  bool isLocked = false;
+
+  Future<T> _ifOpen<T>(Future<T> Function() act) async =>
+      isLocked ? throw PlatformException(code: 'locked') : await act();
+
+  @override
+  Future<String?> read({
+    required String key,
+    required Map<String, String> options,
+  }) => _ifOpen(() => super.read(key: key, options: options));
+
+  @override
+  Future<Map<String, String>> readAll({required Map<String, String> options}) =>
+      _ifOpen(() => super.readAll(options: options));
+
+  @override
+  Future<void> write({
+    required String key,
+    required String value,
+    required Map<String, String> options,
+  }) => _ifOpen(() => super.write(key: key, value: value, options: options));
+
+  @override
+  Future<void> deleteAll({required Map<String, String> options}) =>
+      _ifOpen(() => super.deleteAll(options: options));
+}
+
 /// All that a run of the app needs, in a folder of its own.
 final class Phone {
-  new _(this.folder, this.secrets, this.disk, this.memory);
+  new _(this.folder, this.keyStore, this.secrets, this.disk, this.memory);
 
   static Future<Phone> start() async {
-    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
-      {},
-    );
+    final keyStore = LockableKeyStore();
+    FlutterSecureStoragePlatform.instance = keyStore;
     final folder = Directory.systemTemp.createTempSync('phone');
     final phone = Phone._(
       folder,
+      keyStore,
       await SecretStore.open(
         File('${folder.path}/secrets.json'),
         isFreshInstall: true,
@@ -44,6 +77,7 @@ final class Phone {
   }
 
   final Directory folder;
+  final LockableKeyStore keyStore;
   final SecretStore secrets;
   final HistoryStore disk;
   final HistoryStore memory;
@@ -82,16 +116,28 @@ final class Phone {
     networkChanges: networkChanges.stream,
   );
 
+  /// Ends the app.
+  Future<void> disconnect() async {
+    await _connections?.close();
+    _connections = null;
+  }
+
   /// Ends the app and starts it again with what is on the disk.
   Future<Connections> restart() async {
-    await _connections?.close();
+    await disconnect();
     await values.file.save();
     values = ValueStore.open(File('${folder.path}/values.json'));
     return await connect();
   }
 
+  /// Whether any file of the app, such as the history, holds this text.
+  bool hasOnDisk(String text) => folder
+      .listSync(recursive: true)
+      .whereType<File>()
+      .any((file) => latin1.decode(file.readAsBytesSync()).contains(text));
+
   Future<void> _stop() async {
-    await _connections?.close();
+    await disconnect();
     await disk.closeForAll();
     await memory.closeForAll();
     await values.file.save();
@@ -100,6 +146,48 @@ final class Phone {
 }
 
 extension SessionHelpers on Session {
+  /// Waits for how far the chat with [nick] is encrypted.
+  Future<ObbyEventEncryptionChanged> untilEncryption<T extends EncryptionState>(
+    String nick,
+  ) async {
+    final all = await encryption.until((it) => it[fold(nick)]?.state is T);
+    return all[fold(nick)]!;
+  }
+
+  /// Offers and accepts encryption, as both people have to.
+  Future<void> encryptWith(Session other) async {
+    final (we, they) = (state.value.me.nick, other.state.value.me.nick);
+    send(CommandEncryption(nick: they, action: const EncryptionActionStart()));
+    final offer = await other.untilEncryption<EncryptionStateOfferReceived>(we);
+    other.send(
+      CommandEncryption(
+        nick: we,
+        action: EncryptionActionAccept(safetyNumber: offer.safetyNumber!),
+      ),
+    );
+    await untilEncryption<EncryptionStateEstablished>(they);
+    await other.untilEncryption<EncryptionStateEstablished>(we);
+  }
+
+  /// Sends a text and says why it failed, or null when the server took it.
+  Future<SendFailure?> say(String chat, String text) async {
+    final id = Session.newId();
+    final result = events
+        .expand((events) => events)
+        .firstWhere(
+          (event) => switch (event) {
+            ObbyEventSendConfirmed(id: final sent) ||
+            ObbyEventSendFailed(id: final sent) => sent == id,
+            _ => false,
+          },
+        );
+    send(CommandSend(id: id, target: chat, text: text));
+    return switch (await result) {
+      ObbyEventSendFailed(:final reason) => reason,
+      _ => null,
+    };
+  }
+
   Future<void> untilRegistered() =>
       state.until((state) => state.phase == ConnectionPhase.registered);
 

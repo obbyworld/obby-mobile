@@ -93,7 +93,7 @@ final class _Worker {
       if (known.network == setUp.network) return known..update(setUp);
       await known.close();
     }
-    final SetUp(:server, :network, :casemapping) = setUp;
+    final SetUp(:server, :network, :casemapping, :channelPrefixes) = setUp;
     return Connection(
       setUp,
       await savedChatsOf(setUp, _disk.read),
@@ -102,6 +102,7 @@ final class _Worker {
         memory: _memory,
         network: network,
         casemapping: casemapping,
+        channelPrefixes: channelPrefixes,
         keepsHistory: _keepsHistory,
         onSaved: (changes) => _report(HistorySaved(server, changes)),
         onFailure: (code) => _report(SavingFailed(server, code)),

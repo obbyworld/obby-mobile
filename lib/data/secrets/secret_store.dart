@@ -20,13 +20,15 @@ enum SecretKind {
 
 @immutable
 final class SecretId {
-  const new(this.server, this.kind, [this.channel]);
+  const new(this.server, this.kind, [this.owner]);
 
   final String server;
   final SecretKind kind;
-  final String? channel;
 
-  String get _name => jsonEncode([server, kind.name, ?channel]);
+  /// The channel or the account it belongs to, when a server has several.
+  final String? owner;
+
+  String get _name => jsonEncode([server, kind.name, ?owner]);
 }
 
 enum SecretProblem {
@@ -34,8 +36,8 @@ enum SecretProblem {
   /// new encryption identity looks like an attack to every contact.
   lost,
 
-  /// The key store does not answer, as before the phone is first unlocked. Try
-  /// again later.
+  /// The key store does not answer, as before the phone is first unlocked, or
+  /// the disk is full. Try again later.
   unavailable,
 }
 
@@ -90,10 +92,14 @@ final class SecretStore {
   /// Returns null for a secret we never saved, and throws a [SecretException]
   /// when we cannot tell it.
   Future<Secret?> read(SecretId id) async {
-    final names = await _names();
-    final value = await _ask(_keyStore.read(key: id._name));
-    if (value != null) return Secret(value);
-    if (names.contains(id._name)) throw const SecretException(.lost);
+    final isKnown = (await _names()).contains(id._name);
+    try {
+      final value = await _ask(_keyStore.read(key: id._name));
+      if (value != null) return Secret(value);
+    } on SecretException {
+      if (isKnown) rethrow;
+    }
+    if (isKnown) throw const SecretException(.lost);
     return null;
   }
 
@@ -184,6 +190,6 @@ final class SecretStore {
 
   Future<void> _saveFile() async {
     await _file.save();
-    if (_file.failure.value case final failure?) throw failure;
+    if (_file.failure.value != null) throw const SecretException(.unavailable);
   }
 }

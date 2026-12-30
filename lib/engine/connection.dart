@@ -19,6 +19,7 @@ final class Connection {
       _endpoint = setUp.endpoint,
       _driver = ObbyAsyncClient(setUp.config) {
     _events = _driver.events.listen(_onEvents);
+    _loadKeys(setUp.encryptionKeys);
     for (final chat in chats) {
       _driver.client.restore([chat]);
     }
@@ -47,6 +48,18 @@ final class Connection {
     _endpoint = setUp.endpoint;
     _driver.client.updateConfig(setUp.config);
     _driver.pump();
+    final keys = setUp.encryptionKeys;
+    if (keys != null && !saver.areKeysKnown) _loadKeys(keys);
+  }
+
+  /// Without the keys the engine refuses everything private, and the channels
+  /// still work.
+  void _loadKeys(String? saved) {
+    _driver.client.loadKeys(saved ?? '');
+    // Which chats are encrypted has to be known before one of them is saved.
+    saver.areKeysKnown = true;
+    _onEvents(_driver.client.pollEvents());
+    _report(KeysLoaded(_server));
   }
 
   void connect() {
@@ -138,8 +151,12 @@ final class Connection {
   }
 
   void _onEvents(List<ObbyEvent> events) {
-    _report(Happened(_server, events));
-    events.forEach(_onEvent);
+    if (events.isEmpty) return;
+    _report(Happened(_server, network.login, events));
+    for (final event in events) {
+      saver.encrypted.follow(event);
+      _onEvent(event);
+    }
   }
 
   void _onEvent(ObbyEvent event) {
@@ -156,6 +173,12 @@ final class Connection {
         if (port != null) _endpoint = _endpoint.encryptedAt(port);
       case ObbyEventIsupportToken(token: 'CASEMAPPING', :final value):
         saver.casemapping = value ?? '';
+      case ObbyEventIsupportToken(token: 'CHANTYPES', :final value):
+        saver.channelPrefixes = value ?? '';
+      case ObbyEventKeysChanged():
+        saver.areKeysKnown = true;
+      case ObbyEventKeysRejected():
+        saver.areKeysKnown = false;
       case ObbyEventModelChanged(:final change):
         _onChange(change);
       case ObbyEventHistoryPage():
@@ -200,6 +223,8 @@ final class Connection {
           ObbyEventInvited() ||
           ObbyEventCommandRefused() ||
           ObbyEventLineRefused() ||
+          ObbyEventEncryptionChanged() ||
+          ObbyEventMessageWithheld() ||
           ObbyEventRawLine() ||
           ObbyEventTagMessage():
     }

@@ -23,6 +23,7 @@ final class SetUp extends WorkerCall {
     required this.channels,
     required this.casemapping,
     required this.channelPrefixes,
+    required this.encryptionKeys,
   });
 
   final String server;
@@ -34,6 +35,9 @@ final class SetUp extends WorkerCall {
   final Map<String, String?> channels;
   final String casemapping;
   final String channelPrefixes;
+
+  /// The stored keys as JSON, or null when they cannot be read.
+  final String? encryptionKeys;
 }
 
 final class Connect extends WorkerCall {
@@ -110,6 +114,13 @@ final class ReadPerson extends Read<Person> {
   Person? from(ObbyClient client) => client.person(nick);
 }
 
+final class ReadSafetyNumber extends Read<String> {
+  const new(super.server, super.answer);
+
+  @override
+  String? from(ObbyClient client) => client.safetyNumber;
+}
+
 /// What the worker tells us about a server.
 @immutable
 sealed class WorkerReport {
@@ -120,9 +131,17 @@ sealed class WorkerReport {
 
 /// Everything that came from one input.
 final class Happened extends WorkerReport {
-  const new(super.server, this.events);
+  const new(super.server, this.account, this.events);
 
+  /// Who we are there, since the reader can change the account meanwhile.
+  final String account;
   final List<ObbyEvent> events;
+}
+
+/// The engine took the encryption keys, or has refused them in an event before
+/// this.
+final class KeysLoaded extends WorkerReport {
+  const new(super.server);
 }
 
 /// The link opened, closed, or could not open because of a [problem].

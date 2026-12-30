@@ -1,10 +1,12 @@
 // Printing is what this program is for.
 // ignore_for_file: avoid_print
 
+import 'package:collection/collection.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 
@@ -157,7 +159,59 @@ void main() {
       );
       expect(session.problem.value, isNull);
     }
-  }, timeout: const Timeout(Duration(minutes: 1)));
+    await _checkEncryption(phone, again, 'connada', 'connbob');
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('an encrypted chat between two guests', () async {
+    final run = DateTime.now().millisecondsSinceEpoch % 100000;
+    // Each address has a history of its own.
+    final phone = await Phone.start()
+      ..addServer('guest1', port: 16667, nick: 'connada$run')
+      ..addServer('guest2', port: 16697, isSecure: true, nick: 'connbob$run');
+    final connections = await phone.connect();
+    await _enter(connections['guest1']!);
+    await _enter(connections['guest2']!);
+    await _checkEncryption(phone, connections, 'guest1', 'guest2');
+  }, timeout: const Timeout(Duration(minutes: 3)));
+}
+
+/// Two people encrypt, start the app again and go on, and nothing they said is
+/// on the disk.
+Future<void> _checkEncryption(
+  Phone phone,
+  Connections connections,
+  String first,
+  String second,
+) async {
+  var (ada, bob) = (connections[first]!, connections[second]!);
+  final (adaNick, bobNick) = (ada.state.value.me.nick, bob.state.value.me.nick);
+  expect(await ada.say(bobNick, 'said in the open'), isNull);
+  await ada.encryptWith(bob);
+  final waited = Stopwatch()..start();
+  expect(await ada.say(bobNick, 'the first secret'), isNull);
+  print('the first private text took ${waited.elapsedMilliseconds} ms');
+  await bob.untilSaved(adaNick, (texts) => texts.contains('the first secret'));
+  final number = await ada.safetyNumber();
+  expect(bob.encryption.value[bob.fold(adaNick)]!.safetyNumber, number);
+
+  final again = await phone.restart();
+  (ada, bob) = (again[first]!, again[second]!);
+  await ada.untilRegistered();
+  await bob.untilRegistered();
+  await ada.untilEncryption<EncryptionStateStopped>(bobNick);
+  expect(await ada.safetyNumber(), number);
+  expect(await ada.say(bobNick, 'too early'), isA<SendFailureWithheld>());
+  await ada.untilEncryption<EncryptionStateEstablished>(bobNick);
+  expect(await ada.say(bobNick, 'the second secret'), isNull);
+  await bob.untilSaved(adaNick, (texts) => texts.contains('the second secret'));
+  expect(await bob.say(adaNick, 'the answer'), isNull);
+  await ada.untilSaved(bobNick, (texts) => texts.contains('the answer'));
+
+  await phone.disconnect();
+  expect(phone.hasOnDisk('said in the open'), isTrue);
+  for (final secret in ['the first', 'too early', 'the second', 'the answer']) {
+    expect(phone.hasOnDisk(secret), isFalse, reason: secret);
+  }
 }
 
 /// Accepts the server's certificate, unless the system trusts it.
@@ -209,7 +263,8 @@ Future<void> _talk(
   }
 }
 
-/// The saved history has to be what the server says, in its order.
+/// The saved history has to be what the server says. Ergo can keep two messages
+/// of about one millisecond in another order than it sends them.
 Future<void> _compare(
   String id,
   Session session,
@@ -236,8 +291,15 @@ Future<void> _compare(
     '$id: server ${real.length}, saved ${ours.length}, '
     'older edge ${window.older}',
   );
-  expect(ours.map((it) => it.msgid), real.map((it) => it.msgid));
-  expect(ours.map((it) => it.text), real.map((it) => it.text));
+  final saved = [
+    for (final ChatMessage(:key, :msgid, :text) in ours)
+      (timeMs: key.timeMs, msgid: msgid!, text: text),
+  ];
+  expect(saved, unorderedEquals(real));
+  expect(
+    saved.map((it) => it.timeMs).isSorted((a, b) => a.compareTo(b)),
+    isTrue,
+  );
 }
 
 /// Leaves the server without the account we made.

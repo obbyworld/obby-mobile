@@ -26,6 +26,18 @@ SecurityContext newIdentity({String host = 'localhost'}) {
   }
 }
 
+/// Lets everybody make an account named ada and log in to it.
+bool answerRegistration(ScriptedClient client, String line) {
+  final reply = switch (line.split(' ')) {
+    ['REGISTER', ...] => 'REGISTER SUCCESS ada :Welcome',
+    ['AUTHENTICATE', 'PLAIN'] => 'AUTHENTICATE +',
+    ['AUTHENTICATE', _] => '903 ada :Logged in',
+    _ => null,
+  };
+  if (reply != null) client.say(':irc.test $reply');
+  return reply != null;
+}
+
 /// Plays an IRC server that knows none of the IRCv3 extensions, unless its
 /// `answer` says something else first.
 final class ScriptedServer {

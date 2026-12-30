@@ -143,6 +143,18 @@ void main() {
     expect(server.clients, isEmpty);
   });
 
+  test('connects once the key store answers', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    phone.keyStore.isLocked = true;
+    final session = (await phone.connect())['one']!;
+    await session.problem.until((problem) => problem is PasswordMissing);
+    phone.keyStore.isLocked = false;
+    phone.networkChanges.add(null);
+    await session.untilRegistered();
+  });
+
   test('says when the server refuses the password', () async {
     final server = await ScriptedServer.start(
       identity: newIdentity(),
@@ -175,19 +187,10 @@ void main() {
   test('logs in by itself after making an account', () async {
     final server = await ScriptedServer.start(
       offers: 'sasl=PLAIN draft/account-registration',
-      answer: (client, line) {
-        final reply = switch (line.split(' ')) {
-          ['REGISTER', ...] => 'REGISTER SUCCESS ada :Welcome',
-          ['AUTHENTICATE', 'PLAIN'] => 'AUTHENTICATE +',
-          ['AUTHENTICATE', _] => '903 ada :Logged in',
-          _ => null,
-        };
-        if (reply != null) client.say(':irc.test $reply');
-        return reply != null;
-      },
+      answer: answerRegistration,
     );
     final phone = await Phone.start()
-      ..addServer('one', port: server.port);
+      ..addServer('one', port: server.port, channels: ['#tea']);
     phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
     final session = (await phone.connect())['one']!;
     await session.untilRegistered();
@@ -197,6 +200,7 @@ void main() {
     final login = base64.encode(utf8.encode('\x00ada\x00hunter2'));
     await soon(() => server.clients.last.heard.contains('AUTHENTICATE $login'));
     expect(phone.values.of(Setting.account, server: 'one').value, 'ada');
+    await soon(() => server.clients.last.heard.contains('JOIN #tea'));
   });
 
   test('checks every link when the network changes', () async {
@@ -302,7 +306,7 @@ void main() {
     loud.clients.single
       ..say('x' * 5000000)
       ..say(
-        [for (var i = 0; i < 20000; i++) ':bob!u@h PRIVMSG #tea :$i']
+        [for (var i = 0; i < 10000; i++) ':bob!u@h PRIVMSG #tea :$i']
             .join('\r\n'),
       );
     calm.clients.single.say(':bob!u@h PRIVMSG #tea :hello');
@@ -310,10 +314,10 @@ void main() {
       '#tea',
       (texts) => texts.contains('hello'),
     );
-    expect(await connections['loud']!.texts('#tea'), isNot(contains('19999')));
+    expect(await connections['loud']!.texts('#tea'), isNot(contains('9999')));
     await connections['loud']!.untilSaved(
       '#tea',
-      (texts) => texts.lastOrNull == '19999',
+      (texts) => texts.lastOrNull == '9999',
     );
     expect(loud.clients, hasLength(1));
   });

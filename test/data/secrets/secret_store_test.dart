@@ -154,7 +154,8 @@ void main() {
         await store.save(identity, const Secret('old'));
         keyStore.refusal = refusal;
         await expectLater(store.read(identity), fails(.unavailable));
-        await expectLater((await open()).read(password), fails(.unavailable));
+        await expectLater((await open()).read(identity), fails(.unavailable));
+        expect(await store.read(password), isNull);
         await expectLater(
           store.save(identity, const Secret('new'), replaceLost: true),
           fails(.unavailable),
@@ -171,7 +172,7 @@ void main() {
     Directory('${folder.path}/names.json.new').createSync();
     await expectLater(
       store.save(password, const Secret('hunter2')),
-      throwsA(isA<FileSystemException>()),
+      fails(.unavailable),
     );
     expect(keyStore.data, isEmpty);
     expect(await store.read(password), isNull);

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+typedef RawMessage = ({int timeMs, String msgid, String text});
+
 /// A plain second opinion on what a server has, without our engine.
 final class RawClient {
   new _(this._socket, this.nick);
@@ -47,12 +49,9 @@ final class RawClient {
     }
   }
 
-  /// The ids and texts of all messages the server keeps for [channel].
-  Future<List<({String msgid, String text})>> historyOf(
-    String channel, {
-    int page = 50,
-  }) async {
-    final all = <({String msgid, String text})>[];
+  /// All messages the server keeps for [channel].
+  Future<List<RawMessage>> historyOf(String channel, {int page = 50}) async {
+    final all = <RawMessage>[];
     while (true) {
       _lines.clear();
       final range = all.isEmpty
@@ -64,12 +63,16 @@ final class RawClient {
       await heard(' BATCH -$batch');
       final message = RegExp(
         // Ergo tells joins as messages of this name.
-        '^@(?=[^ ]*batch=$batch)[^ ]*msgid=([^; ]+)[^ ]* '
+        '^@(?=[^ ]*batch=$batch)(?=[^ ]*time=([^; ]+))[^ ]*msgid=([^; ]+)[^ ]* '
         r':(?!HistServ)[^ ]+ PRIVMSG [^ ]+ :?(.*)$',
       );
       final messages = [
         for (final match in _lines.map(message.firstMatch).nonNulls)
-          (msgid: match[1]!, text: match[2]!),
+          (
+            timeMs: DateTime.parse(match[1]!).millisecondsSinceEpoch,
+            msgid: match[2]!,
+            text: match[3]!,
+          ),
       ];
       if (messages.isEmpty) return all;
       all.insertAll(0, messages);

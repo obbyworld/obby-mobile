@@ -52,6 +52,8 @@ const _unused = {
   'CommandSetPersistence',
   'CommandManageBouncer',
   'CommandSendRawLine',
+  'CommandEncryption',
+  'CommandResetEncryptionIdentity',
 };
 
 void main() {

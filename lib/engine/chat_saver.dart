@@ -7,6 +7,7 @@ import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/db/history_writer.dart';
+import 'package:obby_mobile/engine/encryption.dart';
 import 'package:obby_mobile/engine/keeping.dart';
 import 'package:sqlite3/common.dart';
 
@@ -27,6 +28,7 @@ final class ChatSaver {
     required this._memory,
     required this._network,
     required this.casemapping,
+    required this.channelPrefixes,
     required this.keepsHistory,
     required this._onSaved,
     required this._onFailure,
@@ -43,7 +45,11 @@ final class ChatSaver {
   final void Function(int? code) _onFailure;
 
   String casemapping;
+  String channelPrefixes;
   bool keepsHistory;
+
+  final EncryptedChats encrypted = EncryptedChats();
+  bool areKeysKnown = false;
 
   static const _mostWaiting = 2000;
   static const _pauseAfterFailure = Duration(seconds: 5);
@@ -96,22 +102,28 @@ final class ChatSaver {
     ),
   );
 
-  void addPage(ObbyEventHistoryPage page) => _addWrites(
-    ChatWrites(
-      _keyOf(page.target),
-      _keepingOf(page.target),
-      messages: page.messages,
-      edits: [
-        for (final HistoryEdit(:msgid, :edit) in page.edits)
-          ModelChangeMessageEdited(
-            target: page.target,
-            msgid: msgid,
-            edit: edit,
-          ),
-      ],
-      page: _stretchOf(page),
-    ),
-  );
+  void addPage(ObbyEventHistoryPage page) {
+    final keeping = _keepingOf(page.target);
+    _addWrites(
+      ChatWrites(
+        _keyOf(page.target),
+        keeping,
+        messages: [
+          for (final message in page.messages)
+            if (message.encryption == null || keeping != Keeping.saved) message,
+        ],
+        edits: [
+          for (final HistoryEdit(:msgid, :edit) in page.edits)
+            ModelChangeMessageEdited(
+              target: page.target,
+              msgid: msgid,
+              edit: edit,
+            ),
+        ],
+        page: _stretchOf(page),
+      ),
+    );
+  }
 
   void addSend(CommandSend command) {
     _sends[command.id] = command.target;
@@ -160,8 +172,14 @@ final class ChatSaver {
 
   ChatKey _keyOf(String name) => (network: _network, target: _fold(name));
 
-  Keeping _keepingOf(String name) =>
-      keepingFor(_fold(name), keepsHistory: keepsHistory);
+  Keeping _keepingOf(String name) => keepingFor(
+    _fold(name),
+    keepsHistory: keepsHistory,
+    encrypted: encrypted,
+    areKeysKnown: areKeysKnown,
+    channelPrefixes: channelPrefixes,
+    fold: _fold,
+  );
 
   _Writes get _lastWrites {
     if (_steps.lastOrNull case final _Writes writes) return writes;
@@ -174,19 +192,22 @@ final class ChatSaver {
     _waiting++;
     final writes = _lastWrites;
     final chat = _keyOf(name);
-    return writes.live.putIfAbsent(chat.target, () {
-      final live = _Live();
-      writes.all.add(
-        ChatWrites(
-          chat,
-          _keepingOf(name),
-          messages: live.messages,
-          edits: live.edits,
-          confirmed: live.confirmed,
-        ),
-      );
+    final keeping = _keepingOf(name);
+    if (writes.live[chat.target] case final live?
+        when live.keeping == keeping) {
       return live;
-    });
+    }
+    final live = writes.live[chat.target] = _Live(keeping);
+    writes.all.add(
+      ChatWrites(
+        chat,
+        keeping,
+        messages: live.messages,
+        edits: live.edits,
+        confirmed: live.confirmed,
+      ),
+    );
+    return live;
   }
 
   void _addWrites(ChatWrites writes) {
@@ -293,6 +314,9 @@ final class _Writes extends _Step {
 }
 
 final class _Live {
+  new(this.keeping);
+
+  final Keeping keeping;
   final List<ChatMessage> messages = [];
   final List<ModelChangeMessageEdited> edits = [];
   final List<int> confirmed = [];
