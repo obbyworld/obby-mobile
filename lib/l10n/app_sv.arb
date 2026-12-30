@@ -96,6 +96,8 @@
   "close": "Stäng",
   "composerCancelReply": "Avbryt svar",
   "composerMessage": "Skicka meddelande till {name}",
+  "composerNotConnected": "Inte ansluten",
+  "composerNotInChannel": "Du är inte längre i den här kanalen",
   "composerSend": "Skicka meddelande",
   "composerWithheldKeyChanged": "Meddelandet skickades inte: krypteringsnyckeln har ändrats. Verifiera den nya nyckeln, eller avsluta krypteringen för att skicka okrypterat.",
   "composerWithheldKeysUnavailable": "Meddelandet skickades inte: enheten kunde inte läsa dina krypteringsnycklar.",

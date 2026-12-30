@@ -96,6 +96,8 @@
   "close": "Kapat",
   "composerCancelReply": "Yanıtı iptal et",
   "composerMessage": "{name} kullanıcısına mesaj gönder",
+  "composerNotConnected": "Bağlı değil",
+  "composerNotInChannel": "Artık bu kanalda değilsiniz",
   "composerSend": "Mesajı gönder",
   "composerWithheldKeyChanged": "Mesaj gönderilmedi: şifreleme anahtarı değişti. Yeni anahtarı doğrulayın veya şifresiz göndermek için şifrelemeyi sonlandırın.",
   "composerWithheldKeysUnavailable": "İleti gönderilmedi: bu cihaz şifreleme anahtarlarınızı okuyamadı.",

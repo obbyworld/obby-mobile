@@ -96,6 +96,8 @@
   "close": "Chiudi",
   "composerCancelReply": "Annulla risposta",
   "composerMessage": "Scrivi a {name}",
+  "composerNotConnected": "Non connesso",
+  "composerNotInChannel": "Non sei più in questo canale",
   "composerSend": "Invia messaggio",
   "composerWithheldKeyChanged": "Messaggio non inviato: la chiave di cifratura è cambiata. Verifica la nuova chiave, oppure termina la cifratura per inviare non cifrato.",
   "composerWithheldKeysUnavailable": "Messaggio non inviato: questo dispositivo non ha potuto leggere le tue chiavi di crittografia.",

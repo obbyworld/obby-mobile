@@ -12,6 +12,7 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/reply_quote.dart';
+import 'package:obby_mobile/features/chat/composer/typing_notices.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/text_direction.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -51,6 +52,7 @@ class _ComposerState extends State<Composer> {
   late final AppLifecycleListener _lifecycle;
   final TextEditingController _text = TextEditingController();
   late final FocusNode _focus = FocusNode(onKeyEvent: _onKey);
+  late final TypingNotices _typing = TypingNotices(_sayTyping);
 
   /// What we sent, until the engine says how that ended.
   final Map<int, ({String text, ChatMessage? answering})> _sent = {};
@@ -60,10 +62,18 @@ class _ComposerState extends State<Composer> {
   Timer? _draftSoon;
   TextDirection? _direction;
 
-  /// Why the last text did not go out, until the reader goes on.
+  /// Why the last text came back, until the reader goes on.
   String? _notice;
 
+  /// Whether the reader wanted to send while the chat takes no messages.
+  bool _isHeld = false;
+
   Session get _session => widget.session;
+
+  late final Listenable _whatWeMaySend = Listenable.merge([
+    _session.state,
+    _session.targets,
+  ]);
 
   @override
   void initState() {
@@ -79,6 +89,7 @@ class _ComposerState extends State<Composer> {
   @override
   void dispose() {
     _keepDraft();
+    _typing.dispose();
     _lifecycle.dispose();
     unawaited(_events.cancel());
     widget.answering.removeListener(_onAnswering);
@@ -148,7 +159,44 @@ class _ComposerState extends State<Composer> {
   void _onTyped(String text) {
     _draftSoon?.cancel();
     _draftSoon = Timer(_writingPause, _keepDraft);
-    if (_notice != null) setState(() => _notice = null);
+    _isMessage(text) ? _typing.type() : _typing.end();
+    if (_notice != null || _isHeld) _dropNotice();
+  }
+
+  void _dropNotice() => setState(() {
+    _notice = null;
+    _isHeld = false;
+  });
+
+  static bool _isMessage(String text) =>
+      text.trim().isNotEmpty &&
+      (!text.startsWith('/') || text.startsWith('//'));
+
+  void _sayTyping(TypingState state) {
+    if (_hasTags && _problem == null && _values.of(Setting.sendTyping).value) {
+      _session.send(CommandSetTyping(target: _chat, state: state));
+    }
+  }
+
+  bool get _hasTags =>
+      _session.state.value.caps.any((cap) => cap.name == 'message-tags');
+
+  /// Why the chat takes no messages now, or null when it does.
+  String? get _problem {
+    final texts = L10n.of(context);
+    if (_session.state.value.phase != .registered) {
+      return texts.composerNotConnected;
+    }
+    final prefixes = _values
+        .of(Setting.channelPrefixes, server: _session.server)
+        .value;
+    final key = _session.fold(_chat);
+    final isIn =
+        !prefixes.split('').any(_chat.startsWith) ||
+        _session.targets.value.any(
+          (it) => it.memberCount > 0 && _session.fold(it.name) == key,
+        );
+    return isIn ? null : texts.composerNotInChannel;
   }
 
   void _keepDraft() {
@@ -161,16 +209,27 @@ class _ComposerState extends State<Composer> {
 
   void _send() {
     final text = _text.text;
-    if (text.trim().isEmpty) return;
+    if (!_isMessage(text)) return;
+    if (_problem != null) {
+      setState(() => _isHeld = true);
+      return;
+    }
     final id = Session.newId();
     final answering = widget.answering.value;
     _sent[id] = (text: text, answering: answering);
     _session.send(
-      CommandSend(id: id, target: _chat, text: text, replyTo: answering?.msgid),
+      CommandSend(
+        id: id,
+        target: _chat,
+        text: text,
+        // The engine refuses a reply that the server cannot carry.
+        replyTo: _hasTags ? answering?.msgid : null,
+      ),
     );
     _text.clear();
     widget.answering.value = null;
-    setState(() => _notice = null);
+    _typing.end();
+    _dropNotice();
     _keepDraft();
   }
 
@@ -219,7 +278,10 @@ class _ComposerState extends State<Composer> {
               Flexible(
                 child: SingleChildScrollView(
                   reverse: true,
-                  child: _buildAbove(context),
+                  child: ListenableBuilder(
+                    listenable: _whatWeMaySend,
+                    builder: (context, _) => _buildAbove(context),
+                  ),
                 ),
               ),
               ConstrainedBox(
@@ -247,7 +309,8 @@ class _ComposerState extends State<Composer> {
   Widget _buildAbove(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (_notice case final notice?) _buildNotice(context, notice),
+      if (_notice ?? (_isHeld ? _problem : null) case final notice?)
+        _buildNotice(context, notice),
       ValueListenableBuilder(
         valueListenable: widget.answering,
         builder: (context, message, _) => message == null
@@ -272,23 +335,29 @@ class _ComposerState extends State<Composer> {
     ),
   );
 
-  Widget _buildField(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _values.of(Setting.multilineInput),
-    builder: (context, isMultiline, _) => TextField(
+  Widget _buildField(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      _whatWeMaySend,
+      _values.of(Setting.multilineInput),
+    ]),
+    builder: (context, _) => TextField(
       controller: _text,
       focusNode: _focus,
       minLines: 1,
       maxLines: 5,
       textDirection: _direction,
       textCapitalization: .sentences,
-      textInputAction: isMultiline ? .newline : .send,
+      textInputAction: _values.of(Setting.multilineInput).value
+          ? .newline
+          : .send,
       // Without this the send key of the keyboard would also close it.
       onEditingComplete: _send,
       onChanged: _onTyped,
       decoration: InputDecoration(
         filled: false,
         contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 13, 0, 13),
-        hintText: L10n.of(context).composerMessage(shownName(_chat)),
+        hintText:
+            _problem ?? L10n.of(context).composerMessage(shownName(_chat)),
         hintMaxLines: 1,
         hintStyle: TextStyle(color: ObbyColors.of(context).muted),
       ),
@@ -301,7 +370,7 @@ class _ComposerState extends State<Composer> {
       tooltip: L10n.of(context).composerSend,
       color: ObbyColors.of(context).accent,
       icon: const Icon(Icons.send_rounded),
-      onPressed: value.text.trim().isEmpty ? null : _send,
+      onPressed: _isMessage(value.text) ? _send : null,
     ),
   );
 }

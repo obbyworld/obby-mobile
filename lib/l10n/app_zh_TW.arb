@@ -96,6 +96,8 @@
   "close": "關閉",
   "composerCancelReply": "取消回复",
   "composerMessage": "私訊 {name}",
+  "composerNotConnected": "未連線",
+  "composerNotInChannel": "你已不在此頻道中",
   "composerSend": "傳送訊息",
   "composerWithheldKeyChanged": "訊息未傳送：加密金鑰已變更。請驗證新金鑰，或結束加密以不加密傳送。",
   "composerWithheldKeysUnavailable": "訊息未傳送：此裝置無法讀取你的加密金鑰。",

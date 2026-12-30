@@ -96,6 +96,8 @@
   "close": "Закрыть",
   "composerCancelReply": "Отменить ответ",
   "composerMessage": "Написать {name}",
+  "composerNotConnected": "Нет подключения",
+  "composerNotInChannel": "Вы больше не в этом канале",
   "composerSend": "Отправить сообщение",
   "composerWithheldKeyChanged": "Сообщение не отправлено: ключ шифрования изменился. Проверьте новый ключ или завершите шифрование, чтобы отправить без него.",
   "composerWithheldKeysUnavailable": "Сообщение не отправлено: устройство не смогло прочитать ваши ключи шифрования.",

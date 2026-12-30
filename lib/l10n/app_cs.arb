@@ -96,6 +96,8 @@
   "close": "Zavřít",
   "composerCancelReply": "Zrušit odpověď",
   "composerMessage": "Napsat {name}",
+  "composerNotConnected": "Nepřipojeno",
+  "composerNotInChannel": "Už nejste v tomto kanálu",
   "composerSend": "Odeslat zprávu",
   "composerWithheldKeyChanged": "Zpráva nebyla odeslána: šifrovací klíč se změnil. Ověřte nový klíč, nebo ukončete šifrování a odešlete ji nešifrovaně.",
   "composerWithheldKeysUnavailable": "Zpráva neodeslána: toto zařízení nemohlo přečíst vaše šifrovací klíče.",

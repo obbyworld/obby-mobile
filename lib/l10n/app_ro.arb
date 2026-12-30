@@ -96,6 +96,8 @@
   "close": "Închide",
   "composerCancelReply": "Anulează răspunsul",
   "composerMessage": "Scrie-i lui {name}",
+  "composerNotConnected": "Neconectat",
+  "composerNotInChannel": "Nu mai sunteți în acest canal",
   "composerSend": "Trimite mesajul",
   "composerWithheldKeyChanged": "Mesaj netrimis: cheia de criptare s-a schimbat. Verifică noua cheie sau oprește criptarea pentru a trimite necriptat.",
   "composerWithheldKeysUnavailable": "Mesaj netrimis: acest dispozitiv nu a putut citi cheile tale de criptare.",

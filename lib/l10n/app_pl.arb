@@ -96,6 +96,8 @@
   "close": "Zamknij",
   "composerCancelReply": "Anuluj odpowiedź",
   "composerMessage": "Napisz do {name}",
+  "composerNotConnected": "Brak połączenia",
+  "composerNotInChannel": "Nie jesteś już na tym kanale",
   "composerSend": "Wyślij wiadomość",
   "composerWithheldKeyChanged": "Wiadomość nie została wysłana: klucz szyfrowania się zmienił. Zweryfikuj nowy klucz albo zakończ szyfrowanie, aby wysłać bez szyfrowania.",
   "composerWithheldKeysUnavailable": "Wiadomość nie została wysłana: to urządzenie nie mogło odczytać twoich kluczy szyfrowania.",

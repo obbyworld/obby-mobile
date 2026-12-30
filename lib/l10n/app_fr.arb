@@ -96,6 +96,8 @@
   "close": "Fermer",
   "composerCancelReply": "Annuler la réponse",
   "composerMessage": "Écrire à {name}",
+  "composerNotConnected": "Non connecté",
+  "composerNotInChannel": "Vous n'êtes plus dans ce canal",
   "composerSend": "Envoyer le message",
   "composerWithheldKeyChanged": "Message non envoyé : la clé de chiffrement a changé. Vérifiez la nouvelle clé, ou terminez le chiffrement pour envoyer non chiffré.",
   "composerWithheldKeysUnavailable": "Message non envoyé : cet appareil n'a pas pu lire vos clés de chiffrement.",

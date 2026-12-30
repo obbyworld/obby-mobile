@@ -96,6 +96,8 @@
   "close": "Schließen",
   "composerCancelReply": "Antwort abbrechen",
   "composerMessage": "{name} schreiben",
+  "composerNotConnected": "Nicht verbunden",
+  "composerNotInChannel": "Du bist nicht mehr in diesem Kanal",
   "composerSend": "Nachricht senden",
   "composerWithheldKeyChanged": "Nachricht nicht gesendet: Der Verschlüsselungsschlüssel hat sich geändert. Prüfe den neuen Schlüssel oder beende die Verschlüsselung, um unverschlüsselt zu senden.",
   "composerWithheldKeysUnavailable": "Nachricht nicht gesendet: Dieses Gerät konnte deine Schlüssel nicht lesen.",

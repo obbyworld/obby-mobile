@@ -96,6 +96,8 @@
   "close": "Sluiten",
   "composerCancelReply": "Antwoord annuleren",
   "composerMessage": "{name} een bericht sturen",
+  "composerNotConnected": "Niet verbonden",
+  "composerNotInChannel": "Je bent niet meer in dit kanaal",
   "composerSend": "Bericht verzenden",
   "composerWithheldKeyChanged": "Bericht niet verstuurd: de versleutelingssleutel is gewijzigd. Controleer de nieuwe sleutel, of beëindig de versleuteling om onversleuteld te versturen.",
   "composerWithheldKeysUnavailable": "Bericht niet verzonden: dit apparaat kon je versleutelingssleutels niet lezen.",

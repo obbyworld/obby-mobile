@@ -120,8 +120,9 @@ final class ComposerFixture {
   Iterable<Command> get commands =>
       _calls.whereType<Send>().map((call) => call.command);
   List<CommandSend> get sent => commands.whereType<CommandSend>().toList();
-  List<TypingState> get typing => [
-    for (final command in commands.whereType<CommandSetTyping>()) command.state,
+  List<String> get typing => [
+    for (final command in commands.whereType<CommandSetTyping>())
+      command.state.name,
   ];
 
   void _answer(WorkerCall call) {

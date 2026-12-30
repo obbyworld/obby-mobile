@@ -96,6 +96,8 @@
   "close": "Sulje",
   "composerCancelReply": "Peruuta vastaus",
   "composerMessage": "Lähetä viesti käyttäjälle {name}",
+  "composerNotConnected": "Ei yhteyttä",
+  "composerNotInChannel": "Et ole enää tällä kanavalla",
   "composerSend": "Lähetä viesti",
   "composerWithheldKeyChanged": "Viestiä ei lähetetty: salausavain vaihtui. Vahvista uusi avain tai lopeta salaus lähettääksesi salaamattomana.",
   "composerWithheldKeysUnavailable": "Viestiä ei lähetetty: tämä laite ei voinut lukea salausavaimiasi.",
