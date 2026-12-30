@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _allowedImports = {
   'app': {'app', 'features', 'engine', 'data', 'ui', 'l10n'},
   'features': {'features', 'engine', 'data', 'ui', 'l10n'},
-  'engine': {'engine'},
+  'engine': {'engine', 'data'},
   'data': {'data'},
   'ui': {'ui', 'l10n'},
 };
@@ -55,6 +55,11 @@ final _guarded = <_Guard>[
     name: RegExp(r'\b(Raw|Secure|RawSecure|RawDatagram|Web)?Socket\.\w'),
     homes: [_transport, _gateNetwork],
     example: 'RawDatagramSocket.bind',
+  ),
+  (
+    name: RegExp(r'\b(onBadCertificate|badCertificateCallback)\b'),
+    homes: ['lib/engine/transport/link.dart'],
+    example: 'client.badCertificateCallback = accept',
   ),
   (
     name: RegExp(r'\bInternetAddress\.lookup\b'),

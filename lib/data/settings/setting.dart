@@ -184,6 +184,18 @@ enum Setting<T extends Object> {
 
   /// The reader agreed to send everything to this server unencrypted.
   allowsPlainText<bool>(false, scope: .server),
+
+  /// One exact certificate the reader accepted, with the address it is for.
+  acceptedCertificate<String>('', scope: .server),
+
+  /// The server wants encryption on this port, until that moment.
+  stsPort<int>(0, scope: .server),
+  stsUntilMs<int>(0, scope: .server),
+
+  /// How the server compared names and began the ones of channels, so that we
+  /// find a saved chat before it answers.
+  casemapping<String>('', scope: .server),
+  channelPrefixes<String>('#&', scope: .server),
   nick<String>('', scope: .server),
   account<String>('', scope: .server),
   realName<String>('', scope: .server),

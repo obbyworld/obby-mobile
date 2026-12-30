@@ -21,7 +21,7 @@ transport, the storage, the media and the interface.
 |---|---|---|
 | `lib/app` | app widget, router, theme, adaptive shell | everything |
 | `lib/features/<name>` | screens and view models of one feature | `engine`, `data`, `ui` |
-| `lib/engine` | the isolate that runs the engine, its sockets and timers | none of the others |
+| `lib/engine` | the isolate that runs the engine, its sockets and timers | `data` |
 | `lib/data` | database, settings, secrets, network fetches, push | none of the others |
 | `lib/ui` | shared widgets | none of the others |
 

@@ -74,7 +74,8 @@ final class ChatWrites {
 
 /// The stretch a request for history covered. A page of older messages covers
 /// everything from its oldest message up to where the request started. It is
-/// empty when the server had nothing, as opposed to nothing we show.
+/// empty when the server had nothing, as opposed to nothing we show. Both ends
+/// belong to the stretch.
 typedef ServerPage = ({TimeSpan covered, bool isEmpty});
 
 /// What a write changed, for whoever shows the chat.
