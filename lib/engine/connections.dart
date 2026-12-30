@@ -103,8 +103,7 @@ final class Connections {
     _values.of(Setting.historyLimitMb).removeListener(_trim);
     _lifecycle.dispose();
     await _networkChanges.cancel();
-    await _sessions.value.map(_leave).wait;
-    _stopWorker();
+    await _sessions.value.map(_leave).wait.whenComplete(_stopWorker);
   }
 
   Future<void> _leave(Session session) async {
@@ -113,8 +112,7 @@ final class Connections {
         if (other != session) other,
     ];
     _leaving.add(session);
-    await session.close();
-    _leaving.remove(session);
+    await session.close().whenComplete(() => _leaving.remove(session));
   }
 
   void _stopWorker() {

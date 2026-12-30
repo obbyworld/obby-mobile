@@ -70,18 +70,22 @@ final class _Worker {
         _with(server, (connection) => connection?.connect());
       case Send(:final server, :final command):
         _with(server, (connection) => connection?.send(command));
-      case Read(:final server):
-        _with(server, (connection) => call.answerFrom(connection?.client));
+      case Read(:final server, :final answer):
+        _with(
+          server,
+          (connection) => call.answerFrom(connection?.client),
+          answer: answer,
+        );
       case Ask(:final server, :final answer, :final command):
         _with(server, (connection) {
           if (connection == null) return answer.send(null);
           connection.ask(command, answer);
-        });
+        }, answer: answer);
       case Remove(:final server, :final done):
         _with(server, (connection) async {
           await connection?.close();
           done.send(null);
-        });
+        }, answer: done);
         unawaited(_connections.remove(server));
       case CheckLinks():
         for (final server in _connections.keys) {
@@ -95,8 +99,21 @@ final class _Worker {
     }
   }
 
-  void _with(String server, void Function(Connection? connection) act) =>
-      (_connections[server] ?? Future.value()).then(act);
+  /// Whoever waits for the [answer] also gets the error, but only its trace,
+  /// since the text may quote a message.
+  void _with(
+    String server,
+    FutureOr<void> Function(Connection? connection) act, {
+    SendPort? answer,
+  }) {
+    final done = (_connections[server] ?? Future.value()).then(act);
+    if (answer == null) return;
+    unawaited(
+      done.onError<Object>(
+        (_, trace) => answer.send(RemoteError('the engine failed', '$trace')),
+      ),
+    );
+  }
 
   Future<Connection> _setUp(SetUp setUp, Future<Connection?>? before) async {
     final known = await before;

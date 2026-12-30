@@ -107,8 +107,8 @@ final class Connection {
   }
 
   void ask(CommandHistory command, SendPort answer) {
-    _asking[command.id] = answer;
     _driver.send(command);
+    _asking[command.id] = answer;
   }
 
   void _stopAsking() {

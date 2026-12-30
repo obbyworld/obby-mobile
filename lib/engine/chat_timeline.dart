@@ -73,7 +73,8 @@ final class ChatTimeline {
       _read(place, (history, chat) => history.after(chat, place, limit: limit));
 
   /// Asks the server for more. Ends with an [ObbyEventHistoryPage] once it is
-  /// saved, or with an [ObbyEventHistoryFailed].
+  /// saved, or with an [ObbyEventHistoryFailed]. A [range] that makes no sense
+  /// is an error.
   Future<ObbyEvent> ask(HistoryRange range, {int limit = 100}) =>
       _ask(range, limit);
 

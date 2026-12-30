@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +160,19 @@ void main() {
       expect(older, isA<NothingSaved>());
     });
   }
+
+  test(
+    'a range that makes no sense is an error, and the next one works',
+    () async {
+      final session = await joinTea((client) => _sayPage(client, []));
+      final chat = session.timelineOf('#tea');
+      await expectLater(
+        chat.ask(const HistoryRangeBefore(at: HistoryPoint(timeMs: -1))),
+        throwsA(isA<RemoteError>()),
+      );
+      expect(await chat.ask(_beforeNoon), isA<ObbyEventHistoryPage>());
+    },
+  );
 
   test('says why there is no page', () async {
     final session = await joinTea(

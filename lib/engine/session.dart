@@ -245,10 +245,9 @@ final class Session {
 
   /// Leaves the server, and ends once all of it is saved.
   Future<void> close() async {
-    final done = ReceivePort();
-    _post(Remove(server, done.sendPort));
+    final left = _answerTo<Object>((done) => Remove(server, done));
     _isClosed = true;
-    await done.first;
+    await left;
     await _savingSecrets;
     await _keys.close();
     _state.dispose();
@@ -505,7 +504,13 @@ final class Session {
     if (_isClosed) return null;
     final answer = ReceivePort();
     _post(call(answer.sendPort));
-    return await answer.first as T?;
+    return switch (await answer.first) {
+      final RemoteError error => Error.throwWithStackTrace(
+        error,
+        error.stackTrace,
+      ),
+      final found => found as T?,
+    };
   }
 
   static bool Function(ObbyClient) _mayKeep(String target) =>
