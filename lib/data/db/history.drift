@@ -1,0 +1,190 @@
+import 'package:obby_mobile/data/db/engine_json.dart';
+import 'package:obby_mobile/data/db/history_gaps.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
+
+CREATE TABLE networks (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  address TEXT NOT NULL,
+  login TEXT NOT NULL,
+  UNIQUE (address, login)
+) AS NetworkRow;
+
+-- read_ms is NULL until the server has told us its marker, and 0 when nothing was read yet.
+CREATE TABLE chats (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  network INTEGER NOT NULL REFERENCES networks (id) ON DELETE CASCADE,
+  target TEXT NOT NULL,
+  read_ms INTEGER,
+  UNIQUE (network, target)
+) AS ChatRow;
+
+-- unread_weight is 0 for a row that never counts as unread, 1 for a message and 2 for a mention.
+CREATE TABLE messages (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  chat INTEGER NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
+  time_ms INTEGER NOT NULL,
+  msgid TEXT,
+  message TEXT NOT NULL MAPPED BY `messageJson`,
+  unread_weight INTEGER NOT NULL,
+  words TEXT NOT NULL,
+  marks TEXT NOT NULL
+) WITH SavedMessage;
+
+CREATE INDEX messages_by_place ON messages (chat, time_ms);
+CREATE INDEX messages_by_time ON messages (time_ms);
+CREATE UNIQUE INDEX messages_by_msgid ON messages (chat, msgid) WHERE msgid IS NOT NULL;
+CREATE INDEX messages_unread ON messages (chat, time_ms, unread_weight) WHERE unread_weight > 0;
+
+CREATE VIRTUAL TABLE message_index USING fts5(
+  words, marks,
+  content='messages', content_rowid='id',
+  columnsize=0,
+  tokenize='unicode61 remove_diacritics 2'
+);
+
+CREATE TRIGGER index_added_message AFTER INSERT ON messages WHEN new.marks <> '' BEGIN
+  INSERT INTO message_index (rowid, words, marks) VALUES (new.id, new.words, new.marks);
+END;
+
+CREATE TRIGGER unindex_removed_message AFTER DELETE ON messages WHEN old.marks <> '' BEGIN
+  INSERT INTO message_index (message_index, rowid, words, marks)
+    VALUES ('delete', old.id, old.words, old.marks);
+END;
+
+CREATE TRIGGER unindex_redacted_message AFTER UPDATE OF words, marks ON messages
+WHEN old.marks <> '' AND new.marks = '' BEGIN
+  INSERT INTO message_index (message_index, rowid, words, marks)
+    VALUES ('delete', old.id, old.words, old.marks);
+END;
+
+-- Edits whose message is not here yet.
+CREATE TABLE waiting_edits (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  chat INTEGER NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
+  msgid TEXT NOT NULL,
+  edit TEXT NOT NULL MAPPED BY `editJson`,
+  saved_ms INTEGER NOT NULL
+) AS WaitingEdit;
+
+CREATE INDEX waiting_edits_by_msgid ON waiting_edits (chat, msgid);
+
+CREATE TABLE gaps (
+  chat INTEGER NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
+  after_ms INTEGER NOT NULL,
+  before_ms INTEGER NOT NULL,
+  is_lost BOOLEAN NOT NULL,
+  PRIMARY KEY (chat, after_ms)
+) WITH HistoryGap;
+
+CREATE TABLE sends (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  chat INTEGER NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
+  time_ms INTEGER NOT NULL,
+  command TEXT NOT NULL MAPPED BY `commandJson`,
+  failure TEXT
+) WITH PendingSend;
+
+CREATE INDEX sends_by_chat ON sends (chat);
+
+addNetwork: INSERT OR IGNORE INTO networks (address, login) VALUES (:address, :login);
+
+networkId: SELECT id FROM networks WHERE address = :address AND login = :login;
+
+dropNetwork: DELETE FROM networks WHERE address = :address AND login = :login;
+
+addChat: INSERT OR IGNORE INTO chats (network, target)
+  SELECT id, :target FROM networks WHERE address = :address AND login = :login;
+
+chatRow: SELECT chats.* FROM chats JOIN networks ON networks.id = chats.network
+  WHERE address = :address AND login = :login AND target = :target;
+
+chatIdsOf: SELECT chats.id FROM chats JOIN networks ON networks.id = chats.network
+  WHERE address = :address AND login = :login;
+
+markRead: UPDATE chats SET read_ms = max(coalesce(read_ms, 0), :time_ms) WHERE id = :chat;
+
+chatSummaries WITH ChatSummary: SELECT chats.target, chats.read_ms,
+    (SELECT max(time_ms) FROM messages WHERE messages.chat = chats.id) AS newest_ms,
+    (SELECT count(*) FROM messages
+      WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms) AS unread,
+    (SELECT count(*) FROM messages
+      WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms
+        AND unread_weight = 2) AS mentions
+  FROM chats JOIN networks ON networks.id = chats.network
+  WHERE address = :address AND login = :login;
+
+messagesWithIds: SELECT * FROM messages
+  WHERE chat = :chat AND msgid IN (SELECT value FROM json_each(:msgids));
+
+messagesWithoutIdsAt: SELECT * FROM messages
+  WHERE chat = :chat AND msgid IS NULL AND time_ms IN (SELECT value FROM json_each(:times));
+
+newestRowId: SELECT max(id) FROM messages;
+
+messagesAddedAfter: SELECT * FROM messages WHERE id > :id AND chat = :chat ORDER BY time_ms, id;
+
+knownRange: SELECT min(time_ms) AS oldest_ms, max(time_ms) AS newest_ms
+  FROM messages WHERE chat = :chat;
+
+olderMessages: SELECT * FROM messages
+  WHERE chat = :chat AND time_ms >= :floor_ms AND time_ms <= :time_ms
+    AND (time_ms < :time_ms OR id < :id)
+  ORDER BY time_ms DESC, id DESC LIMIT :limit;
+
+newerMessages: SELECT * FROM messages
+  WHERE chat = :chat AND time_ms >= :time_ms AND time_ms <= :ceiling_ms
+    AND (time_ms > :time_ms OR id > :id)
+  ORDER BY time_ms, id LIMIT :limit;
+
+newestMessage: SELECT * FROM messages
+  WHERE chat = :chat ORDER BY time_ms DESC, id DESC LIMIT 1;
+
+messageAt: SELECT * FROM messages WHERE chat = :chat AND id = :id;
+
+messageWithId: SELECT * FROM messages WHERE chat = :chat AND msgid = :msgid;
+
+firstMessageFrom: SELECT * FROM messages
+  WHERE chat = :chat AND time_ms >= :time_ms ORDER BY time_ms, id LIMIT 1;
+
+firstUnreadAfter: SELECT * FROM messages
+  WHERE chat = :chat AND time_ms > :time_ms AND unread_weight > 0 ORDER BY time_ms, id LIMIT 1;
+
+-- Every time zone is a whole number of quarters of an hour away from UTC.
+messagesPerDay: SELECT date(quarter * 900, 'unixepoch', 'localtime') AS day, sum(messages) AS messages
+  FROM (SELECT time_ms / 900000 AS quarter, count(*) AS messages
+    FROM messages WHERE chat = :chat GROUP BY quarter)
+  GROUP BY day ORDER BY day;
+
+messageCount: SELECT count(*) FROM messages;
+
+timeOfMessage: SELECT time_ms FROM messages ORDER BY time_ms LIMIT 1 OFFSET :position;
+
+waitingEditsFor: SELECT * FROM waiting_edits
+  WHERE chat = :chat AND msgid IN (SELECT value FROM json_each(:msgids)) ORDER BY id;
+
+dropWaitingEdits: DELETE FROM waiting_edits
+  WHERE chat = :chat AND msgid IN (SELECT value FROM json_each(:msgids));
+
+keepNewestWaitingEdits: DELETE FROM waiting_edits WHERE chat = :chat AND id <=
+  (SELECT id FROM waiting_edits WHERE chat = :chat ORDER BY id DESC LIMIT 1 OFFSET :kept);
+
+dropOldWaitingEdits: DELETE FROM waiting_edits WHERE saved_ms < :before_ms;
+
+dropWaitingEditsOf: DELETE FROM waiting_edits WHERE chat = :chat;
+
+gapsOf: SELECT * FROM gaps WHERE chat = :chat ORDER BY after_ms;
+
+dropGapsOf: DELETE FROM gaps WHERE chat = :chat;
+
+dropGapsBelowHistory: DELETE FROM gaps WHERE before_ms <=
+  coalesce((SELECT min(time_ms) FROM messages WHERE messages.chat = gaps.chat), before_ms);
+
+sendsOf: SELECT * FROM sends WHERE chat = :chat ORDER BY id;
+
+failSend: UPDATE sends SET failure = :failure WHERE id = :id;
+
+failUnfinishedSends: UPDATE sends SET failure = :failure WHERE failure IS NULL;
+
+removeSend: DELETE FROM sends WHERE id = :id;
+
+dropSendsOf: DELETE FROM sends WHERE chat = :chat;

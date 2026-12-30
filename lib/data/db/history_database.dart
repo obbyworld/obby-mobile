@@ -1,0 +1,91 @@
+import 'package:drift/drift.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/db/engine_json.dart';
+import 'package:obby_mobile/data/db/history_gaps.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:sqlite3/common.dart';
+
+part 'history_database.g.dart';
+
+/// A newer version of the app wrote this history. Nothing in it was changed.
+class HistoryTooNewException implements Exception {
+  const new();
+}
+
+/// The tables of the saved history. Everything outside this folder goes through
+/// `HistoryStore`.
+@DriftDatabase(include: {'history.drift'})
+class HistoryDatabase extends _$HistoryDatabase {
+  new(super.e);
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) async {
+      await migrator.createAll();
+      await customStatement(
+        'INSERT INTO message_index (message_index, rank) '
+        "VALUES ('secure-delete', 1)",
+      );
+    },
+    onUpgrade: (_, from, to) async {
+      if (from > to) throw const HistoryTooNewException();
+    },
+  );
+
+  Future<HistoryGaps> readGaps(int chat) async =>
+      HistoryGaps(await gapsOf(chat).get());
+
+  Future<int> usedBytes() async {
+    final row = await customSelect(
+      'SELECT (page_count - freelist_count) * page_size AS bytes '
+      'FROM pragma_page_count, pragma_freelist_count, pragma_page_size',
+    ).getSingle();
+    return row.read<int>('bytes');
+  }
+
+  /// Deletes the messages that match and returns how many did.
+  ///
+  /// Taking one message out of the search index is slow, so for many of them
+  /// we build the index again from what is left.
+  Future<int> deleteMessages(Expression<bool> Function(Messages table) match) =>
+      transaction(() async {
+        final total = countAll();
+        final count =
+            await (selectOnly(messages)
+                  ..addColumns([total])
+                  ..where(match(messages)))
+                .map((row) => row.read(total)!)
+                .getSingle();
+        final deletion = delete(messages)..where(match);
+        if (count <= _mostSingleDeletes) return await deletion.go();
+        await customStatement('DROP TRIGGER unindex_removed_message');
+        await deletion.go();
+        await customStatement(
+          "INSERT INTO message_index (message_index) VALUES ('rebuild')",
+        );
+        await createMigrator().createTrigger(unindexRemovedMessage);
+        return count;
+      });
+
+  static const _mostSingleDeletes = 2000;
+
+  /// Makes the ids of this database start above those of any history on disk.
+  Future<void> startWithHighIds() => customStatement(
+    'INSERT INTO sqlite_sequence (name, seq) '
+    "VALUES ('messages', 1 << 40), ('sends', 1 << 40)",
+  );
+}
+
+/// Prepares a connection before anything is read from it.
+void setUpHistory(CommonDatabase database) => database
+  // This one only has an effect while the file is empty.
+  ..execute('PRAGMA auto_vacuum = INCREMENTAL')
+  ..execute('PRAGMA journal_mode = WAL')
+  ..execute('PRAGMA synchronous = NORMAL')
+  ..execute('PRAGMA busy_timeout = 30000')
+  ..execute('PRAGMA foreign_keys = ON')
+  ..execute('PRAGMA secure_delete = ON')
+  ..execute('PRAGMA temp_store = MEMORY');
