@@ -1,0 +1,35 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/shell/shell_state.dart';
+import 'package:obby_mobile/ui/panes/pane_pager.dart';
+
+/// The home route: the list, the open chat and whatever is open beside it.
+class AppShell extends StatelessWidget {
+  const new({
+    required this.state,
+    required this.list,
+    required this.chat,
+    required this.side,
+    super.key,
+  });
+
+  final ShellState state;
+  final Widget list;
+  final Widget chat;
+  final Widget Function(SidePane side) side;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: state,
+    builder: (context, _) => PanePager(
+      controller: state.panes,
+      listWidth: state.listWidth,
+      onListWidthChanged: (width) => state.listWidth = width,
+      list: list,
+      chat: chat,
+      side: switch (state.side) {
+        final open? => side(open),
+        null => null,
+      },
+    ),
+  );
+}
