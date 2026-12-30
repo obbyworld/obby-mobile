@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/features/chat/preview_card.dart';
+import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
@@ -114,6 +116,13 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         if (find.byType(OpenLinkDialog).evaluate().isEmpty) continue;
         questions++;
+        await tester.tap(find.text('Cancel'));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      for (final part in [ReplyQuote, PreviewCard]) {
+        await tester.tap(find.descendant(of: row, matching: find.byType(part)));
+        await tester.pump(const Duration(milliseconds: 300));
+        if (find.byType(OpenLinkDialog).evaluate().isEmpty) continue;
         await tester.tap(find.text('Cancel'));
         await tester.pump(const Duration(milliseconds: 300));
       }

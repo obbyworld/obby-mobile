@@ -23,10 +23,14 @@ class MessageText extends StatefulWidget {
     this.emoji,
     this.pictures,
     this.onShowMore,
+    this.lead,
     super.key,
   });
 
   final ParsedMessage message;
+
+  /// Stands before the first word, like the name of who does something.
+  final InlineSpan? lead;
 
   /// Called for a tapped link, with the text it was shown as.
   final void Function(String address, String shownText) onLink;
@@ -67,7 +71,7 @@ class _MessageTextState extends State<MessageText> {
 
   @override
   Widget build(BuildContext context) {
-    final MessageText(:message, :onShowMore) = widget;
+    final MessageText(:message, :onShowMore, :lead) = widget;
     final spans = PieceSpans(
       context: context,
       colors: ObbyColors.of(context),
@@ -82,6 +86,7 @@ class _MessageTextState extends State<MessageText> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (lead != null && blocks.firstOrNull is! ProseBlock) Text.rich(lead),
         for (final (index, block) in blocks.indexed)
           Padding(
             padding: EdgeInsets.only(
@@ -90,7 +95,11 @@ class _MessageTextState extends State<MessageText> {
                   : _gap,
             ),
             child: switch (block) {
-              final ProseBlock block => _Prose(block, spans: spans),
+              final ProseBlock block => _Prose(
+                block,
+                spans: spans,
+                lead: index == 0 ? lead : null,
+              ),
               final CodeBlock block => CodeBox(block),
               final TableBlock block => TableBox(block, spans: spans),
             },
@@ -119,10 +128,11 @@ class _MessageTextState extends State<MessageText> {
 }
 
 class _Prose extends StatelessWidget {
-  const new(this.block, {required this.spans});
+  const new(this.block, {required this.spans, required this.lead});
 
   final ProseBlock block;
   final PieceSpans spans;
+  final InlineSpan? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +144,7 @@ class _Prose extends StatelessWidget {
     };
     final direction = directionOf(block.pieces) ?? Directionality.of(context);
     Widget child = Text.rich(
-      spans.build(block.pieces, style),
+      TextSpan(children: [?lead, spans.build(block.pieces, style)]),
       textDirection: direction,
     );
     if (block.marker case final marker?) {

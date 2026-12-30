@@ -1,0 +1,38 @@
+import 'package:flutter/foundation.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
+import 'package:obby_mobile/ui/message_text/message_parser.dart';
+import 'package:obby_mobile/ui/message_text/piece_spans.dart';
+
+/// What every row of a chat needs beside its message. A new one builds all rows
+/// again, so it changes only with the chat, our nick or a setting.
+@immutable
+final class ChatScope {
+  const new({
+    required this.fold,
+    required this.personOf,
+    required this.parser,
+    required this.avatars,
+    required this.onReplyTo,
+    this.previewImages,
+    this.emoji,
+    this.pictures,
+    this.channelAction,
+    this.marksMentions = true,
+  });
+
+  final CaseFolded Function(String nick) fold;
+  final ValueListenable<Person?> Function(String nick) personOf;
+  final MessageParser parser;
+  final AvatarBuilder avatars;
+
+  /// Goes to the message with this msgid.
+  final ValueChanged<String> onReplyTo;
+
+  /// Draws the image of a link preview, or returns null when it may not load.
+  final PictureBuilder? previewImages;
+  final PictureBuilder? emoji;
+  final PictureBuilder? pictures;
+  final VoidCallback? Function(String channel)? channelAction;
+  final bool marksMentions;
+}
