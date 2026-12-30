@@ -28,6 +28,8 @@ void main() {
     ('landscape', const Size(800, 360), Brightness.dark, 1.0, 'de'),
     ('phone_long_run', const Size(360, 700), Brightness.light, 1.0, 'en'),
     ('phone_long_run_large', const Size(360, 1200), Brightness.dark, 2.0, 'en'),
+    ('phone_waiting', const Size(360, 800), Brightness.dark, 1.0, 'en'),
+    ('phone_waiting_large', const Size(320, 1400), Brightness.light, 2.0, 'de'),
     ('phone_sheet', const Size(360, 800), Brightness.dark, 1.0, 'en'),
     ('phone_sheet_large', const Size(320, 800), Brightness.light, 2.0, 'de'),
     ('landscape_sheet', const Size(800, 360), Brightness.light, 1.0, 'en'),
@@ -57,6 +59,7 @@ void main() {
                 : TextDirection.ltr,
             child: Scaffold(
               body: ChatDemo(
+                items: look.contains('waiting') ? demoWaiting : null,
                 messages: switch (look) {
                   _ when look.contains('long_run') => demoLongRun,
                   _ when look.contains('long') => demoLong,
@@ -68,6 +71,9 @@ void main() {
         ),
       );
       await tester.pump();
+      if (look.contains('waiting')) {
+        await tester.pump(const Duration(seconds: 1));
+      }
       if (look.contains('sheet')) {
         await tester.longPress(find.byType(MessageText).first);
         await tester.pumpAndSettle();

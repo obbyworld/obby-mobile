@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -5,6 +7,7 @@ import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
+import 'package:obby_mobile/features/chat/gap_row.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
 final _start = DateTime(2026, 3, 14, 9, 30);
@@ -52,6 +55,23 @@ List<SavedMessage> demoSaved(List<ChatMessage> messages) => [
     SavedMessage(id: index, message: message),
 ];
 
+/// The rows of messages without a gap.
+List<ChatLine> linesOf(
+  List<SavedMessage> saved, {
+  required CaseFolded Function(String nick) fold,
+  required bool Function(MessageKind kind) shows,
+}) => itemsOf(
+  [
+    HistoryWindow(
+      messages: saved,
+      older: const NothingSaved(),
+      newer: const NothingSaved(),
+    ),
+  ],
+  fold: fold,
+  shows: shows,
+).cast();
+
 Person demoPerson(
   String nick, {
   String? account,
@@ -82,6 +102,8 @@ ChatScope demoScope({
   bool swipesToReply = false,
   Abilities can = demoAbilities,
   ValueChanged<Command>? send,
+  ValueChanged<PendingSend>? sendAgain,
+  ValueChanged<PendingSend>? forgetSend,
   ValueChanged<ChatMessage>? onReply,
   ValueNotifier<List<String>>? recentEmoji,
 }) => ChatScope(
@@ -89,6 +111,8 @@ ChatScope demoScope({
   me: 'Matt',
   can: can,
   send: send ?? (_) {},
+  sendAgain: sendAgain ?? (_) {},
+  forgetSend: forgetSend ?? (_) {},
   onReply: onReply ?? (_) {},
   recentEmoji: recentEmoji ?? ValueNotifier(const []),
   emojiTone: ValueNotifier(0),
@@ -235,22 +259,75 @@ final List<ChatMessage> demoLong = [
   demoMessage('Matt', 'On it.', after: const Duration(minutes: 2), own: true),
 ];
 
-class ChatDemo extends StatelessWidget {
-  new({List<ChatMessage>? messages, super.key})
-    : lines = linesOf(
-        demoSaved(messages ?? demoMessages),
-        fold: (nick) => nick.toLowerCase(),
-        shows: (_) => true,
-      );
+/// Messages behind a gap, and ours on their way to the server.
+List<ChatItem> get demoWaiting {
+  final saved = demoSaved([
+    demoMessage('grace', 'The release goes out at noon.'),
+    demoMessage(
+      'grace',
+      'Done. Who tells the others?',
+      after: const Duration(hours: 3),
+    ),
+  ]);
+  const nothing = NothingSaved();
+  return itemsOf(
+    [
+      for (final one in saved)
+        HistoryWindow(messages: [one], older: nothing, newer: nothing),
+    ],
+    fold: (nick) => nick.toLowerCase(),
+    shows: (_) => true,
+    sends: [
+      _demoSend(10, 'I can', failure: const SendFailureDisconnected()),
+      _demoSend(
+        11,
+        'I will write to everybody in the channel',
+        failure: const SendFailureRefused(
+          code: '404',
+          text: 'Cannot send to channel (+m)',
+        ),
+      ),
+      _demoSend(12, 'Still there?'),
+    ],
+    messageOf: (send) => demoMessage(
+      'Matt',
+      (send.command as CommandSend).text,
+      after: const Duration(hours: 3, minutes: 1),
+      own: true,
+    ),
+  );
+}
 
-  final List<ChatLine> lines;
+PendingSend _demoSend(int id, String text, {SendFailure? failure}) =>
+    PendingSend(
+      id: id,
+      chat: 1,
+      timeMs: 0,
+      command: CommandSend(id: id, target: '#general', text: text),
+      failure: failure == null ? null : jsonEncode(failure.toJson()),
+    );
+
+class ChatDemo extends StatelessWidget {
+  new({List<ChatMessage>? messages, List<ChatItem>? items, super.key})
+    : items =
+          items ??
+          linesOf(
+            demoSaved(messages ?? demoMessages),
+            fold: (nick) => nick.toLowerCase(),
+            shows: (_) => true,
+          );
+
+  final List<ChatItem> items;
   final ChatScope _scope = demoScope(people: demoPeople);
 
   @override
   Widget build(BuildContext context) => ListView(
     children: [
-      for (final line in lines)
-        ChatRow(line, scope: _scope, key: ValueKey(line.id)),
+      for (final item in items)
+        switch (item) {
+          ChatLine() => ChatRow(item, scope: _scope, key: ValueKey(item.id)),
+          ChatGap() => GapRow(item, isOnline: true, fill: () async => false),
+        },
     ],
   );
 }

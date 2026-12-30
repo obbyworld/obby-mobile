@@ -123,7 +123,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
       }
       for (final part in [ReplyQuote, PreviewCard, ReactionsBar]) {
-        await tester.tap(find.descendant(of: row, matching: find.byType(part)));
+        await tester.tap(
+          find.descendant(of: row, matching: find.byType(part)).first,
+        );
         await tester.pump(const Duration(milliseconds: 300));
         if (find.byType(OpenLinkDialog).evaluate().isEmpty) continue;
         await tester.tap(find.text('Cancel'));
@@ -139,10 +141,12 @@ void main() {
       }
 
       for (final action in ['Copy link', 'Copy', 'Select text']) {
-        await tester.longPressAt(tester.getTopLeft(text) + const Offset(8, 8));
+        await tester.longPressAt(
+          tester.getTopLeft(text.first) + const Offset(8, 8),
+        );
         await tester.pump(const Duration(milliseconds: 400));
         await tester.tap(switch (find.text(action)) {
-          final entry when entry.evaluate().isNotEmpty => entry,
+          final entry when entry.evaluate().isNotEmpty => entry.last,
           _ => find.text('View profile'),
         });
         await tester.pump(const Duration(milliseconds: 400));

@@ -11,6 +11,7 @@ import 'package:obby_mobile/features/chat/message_reader.dart';
 import 'package:obby_mobile/features/chat/preview_card.dart';
 import 'package:obby_mobile/features/chat/reactions_bar.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
+import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
@@ -35,7 +36,7 @@ class ChatRow extends StatelessWidget {
     final event = eventTextOf(line, L10n.of(context), scope.parser);
     if (event != null) return _EventRow(event, line.time);
     final message = line.message;
-    final row = line.startsGroup
+    final written = line.startsGroup
         ? ValueListenableBuilder(
             valueListenable: scope.personOf(message.sender),
             builder: (context, person, _) => _MessageRow(
@@ -45,6 +46,10 @@ class ChatRow extends StatelessWidget {
             ),
           )
         : _MessageRow(line, null, scope: scope);
+    if (line.send case final send?) {
+      return WaitingRow(send, message, scope: scope, child: written);
+    }
+    final row = line.isMarked ? _FadingMark(child: written) : written;
     return MessageGestures(
       message,
       scope,
@@ -54,6 +59,25 @@ class ChatRow extends StatelessWidget {
       child: row,
     );
   }
+}
+
+/// Shows the reader which message they came for.
+class _FadingMark extends StatelessWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+    tween: Tween<double>(begin: 0.25, end: 0),
+    duration: ChatLine.markStays,
+    curve: Curves.easeInExpo,
+    builder: (context, alpha, child) => ColoredBox(
+      color: ObbyColors.of(context).accent.withValues(alpha: alpha),
+      child: child,
+    ),
+    child: child,
+  );
 }
 
 class _EventRow extends StatelessWidget {

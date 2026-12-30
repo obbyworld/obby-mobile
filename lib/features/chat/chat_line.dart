@@ -4,10 +4,52 @@ import 'package:obby_mobile/data/db/history_model.dart';
 
 const _longestPause = Duration(minutes: 5);
 
+sealed class ChatItem {
+  const new();
+
+  Object get id;
+  DateTime get time;
+}
+
+/// A place where messages may be missing.
+@immutable
+final class ChatGap extends ChatItem {
+  const new(this.below, {this.fillable});
+
+  /// The first message after it.
+  final SavedMessage below;
+
+  /// What starts with [below], or null when nobody has the missing messages any
+  /// more.
+  final HistoryWindow? fillable;
+
+  @override
+  Object get id => ('gap', below.id);
+  @override
+  DateTime get time => timeOf(below.message);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatGap &&
+      other.id == id &&
+      (other.fillable == null) == (fillable == null);
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
 /// One row of a chat: a message, or what one person did several times in a row.
 @immutable
-final class ChatLine {
-  const new(this.saved, {required this.startsGroup, this.repliedTo});
+final class ChatLine extends ChatItem {
+  const new(
+    this.saved, {
+    required this.startsGroup,
+    this.repliedTo,
+    this.send,
+    this.isMarked = false,
+  });
+
+  static const markStays = Duration(seconds: 2);
 
   final List<SavedMessage> saved;
 
@@ -17,9 +59,17 @@ final class ChatLine {
   /// Null when there is none, or when we have not loaded it.
   final ChatMessage? repliedTo;
 
+  /// Set until the server confirms our message.
+  final PendingSend? send;
+
+  /// Whether the reader just jumped to it.
+  final bool isMarked;
+
   /// The id of the newest message, since older ones join while they load.
+  @override
   int get id => saved.last.id;
   ChatMessage get message => saved.last.message;
+  @override
   DateTime get time => timeOf(message);
 
   @override
@@ -28,6 +78,8 @@ final class ChatLine {
       other.id == id &&
       other.startsGroup == startsGroup &&
       other.repliedTo == repliedTo &&
+      other.send == send &&
+      other.isMarked == isMarked &&
       other.saved.length == saved.length &&
       saved.indexed.every((at) => at.$2.message == other.saved[at.$1].message);
 
@@ -38,33 +90,65 @@ final class ChatLine {
 DateTime timeOf(ChatMessage message) =>
     DateTime.fromMillisecondsSinceEpoch(message.key.timeMs);
 
-/// The rows for [saved], oldest first. Kinds that [shows] refuses are left out.
-List<ChatLine> linesOf(
-  List<SavedMessage> saved, {
+/// The rows of a chat, oldest first. Kinds that [shows] refuses are left out.
+List<ChatItem> itemsOf(
+  List<HistoryWindow> windows, {
   required CaseFolded Function(String nick) fold,
   required bool Function(MessageKind kind) shows,
+  List<PendingSend> sends = const [],
+  ChatMessage Function(PendingSend send)? messageOf,
+  int? marked,
 }) {
   final byMsgid = {
-    for (final SavedMessage(:message) in saved) ?message.msgid: message,
+    for (final window in windows)
+      for (final SavedMessage(:message) in window.messages)
+        ?message.msgid: message,
   };
-  final lines = <ChatLine>[];
-  for (final one in saved) {
+  final items = <ChatItem>[];
+  void add(SavedMessage one, {PendingSend? send}) {
     final message = one.message;
-    if (!shows(message.kind)) continue;
-    final above = lines.lastOrNull;
+    if (!shows(message.kind)) return;
+    final above = switch (items.lastOrNull) {
+      final ChatLine line => line,
+      ChatGap() || null => null,
+    };
     if (above != null && _joinsRow(above.message, message, fold)) {
       above.saved.add(one);
-      continue;
+      return;
     }
-    lines.add(
+    items.add(
       ChatLine(
         [one],
         startsGroup: above == null || !_continues(above.message, message, fold),
         repliedTo: byMsgid[message.replyTo],
+        send: send,
+        isMarked: one.id == marked,
       ),
     );
   }
-  return lines;
+
+  for (final window in windows) {
+    final lost = [for (final gap in window.lost) gap.beforeMs]..sort();
+    var passed = 0;
+    for (final (index, one) in window.messages.indexed) {
+      final before = passed;
+      while (passed < lost.length && lost[passed] <= one.message.key.timeMs) {
+        passed++;
+      }
+      if (index > 0 && passed > before) items.add(ChatGap(one));
+      if (index == 0 && window != windows.first) {
+        items.add(ChatGap(one, fillable: window));
+      }
+      add(one);
+    }
+  }
+  for (final send in sends) {
+    add(
+      SavedMessage(id: send.id, message: messageOf!(send)),
+      send: send,
+    );
+  }
+  return items;
 }
 
 bool _joinsRow(

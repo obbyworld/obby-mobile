@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
@@ -14,6 +15,8 @@ final class ChatScope {
     required this.me,
     required this.can,
     required this.send,
+    required this.sendAgain,
+    required this.forgetSend,
     required this.onReply,
     required this.recentEmoji,
     required this.emojiTone,
@@ -41,6 +44,10 @@ final class ChatScope {
   /// What works with messages on this server.
   final Abilities can;
   final ValueChanged<Command> send;
+
+  /// Sends a message that failed once more.
+  final ValueChanged<PendingSend> sendAgain;
+  final ValueChanged<PendingSend> forgetSend;
 
   /// Starts a reply to a message.
   final ValueChanged<ChatMessage> onReply;

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -37,13 +39,17 @@ class LeakChat extends StatelessWidget {
     key: ValueKey(message.path),
     children: [
       ChatRow(_lineOf(message), scope: _scopeOf(message)),
+      ChatRow(
+        _lineOf(message, send: _refusedWith(message.text)),
+        scope: _scopeOf(message),
+      ),
       for (final word in message.text.split(RegExp(r'\s')))
         _image(_trusted(word, MediaUse.media)),
     ],
   );
 
   /// The message replies to itself, so its text is in the quote as well.
-  ChatLine _lineOf(LeakMessage message) {
+  ChatLine _lineOf(LeakMessage message, {PendingSend? send}) {
     final shown = ChatMessage(
       key: const MessageKey(timeMs: 0, seq: 0),
       msgid: message.path,
@@ -68,14 +74,25 @@ class LeakChat extends StatelessWidget {
       [SavedMessage(id: 0, message: shown)],
       startsGroup: true,
       repliedTo: shown,
+      send: send,
     );
   }
+
+  static PendingSend _refusedWith(String text) => PendingSend(
+    id: 0,
+    chat: 0,
+    timeMs: 0,
+    command: CommandSend(id: 0, target: '#general', text: text),
+    failure: jsonEncode(SendFailureRefused(code: '404', text: text).toJson()),
+  );
 
   ChatScope _scopeOf(LeakMessage message) => ChatScope(
     target: '#general',
     me: 'matt',
     can: const Abilities(reply: true, react: true, unreact: true, delete: true),
     send: (_) {},
+    sendAgain: (_) {},
+    forgetSend: (_) {},
     onReply: (_) {},
     recentEmoji: ValueNotifier(const []),
     emojiTone: ValueNotifier(0),
