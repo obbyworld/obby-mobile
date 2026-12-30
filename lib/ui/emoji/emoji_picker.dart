@@ -9,7 +9,6 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:unicode_emojis/unicode_emojis.dart';
 
-const _mostRecent = 24;
 const _tones = 5;
 
 /// Opens the picker on its own and returns the emoji the reader picked.
@@ -81,10 +80,7 @@ class _EmojiPickerState extends State<EmojiPicker> {
   }
 
   void _pick(String emoji) {
-    widget.recent.value = [
-      emoji,
-      ...widget.recent.value.where((other) => other != emoji),
-    ].take(_mostRecent).toList();
+    rememberEmoji(widget.recent, emoji);
     widget.onPick(emoji);
   }
 

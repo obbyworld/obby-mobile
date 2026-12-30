@@ -34,6 +34,17 @@ void main() {
     });
   });
 
+  test('the recent ones have each emoji once and come to an end', () {
+    final recent = ValueNotifier(const ['🎉', '👍']);
+    addTearDown(recent.dispose);
+    rememberEmoji(recent, '👍');
+    expect(recent.value, ['👍', '🎉']);
+    for (final emoji in findEmoji('e')) {
+      rememberEmoji(recent, emoji.emoji);
+    }
+    expect(recent.value, hasLength(24));
+  });
+
   test('a skin tone changes the hands and leaves the rest alone', () {
     final hand = findEmoji('wave').first;
     expect(tinted(hand, 0), '👋');

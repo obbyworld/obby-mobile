@@ -1,9 +1,11 @@
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:unicode_emojis/unicode_emojis.dart';
 
 /// The newest emoji that every phone we run on can draw.
 const _drawnEverywhere = 13.0;
+const _mostRecent = 24;
 
 /// Every emoji this phone can draw.
 final List<Emoji> shownEmoji = () {
@@ -74,3 +76,10 @@ String tinted(Emoji emoji, int tone) {
   }
   return emoji.emoji;
 }
+
+/// Puts [emoji] at the front of the [recent] ones.
+void rememberEmoji(ValueNotifier<List<String>> recent, String emoji) =>
+    recent.value = [
+      emoji,
+      ...recent.value.where((other) => other != emoji),
+    ].take(_mostRecent).toList();
