@@ -46,7 +46,7 @@ void main() {
     tester,
   ) async {
     final it = await ComposerFixture.start(tester);
-    await it.know(caps: []);
+    await it.know(canReply: false);
     await it.show();
     it.answering.value = messageOf('bob', 'hi');
     await tester.pump();
@@ -54,7 +54,6 @@ void main() {
     await tester.tap(it.sendButton);
     await tester.pump();
     expect(it.sent.single.replyTo, isNull);
-    expect(it.typing, isEmpty);
   });
 
   group('a chat that takes no messages', () {

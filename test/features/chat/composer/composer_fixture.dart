@@ -55,7 +55,7 @@ TargetSummary targetOf(String name, {int memberCount = 1}) => TargetSummary(
   isChannel: name.startsWith('#'),
   modes: const {},
   namedModes: const {},
-  metadata: const {},
+  channelMetadata: const {},
   memberCount: memberCount,
   unread: 0,
   mentions: 0,
@@ -162,7 +162,7 @@ final class ComposerFixture {
   /// Sets what the engine knows.
   Future<void> know({
     ConnectionPhase phase = ConnectionPhase.registered,
-    List<String> caps = const ['message-tags'],
+    bool canReply = true,
     List<String> commands = const [],
     String? away,
     List<TargetSummary>? targets,
@@ -170,7 +170,13 @@ final class ComposerFixture {
     _state = ClientState(
       phase: phase,
       me: LocalUser(nick: 'ada', modes: '', metadata: const {}, away: away),
-      caps: [for (final name in caps) Capability(name: name)],
+      caps: const [],
+      can: Abilities(
+        reply: canReply,
+        react: false,
+        unreact: false,
+        delete: false,
+      ),
       isupport: const {},
       commands: commands,
       bots: const [],

@@ -266,13 +266,10 @@ class _ComposerState extends State<Composer> {
       _isMessage(text) || (TypedCommand.read(text)?.name.isNotEmpty ?? false);
 
   void _sayTyping(TypingState state) {
-    if (_hasTags && _problem == null && _values.of(Setting.sendTyping).value) {
+    if (_problem == null && _values.of(Setting.sendTyping).value) {
       _session.send(CommandSetTyping(target: _chat, state: state));
     }
   }
-
-  bool get _hasTags =>
-      _session.state.value.caps.any((cap) => cap.name == 'message-tags');
 
   bool get _isConnected => _session.state.value.phase == .registered;
 
@@ -384,7 +381,9 @@ class _ComposerState extends State<Composer> {
     kind: kind,
     context: widget.answering.value?.context,
     // The engine refuses a reply that the server cannot carry.
-    replyTo: _hasTags ? widget.answering.value?.msgid : null,
+    replyTo: _session.state.value.can.reply
+        ? widget.answering.value?.msgid
+        : null,
   );
 
   void _awaitAnswer(String text, List<Command> commands) {

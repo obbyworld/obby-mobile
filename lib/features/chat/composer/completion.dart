@@ -204,10 +204,10 @@ final class Completion extends ChangeNotifier {
     word,
     _session.targets.value.where((it) => it.isChannel),
     inside: word.substring(1),
-    names: (it) => [it.name, _displayNameOf(it.metadata)],
+    names: (it) => [it.name, _displayNameOf(it.channelMetadata)],
     suggest: (it) => (
       title: shownName(it.name),
-      detail: shownName(_displayNameOf(it.metadata)),
+      detail: shownName(_displayNameOf(it.channelMetadata)),
       inserted: it.name,
     ),
   );
@@ -229,11 +229,12 @@ final class Completion extends ChangeNotifier {
 
   List<Suggestion> _commands(String query) {
     final texts = _texts();
-    final ClientState(:commands, :caps) = _session.state.value;
+    final ClientState(:commands, :can) = _session.state.value;
     final own = {
       'me': texts.composerCommandMe,
       'msg': texts.composerCommandMsg,
-      if (_isChannel(chat) && caps.any((cap) => cap.name == 'message-tags'))
+      // A whisper names its channel in a tag, as a reply names its message.
+      if (_isChannel(chat) && can.reply)
         'whisper': texts.composerCommandWhisper,
       'join': texts.composerCommandJoin,
       'part': texts.composerCommandPart,

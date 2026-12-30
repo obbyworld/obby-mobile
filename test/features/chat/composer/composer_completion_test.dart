@@ -261,7 +261,7 @@ void main() {
       await it.focus();
       await it.keyboardSays('/w');
       expect(find.text('/whisper'), findsOne);
-      await it.know(caps: []);
+      await it.know(canReply: false);
       await it.keyboardSays('/wh');
       expect(find.text('/whisper'), findsNothing);
     });
