@@ -5,8 +5,11 @@
   "channelsAlerts": "Open Server Notices to see what went wrong",
   "channelsAway": "Away",
   "channelsConnecting": "Connecting",
+  "channelsCopyName": "Copy channel name",
+  "channelsCopyNickname": "Copy nickname",
   "channelsCreateFolder": "Create folder",
   "channelsDeleteFolder": "Delete folder",
+  "channelsDisconnect": "Disconnect",
   "channelsFolderName": "Folder name",
   "channelsHeading": "Channels",
   "channelsInCall": "{userCount} in call",
@@ -17,22 +20,55 @@
       }
     }
   },
+  "channelsInvited": "{inviter} has invited you to join {channel}",
+  "@channelsInvited": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      },
+      "inviter": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsJoin": "Join",
+  "channelsLeave": "Leave channel",
+  "channelsMarkRead": "Mark as read",
   "channelsMentions": "Mentions",
+  "channelsMute": "Mute notifications",
   "channelsMuted": "Muted",
   "channelsNeedsKey": "Select to enter the channel key",
   "channelsNewFolder": "new folder",
+  "channelsNickname": "Nickname",
   "channelsNotConnected": "Not connected",
   "channelsNotices": "Server Notices",
   "channelsOffline": "Offline",
   "channelsOnline": "Online",
   "channelsOpenNetworkOptions": "Open network options",
   "channelsOpenPrivateChat": "Open private chat",
+  "channelsPasswordUnreadable": "Could not read your saved password",
+  "channelsPin": "Pin conversation",
   "channelsPrivateMessages": "Private messages",
+  "channelsReconnect": "Reconnect",
   "channelsRemoveFromFolder": "Remove from folder",
   "channelsRenameFolder": "Rename folder",
   "channelsSave": "Save",
   "channelsSearch": "Search",
+  "channelsSetAway": "Set yourself away",
+  "channelsSetBack": "Mark yourself back",
+  "channelsUnmute": "Enable notifications",
+  "channelsUnpin": "Unpin conversation",
   "close": "Close",
+  "homeDiscover": "Discover the world of IRC with Obby",
+  "homePickChannel": "Select or add a channel to get started.",
+  "homeWelcome": "Welcome to {network}!",
+  "@homeWelcome": {
+    "placeholders": {
+      "network": {
+        "type": "String"
+      }
+    }
+  },
   "linkHasLogin": "Contains a username",
   "linkLookalike": "Lookalike letters",
   "linkNotEncrypted": "Not encrypted",
@@ -74,6 +110,12 @@
     }
   },
   "serversReconnect": "Reconnect to server",
+  "startFailed": "Could not open your saved chats",
+  "startHistoryDamaged": "Your saved chats were damaged and cannot be read",
+  "startHistoryTooNew": "Update Obby to read your saved chats",
+  "startSettingsDamaged": "Your settings were damaged. Add your servers again",
+  "startTryAgain": "Try again",
+  "startUnreadable": "Could not read your settings",
   "timelineChooseDay": "Choose a day",
   "timelineDate": "Date",
   "timelineLoading": "Loading",

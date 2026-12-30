@@ -14,9 +14,11 @@ class ShellState extends ChangeNotifier {
 
   final PaneController panes;
 
+  /// Null while Home is open.
   String? get server => _server;
   String? _server;
 
+  /// The channel or the person, as the server spells it.
   String? get chat => _chat;
   String? _chat;
 
@@ -31,11 +33,18 @@ class ShellState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void openServer(String server) {
+  /// Shows the chats of a server, with the [chat] that was open there last.
+  void openServer(String? server, {String? chat}) {
     if (server == _server) return;
     _server = server;
-    _chat = null;
+    _chat = chat;
     _side = null;
+    notifyListeners();
+  }
+
+  /// The open chat goes by another name now.
+  void renameChat(String chat) {
+    _chat = chat;
     notifyListeners();
   }
 

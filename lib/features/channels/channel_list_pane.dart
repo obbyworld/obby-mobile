@@ -1,13 +1,12 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_client/types.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_rows.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
-import 'package:obby_mobile/features/channels/folder_name_dialog.dart';
 import 'package:obby_mobile/features/channels/list_row.dart';
+import 'package:obby_mobile/features/channels/name_dialog.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
@@ -26,15 +25,14 @@ class ChannelListPane extends StatefulWidget {
     required this.model,
     required this.pictureBuilder,
     required this.onOpen,
-    required this.onChannelOrderChanged,
-    required this.onDirectOrderChanged,
+    required this.onOrderChanged,
     required this.onShowDirects,
     required this.onAddChannel,
     required this.onAddDirect,
     required this.onOpenNetworkMenu,
     required this.onOpenOwnMenu,
-    required this.onSearch,
-    required this.onMentions,
+    this.onSearch,
+    this.onMentions,
     this.actionsFor,
     this.strips = const [],
     super.key,
@@ -45,15 +43,14 @@ class ChannelListPane extends StatefulWidget {
 
   /// Opens a channel, a private chat or [ChannelListModel.noticesId].
   final ValueChanged<String> onOpen;
-  final ValueChanged<OrderTree> onChannelOrderChanged;
-  final ValueChanged<OrderTree> onDirectOrderChanged;
+  final ValueChanged<OrderTree> onOrderChanged;
   final ValueChanged<bool> onShowDirects;
   final VoidCallback onAddChannel;
   final VoidCallback onAddDirect;
   final VoidCallback onOpenNetworkMenu;
   final VoidCallback onOpenOwnMenu;
-  final VoidCallback onSearch;
-  final VoidCallback onMentions;
+  final VoidCallback? onSearch;
+  final VoidCallback? onMentions;
 
   /// The actions of a channel or private chat, shown above the ones that move
   /// it.
@@ -70,23 +67,15 @@ class _ChannelListPaneState extends State<ChannelListPane> {
   final _list = GlobalKey<ReorderListState>();
 
   ChannelListModel get _model => widget.model;
-  OrderTree get _channelOrder => _model.channelOrder.including(_ids(true));
+  OrderTree get _order => _model.order.including(
+    _model.targets.map((target) => _model.fold(target.name)),
+  );
 
-  Iterable<CaseFolded> _ids(bool isChannel) => _model.targets
-      .where((target) => target.isChannel == isChannel)
-      .map((target) => _model.fold(target.name));
-
-  void _move(ReorderMove move) {
-    if (_ids(false).contains(move.id)) {
-      final order = _model.directOrder.including(_ids(false));
-      widget.onDirectOrderChanged(order.place(move.id, move.to));
-    } else {
-      widget.onChannelOrderChanged(_channelOrder.place(move.id, move.to));
-    }
-  }
+  void _move(ReorderMove move) =>
+      widget.onOrderChanged(_order.place(move.id, move.to));
 
   void _setFolderOpen(String id, {required bool open}) =>
-      widget.onChannelOrderChanged(_channelOrder.setFolderOpen(id, open: open));
+      widget.onOrderChanged(_order.setFolderOpen(id, open: open));
 
   void _showActions(ChannelListRows rows, String id) {
     final folder = rows.folder(id);
@@ -124,23 +113,28 @@ class _ChannelListPaneState extends State<ChannelListPane> {
         label: l10n.channelsDeleteFolder,
         icon: Icons.folder_delete_rounded,
         isDanger: true,
-        onPressed: () =>
-            widget.onChannelOrderChanged(_channelOrder.deleteFolder(folder.id)),
+        onPressed: () => widget.onOrderChanged(_order.deleteFolder(folder.id)),
       ),
     ];
   }
 
   Future<void> _renameFolder(String id) async {
-    final folder = _channelOrder.folders.where((f) => f.id == id).firstOrNull;
+    final folder = _order.folders.where((f) => f.id == id).firstOrNull;
     if (folder == null) return;
-    final name = await showFolderNameDialog(context, folder.name);
+    final l10n = L10n.of(context);
+    final name = await showNameDialog(
+      context,
+      title: l10n.channelsFolderName,
+      action: l10n.channelsSave,
+      name: folder.name,
+    );
     if (name == null || !mounted) return;
-    widget.onChannelOrderChanged(_channelOrder.renameFolder(id, name));
+    widget.onOrderChanged(_order.renameFolder(id, name));
   }
 
   void _pickFolder(String channel) {
     final l10n = L10n.of(context);
-    final order = _channelOrder;
+    final order = _order;
     final current = order.folderOf(channel);
     unawaited(
       showRowSheet(
@@ -179,14 +173,15 @@ class _ChannelListPaneState extends State<ChannelListPane> {
   }
 
   Future<void> _createFolder(String channel) async {
-    final name = await showFolderNameDialog(
+    final l10n = L10n.of(context);
+    final name = await showNameDialog(
       context,
-      L10n.of(context).channelsNewFolder,
+      title: l10n.channelsFolderName,
+      action: l10n.channelsSave,
+      name: l10n.channelsNewFolder,
     );
     if (name == null || !mounted) return;
-    widget.onChannelOrderChanged(
-      _channelOrder.createFolder(name, holding: channel),
-    );
+    widget.onOrderChanged(_order.createFolder(name, holding: channel));
   }
 
   @override
@@ -203,7 +198,7 @@ class _ChannelListPaneState extends State<ChannelListPane> {
             NetworkHeader(
               name: _model.networkName,
               host: _model.host,
-              phase: _model.state.phase,
+              phase: _model.phase,
               onOpenMenu: widget.onOpenNetworkMenu,
             ),
             ...widget.strips,
@@ -257,7 +252,7 @@ class _ChannelListPaneState extends State<ChannelListPane> {
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
               child: UserPanel(
                 me: _model.state.me,
-                phase: _model.state.phase,
+                phase: _model.phase,
                 pictureBuilder: widget.pictureBuilder,
                 mentions: _model.mentions,
                 onOpenMenu: widget.onOpenOwnMenu,

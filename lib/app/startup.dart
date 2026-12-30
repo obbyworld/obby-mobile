@@ -1,0 +1,134 @@
+import 'dart:io';
+
+import 'package:drift/isolate.dart';
+import 'package:flutter/foundation.dart';
+import 'package:obby_mobile/app/server_news.dart';
+import 'package:obby_mobile/data/db/history_database.dart'
+    show HistoryTooNewException;
+import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/data/secrets/secret_store.dart';
+import 'package:obby_mobile/data/settings/app_folders.dart';
+import 'package:obby_mobile/data/settings/drafts.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/connections.dart';
+import 'package:obby_mobile/engine/session.dart';
+import 'package:path/path.dart' as p;
+
+enum StartProblem { failed, settingsDamaged, historyDamaged, historyTooNew }
+
+/// Opens what the app runs on. The settings are there at once, so the first
+/// frame has the saved servers, and the rest follows with [run].
+final class Startup extends ChangeNotifier {
+  /// Throws a [FileSystemException] when the system refuses to read the
+  /// settings.
+  new(this._folders, {this._networkChanges = const Stream.empty()})
+    : _isFreshInstall = _folders.isFreshInstall,
+      values = ValueStore.open(_folders.values);
+
+  final AppFolders _folders;
+  final Stream<void> _networkChanges;
+  final bool _isFreshInstall;
+
+  final ValueStore values;
+  late final Drafts drafts = Drafts.open(values, _folders.attachments);
+
+  /// The one way to the network for all that is not IRC.
+  late final Gate gate = Gate(
+    cacheDirectory: Directory(p.join(_folders.noBackup.path, 'media')),
+  );
+
+  /// Null until the first [run] has worked.
+  Connections? get connections => _connections;
+  Connections? _connections;
+
+  /// What waits on each server, by its session.
+  Map<Session, ServerNews> get news => _news;
+  final Map<Session, ServerNews> _news = {};
+
+  StartProblem? get problem => _problem;
+  late StartProblem? _problem = values.file.damaged == null
+      ? null
+      : StartProblem.settingsDamaged;
+
+  SecretStore? _secrets;
+  HistoryStore? _memory;
+  HistoryStore? _disk;
+
+  /// Can be repeated after it failed.
+  Future<void> run() async {
+    if (_problem == StartProblem.failed) dismissProblem();
+    try {
+      final secrets = _secrets ??= await SecretStore.open(
+        _folders.secretNames,
+        isFreshInstall: _isFreshInstall,
+      );
+      final memory = _memory ??= await HistoryStore.openInMemory();
+      final disk = _disk ??= await _openHistory();
+      final connections = await Connections.start(
+        values: values,
+        secrets: secrets,
+        drafts: drafts,
+        disk: disk,
+        memory: memory,
+        networkChanges: _networkChanges,
+      );
+      void follow() => _followSessions(connections.sessions.value, disk);
+      connections.sessions.addListener(follow);
+      follow();
+      _connections = connections;
+    } on FileSystemException {
+      _problem = StartProblem.failed;
+    } on SecretException {
+      _problem = StartProblem.failed;
+    } on DriftRemoteException {
+      _problem = StartProblem.failed;
+    } on ConnectionsError {
+      _problem = StartProblem.failed;
+    }
+    notifyListeners();
+  }
+
+  void _followSessions(List<Session> sessions, HistoryStore disk) {
+    _news.removeWhere((session, news) {
+      final isGone = !sessions.contains(session);
+      if (isGone) news.dispose();
+      return isGone;
+    });
+    for (final session in sessions) {
+      _news[session] ??= ServerNews(session, values, disk.read);
+    }
+  }
+
+  /// Leaves every server and closes the files.
+  Future<void> close() async {
+    gate.close();
+    for (final news in _news.values) {
+      news.dispose();
+    }
+    _news.clear();
+    await _connections?.close();
+    await _disk?.closeForAll();
+    await _memory?.closeForAll();
+    _connections = null;
+    _disk = _memory = null;
+  }
+
+  void dismissProblem() {
+    _problem = null;
+    notifyListeners();
+  }
+
+  /// The messages of this run stay in the memory while a newer app owns the
+  /// file.
+  Future<HistoryStore> _openHistory() async {
+    try {
+      final disk = await HistoryStore.open(_folders.history);
+      if (disk.damaged != null) _problem ??= StartProblem.historyDamaged;
+      return disk;
+    } on HistoryTooNewException {
+      _problem = StartProblem.historyTooNew;
+      return await HistoryStore.openInMemory();
+    }
+  }
+}

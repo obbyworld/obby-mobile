@@ -48,13 +48,13 @@ final class ChannelListRows {
           if (!target.isChannel) model.fold(target.name): target,
       },
       _people = {
-        for (final person in model.people) model.fold(person.nick): person,
+        for (final target in model.targets)
+          model.fold(target.name): ?target.person,
       },
       _watched = {
         for (final watched in model.state.watched) watched.nick: watched,
       } {
-    order = model.channelOrder.including(channels.keys);
-    directOrder = model.directOrder.including(directs.keys);
+    order = model.order.including([...channels.keys, ...directs.keys]);
     rows = [
       ReorderRow.fixed(channelsHeader, extent: metrics.header),
       for (final node in order.nodes)
@@ -93,11 +93,16 @@ final class ChannelListRows {
   final Map<CaseFolded, Person> _people;
   final Map<CaseFolded, Watched> _watched;
   late final OrderTree order;
-  late final OrderTree directOrder;
   late final List<ReorderRow> rows;
 
   OrderFolder? folder(String id) =>
       order.folders.where((folder) => folder.id == id).firstOrNull;
+
+  Unread unreadOf(CaseFolded id) {
+    final target = channels[id] ?? directs[id]!;
+    return model.unread[id] ??
+        (unread: target.unread, mentions: target.mentions);
+  }
 
   Person? personOf(CaseFolded nick) => _people[nick];
 
@@ -113,8 +118,7 @@ final class ChannelListRows {
         _ => const [],
       };
 
-  String detail(CaseFolded id) =>
-      detailOf(channels[id] ?? directs[id]!, person: _people[id]);
+  String detail(CaseFolded id) => detailOf(channels[id] ?? directs[id]!);
 
   bool isLocked(CaseFolded id) =>
       channels.containsKey(id) && needsKey(channels[id]!);
@@ -123,17 +127,17 @@ final class ChannelListRows {
       model.muted.contains(id) ||
       isLocked(id) ||
       callers(id).isNotEmpty ||
-      hasDetail(channels[id] ?? directs[id]!, person: _people[id]);
+      hasDetail(channels[id] ?? directs[id]!);
 
   /// What the channels of a folder have together, without the muted ones.
-  ({int unread, int mentions}) unreadIn(OrderFolder folder) {
+  Unread unreadIn(OrderFolder folder) {
     var unread = 0;
     var mentions = 0;
     for (final id in folder.items) {
-      final channel = channels[id];
-      if (channel == null || model.muted.contains(id)) continue;
-      unread += channel.unread;
-      mentions += channel.mentions;
+      if (!channels.containsKey(id) || model.muted.contains(id)) continue;
+      final count = unreadOf(id);
+      unread += count.unread;
+      mentions += count.mentions;
     }
     return (unread: unread, mentions: mentions);
   }
@@ -158,7 +162,7 @@ final class ChannelListRows {
     ChannelListMetrics metrics, {
     required bool pinned,
   }) => [
-    for (final node in directOrder.nodes)
+    for (final node in order.nodes)
       if (directs.containsKey(node.id) &&
           model.pinned.contains(node.id) == pinned)
         ReorderRow.item(

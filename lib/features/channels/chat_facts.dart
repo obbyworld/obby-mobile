@@ -32,22 +32,22 @@ String? realNameOf(TargetSummary target) =>
     _displayName(metadataOf(target)) == null ? null : shownName(target.name);
 
 /// The second line.
-String detailOf(TargetSummary target, {Person? person}) => [
-  realNameOf(target) ?? shownText(person?.realname ?? ''),
+String detailOf(TargetSummary target) => [
+  realNameOf(target) ?? shownText(target.person?.realname ?? ''),
   shownText(target.topic ?? ''),
-  shownText(_statusOf(target, person) ?? ''),
+  shownText(_statusOf(target) ?? ''),
 ].where((part) => part.isNotEmpty).join(' · ');
 
 /// Whether there may be a second line, without the work of cleaning its text.
-bool hasDetail(TargetSummary target, {Person? person}) => [
+bool hasDetail(TargetSummary target) => [
   metadataOf(target)['display-name'],
-  person?.realname,
+  target.person?.realname,
   target.topic,
-  _statusOf(target, person),
+  _statusOf(target),
 ].any((part) => part != null && part.isNotEmpty);
 
-String? _statusOf(TargetSummary target, Person? person) =>
-    person?.away ?? metadataOf(target)['status'];
+String? _statusOf(TargetSummary target) =>
+    target.person?.away ?? metadataOf(target)['status'];
 
 String nameOf(LocalUser me) => _displayName(me.metadata) ?? shownName(me.nick);
 

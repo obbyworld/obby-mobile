@@ -47,7 +47,6 @@ class _ChannelsDemoState extends State<ChannelsDemo> {
   var _railOrder = const OrderTree();
   OrderTree _smallOrder = _smallTree;
   OrderTree _bigOrder = _bigTree();
-  var _directOrder = const OrderTree();
   var _showsDirects = true;
 
   bool get _isBig => _server == 'big';
@@ -85,6 +84,7 @@ class _ChannelsDemoState extends State<ChannelsDemo> {
       networkId: _server ?? '',
       networkName: _isBig ? 'Big network' : 'Fernwood',
       host: 'irc.fernwood.chat',
+      phase: widget.phase,
       state: sampleState(widget.phase),
       targets: [
         ..._isBig
@@ -95,9 +95,7 @@ class _ChannelsDemoState extends State<ChannelsDemo> {
         ..._directs,
       ],
       fold: _fold,
-      people: _people,
-      channelOrder: _isBig ? _bigOrder : _smallOrder,
-      directOrder: _directOrder,
+      order: _isBig ? _bigOrder : _smallOrder,
       muted: const {'#rust', '#averyveryverylongchannelnamewithoutanybreaks'},
       showsDirects: _showsDirects,
       hasNewNotices: true,
@@ -106,9 +104,8 @@ class _ChannelsDemoState extends State<ChannelsDemo> {
     ),
     pictureBuilder: (context, metadata, fallback) => fallback,
     onOpen: (id) => setState(() => _chat = id),
-    onChannelOrderChanged: (order) =>
+    onOrderChanged: (order) =>
         setState(() => _isBig ? _bigOrder = order : _smallOrder = order),
-    onDirectOrderChanged: (order) => setState(() => _directOrder = order),
     onShowDirects: (shows) => setState(() => _showsDirects = shows),
     onAddChannel: () {},
     onAddDirect: () {},
@@ -194,6 +191,7 @@ TargetSummary sampleTarget(
   int mentions = 0,
   Map<String, String?> modes = const {},
   Map<String, String> metadata = const {},
+  String? away,
 }) => TargetSummary(
   name: name,
   isChannel: '#^'.contains(name[0]),
@@ -204,7 +202,13 @@ TargetSummary sampleTarget(
   channelMetadata: '#^'.contains(name[0]) ? metadata : const {},
   person: '#^'.contains(name[0])
       ? null
-      : Person(nick: name, bot: false, operator: false, metadata: metadata),
+      : Person(
+          nick: name,
+          bot: false,
+          operator: false,
+          metadata: metadata,
+          away: away,
+        ),
   memberCount: 0,
   unread: unread,
   mentions: mentions,
@@ -277,19 +281,8 @@ final List<TargetSummary> _directs = [
     mentions: 2,
     metadata: {'display-name': 'Theo'},
   ),
-  sampleTarget('kasper'),
+  sampleTarget('kasper', away: 'Lunch'),
   sampleTarget('ines', metadata: {'status': 'Back on Monday'}),
-];
-
-const _people = [
-  Person(nick: 'theo', bot: false, operator: false, metadata: {}),
-  Person(
-    nick: 'kasper',
-    bot: false,
-    operator: false,
-    metadata: {},
-    away: 'Lunch',
-  ),
 ];
 
 final List<TargetSummary> _bigChannels = [

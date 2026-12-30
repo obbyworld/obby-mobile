@@ -5,6 +5,7 @@ import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
 import 'package:obby_mobile/features/channels/list_marks.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/after_wait.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
@@ -28,12 +29,7 @@ class NetworkHeader extends StatelessWidget {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
     final colors = ObbyColors.of(context);
-    final status = switch (phase) {
-      ConnectionPhase.registered => host,
-      ConnectionPhase.negotiating ||
-      ConnectionPhase.registering => l10n.channelsConnecting,
-      ConnectionPhase.disconnected => l10n.channelsNotConnected,
-    };
+    final address = OneLine(host, style: text.bodySmall!.mono);
     return Semantics(
       button: true,
       onTapHint: l10n.channelsOpenNetworkOptions,
@@ -58,29 +54,26 @@ class NetworkHeader extends StatelessWidget {
                             .clamp(maxScaleFactor: 1.5),
                         style: text.titleLarge,
                       ),
-                      if (status.isNotEmpty)
-                        OneLine(
-                          status,
-                          style: phase == ConnectionPhase.registered
-                              ? text.bodySmall!.mono
-                              : text.bodySmall,
+                      switch (phase) {
+                        ConnectionPhase.registered => address,
+                        ConnectionPhase.negotiating ||
+                        ConnectionPhase.registering => AfterWait(
+                          before: address,
+                          child: OneLine(
+                            l10n.channelsConnecting,
+                            style: text.bodySmall,
+                          ),
                         ),
+                        ConnectionPhase.disconnected => OneLine(
+                          l10n.channelsNotConnected,
+                          style: text.bodySmall,
+                        ),
+                      },
                     ],
                   ),
                 ),
-                switch (phase) {
-                  ConnectionPhase.registered => const SizedBox.shrink(),
-                  ConnectionPhase.negotiating ||
-                  ConnectionPhase.registering => const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  ),
-                  ConnectionPhase.disconnected => Icon(
-                    Icons.cloud_off_rounded,
-                    size: 20,
-                    color: colors.danger,
-                  ),
-                },
+                if (phase == ConnectionPhase.disconnected)
+                  Icon(Icons.cloud_off_rounded, size: 20, color: colors.danger),
                 const SizedBox(width: 8),
                 Icon(Icons.expand_more_rounded, color: colors.muted),
               ],
@@ -100,8 +93,8 @@ class UserPanel extends StatelessWidget {
     required this.pictureBuilder,
     required this.mentions,
     required this.onOpenMenu,
-    required this.onSearch,
-    required this.onMentions,
+    this.onSearch,
+    this.onMentions,
     super.key,
   });
 
@@ -110,8 +103,8 @@ class UserPanel extends StatelessWidget {
   final PictureBuilder pictureBuilder;
   final int mentions;
   final VoidCallback onOpenMenu;
-  final VoidCallback onSearch;
-  final VoidCallback onMentions;
+  final VoidCallback? onSearch;
+  final VoidCallback? onMentions;
 
   @override
   Widget build(BuildContext context) {
@@ -121,9 +114,8 @@ class UserPanel extends StatelessWidget {
     final presence = switch (phase) {
       ConnectionPhase.registered =>
         me.away == null ? Presence.online : Presence.away,
-      ConnectionPhase.disconnected ||
-      ConnectionPhase.negotiating ||
-      ConnectionPhase.registering => Presence.offline,
+      ConnectionPhase.negotiating || ConnectionPhase.registering => null,
+      ConnectionPhase.disconnected => Presence.offline,
     };
     final message = me.away ?? me.metadata['status'] ?? '';
     final status = message.isNotEmpty
@@ -132,6 +124,7 @@ class UserPanel extends StatelessWidget {
             Presence.online => l10n.channelsOnline,
             Presence.away => l10n.channelsAway,
             Presence.offline => l10n.channelsOffline,
+            null => '',
           };
     final showsAvatar = showsPictures(context);
     return Material(
@@ -182,28 +175,30 @@ class UserPanel extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(
-            tooltip: l10n.channelsSearch,
-            icon: const Icon(Icons.search_rounded),
-            color: colors.muted,
-            onPressed: onSearch,
-          ),
-          IconButton(
-            tooltip: mentions == 0
-                ? l10n.channelsMentions
-                : l10n.unreadMentions(mentions),
-            icon: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.3,
-              child: Badge.count(
-                count: mentions,
-                maxCount: 99,
-                isLabelVisible: mentions > 0,
-                child: const Icon(Icons.alternate_email_rounded),
-              ),
+          if (onSearch != null)
+            IconButton(
+              tooltip: l10n.channelsSearch,
+              icon: const Icon(Icons.search_rounded),
+              color: colors.muted,
+              onPressed: onSearch,
             ),
-            color: colors.muted,
-            onPressed: onMentions,
-          ),
+          if (onMentions != null)
+            IconButton(
+              tooltip: mentions == 0
+                  ? l10n.channelsMentions
+                  : l10n.unreadMentions(mentions),
+              icon: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: Badge.count(
+                  count: mentions,
+                  maxCount: 99,
+                  isLabelVisible: mentions > 0,
+                  child: const Icon(Icons.alternate_email_rounded),
+                ),
+              ),
+              color: colors.muted,
+              onPressed: onMentions,
+            ),
           const SizedBox(width: 4),
         ],
       ),

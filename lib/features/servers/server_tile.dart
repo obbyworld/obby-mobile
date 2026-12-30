@@ -4,6 +4,7 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/servers/facet_border.dart';
 import 'package:obby_mobile/features/servers/server_rail_model.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/after_wait.dart';
 import 'package:obby_mobile/ui/theme/motion.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
@@ -149,26 +150,43 @@ class ServerTile extends StatelessWidget {
           ),
         ),
       if (_linkMark(colors) case final mark?)
-        PositionedDirectional(top: -5, end: -5, child: _Badge(child: mark)),
+        PositionedDirectional(
+          key: const ValueKey('link'),
+          top: -5,
+          end: -5,
+          child: mark,
+        ),
     ];
   }
 
   Widget? _linkMark(ObbyColors colors) => server.isOff
-      ? Icon(Icons.power_settings_new_rounded, size: 16, color: colors.muted)
+      ? _Badge(
+          child: Icon(
+            Icons.power_settings_new_rounded,
+            size: 16,
+            color: colors.muted,
+          ),
+        )
       : switch (server.phase) {
           ConnectionPhase.registered => null,
           ConnectionPhase.negotiating ||
-          ConnectionPhase.registering => SizedBox.square(
-            dimension: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              color: colors.text,
+          ConnectionPhase.registering => AfterWait(
+            child: _Badge(
+              child: SizedBox.square(
+                dimension: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: colors.text,
+                ),
+              ),
             ),
           ),
-          ConnectionPhase.disconnected => Icon(
-            Icons.sync_problem_rounded,
-            size: 16,
-            color: colors.text,
+          ConnectionPhase.disconnected => _Badge(
+            child: Icon(
+              Icons.sync_problem_rounded,
+              size: 16,
+              color: colors.text,
+            ),
           ),
         };
 }

@@ -61,7 +61,6 @@ class _Pane extends StatefulWidget {
 
 class _PaneState extends State<_Pane> {
   late OrderTree order = widget.order;
-  OrderTree directOrder = const OrderTree();
   late List<TargetSummary> targets = _targets;
   late String? selected = widget.selected;
   bool showsDirects = true;
@@ -89,11 +88,11 @@ class _PaneState extends State<_Pane> {
           networkId: network,
           networkName: 'Fernwood',
           host: 'irc.fernwood.chat',
+          phase: widget.phase,
           state: sampleState(widget.phase),
           targets: targets,
           fold: (name) => name.toLowerCase(),
-          channelOrder: order,
-          directOrder: directOrder,
+          order: order,
           muted: widget.muted,
           showsDirects: showsDirects,
           selectedId: selected,
@@ -101,8 +100,7 @@ class _PaneState extends State<_Pane> {
         pictureBuilder: widget.pictureBuilder,
         strips: const [Text('Strip')],
         onOpen: (id) => setState(() => selected = id),
-        onChannelOrderChanged: (next) => setState(() => order = next),
-        onDirectOrderChanged: (next) => setState(() => directOrder = next),
+        onOrderChanged: (next) => setState(() => order = next),
         onShowDirects: (shows) => setState(() => showsDirects = shows),
         onAddChannel: () {},
         onAddDirect: () {},
@@ -193,15 +191,21 @@ void main() {
     expect(_state(tester).order.folderOf('#one')?.name, 'Work');
   });
 
-  testWidgets('dragging a private chat reorders private chats alone', (
+  testWidgets('dragging a private chat leaves the channels as they are', (
     tester,
   ) async {
     _phone(tester);
     await tester.pumpWidget(const _Pane());
     await _drag(tester, 'ines', 'theo');
-    final state = _state(tester);
-    expect(state.directOrder.nodes.map((node) => node.id), ['ines', 'theo']);
-    expect(state.order.nodes, isEmpty);
+    expect(_state(tester).order.nodes.map((node) => node.id), [
+      '#one',
+      '#two',
+      '#three',
+      '#four',
+      '^call',
+      'ines',
+      'theo',
+    ]);
   });
 
   testWidgets('messages that arrive during a drag do not move the rows', (

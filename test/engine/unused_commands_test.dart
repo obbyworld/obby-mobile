@@ -6,17 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// What the engine can do and the app does not offer yet. Take a command out
 /// when a screen sends it.
 const _unused = {
-  'CommandJoin',
-  'CommandPart',
   'CommandSend',
   'CommandSetNick',
   'CommandSetTopic',
-  'CommandSetAway',
   'CommandSetTyping',
   'CommandAddReaction',
   'CommandRemoveReaction',
   'CommandRedactMessage',
-  'CommandMarkRead',
   'CommandHistory',
   'CommandKick',
   'CommandSetMode',

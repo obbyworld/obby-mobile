@@ -11,6 +11,7 @@ import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 import '../../tool/demo/panes.dart';
+import 'saved_app.dart';
 
 void main() {
   Future<PanesDemoState> pumpDemo(
@@ -141,7 +142,7 @@ void main() {
   }
 
   testWidgets('the app starts on the list', (tester) async {
-    await tester.pumpWidget(const ObbyApp());
+    await tester.pumpWidget(ObbyApp(newFolders()));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(Navigator), findsWidgets);

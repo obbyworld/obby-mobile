@@ -1,0 +1,101 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/ui/reorder/order_tree.dart';
+
+import 'saved_app.dart';
+
+void main() {
+  testWidgets('the first frame has the saved servers and channels', (
+    tester,
+  ) async {
+    final folders = newFolders();
+    await tester.runAsync(
+      () => saveValues(folders, (values) {
+        saveServer(values, 'one', name: 'Fernwood', channels: ['#b', '#a']);
+        saveServer(values, 'two', name: 'Dunes');
+        values.of(Setting.openServer).value = 'one';
+        values.of(Setting.channelTree, server: 'one').value = const OrderTree()
+            .including(['#a', '#b'])
+            .toJson();
+      }),
+    );
+    await tester.pumpWidget(ObbyApp(folders));
+    expect(find.text('Fernwood'), findsOneWidget);
+    expect(find.text('D'), findsOneWidget);
+    expect(find.text('maya'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('a')).dy,
+      lessThan(tester.getTopLeft(find.text('b')).dy),
+    );
+  });
+
+  testWidgets('connecting stays quiet, then shows once in the rail and once in '
+      'the header', (tester) async {
+    final folders = newFolders();
+    await tester.runAsync(
+      () => saveValues(folders, (values) {
+        saveServer(values, 'one', name: 'Fernwood', channels: ['#tea']);
+        values.of(Setting.openServer).value = 'one';
+      }),
+    );
+    await tester.pumpWidget(ObbyApp(folders));
+    final ring = find.byType(CircularProgressIndicator);
+    void expectNoTrouble() {
+      expect(find.text('Offline'), findsNothing);
+      expect(find.text('Not connected'), findsNothing);
+      expect(find.byIcon(Icons.cloud_off_rounded), findsNothing);
+    }
+
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(ring, findsNothing);
+    expect(find.text('Connecting'), findsNothing);
+    expect(find.text('localhost'), findsOneWidget);
+    expectNoTrouble();
+
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(ring, findsOneWidget);
+    expect(find.text('Connecting'), findsOneWidget);
+    expectNoTrouble();
+  });
+
+  testWidgets('the chat that was open last opens again', (tester) async {
+    final folders = newFolders();
+    await tester.runAsync(
+      () => saveValues(folders, (values) {
+        saveServer(values, 'one', name: 'Fernwood', channels: ['#Tea']);
+        values.of(Setting.openServer).value = 'one';
+        values.of(Setting.openChat, server: 'one').value = '#Tea';
+      }),
+    );
+    await tester.pumpWidget(ObbyApp(folders));
+    expect(find.text('#Tea').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('without servers the app opens on Home', (tester) async {
+    await tester.pumpWidget(ObbyApp(newFolders()));
+    expect(
+      find.text('Discover the world of IRC with Obby').hitTestable(),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('settings we cannot read can be tried again', (tester) async {
+    final folders = newFolders();
+    await tester.runAsync(
+      () => saveValues(folders, (values) => saveServer(values, 'one')),
+    );
+    final path = folders.values.path;
+    Process.runSync('chmod', ['000', path]);
+    await tester.pumpWidget(ObbyApp(folders));
+    expect(find.text('Could not read your settings'), findsOneWidget);
+    Process.runSync('chmod', ['600', path]);
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    expect(find.text('Could not read your settings'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('localhost')), findsOneWidget);
+  });
+}

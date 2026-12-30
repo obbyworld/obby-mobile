@@ -31,9 +31,9 @@ class ServerRail extends StatefulWidget {
     required this.pictureBuilder,
     required this.onHome,
     required this.onSelect,
-    required this.onAdd,
     required this.onReconnect,
     required this.onOrderChanged,
+    this.onAdd,
     this.actionsFor,
     super.key,
   });
@@ -46,7 +46,7 @@ class ServerRail extends StatefulWidget {
   final ServerPictureBuilder pictureBuilder;
   final VoidCallback onHome;
   final ValueChanged<String> onSelect;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
   final ValueChanged<String> onReconnect;
   final ValueChanged<OrderTree> onOrderChanged;
 
@@ -123,7 +123,8 @@ class _ServerRailState extends State<ServerRail> {
                     },
                     scope: 'servers',
                   ),
-              const ReorderRow.fixed(_add, extent: railStep),
+              if (widget.onAdd != null)
+                const ReorderRow.fixed(_add, extent: railStep),
             ],
             onMove: (move) =>
                 widget.onOrderChanged(_order.place(move.id, move.to)),
@@ -181,7 +182,7 @@ class _RailButton extends StatelessWidget {
 
   final bool isHome;
   final bool isSelected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

@@ -36,7 +36,7 @@ class ChatRow extends StatelessWidget {
   bool get _isMuted => rows.model.muted.contains(id);
 
   /// Nothing here is live while the network is not connected.
-  bool get _isDimmed => rows.model.state.phase == ConnectionPhase.disconnected;
+  bool get _isDimmed => rows.model.phase == ConnectionPhase.disconnected;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +47,8 @@ class ChatRow extends StatelessWidget {
     final callers = _isDimmed ? const <VoiceParticipant>[] : rows.callers(id);
     final detail = rows.detail(id);
     final realName = realNameOf(target);
-    final hasUnread = target.unread > 0 || target.mentions > 0;
+    final (:unread, :mentions) = rows.unreadOf(id);
+    final hasUnread = unread > 0 || mentions > 0;
     final isStrong = hasUnread && !_isMuted;
     return ListRow(
       phase: phase,
@@ -67,8 +68,8 @@ class ChatRow extends StatelessWidget {
             l10n.channelsInCall(callers.length),
           ],
         ],
-        unread: target.unread,
-        mentions: target.mentions,
+        unread: unread,
+        mentions: mentions,
         isMuted: _isMuted,
       ),
       leading: target.isChannel
@@ -80,7 +81,7 @@ class ChatRow extends StatelessWidget {
         if (_isSelected)
           RowOptionsButton(onPressed: onOptions)
         else if (hasUnread)
-          UnreadMark(unread: target.unread, mentions: target.mentions),
+          UnreadMark(unread: unread, mentions: mentions),
       ],
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -184,7 +185,7 @@ class FolderRow extends StatelessWidget {
   final bool isOpen;
 
   /// What its channels have together, shown while they are hidden.
-  final ({int unread, int mentions}) total;
+  final Unread total;
   final RowPhase phase;
   final VoidCallback onTap;
   final VoidCallback onOptions;

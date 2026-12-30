@@ -63,6 +63,9 @@ final class Session {
   /// happens once, such as a refusal.
   Stream<List<ObbyEvent>> get events => _events.stream;
 
+  /// What was saved in any chat, for counts over all of them.
+  Stream<ChatChanges> get changes => _changes.stream;
+
   late final LiveValue<ClientState> _state = LiveValue(
     _notConnected,
     () => _read(_stateOf),

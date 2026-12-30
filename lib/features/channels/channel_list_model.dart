@@ -10,6 +10,8 @@ typedef PictureBuilder = Widget Function(
   Widget fallback,
 );
 
+typedef Unread = ({int unread, int mentions});
+
 /// One network as the engine reports it, with what the reader set up beside
 /// it.
 ///
@@ -20,12 +22,12 @@ final class ChannelListModel {
     required this.networkId,
     required this.networkName,
     required this.host,
+    required this.phase,
     required this.state,
     required this.targets,
     required this.fold,
-    this.people = const [],
-    this.channelOrder = const OrderTree(),
-    this.directOrder = const OrderTree(),
+    this.unread = const {},
+    this.order = const OrderTree(),
     this.muted = const {},
     this.pinned = const {},
     this.showsDirects = true,
@@ -41,16 +43,21 @@ final class ChannelListModel {
   final String networkId;
   final String networkName;
   final String host;
+
+  /// How the connection is doing, where [state] cannot tell a server we are
+  /// about to reach from one we lost.
+  final ConnectionPhase phase;
   final ClientState state;
   final List<TargetSummary> targets;
 
   /// The case folding of this server.
   final CaseFolded Function(String name) fold;
 
-  /// Who we know something about, for the private chats.
-  final List<Person> people;
-  final OrderTree channelOrder;
-  final OrderTree directOrder;
+  /// The counts that reach further back than those of [targets].
+  final Map<CaseFolded, Unread> unread;
+
+  /// The channels and their folders, and the private chats.
+  final OrderTree order;
   final Set<CaseFolded> muted;
   final Set<CaseFolded> pinned;
   final bool showsDirects;

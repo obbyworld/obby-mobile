@@ -1,0 +1,62 @@
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
+
+String nameOfServer(ValueStore values, String server) {
+  final name = values.of(Setting.serverName, server: server).value;
+  return name.isEmpty ? values.of(Setting.host, server: server).value : name;
+}
+
+/// How the connection is doing. A server we are about to reach is on its way,
+/// where the engine only knows that it is not connected.
+ConnectionPhase phaseOf(Startup startup, String server) {
+  final session = startup.connections?[server];
+  final phase = session?.state.value.phase ?? ConnectionPhase.disconnected;
+  final isOnItsWay =
+      phase == ConnectionPhase.disconnected &&
+      session?.problem.value == null &&
+      startup.problem != StartProblem.failed &&
+      startup.values.of(Setting.isEnabled, server: server).value;
+  return isOnItsWay ? ConnectionPhase.negotiating : phase;
+}
+
+/// What the engine will say of the saved channels, before it has read them.
+List<TargetSummary> savedChannels(ValueStore values, String server) => [
+  for (final name in values.of(Setting.joinedChannels, server: server).value)
+    TargetSummary(
+      name: name,
+      isChannel: true,
+      modes: const {},
+      namedModes: const {},
+      channelMetadata: const {},
+      memberCount: 0,
+      unread: 0,
+      mentions: 0,
+      readMarker: const ReadMarkerNotTold(),
+      typing: const [],
+      encryption: const EncryptionStateNone(),
+    ),
+];
+
+/// The same for the connection.
+ClientState savedState(ValueStore values, String server) => ClientState(
+  phase: ConnectionPhase.disconnected,
+  can: const Abilities(
+    reply: false,
+    react: false,
+    unreact: false,
+    delete: false,
+  ),
+  me: LocalUser(
+    nick: values.of(Setting.nick, server: server).value,
+    modes: '',
+    metadata: const {},
+  ),
+  caps: const [],
+  isupport: const {},
+  commands: const [],
+  bots: const [],
+  services: const Services(openFileHosts: [], tokenServices: {}),
+  watched: const [],
+);
