@@ -1,0 +1,257 @@
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/message_text/copy_button.dart';
+import 'package:obby_mobile/ui/message_text/message_text.dart';
+import 'package:obby_mobile/ui/message_text/open_link_dialog.dart';
+import 'package:obby_mobile/ui/theme/obby_theme.dart';
+
+import '../../tool/leak_chat/canary.dart';
+import '../../tool/leak_chat/leak_chat.dart';
+import '../../tool/leak_chat/leak_messages.dart';
+import '../../tool/leak_chat/network_watch.dart';
+
+const _fileHost = 'https://files.example.test';
+
+void main() {
+  late Canary canary;
+  late Directory folder;
+  late Gate gate;
+  late NetworkWatch watch;
+  final opened = <Object?>[];
+  var copies = 0;
+
+  setUp(() async {
+    canary = await Canary.start();
+    folder = await Directory.systemTemp.createTemp('leak');
+    gate = Gate(cacheDirectory: folder, network: canary.network);
+    watch = NetworkWatch();
+    opened.clear();
+    copies = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copies++;
+        return null;
+      })
+      ..setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/url_launcher'),
+        (call) async {
+          opened.add(call.arguments);
+          return true;
+        },
+      );
+  });
+  tearDown(() async {
+    watch.stop();
+    gate.close();
+    await canary.stop();
+    await folder.delete(recursive: true);
+  });
+
+  /// Lets files, name lookups and sockets make progress, which a widget test
+  /// otherwise holds still.
+  Future<void> settle(WidgetTester tester) async {
+    for (var round = 0; round < 3; round++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> stopLoading(WidgetTester tester) async {
+    gate.close();
+    await settle(tester);
+  }
+
+  Future<void> show(WidgetTester tester, Widget chat) async {
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: obbyTheme(Brightness.dark),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: chat),
+      ),
+    );
+    await settle(tester);
+  }
+
+  /// Every link of a message, where a finger would hit it.
+  List<Offset> linksIn(WidgetTester tester, Finder message) => [
+    for (final element
+        in find
+            .descendant(of: message, matching: find.byType(RichText))
+            .evaluate())
+      if (element.renderObject case final RenderParagraph paragraph)
+        ..._linksOf(paragraph),
+  ];
+
+  /// Does everything a finger can do, and returns how many links asked first.
+  Future<int> useChat(WidgetTester tester, List<LeakMessage> messages) async {
+    var questions = 0;
+    for (final message in messages) {
+      final row = find.byKey(ValueKey(message.path));
+      await tester.scrollUntilVisible(
+        row,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settle(tester);
+      final text = find.descendant(of: row, matching: find.byType(MessageText));
+
+      for (final link in linksIn(tester, text)) {
+        await tester.tapAt(link);
+        await tester.pump(const Duration(milliseconds: 300));
+        if (find.byType(OpenLinkDialog).evaluate().isEmpty) continue;
+        questions++;
+        await tester.tap(find.text('Cancel'));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      for (final copy
+          in find
+              .descendant(of: row, matching: find.byType(CopyButton))
+              .evaluate()
+              .toList()) {
+        await tester.tap(find.byWidget(copy.widget));
+        await tester.pump(const Duration(seconds: 3));
+      }
+
+      await tester.longPressAt(tester.getTopLeft(text) + const Offset(8, 8));
+      await tester.pump(const Duration(milliseconds: 300));
+      for (final action in ['Select all', 'Copy']) {
+        if (find.text(action).evaluate().isEmpty) continue;
+        await tester.tap(find.text(action).first, warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      await settle(tester);
+    }
+    return questions;
+  }
+
+  String named(String path) => 'https://$path.canary.example';
+
+  for (final (level, name, originOf) in [
+    (MediaLevel.off, 'by name', named),
+    (MediaLevel.safe, 'by name', named),
+    (MediaLevel.trustedSources, 'by name', named),
+    (MediaLevel.trustedSources, 'on this device', (_) => canary.plainOrigin),
+    (MediaLevel.trustedSources, 'with https', (_) => canary.secureOrigin),
+  ]) {
+    testWidgets('no stranger $name hears of a reader at ${level.name}', (
+      tester,
+    ) async {
+      final messages = leakMessages(originOf);
+      await show(
+        tester,
+        LeakChat(
+          messages: messages,
+          gate: gate,
+          gateContext: GateContext(
+            server: 'net',
+            level: level,
+            trustedOrigins: const [_fileHost],
+          ),
+        ),
+      );
+      expect(await useChat(tester, messages), greaterThan(20));
+      expect(copies, greaterThan(messages.length ~/ 2));
+      expect(canary.lookups, isEmpty);
+      expect(canary.requests, isEmpty);
+      expect(watch.attempts, isEmpty);
+      expect(opened, isEmpty);
+    });
+  }
+
+  testWidgets('a file host cannot pass the reader on', (tester) async {
+    canary.answer = (request) => request.response
+      ..statusCode = HttpStatus.found
+      ..headers.set('location', 'https://evil.example.test/a.png');
+    final messages = leakMessages((path) => _fileHost);
+    await show(
+      tester,
+      LeakChat(
+        messages: messages,
+        gate: gate,
+        gateContext: GateContext(
+          server: 'net',
+          level: MediaLevel.trustedSources,
+          trustedOrigins: const [_fileHost],
+        ),
+      ),
+    );
+    await useChat(tester, messages);
+    await stopLoading(tester);
+    expect(canary.requests, isNotEmpty);
+    expect(canary.lookups.toSet(), {'files.example.test'});
+  });
+
+  group('the canary would notice', () {
+    testWidgets('what a reader chose to load', (tester) async {
+      final messages = leakMessages(named);
+      await show(
+        tester,
+        LeakChat(
+          messages: messages,
+          gate: gate,
+          gateContext: GateContext(server: 'net', level: MediaLevel.external),
+        ),
+      );
+      await useChat(tester, messages);
+      await stopLoading(tester);
+      expect(
+        canary.lookups,
+        containsAll([
+          for (final path in ['image', 'picture', 'avatar', 'emoji', 'preview'])
+            '$path.canary.example',
+        ]),
+      );
+    });
+
+    testWidgets('a picture that loads by itself', (tester) async {
+      await show(
+        tester,
+        Image.network(
+          '${canary.plainOrigin}/a.png',
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        ),
+      );
+      expect(watch.attempts, isNotEmpty);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      expect(canary.requests, isNotEmpty);
+      // The client keeps its connection for a while.
+      await tester.pump(const Duration(seconds: 20));
+    });
+  });
+}
+
+Iterable<Offset> _linksOf(RenderParagraph paragraph) sync* {
+  final links = <TextRange>[];
+  var at = 0;
+  paragraph.text.visitChildren((span) {
+    final length = span is TextSpan ? span.text?.length ?? 0 : 1;
+    if (span is TextSpan && span.recognizer is TapGestureRecognizer) {
+      links.add(TextRange(start: at, end: at + length));
+    }
+    at += length;
+    return true;
+  });
+  for (final link in links) {
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: link.start, extentOffset: link.end),
+    );
+    if (boxes.isEmpty) continue;
+    yield paragraph.localToGlobal(boxes.first.toRect().center);
+  }
+}
