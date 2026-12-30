@@ -1,0 +1,37 @@
+import 'dart:convert';
+
+/// Control, bidirectional, zero-width and blank characters that can make a
+/// name or an address read as another one.
+final _hidden = RegExp(
+  r'[\u{0}-\u{1f}\u{7f}-\u{9f}\u{ad}\u{34f}\u{61c}\u{115f}\u{1160}\u{17b4}'
+  r'\u{17b5}\u{180b}-\u{180f}\u{200b}-\u{200f}\u{2028}-\u{202e}'
+  r'\u{2060}-\u{206f}\u{2800}\u{3164}\u{feff}\u{ffa0}\u{fff9}-\u{fffb}'
+  r'\u{e0000}-\u{e0fff}]',
+  unicode: true,
+);
+
+final _emojiJoiner = RegExp(
+  r'(?<=[\p{Extended_Pictographic}\u{fe0f}\u{1f3fb}-\u{1f3ff}])\u{200d}'
+  r'(?=\p{Extended_Pictographic})',
+  unicode: true,
+);
+
+/// [text] with every hidden character written out as `%E2%80%AE`.
+String revealHidden(String text) => text.replaceAllMapped(
+  _hidden,
+  (match) => [
+    for (final byte in utf8.encode(match[0]!))
+      '%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}',
+  ].join(),
+);
+
+/// [text] without its hidden characters, for a nick, a title or a file name.
+String removeHidden(String text) {
+  final joiners = {
+    for (final match in _emojiJoiner.allMatches(text)) match.start,
+  };
+  return text.replaceAllMapped(
+    _hidden,
+    (match) => joiners.contains(match.start) ? match[0]! : '',
+  );
+}

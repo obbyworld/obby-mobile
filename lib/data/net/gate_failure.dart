@@ -1,0 +1,41 @@
+import 'package:obby_mobile/data/links/chat_link.dart';
+
+enum GateFailure {
+  /// No route, no such host, or the connection broke.
+  unreachable,
+  timedOut,
+  badCertificate,
+
+  /// The host is on a private network or on this device.
+  refusedAddress,
+
+  /// A redirect led somewhere the reader has not agreed to.
+  refusedRedirect,
+
+  /// The host answered with anything but the file.
+  noFile,
+  wrongType,
+  tooLarge,
+
+  /// The device has no room for the file.
+  notSaved,
+  cancelled;
+
+  /// Whether the same request may work a moment later.
+  bool get isPassing => switch (this) {
+    unreachable || timedOut || notSaved => true,
+    _ => false,
+  };
+}
+
+final class GateException implements Exception {
+  const new(this.failure, {this.movedTo});
+
+  final GateFailure failure;
+
+  /// Where a granted address leads now, for the reader to decide again.
+  final ChatLink? movedTo;
+
+  @override
+  String toString() => 'GateException(${failure.name})';
+}

@@ -1,0 +1,714 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/data/net/gate_failure.dart';
+import 'package:obby_mobile/data/net/gate_network.dart';
+import 'package:obby_mobile/data/net/media_cache.dart';
+import 'package:obby_mobile/data/net/media_format.dart';
+import 'package:obby_mobile/data/net/network_guard.dart';
+
+import '../../../tool/leak_chat/canary.dart';
+import 'sample_files.dart';
+
+const _files = 'https://files.example.test';
+const _quick = GateTimes(
+  connect: Duration(milliseconds: 800),
+  firstByte: Duration(milliseconds: 300),
+  silence: Duration(milliseconds: 300),
+  image: Duration(seconds: 2),
+  passingFailure: Duration(milliseconds: 200),
+);
+
+void main() {
+  late Canary canary;
+  late Directory folder;
+  late Gate gate;
+
+  Gate newGate({GateTimes times = const GateTimes(), int? mostCachedBytes}) =>
+      Gate(
+        cacheDirectory: folder,
+        network: canary.network,
+        times: times,
+        mostCachedBytes: mostCachedBytes ?? 1 << 20,
+      );
+
+  setUpAll(() async => canary = await Canary.start());
+  tearDownAll(() => canary.stop());
+
+  setUp(() async {
+    folder = await Directory.systemTemp.createTemp('gate');
+    canary
+      ..forget()
+      ..resolve = ((_) => [InternetAddress('93.184.216.34')])
+      ..answer = (request) => request.response.add(onePixelPng);
+    gate = newGate();
+  });
+  tearDown(() async {
+    gate.close();
+    await folder.delete(recursive: true);
+  });
+
+  GateContext at(MediaLevel level, {String server = 'net', String? typed}) =>
+      GateContext(
+        server: server,
+        level: level,
+        typedHost: typed,
+        trustedOrigins: [_files, 'https://$typed', canary.plainOrigin],
+      );
+
+  TrustedUrl trusted(
+    String address, {
+    MediaUse use = MediaUse.media,
+    GateContext? context,
+  }) => (decide(
+    ChatLink.parse(address)!,
+    use,
+    context ?? at(MediaLevel.safe),
+  ) as LoadIt).url;
+
+  TrustedUrl tapped(String address) => (allowOnce(
+    ChatLink.parse(address)!,
+    MediaUse.media,
+    at(MediaLevel.off),
+  ) as LoadIt).url;
+
+  Future<GateFailure?> failureOf(TrustedUrl url) async {
+    try {
+      await gate.fetch(url).file;
+      return null;
+    } on GateException catch (error) {
+      return error.failure;
+    }
+  }
+
+  void redirect(HttpRequest request, String target, [int status = 302]) =>
+      request.response
+        ..statusCode = status
+        ..headers.set('location', target);
+
+  test('a fetch gives a local file and no address', () async {
+    final fetched = await gate.fetch(trusted('$_files/a.png')).file;
+    expect(fetched.format, MediaFormat.png);
+    expect(await fetched.readBytes(), onePixelPng);
+    expect(fetched.file.path, isNot(contains('example')));
+  });
+
+  test('the request says nothing about the app or the reader', () async {
+    await gate.fetch(trusted('$_files/a.png?x=1#part')).file;
+    final (:host, :path, :headers) = canary.requests.single;
+    expect((host, path), ('files.example.test', '/a.png?x=1'));
+    final sent = <String, String>{};
+    headers.forEach((name, values) => sent[name] = values.join(','));
+    expect(sent, {
+      'host': 'files.example.test',
+      'user-agent': 'Mozilla/5.0',
+      'accept': '*/*',
+      'accept-encoding': 'identity',
+    });
+  });
+
+  group('the host is checked once and that address is used', () {
+    test('a second lookup cannot swap in a private address', () async {
+      var lookups = 0;
+      canary.resolve = (_) => [
+        InternetAddress(lookups++ == 0 ? '93.184.216.34' : '127.0.0.1'),
+      ];
+      await gate.fetch(trusted('$_files/a.png')).file;
+      expect(canary.lookups, ['files.example.test']);
+      expect(canary.dialled, [InternetAddress('93.184.216.34')]);
+    });
+
+    for (final addresses in [
+      ['127.0.0.1'],
+      ['192.168.1.1'],
+      ['93.184.216.34', '10.0.0.1'],
+      ['::ffff:127.0.0.1'],
+      ['fd00::1'],
+    ]) {
+      test('$addresses is refused before a connection', () async {
+        canary.resolve = (_) => [
+          for (final address in addresses) InternetAddress(address),
+        ];
+        expect(
+          await failureOf(trusted('$_files/a.png')),
+          GateFailure.refusedAddress,
+        );
+        expect(canary.dialled, isEmpty);
+      });
+    }
+
+    test('the server the reader typed may be private', () async {
+      canary.resolve = (_) => [InternetAddress('192.168.1.5')];
+      const home = 'home.example.test';
+      final context = at(MediaLevel.safe, typed: home);
+      await gate.fetch(trusted('https://$home/a.png', context: context)).file;
+      expect(canary.requests, hasLength(1));
+
+      final elsewhere = at(MediaLevel.external, server: 'other');
+      expect(
+        await failureOf(trusted('https://$home/a.png', context: elsewhere)),
+        GateFailure.refusedAddress,
+      );
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('the certificate has to name the host of the link', () async {
+      final external = at(MediaLevel.external);
+      expect(
+        await failureOf(
+          trusted('https://a.b.example.test/', context: external),
+        ),
+        GateFailure.badCertificate,
+      );
+      expect(canary.requests, isEmpty);
+    });
+
+    test('the next address is tried when the first one is dead', () async {
+      final network = GateNetwork(
+        certificates: canary.network.certificates,
+        lookup: (_) async => [
+          InternetAddress('93.184.216.34'),
+          InternetAddress('93.184.216.35'),
+        ],
+        dial: (address, port) => address.address.endsWith('34')
+            ? throw const SocketException('dead')
+            : canary.network.dial(address, port),
+      );
+      final retrying = Gate(cacheDirectory: folder, network: network);
+      addTearDown(retrying.close);
+      await retrying.fetch(trusted('$_files/a.png')).file;
+      expect(canary.requests, hasLength(1));
+    });
+  });
+
+  group('a redirect is decided like a link in a message', () {
+    test('and followed on the file host', () async {
+      canary.answer = (request) => request.uri.path == '/a'
+          ? redirect(request, 'b')
+          : request.response.add(onePixelPng);
+      await gate.fetch(trusted('$_files/a')).file;
+      expect(canary.requests.map((r) => r.path), ['/a', '/b']);
+    });
+
+    for (final (name, target) in [
+      ('another host', 'https://evil.example.test/a.png'),
+      ('another host without a scheme', '//evil.example.test/a.png'),
+      ('another port', 'https://files.example.test:8443/a.png'),
+      ('plain http', 'http://files.example.test/a.png'),
+      ('a private address', 'https://192.168.1.1/a.png'),
+      ('this device', 'https://localhost/a.png'),
+      ('a file', 'file:///etc/passwd'),
+      ('nothing', ''),
+      ('nonsense', 'http://['),
+    ]) {
+      test('to $name and refused', () async {
+        canary.answer = (request) => redirect(request, target);
+        expect(
+          await failureOf(trusted('$_files/a.png')),
+          GateFailure.refusedRedirect,
+        );
+        expect(canary.requests.map((r) => r.host).toSet(), {
+          'files.example.test',
+        });
+        expect(canary.lookups.toSet(), {'files.example.test'});
+      });
+    }
+
+    test('from https to a development host on http and refused', () async {
+      canary.answer = (request) =>
+          redirect(request, '${canary.plainOrigin}/a.png');
+      expect(
+        await failureOf(trusted('$_files/a.png')),
+        GateFailure.refusedRedirect,
+      );
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('three times at most', () async {
+      canary.answer = (request) => redirect(request, '${request.uri}x');
+      expect(
+        await failureOf(trusted('$_files/a')),
+        GateFailure.refusedRedirect,
+      );
+      expect(canary.requests, hasLength(4));
+    });
+
+    test('after one tap it stays on the same origin', () async {
+      canary.answer = (request) => switch (request.uri.path) {
+        '/away' => redirect(request, 'https://evil.example.test/x'),
+        '/a' => redirect(request, '/b'),
+        _ => request.response.add(onePixelPng),
+      };
+      await gate.fetch(tapped('https://other.example.test/a')).file;
+      await expectLater(
+        gate.fetch(tapped('https://other.example.test/away')).file,
+        throwsA(
+          isA<GateException>()
+              .having((e) => e.failure, 'why', GateFailure.refusedRedirect)
+              .having(
+                (e) => e.movedTo?.host,
+                'where it leads',
+                'evil.example.test',
+              ),
+        ),
+      );
+      expect(canary.lookups, isNot(contains('evil.example.test')));
+    });
+  });
+
+  group('the content is refused', () {
+    Future<void> refuses(
+      GateFailure failure,
+      FutureOr<void> Function(HttpResponse response) answer, {
+      MediaUse use = MediaUse.media,
+    }) async {
+      canary.answer = (request) => answer(request.response);
+      expect(await failureOf(trusted('$_files/a.png', use: use)), failure);
+      expect(
+        folder.listSync(recursive: true).whereType<File>(),
+        isEmpty,
+        reason: 'nothing stays on disk',
+      );
+    }
+
+    test(
+      'when an svg calls itself a png',
+      () => refuses(
+        GateFailure.wrongType,
+        (r) => r
+          ..headers.set('content-type', 'image/png')
+          ..write('<svg xmlns="x"><image href="https://evil.example"/></svg>'),
+      ),
+    );
+
+    test(
+      'when a playlist calls itself a video',
+      () => refuses(
+        GateFailure.wrongType,
+        (r) => r
+          ..headers.set('content-type', 'video/mp4')
+          ..write('#EXTM3U\nhttps://evil.example/a.ts'),
+      ),
+    );
+
+    test(
+      'when a pls playlist passes for data',
+      () => refuses(
+        GateFailure.wrongType,
+        (r) => r.write('[playlist]\nFile1=https://evil.example/a.mp3'),
+      ),
+    );
+
+    test(
+      'when the header says web page',
+      () => refuses(
+        GateFailure.wrongType,
+        (r) => r
+          ..headers.set('content-type', 'text/html')
+          ..add(onePixelPng),
+      ),
+    );
+
+    test(
+      'when a video comes for an avatar',
+      () => refuses(
+        GateFailure.wrongType,
+        (r) => r.add(bytesOf([big32(16), 'ftypisom'])),
+        use: MediaUse.avatar,
+      ),
+    );
+
+    test(
+      'when it is compressed, so a small answer cannot grow',
+      () => refuses(
+        GateFailure.wrongType,
+        (r) => r
+          ..headers.set('content-encoding', 'gzip')
+          ..add(gzip.encode(List.filled(1 << 20, 0))),
+      ),
+    );
+
+    test('when it is empty', () => refuses(GateFailure.wrongType, (_) {}));
+
+    test(
+      'when the host has no file',
+      () => refuses(
+        GateFailure.noFile,
+        (r) => r
+          ..statusCode = 404
+          ..add(onePixelPng),
+      ),
+    );
+
+    test(
+      'when the image header claims too many pixels',
+      () => refuses(GateFailure.tooLarge, (r) => r.add(png(16000, 16000))),
+    );
+
+    test(
+      'when the header admits it is too large',
+      () => refuses(GateFailure.tooLarge, (r) async {
+        r
+          ..bufferOutput = false
+          ..contentLength = 3 << 20
+          ..add(png(1, 1))
+          ..add(List.filled(600, 0));
+        // The gate hangs up long before this.
+        await r.done;
+      }, use: MediaUse.avatar),
+    );
+
+    test(
+      'when it is larger than allowed and says nothing',
+      () => refuses(
+        GateFailure.tooLarge,
+        (r) => r
+          ..add(png(1, 1))
+          ..add(List.filled(3 << 20, 0)),
+        use: MediaUse.avatar,
+      ),
+    );
+  });
+
+  test('a page to play is never fetched as a file', () async {
+    final link = ChatLink.parse('https://youtu.be/x')!;
+    final decision = decide(link, MediaUse.embed, at(MediaLevel.external));
+    expect(await failureOf((decision as LoadOnTap).url), GateFailure.wrongType);
+    expect(canary.heardNothing, isTrue);
+  });
+
+  group('time runs out', () {
+    setUp(() => gate = newGate(times: _quick));
+
+    test('when the host never answers', () async {
+      final never = Completer<void>();
+      addTearDown(never.complete);
+      canary.answer = (_) => never.future;
+      expect(await failureOf(trusted('$_files/a')), GateFailure.timedOut);
+    });
+
+    test('when the content stops halfway', () async {
+      final never = Completer<void>();
+      addTearDown(never.complete);
+      canary.answer = (request) async {
+        request.response
+          ..bufferOutput = false
+          ..add(onePixelPng);
+        await never.future;
+      };
+      expect(await failureOf(trusted('$_files/a')), GateFailure.timedOut);
+    });
+
+    test('when the content trickles in without an end', () async {
+      var isOver = false;
+      addTearDown(() => isOver = true);
+      canary.answer = (request) async {
+        request.response
+          ..bufferOutput = false
+          ..add(onePixelPng);
+        await request.response.addStream(
+          Stream.periodic(
+            const Duration(milliseconds: 50),
+            (_) => [0],
+          ).takeWhile((_) => !isOver),
+        );
+      };
+      final watch = Stopwatch()..start();
+      expect(await failureOf(trusted('$_files/a')), GateFailure.timedOut);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 4)));
+    });
+
+    test('when the host takes no connection', () async {
+      final slow = Gate(
+        cacheDirectory: folder,
+        times: _quick,
+        network: GateNetwork(
+          lookup: (_) async => [InternetAddress('93.184.216.34')],
+          dial: (_, _) => Completer<Socket>().future,
+        ),
+      );
+      addTearDown(slow.close);
+      await expectLater(
+        slow.fetch(trusted('$_files/a')).file,
+        throwsA(
+          isA<GateException>().having(
+            (e) => e.failure.isPassing,
+            'may work later',
+            isTrue,
+          ),
+        ),
+      );
+    });
+  });
+
+  group('one address', () {
+    test('asked for many times at once is one request', () async {
+      final all = [
+        for (var i = 0; i < 20; i++) gate.fetch(trusted('$_files/a.png')).file,
+      ];
+      await Future.wait(all);
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('asked for by two uses is one request', () async {
+      await Future.wait([
+        gate.fetch(trusted('$_files/a.png')).file,
+        gate.fetch(trusted('$_files/a.png', use: MediaUse.avatar)).file,
+      ]);
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('is read from disk after a restart', () async {
+      await gate.fetch(trusted('$_files/a.png')).file;
+      final restarted = newGate();
+      addTearDown(restarted.close);
+      await restarted.fetch(trusted('$_files/a.png')).file;
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('is fetched again for another server', () async {
+      final other = at(MediaLevel.safe, server: 'other');
+      await gate.fetch(trusted('$_files/a.png')).file;
+      await gate.fetch(trusted('$_files/a.png', context: other)).file;
+      expect(canary.requests, hasLength(2));
+    });
+
+    test('that failed is left alone for a while', () async {
+      canary.answer = (request) => request.response.statusCode = 404;
+      final url = trusted('$_files/a.png');
+      expect(await failureOf(url), GateFailure.noFile);
+      expect(await failureOf(url), GateFailure.noFile);
+      expect(canary.requests, hasLength(1));
+      expect(await failureOf(tapped('$_files/a.png')), GateFailure.noFile);
+      expect(canary.requests, hasLength(2), reason: 'a tap tries again');
+    });
+
+    test('that was unreachable is tried again soon', () async {
+      var isDown = true;
+      final network = GateNetwork(
+        certificates: canary.network.certificates,
+        lookup: canary.network.lookup,
+        dial: (address, port) => isDown
+            ? throw const SocketException('down')
+            : canary.network.dial(address, port),
+      );
+      gate = Gate(cacheDirectory: folder, network: network, times: _quick);
+      final url = trusted('$_files/a.png');
+      expect(await failureOf(url), GateFailure.unreachable);
+      isDown = false;
+      expect(await failureOf(url), GateFailure.unreachable);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(await failureOf(url), isNull);
+    });
+  });
+
+  group('giving up', () {
+    late Completer<void> hold;
+    setUp(() {
+      hold = Completer<void>();
+      canary.answer = (request) async {
+        await hold.future;
+        request.response.add(onePixelPng);
+      };
+    });
+
+    test('leaves the others waiting for the same file alone', () async {
+      final first = gate.fetch(trusted('$_files/a.png'));
+      final second = gate.fetch(trusted('$_files/a.png'));
+      first.cancel();
+      await expectLater(first.file, throwsA(isA<GateException>()));
+      hold.complete();
+      await second.file;
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('by everyone stops the request, and a new one works', () async {
+      final only = gate.fetch(trusted('$_files/a.png'));
+      while (canary.requests.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      only.cancel();
+      hold.complete();
+      await gate.fetch(trusted('$_files/a.png')).file;
+      expect(canary.requests, hasLength(2));
+    });
+
+    test('while waiting for a turn makes no request', () async {
+      final running = [
+        for (var i = 0; i < 2; i++) gate.fetch(trusted('$_files/$i.png')),
+      ];
+      final waiting = gate.fetch(trusted('$_files/late.png'));
+      while (canary.requests.length < 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      waiting.cancel();
+      hold.complete();
+      await Future.wait(running.map((request) => request.file));
+      await gate.fetch(trusted('$_files/after.png')).file;
+      expect(canary.requests.map((r) => r.path), isNot(contains('/late.png')));
+    });
+  });
+
+  test('two requests run at a time for one host, and six in all', () async {
+    final hold = Completer<void>();
+    canary.answer = (request) async {
+      await hold.future;
+      request.response.add(onePixelPng);
+    };
+    final external = at(MediaLevel.external);
+    final all = [
+      for (final host in ['a', 'b', 'c', 'd'])
+        for (var i = 0; i < 3; i++)
+          gate
+              .fetch(
+                trusted('https://$host.example.test/$i', context: external),
+              )
+              .file,
+    ];
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(canary.requests, hasLength(6));
+    expect(canary.requests.where((r) => r.host.startsWith('a')), hasLength(2));
+    hold.complete();
+    await Future.wait(all);
+    expect(canary.requests, hasLength(12));
+  });
+
+  group('the cache', () {
+    test('drops the file used longest ago when it is full', () async {
+      gate = newGate(mostCachedBytes: onePixelPng.length * 2);
+      Future<void> show(String name) =>
+          gate.fetch(trusted('$_files/$name')).file;
+      await show('a');
+      await show('b');
+      await show('a');
+      await show('c');
+      canary.forget();
+      await show('a');
+      expect(canary.requests, isEmpty);
+      await show('b');
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('forgets a server and keeps the others', () async {
+      final other = at(MediaLevel.safe, server: 'other');
+      await gate.fetch(trusted('$_files/a')).file;
+      await gate.fetch(trusted('$_files/a', context: other)).file;
+      await gate.forgetServer('net');
+      expect(folder.listSync(recursive: true).whereType<File>(), hasLength(1));
+      canary.forget();
+      await gate.fetch(trusted('$_files/a', context: other)).file;
+      expect(canary.requests, isEmpty);
+    });
+
+    test('survives the system clearing its folder', () async {
+      final kept = await gate.fetch(trusted('$_files/a')).file;
+      await kept.file.delete();
+      await gate.fetch(trusted('$_files/a')).file;
+      expect(canary.requests, hasLength(2));
+    });
+
+    test('drops downloads that never finished', () async {
+      await File('${folder.path}/7.part').writeAsString('half');
+      final cache = MediaCache(folder, mostBytes: 100);
+      expect(await cache.find('net', 'x'), isNull);
+      expect(folder.listSync(), isEmpty);
+    });
+  });
+
+  group('a picture inside an emoji pack', () {
+    Future<GateFailure?> unpack(String data) {
+      final context = at(MediaLevel.off);
+      final pack = tapped('$_files/pack.json');
+      final decision = decideEmojiImage(data, pack, context) as LoadIt;
+      return failureOf(decision.url);
+    }
+
+    test('is shown without a request', () async {
+      expect(
+        await unpack(
+          '${Uri.dataFromBytes(onePixelPng, mimeType: 'image/png')}',
+        ),
+        isNull,
+      );
+      expect(canary.heardNothing, isTrue);
+    });
+
+    test('is a raster image or nothing', () async {
+      expect(await unpack('data:image/svg+xml,<svg/>'), GateFailure.wrongType);
+      expect(await unpack('data:image/png;base64,%%%'), GateFailure.wrongType);
+      expect(await unpack('data:image/png,'), GateFailure.wrongType);
+      final large = Uri.dataFromBytes([
+        ...png(1, 1),
+        ...List.filled(1 << 20, 0),
+      ]);
+      expect(
+        await unpack('data:image/png${'$large'.substring(29)}'),
+        GateFailure.wrongType,
+      );
+    });
+  });
+
+  group('outside the gate', () {
+    setUp(() {
+      final before = HttpOverrides.current;
+      installNetworkGuard();
+      addTearDown(() => HttpOverrides.global = before);
+    });
+
+    test('an http client throws', () {
+      expect(HttpClient.new, throwsA(isA<UngatedRequestError>()));
+      expect(
+        () => HttpClient(context: SecurityContext()),
+        throwsA(isA<UngatedRequestError>()),
+      );
+    });
+
+    test('a web socket throws', () async {
+      // The test runner already opened a web socket in this isolate.
+      expect(await Isolate.run(_opensWebSocketBehindGuard), isFalse);
+    });
+
+    test('the gate still works', () async {
+      gate = newGate();
+      await gate.fetch(trusted('$_files/a.png')).file;
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('a new isolate has to install the guard itself', () async {
+      expect(await Isolate.run(_opensClient), isTrue);
+      expect(await Isolate.run(_opensClientBehindGuard), isFalse);
+    });
+  });
+}
+
+bool _opensClient() {
+  try {
+    HttpClient().close();
+    return true;
+    // The guard throws an error on purpose, so nobody handles it in the app.
+    // ignore: avoid_catching_errors
+  } on UngatedRequestError {
+    return false;
+  }
+}
+
+Future<bool> _opensWebSocketBehindGuard() async {
+  installNetworkGuard();
+  try {
+    await WebSocket.connect('ws://127.0.0.1:1');
+    return true;
+    // The guard throws an error on purpose, so nobody handles it in the app.
+    // ignore: avoid_catching_errors
+  } on UngatedRequestError {
+    return false;
+  }
+}
+
+bool _opensClientBehindGuard() {
+  installNetworkGuard();
+  return _opensClient();
+}

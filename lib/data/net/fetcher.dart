@@ -1,0 +1,350 @@
+part of 'gate.dart';
+
+const _mostRedirects = 3;
+const int _mostMediaBytes = 50 * _megabyte;
+const int _mostGrantedBytes = 500 * _megabyte;
+const _mostRememberedFailures = 500;
+
+/// How long a fetch may take at each step.
+final class GateTimes {
+  const new({
+    this.connect = const Duration(seconds: 5),
+    this.firstByte = const Duration(seconds: 10),
+    this.silence = const Duration(seconds: 15),
+    this.image = const Duration(seconds: 60),
+    this.longMedia = const Duration(minutes: 10),
+    this.passingFailure = const Duration(seconds: 30),
+    this.lastingFailure = const Duration(hours: 1),
+  });
+
+  final Duration connect;
+  final Duration firstByte;
+  final Duration silence;
+  final Duration image;
+  final Duration longMedia;
+
+  /// How long we leave an address alone after it failed.
+  final Duration passingFailure;
+  final Duration lastingFailure;
+}
+
+/// Fetches what [decide] agreed to, and gives back a local file.
+///
+/// Each redirect is decided again, the host is looked up once and the checked
+/// address is the one we connect to, and the content has to be what the use
+/// asks for, whatever its name and headers say.
+final class Gate {
+  new({
+    required Directory cacheDirectory,
+    this.network = const GateNetwork(),
+    this.times = const GateTimes(),
+    int mostCachedBytes = 200 * _megabyte,
+  }) : _cache = MediaCache(cacheDirectory, mostBytes: mostCachedBytes);
+
+  final GateNetwork network;
+  final GateTimes times;
+
+  final MediaCache _cache;
+  final _slots = _Slots();
+  final _running = <_AddressKey, _Transfer>{};
+  final _failures = <TrustedUrl, _RememberedFailure>{};
+
+  // Connections are kept per permission, so one that was opened to a private
+  // address is never reused for a chat that may not reach it.
+  late final HttpClient _publicClient = _newClient(allowsPrivate: false);
+  late final HttpClient _privateClient = _newClient(allowsPrivate: true);
+
+  HttpClient _newClient({required bool allowsPrivate}) => network.newClient(
+    allowsPrivate: allowsPrivate,
+    connectTimeout: times.connect,
+  );
+
+  /// Starts to load [url], or joins the load that already runs.
+  GatedRequest fetch(TrustedUrl url) {
+    final running = _running[url._key];
+    if (running != null && running.url == url && !running.isStopped) {
+      return GatedRequest._(running);
+    }
+    final transfer = _Transfer(url);
+    _running[url._key] = transfer;
+    final request = GatedRequest._(transfer);
+    transfer.run((transfer) async {
+      try {
+        await running?.settled;
+        return await _load(transfer);
+      } on GateException catch (failure) {
+        _remember(url, failure);
+        rethrow;
+      } on IOException catch (error) {
+        final failure = GateException(switch (error) {
+          TlsException() => GateFailure.badCertificate,
+          FileSystemException() => GateFailure.notSaved,
+          _ => GateFailure.unreachable,
+        });
+        _remember(url, failure);
+        throw failure;
+      } finally {
+        transfer.end();
+        if (_running[url._key] == transfer) _running.remove(url._key);
+      }
+    });
+    return request;
+  }
+
+  /// Deletes what [server] made us load.
+  Future<void> forgetServer(String server) async {
+    final running = [
+      for (final MapEntry(:key, value: transfer) in _running.entries)
+        if (key.server == server) transfer..stop(GateFailure.cancelled),
+    ];
+    await Future.wait(running.map((transfer) => transfer.settled));
+    _failures.removeWhere((url, _) => url._context.server == server);
+    await _cache.forget(server);
+  }
+
+  void close() {
+    for (final transfer in _running.values) {
+      transfer.stop(GateFailure.cancelled);
+    }
+    _publicClient.close(force: true);
+    _privateClient.close(force: true);
+  }
+
+  Future<GatedFile> _load(_Transfer transfer) async {
+    final TrustedUrl(:_use, :_key) = transfer.url;
+    if (_use.isPage) throw const GateException(GateFailure.wrongType);
+    final cached = await _cache.find(_key.server, _key.address);
+    if (cached != null) {
+      if (_use._accepts(cached.format)) return cached;
+      throw const GateException(GateFailure.wrongType);
+    }
+    return switch (transfer.url) {
+      _InlineImage() => await _unpack(_key),
+      final _RemoteUrl url => await _download(transfer, url),
+    };
+  }
+
+  Future<GatedFile> _unpack(_AddressKey key) async {
+    const refused = GateException(GateFailure.wrongType);
+    const mostText = MediaUse.emojiImage;
+    if (key.address.length > mostText._mostBytes * 3) throw refused;
+    final Uint8List bytes;
+    try {
+      bytes = UriData.parse(key.address).contentAsBytes();
+    } on FormatException {
+      throw refused;
+    }
+    final format = MediaFormat.detect(bytes);
+    if (format == null ||
+        !mostText._accepts(format) ||
+        bytes.length > mostText._mostBytes ||
+        !isWithinLimits(bytes, format)) {
+      throw refused;
+    }
+    final part = await _cache.newPart();
+    await part.writeAsBytes(bytes);
+    return await _cache.keep(part, key.server, key.address, format);
+  }
+
+  Future<GatedFile> _download(_Transfer transfer, _RemoteUrl url) async {
+    // An address the reader tapped is tried again, whatever happened before.
+    if (!url.isGranted) _throwRememberedFailure(url);
+    await _slots.take(url.uri.host, transfer);
+    try {
+      transfer.finishWithin(times.image);
+      return await _follow(transfer, url);
+    } finally {
+      _slots.release(url.uri.host);
+    }
+  }
+
+  Future<GatedFile> _follow(_Transfer transfer, _RemoteUrl url) async {
+    var hop = url;
+    for (var redirects = 0; redirects <= _mostRedirects; redirects++) {
+      final response = await _request(transfer, hop);
+      final content = StreamIterator(response);
+      try {
+        final target = response.headers['location']?.first;
+        final isRedirect = const {
+          301,
+          302,
+          303,
+          307,
+          308,
+        }.contains(response.statusCode);
+        if (!isRedirect || target == null) {
+          return await _receive(transfer, url, response, content);
+        }
+        hop = _nextHop(hop, target);
+      } finally {
+        unawaited(content.cancel());
+      }
+    }
+    throw const GateException(GateFailure.refusedRedirect);
+  }
+
+  /// A redirect gets the same decision as an address in a message.
+  _RemoteUrl _nextHop(_RemoteUrl from, String location) {
+    final link = _resolve(from.uri, location);
+    if (link is! WebLink ||
+        (from.uri.isScheme('https') && link.isPlaintext) ||
+        !_isSafe(link, from._context)) {
+      throw const GateException(GateFailure.refusedRedirect);
+    }
+    if (from.isGranted && link.contactUri.origin == from.uri.origin) {
+      return _RemoteUrl(
+        link.contactUri,
+        from._use,
+        from._context,
+        isGranted: true,
+      );
+    }
+    return switch (decide(link, from._use, from._context)) {
+      LoadIt(url: final _RemoteUrl next) => next,
+      _ => throw GateException(
+        GateFailure.refusedRedirect,
+        movedTo: from.isGranted ? link : null,
+      ),
+    };
+  }
+
+  Future<HttpClientResponse> _request(
+    _Transfer transfer,
+    _RemoteUrl hop,
+  ) async {
+    final client = hop._context._allowsPrivate(hop.uri)
+        ? _privateClient
+        : _publicClient;
+    final request = await transfer.wait(
+      client.getUrl(hop.uri).then((request) {
+        if (transfer.isStopped) request.abort();
+        return request;
+      }),
+    );
+    request
+      ..followRedirects = false
+      ..headers.set(HttpHeaders.userAgentHeader, 'Mozilla/5.0')
+      ..headers.set(HttpHeaders.acceptHeader, '*/*')
+      ..headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
+    try {
+      return await transfer.wait(request.close(), limit: times.firstByte);
+    } on GateException {
+      request.abort();
+      rethrow;
+    }
+  }
+
+  Future<GatedFile> _receive(
+    _Transfer transfer,
+    _RemoteUrl url,
+    HttpClientResponse response,
+    StreamIterator<List<int>> content,
+  ) async {
+    final encoding = response.headers.value(HttpHeaders.contentEncodingHeader);
+    if (response.statusCode != HttpStatus.ok) {
+      throw const GateException(GateFailure.noFile);
+    }
+    if (encoding != null && encoding != 'identity') {
+      throw const GateException(GateFailure.wrongType);
+    }
+    final part = await _cache.newPart();
+    try {
+      final format = await _write(transfer, url, response, content, part);
+      if (format.kind == MediaKind.image || format.kind == MediaKind.data) {
+        if (!isWithinLimits(await part.readAsBytes(), format)) {
+          throw const GateException(GateFailure.tooLarge);
+        }
+      }
+      final TrustedUrl(:_key) = url;
+      return await _cache.keep(part, _key.server, _key.address, format);
+    } finally {
+      if (part.existsSync()) await part.delete();
+    }
+  }
+
+  Future<MediaFormat> _write(
+    _Transfer transfer,
+    _RemoteUrl url,
+    HttpClientResponse response,
+    StreamIterator<List<int>> content,
+    File part,
+  ) async {
+    Future<bool> receive() =>
+        transfer.wait(content.moveNext(), limit: times.silence);
+
+    final head = BytesBuilder();
+    while (head.length < MediaFormat.headLength && await receive()) {
+      head.add(content.current);
+    }
+    final start = head.takeBytes();
+    final format = MediaFormat.detect(start);
+    final declared = response.headers.value(HttpHeaders.contentTypeHeader);
+    if (format == null ||
+        !format.fits(declared) ||
+        !url._use._accepts(format)) {
+      throw const GateException(GateFailure.wrongType);
+    }
+    final mostBytes = _mostBytes(url, format);
+    if (response.contentLength > mostBytes) {
+      throw const GateException(GateFailure.tooLarge);
+    }
+    if (format.kind == MediaKind.audio || format.kind == MediaKind.video) {
+      transfer.finishWithin(times.longMedia);
+    }
+
+    final output = await part.open(mode: FileMode.writeOnly);
+    try {
+      var written = start.length;
+      if (written > mostBytes) throw const GateException(GateFailure.tooLarge);
+      await output.writeFrom(start);
+      while (await receive()) {
+        written += content.current.length;
+        if (written > mostBytes) {
+          throw const GateException(GateFailure.tooLarge);
+        }
+        await output.writeFrom(content.current);
+      }
+    } finally {
+      await output.close();
+    }
+    return format;
+  }
+
+  int _mostBytes(_RemoteUrl url, MediaFormat format) => switch (format.kind) {
+    MediaKind.image || MediaKind.data => url._use._mostBytes,
+    MediaKind.document => _mostMediaBytes,
+    MediaKind.audio ||
+    MediaKind.video => url.isGranted ? _mostGrantedBytes : _mostMediaBytes,
+  };
+
+  void _throwRememberedFailure(TrustedUrl url) {
+    final remembered = _failures[url];
+    if (remembered == null) return;
+    if (remembered.age.elapsed < remembered.lasts) throw remembered.failure;
+    _failures.remove(url);
+  }
+
+  void _remember(TrustedUrl url, GateException failure) {
+    if (failure.failure == GateFailure.cancelled) return;
+    if (_failures.length >= _mostRememberedFailures) {
+      _failures.remove(_failures.keys.first);
+    }
+    // A remembered failure that is thrown again keeps its age.
+    _failures.putIfAbsent(
+      url,
+      () => (
+        failure: failure,
+        age: Stopwatch()..start(),
+        lasts: failure.failure.isPassing
+            ? times.passingFailure
+            : times.lastingFailure,
+      ),
+    );
+  }
+}
+
+typedef _RememberedFailure = ({
+  GateException failure,
+  Stopwatch age,
+  Duration lasts,
+});

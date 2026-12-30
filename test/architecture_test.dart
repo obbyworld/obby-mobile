@@ -10,17 +10,91 @@ const _allowedImports = {
   'ui': {'ui', 'l10n'},
 };
 
-/// Names that reach the network or another app, and their only home.
-final _guarded = {
-  RegExp(
-    r'\b(HttpClient|NetworkImage|Image\.network|FadeInImage\.\w*[nN]etwork\w*)\b',
-  ): 'lib/data/net/',
-  RegExp('package:(http|dio|cached_network_image)/'): 'lib/data/net/',
-  RegExp(r'\b(Socket|SecureSocket|RawSocket|WebSocket)\.\w*[cC]onnect'):
-      'lib/engine/transport/',
-  RegExp('package:url_launcher/'): 'lib/data/links/',
-  RegExp('package:obby_client/obby_client'): 'lib/engine/',
-};
+typedef _Guard = ({RegExp name, List<String> homes, String example});
+
+const _gate = 'lib/data/net/';
+const _gateNetwork = 'lib/data/net/gate_network.dart';
+const _transport = 'lib/engine/transport/';
+
+/// Names that reach the network, another app or a log, and their only homes.
+final _guarded = <_Guard>[
+  (
+    name: RegExp(
+      r'\b(HttpClient|HttpServer|NetworkImage|NetworkAssetBundle)\b',
+    ),
+    homes: [_gate],
+    example: 'HttpClient()',
+  ),
+  (
+    name: RegExp(r'\.(\w*[nN]etwork|networkUrl|fromUrl|setUrl)\('),
+    homes: [],
+    example: "Image.network('x')",
+  ),
+  (
+    name: RegExp('package:(html|http|dio|web_socket_channel|web_socket)/'),
+    homes: [],
+    example: "import 'package:http/http.dart';",
+  ),
+  (
+    name: RegExp(r'\b(Raw|Secure|RawSecure|RawDatagram|Web)?Socket\.\w'),
+    homes: [_transport, _gateNetwork],
+    example: 'RawDatagramSocket.bind',
+  ),
+  (
+    name: RegExp(r'\bInternetAddress\.lookup\b'),
+    homes: [_transport, _gateNetwork],
+    example: 'InternetAddress.lookup',
+  ),
+  (
+    name: RegExp(r'\b(HttpOverrides|IOOverrides)\b'),
+    homes: ['lib/data/net/network_guard.dart'],
+    example: 'HttpOverrides.global = null',
+  ),
+  (
+    name: RegExp(r'\bcontactUri\b'),
+    homes: ['lib/data/'],
+    example: 'link.contactUri',
+  ),
+  (
+    name: RegExp(r'package:url_launcher|\blaunchUrl(String)?\b'),
+    homes: ['lib/data/links/open_link.dart'],
+    example: 'launchUrl(uri)',
+  ),
+  (
+    name: RegExp('package:(webview_flutter|flutter_inappwebview)'),
+    homes: [],
+    example: "import 'package:webview_flutter/webview_flutter.dart';",
+  ),
+  (
+    name: RegExp(r'\b(stun|turn)s?:\S', caseSensitive: false),
+    homes: [],
+    example: "'stun:stun.example.org'",
+  ),
+  (
+    name: RegExp(r'\b(print|debugPrint|debugPrintStack)\(|dart:developer'),
+    homes: [],
+    example: 'debugPrint(line)',
+  ),
+  (
+    name: RegExp('package:obby_client/'),
+    homes: ['lib/engine/'],
+    example: "import 'package:obby_client/obby_client.dart';",
+  ),
+];
+
+/// Packages that render HTML, load by themselves or report to someone.
+final _bannedPackages = RegExp(
+  '^  (flutter_html|flutter_widget_from_html.*|flutter_markdown.*|'
+  'markdown_widget|gpt_markdown|google_fonts|cached_network_image.*|'
+  'firebase_analytics.*|firebase_crashlytics.*|sentry.*|posthog.*|'
+  'amplitude.*|mixpanel.*|datadog.*|bugsnag.*):',
+  multiLine: true,
+);
+
+/// Code that runs in an isolate of its own, where no guard is up yet.
+final _isolateStart = RegExp(
+  r'\bIsolate\.(run|spawn|spawnUri)\b|\bcompute\(|vm:entry-point|\bvoid main\(',
+);
 
 void main() {
   final sources = {
@@ -65,14 +139,39 @@ void main() {
     expect(relative, isEmpty);
   });
 
-  test('network and link access stays in its own folder', () {
+  test('network, link and log access stays in its own place', () {
     final broken = [
       for (final MapEntry(key: path, value: source) in sources.entries)
-        for (final MapEntry(key: name, value: home) in _guarded.entries)
-          if (!path.startsWith(home) && name.hasMatch(source))
+        for (final (:name, :homes, example: _) in _guarded)
+          if (!homes.any(path.startsWith) && name.hasMatch(source))
             '$path uses ${name.firstMatch(source)![0]}',
     ];
     expect(broken, isEmpty);
+  });
+
+  test('each guard catches what it is for', () {
+    for (final (:name, homes: _, :example) in _guarded) {
+      expect(name.hasMatch(example), isTrue, reason: example);
+    }
+    expect(_bannedPackages.hasMatch('packages:\n  google_fonts:\n'), isTrue);
+    expect(_isolateStart.hasMatch('Isolate.run(work)'), isTrue);
+  });
+
+  test('every isolate puts the network guard up', () {
+    final unguarded = [
+      for (final MapEntry(key: path, value: source) in sources.entries)
+        if (_isolateStart.hasMatch(source) &&
+            !source.contains('installNetworkGuard'))
+          path,
+    ];
+    expect(unguarded, isEmpty);
+  });
+
+  test('no package renders html, loads by itself or reports to someone', () {
+    final banned = _bannedPackages
+        .allMatches(File('pubspec.lock').readAsStringSync())
+        .map((match) => match[1]);
+    expect(banned, isEmpty);
   });
 }
 

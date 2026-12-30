@@ -1,0 +1,183 @@
+import 'package:flutter/foundation.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/links/host_name.dart';
+
+const _longestAddress = 4096;
+const _mailFields = {'subject', 'body', 'cc', 'bcc'};
+
+final _unsafeCharacter = RegExp(r'[\s\\\x00-\x1f\x7f-\x9f]');
+final _hostInText = RegExp(
+  r'(?:(?<=://)|(?<![\p{L}\p{N}_/.%=&?#-]))'
+  r'(?:[\p{L}\p{N}_-]+[.\u3002\uff0e])+[\p{L}\p{N}-]{2,}',
+  unicode: true,
+);
+
+/// An address that came from someone else, parsed once.
+///
+/// [address] is the only form of it: what the reader sees in the confirmation
+/// is what opens.
+@immutable
+sealed class ChatLink {
+  const new _({required this.address, required this.host, required this.label});
+
+  /// The link in [text], or null when it has to stay plain text.
+  static ChatLink? parse(String text) {
+    final trimmed = text.trim();
+    if (trimmed.length > _longestAddress ||
+        _unsafeCharacter.hasMatch(trimmed)) {
+      return null;
+    }
+    final parsed = Uri.tryParse(trimmed);
+    return switch (parsed?.scheme) {
+      'https' || 'http' => _web(parsed!, trimmed),
+      'irc' || 'ircs' => _server(parsed!, trimmed),
+      'mailto' => _mail(parsed!),
+      _ => null,
+    };
+  }
+
+  static WebLink? _web(Uri uri, String text) {
+    final host = asciiHost(uri.host);
+    if (host == null || !_hasUsablePort(uri)) return null;
+    final contact = uri.replace(host: host);
+    return WebLink._(
+      contactUri: contact,
+      address: '$contact',
+      host: contact.hasPort ? '$host:${contact.port}' : host,
+      label: _compact(_withHost(text, host)),
+    );
+  }
+
+  static ServerLink? _server(Uri uri, String text) {
+    final host = asciiHost(uri.host);
+    if (host == null || !_hasUsablePort(uri)) return null;
+    return ServerLink._(
+      address: '${uri.replace(host: host)}',
+      host: host,
+      label: revealHidden(_withHost(text, host)),
+    );
+  }
+
+  static MailLink? _mail(Uri uri) {
+    final recipient = percentDecoded(uri.path);
+    if (recipient == null ||
+        !recipient.contains('@') ||
+        _unsafeCharacter.hasMatch(recipient) ||
+        percentDecoded(uri.query) == null ||
+        !uri.queryParameters.keys.every(_mailFields.contains)) {
+      return null;
+    }
+    final shown = revealHidden(recipient);
+    return MailLink._(address: '$uri', host: shown, label: shown);
+  }
+
+  /// The label of the link in [text], or null when it has to stay plain text.
+  static String? labelOf(String text) => parse(text)?.label;
+
+  final String address;
+
+  /// Who is contacted, never shortened.
+  final String host;
+
+  /// The short form for the inside of a message.
+  final String label;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatLink && other.address == address;
+
+  @override
+  int get hashCode => address.hashCode;
+}
+
+/// A link that leaves the app, after a confirmation.
+sealed class ExternalLink extends ChatLink {
+  const new _({
+    required super.address,
+    required super.host,
+    required super.label,
+  }) : super._();
+
+  bool get hasLogin => false;
+  bool get isPlaintext => false;
+  bool get isLookalike => false;
+}
+
+final class WebLink extends ExternalLink {
+  const new _({
+    required this.contactUri,
+    required super.address,
+    required super.host,
+    required super.label,
+  }) : super._();
+
+  final Uri contactUri;
+
+  @override
+  bool get hasLogin => contactUri.userInfo.isNotEmpty;
+
+  @override
+  bool get isPlaintext => contactUri.isScheme('http');
+
+  @override
+  bool get isLookalike =>
+      contactUri.host.split('.').any((label) => label.startsWith('xn--'));
+}
+
+final class MailLink extends ExternalLink {
+  const new _({
+    required super.address,
+    required super.host,
+    required super.label,
+  }) : super._();
+}
+
+/// A link to an IRC server, which fills in the connection form.
+final class ServerLink extends ChatLink {
+  const new _({
+    required super.address,
+    required super.host,
+    required super.label,
+  }) : super._();
+}
+
+/// Whether [text] reads as the name of a host other than the one of [link].
+bool claimsAnotherHost(String text, ExternalLink link) {
+  final target = _withoutWww(link.host.split('@').last.split(':').first);
+  return _hostInText
+      .allMatches(removeHidden(text))
+      .map((match) => asciiHost(match[0]!.replaceAll(RegExp('[。．]'), '.')))
+      .nonNulls
+      .any((claimed) => _withoutWww(claimed) != target);
+}
+
+bool _hasUsablePort(Uri uri) =>
+    !uri.hasPort || (uri.port > 0 && uri.port < 65536);
+
+String _withoutWww(String host) =>
+    host.startsWith('www.') ? host.substring(4) : host;
+
+/// [text] with its host in the form that is contacted.
+String _withHost(String text, String host) {
+  final start = text.indexOf('://') + 3;
+  final end = switch (text.indexOf(RegExp('[/?#]'), start)) {
+    -1 => text.length,
+    final end => end,
+  };
+  final authority = text.substring(start, end);
+  final login = authority.lastIndexOf('@') + 1;
+  final port = RegExp(r':\d*$').firstMatch(authority)?[0] ?? '';
+  final shownHost = host.contains(':') ? '[$host]' : host;
+  return text.replaceRange(
+    start,
+    end,
+    '${authority.substring(0, login)}$shownHost$port',
+  );
+}
+
+String _compact(String address) {
+  final short = _withoutWww(address.substring(address.indexOf('://') + 3));
+  return revealHidden(
+    short.endsWith('/') ? short.substring(0, short.length - 1) : short,
+  );
+}
