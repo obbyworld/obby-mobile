@@ -1,6 +1,37 @@
 {
   "@@locale": "en",
   "cancel": "Cancel",
+  "channelsAddChannel": "Add channel",
+  "channelsAlerts": "Open Server Notices to see what went wrong",
+  "channelsAway": "Away",
+  "channelsConnecting": "Connecting",
+  "channelsCreateFolder": "Create folder",
+  "channelsDeleteFolder": "Delete folder",
+  "channelsFolderName": "Folder name",
+  "channelsHeading": "Channels",
+  "channelsInCall": "{userCount} in call",
+  "@channelsInCall": {
+    "placeholders": {
+      "userCount": {
+        "type": "int"
+      }
+    }
+  },
+  "channelsMentions": "Mentions",
+  "channelsMuted": "Muted",
+  "channelsNeedsKey": "Select to enter the channel key",
+  "channelsNewFolder": "new folder",
+  "channelsNotConnected": "Not connected",
+  "channelsNotices": "Server Notices",
+  "channelsOffline": "Offline",
+  "channelsOnline": "Online",
+  "channelsOpenNetworkOptions": "Open network options",
+  "channelsOpenPrivateChat": "Open private chat",
+  "channelsPrivateMessages": "Private messages",
+  "channelsRemoveFromFolder": "Remove from folder",
+  "channelsRenameFolder": "Rename folder",
+  "channelsSave": "Save",
+  "channelsSearch": "Search",
   "close": "Close",
   "linkHasLogin": "Contains a username",
   "linkLookalike": "Lookalike letters",
@@ -17,5 +48,34 @@
   },
   "messageCopied": "Copied",
   "messageCopy": "Copy",
-  "messageShowMore": "Show more"
+  "messageShowMore": "Show more",
+  "reorderMoreActions": "More actions",
+  "reorderMoveDown": "Move down",
+  "reorderMoveToFolder": "Move to folder",
+  "reorderMoveUp": "Move up",
+  "reorderMoved": "Moved",
+  "reorderUndo": "Undo",
+  "serversAdd": "Add Server",
+  "serversAlert": "Open Server Notices to see what went wrong",
+  "serversConnecting": "Connecting",
+  "serversHome": "Home",
+  "serversNotConnected": "Not connected",
+  "serversOff": "{serverName}, turned off",
+  "@serversOff": {
+    "placeholders": {
+      "serverName": {
+        "type": "String"
+      }
+    }
+  },
+  "serversReconnect": "Reconnect to server",
+  "unreadMentions": "{count, plural, one {{count} mention} other {{count} mentions}}",
+  "@unreadMentions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unreadMessages": "Unread"
 }
