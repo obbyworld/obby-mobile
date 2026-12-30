@@ -26,12 +26,23 @@ String revealHidden(String text) => text.replaceAllMapped(
 );
 
 /// [text] without its hidden characters, for a nick, a title or a file name.
-String removeHidden(String text) {
+String removeHidden(String text) => _replaceHidden(text, '');
+
+const _longestName = 160;
+
+/// A [name] from the network as a list can show it: cut, and with a mark where
+/// a character hides, so that it cannot pass for another name.
+String shownName(String name) => _replaceHidden(
+  String.fromCharCodes(name.runes.take(_longestName)),
+  '\u{fffd}',
+).trim();
+
+String _replaceHidden(String text, String mark) {
   final joiners = {
     for (final match in _emojiJoiner.allMatches(text)) match.start,
   };
   return text.replaceAllMapped(
     _hidden,
-    (match) => joiners.contains(match.start) ? match[0]! : '',
+    (match) => joiners.contains(match.start) ? match[0]! : mark,
   );
 }
