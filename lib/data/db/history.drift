@@ -159,6 +159,9 @@ messagesPerDay: SELECT date(quarter * 900, 'unixepoch', 'localtime') AS day, sum
     FROM messages WHERE chat = :chat GROUP BY quarter)
   GROUP BY day ORDER BY day;
 
+messagesPerTime: SELECT time_ms, count(*) AS messages FROM messages
+  WHERE chat = :chat AND time_ms >= :from_ms AND time_ms < :before_ms GROUP BY time_ms;
+
 -- Leaves both chats alone when the new name already has a history.
 renameChat: UPDATE OR IGNORE chats SET target = :target WHERE id = :chat;
 

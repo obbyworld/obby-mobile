@@ -90,6 +90,23 @@ final class HistoryReader {
     ];
   }
 
+  /// The number of messages at each time of a [day] that has any.
+  Future<Map<int, int>> timesOn(ChatKey chat, DateTime day) async {
+    final row = await _db.findChat(chat);
+    if (row == null) return const {};
+    final times = await _db
+        .messagesPerTime(
+          row.id,
+          day.millisecondsSinceEpoch,
+          DateTime(day.year, day.month, day.day + 1).millisecondsSinceEpoch,
+        )
+        .get();
+    return {
+      for (final MessagesPerTimeResult(:timeMs, :messages) in times)
+        timeMs: messages,
+    };
+  }
+
   /// Read position and unread counts of every saved chat of a network.
   Future<List<ChatSummary>> summaries(NetworkKey network) async {
     final id = await _db.networkIdOf(network);

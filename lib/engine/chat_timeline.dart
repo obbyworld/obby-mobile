@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:collection/collection.dart';
 import 'package:drift/isolate.dart';
 import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
@@ -90,6 +93,31 @@ final class ChatTimeline {
     final onDisk = await ifReadable(_disk.read.firstUnread(_key()));
     if (inMemory == null || onDisk == null) return inMemory ?? onDisk;
     return inMemory.timeMs <= onDisk.timeMs ? inMemory : onDisk;
+  }
+
+  /// The number of messages on each day of the reader's calendar that has any.
+  Future<List<DayCount>> days() async {
+    final chat = _key();
+    final counts = {
+      for (final (:day, :messages)
+          in await ifReadable(_disk.read.days(chat)) ?? const <DayCount>[])
+        day: messages,
+    };
+    for (final (:day, :messages) in await _memory.read.days(chat)) {
+      // Some are in both, at the same time in each.
+      counts[day] = counts.containsKey(day)
+          ? mergeMaps<int, int>(
+              await ifReadable(_disk.read.timesOn(chat, day)) ??
+                  const <int, int>{},
+              await _memory.read.timesOn(chat, day),
+              value: max,
+            ).values.sum
+          : messages;
+    }
+    return [
+      for (final day in counts.keys.sorted())
+        (day: day, messages: counts[day]!),
+    ];
   }
 
   /// Our own messages the server has not confirmed, in the order we sent them.

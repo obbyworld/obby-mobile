@@ -180,6 +180,34 @@ void main() {
     expect(past.newer, isA<MissingHere>());
   });
 
+  test('the counts by day are right, wherever the messages are', () async {
+    final first = DateTime(2026, 3);
+    final second = DateTime(2026, 3, 2);
+    final third = DateTime(2026, 3, 3);
+    void say(DateTime day, int second, {MessageEncryption? encryption}) => add(
+      said(
+        'm',
+        at: day.millisecondsSinceEpoch + second * 1000,
+        encryption: encryption,
+      ),
+    );
+    for (var i = 0; i < 150; i++) {
+      say(first, i);
+    }
+    say(second, 1);
+    await saver.idle;
+    say(second, 2, encryption: _encrypted);
+    say(second, 3);
+    say(second, 3);
+    say(third, 1, encryption: _encrypted);
+    await saver.idle;
+    expect(await timeline.days(), [
+      (day: first, messages: 150),
+      (day: second, messages: 4),
+      (day: third, messages: 1),
+    ]);
+  });
+
   test('a new name takes along what is in the memory', () async {
     add(said('plain', at: 1));
     add(said('secret', at: 2, encryption: _encrypted));

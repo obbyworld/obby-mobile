@@ -2336,6 +2336,27 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     );
   }
 
+  Selectable<MessagesPerTimeResult> messagesPerTime(
+    int chat,
+    int fromMs,
+    int beforeMs,
+  ) {
+    return customSelect(
+      'SELECT time_ms, count(*) AS messages FROM messages WHERE chat = ?1 AND time_ms >= ?2 AND time_ms < ?3 GROUP BY time_ms',
+      variables: [
+        Variable<int>(chat),
+        Variable<int>(fromMs),
+        Variable<int>(beforeMs),
+      ],
+      readsFrom: {this.messages},
+    ).map(
+      (QueryRow row) => MessagesPerTimeResult(
+        timeMs: row.read<int>('time_ms'),
+        messages: row.read<int>('messages'),
+      ),
+    );
+  }
+
   Future<int> renameChat(String target, int chat) {
     return customUpdate(
       'UPDATE OR IGNORE chats SET target = ?1 WHERE id = ?2',
@@ -2578,4 +2599,10 @@ class MessagesPerDayResult {
   final String? day;
   final int? messages;
   MessagesPerDayResult({this.day, this.messages});
+}
+
+class MessagesPerTimeResult {
+  final int timeMs;
+  final int messages;
+  MessagesPerTimeResult({required this.timeMs, required this.messages});
 }
