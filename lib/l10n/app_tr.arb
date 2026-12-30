@@ -312,6 +312,7 @@
   "twoFactorProvider": "Bağlı giriş",
   "twoFactorRemove": "Kaldır",
   "twoFactorRemoveHelp": "Artık bununla giriş yapamazsınız.",
+  "twoFactorScan": "Bu QR kodunu kimlik doğrulayıcı uygulamanızla tarayın, ardından gösterdiği 6 haneli kodla onaylayın.",
   "twoFactorTitle": "İki adımlı doğrulama",
   "unreadMentions": "{count, plural, one {{count} bahsetme} other {{count} bahsetme}}",
   "unreadMessages": "Okunmadı"

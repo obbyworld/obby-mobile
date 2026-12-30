@@ -312,6 +312,7 @@
   "twoFactorProvider": "Połączone logowanie",
   "twoFactorRemove": "Usuń",
   "twoFactorRemoveHelp": "Nie zalogujesz się już za jego pomocą.",
+  "twoFactorScan": "Zeskanuj ten kod QR aplikacją uwierzytelniającą, a następnie potwierdź 6-cyfrowym kodem, który ona wyświetla.",
   "twoFactorTitle": "Uwierzytelnianie dwuskładnikowe",
   "unreadMentions": "{count, plural, one {{count} wzmianka} few {{count} wzmianki} many {{count} wzmianek} other {{count} wzmianki}}",
   "unreadMessages": "Nieprzeczytane"

@@ -312,6 +312,7 @@
   "twoFactorProvider": "連結的登入",
   "twoFactorRemove": "移除",
   "twoFactorRemoveHelp": "你將無法再用它登入。",
+  "twoFactorScan": "用驗證器應用程式掃描此 QR 碼，然後輸入它顯示的 6 位數驗證碼確認。",
   "twoFactorTitle": "雙重驗證",
   "unreadMentions": "{count, plural, other {{count} 則提及}}",
   "unreadMessages": "未讀"

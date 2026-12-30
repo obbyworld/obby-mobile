@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -304,6 +305,15 @@ void main() {
     );
     await tester.tapText('Add authenticator app');
     await tester.untilShown('JBSWY3DP');
+    final copied = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('world.obby.mobile/clipboard'),
+      (call) async => copied.add(call),
+    );
+    await tester.tap(find.byTooltip('Copy'));
+    await tester.until(() => copied.isNotEmpty);
+    expect(copied.single.method, 'copyPrivately');
+    expect(copied.single.arguments, 'JBSWY3DP');
     await write(tester, 'Name, without spaces', 'phone');
     await write(tester, 'Code', '123456');
     await tester.tapText('Verify');

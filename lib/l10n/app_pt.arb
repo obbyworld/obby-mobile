@@ -312,6 +312,7 @@
   "twoFactorProvider": "Login vinculado",
   "twoFactorRemove": "Remover",
   "twoFactorRemoveHelp": "Você não poderá mais entrar com ele.",
+  "twoFactorScan": "Leia este código QR com a sua aplicação de autenticação e confirme com o código de 6 dígitos que ela mostra.",
   "twoFactorTitle": "Autenticação de dois fatores",
   "unreadMentions": "{count, plural, one {{count} menção} other {{count} menções}}",
   "unreadMessages": "Não lido"

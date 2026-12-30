@@ -312,6 +312,7 @@
   "twoFactorProvider": "連携ログイン",
   "twoFactorRemove": "削除",
   "twoFactorRemoveHelp": "これを使ったログインはできなくなります。",
+  "twoFactorScan": "認証アプリでこの QR コードをスキャンし、表示される 6 桁のコードで確認してください。",
   "twoFactorTitle": "2 要素認証",
   "unreadMentions": "{count, plural, other {{count}件のメンション}}",
   "unreadMessages": "未読"

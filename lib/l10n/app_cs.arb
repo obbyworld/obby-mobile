@@ -312,6 +312,7 @@
   "twoFactorProvider": "Propojené přihlášení",
   "twoFactorRemove": "Odebrat",
   "twoFactorRemoveHelp": "Už se s ním nebudete moci přihlásit.",
+  "twoFactorScan": "Naskenujte tento QR kód svou autentizační aplikací a potvrďte 6místným kódem, který zobrazí.",
   "twoFactorTitle": "Dvoufázové ověření",
   "unreadMentions": "{count, plural, one {{count} zmínka} few {{count} zmínky} other {{count} zmínek}}",
   "unreadMessages": "Nepřečtené"

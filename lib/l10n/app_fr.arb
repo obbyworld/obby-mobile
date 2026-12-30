@@ -312,6 +312,7 @@
   "twoFactorProvider": "Connexion liée",
   "twoFactorRemove": "Supprimer",
   "twoFactorRemoveHelp": "Vous ne pourrez plus vous en servir pour vous connecter.",
+  "twoFactorScan": "Scannez ce code QR avec votre application d'authentification, puis confirmez avec le code à 6 chiffres qu'elle affiche.",
   "twoFactorTitle": "Authentification à deux facteurs",
   "unreadMentions": "{count, plural, one {{count} mention} other {{count} mentions}}",
   "unreadMessages": "Non lu"

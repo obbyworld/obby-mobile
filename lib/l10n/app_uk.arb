@@ -312,6 +312,7 @@
   "twoFactorProvider": "Пов’язаний вхід",
   "twoFactorRemove": "Видалити",
   "twoFactorRemoveHelp": "Ви більше не зможете входити з його допомогою.",
+  "twoFactorScan": "Скануйте цей QR-код застосунком-автентифікатором, потім підтвердьте 6-значним кодом, який він покаже.",
   "twoFactorTitle": "Двофакторна автентифікація",
   "unreadMentions": "{count, plural, one {{count} згадка} few {{count} згадки} many {{count} згадок} other {{count} згадки}}",
   "unreadMessages": "Не прочитано"

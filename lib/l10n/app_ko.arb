@@ -312,6 +312,7 @@
   "twoFactorProvider": "연결된 로그인",
   "twoFactorRemove": "제거",
   "twoFactorRemoveHelp": "더 이상 이것으로 로그인할 수 없습니다.",
+  "twoFactorScan": "인증 앱으로 이 QR 코드를 스캔한 다음, 앱에 표시되는 6자리 코드로 확인하세요.",
   "twoFactorTitle": "2단계 인증",
   "unreadMentions": "{count, plural, other {멘션 {count}개}}",
   "unreadMessages": "읽지 않음"

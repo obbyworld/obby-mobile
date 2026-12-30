@@ -312,6 +312,7 @@
   "twoFactorProvider": "Länkad inloggning",
   "twoFactorRemove": "Ta bort",
   "twoFactorRemoveHelp": "Du kan inte längre logga in med den.",
+  "twoFactorScan": "Skanna den här QR-koden med din autentiseringsapp och bekräfta sedan med den 6-siffriga koden den visar.",
   "twoFactorTitle": "Tvåfaktorsautentisering",
   "unreadMentions": "{count, plural, one {{count} omnämnande} other {{count} omnämnanden}}",
   "unreadMessages": "Oläst"

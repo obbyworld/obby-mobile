@@ -312,6 +312,7 @@
   "twoFactorProvider": "Autentificare asociată",
   "twoFactorRemove": "Elimină",
   "twoFactorRemoveHelp": "Nu te vei mai putea autentifica cu el.",
+  "twoFactorScan": "Scanează acest cod QR cu aplicația de autentificare, apoi confirmă cu codul din 6 cifre afișat.",
   "twoFactorTitle": "Autentificare în doi pași",
   "unreadMentions": "{count, plural, one {{count} mențiune} few {{count} mențiuni} other {{count} de mențiuni}}",
   "unreadMessages": "Necitit"

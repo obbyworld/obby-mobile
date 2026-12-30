@@ -312,6 +312,7 @@
   "twoFactorProvider": "Accesso collegato",
   "twoFactorRemove": "Rimuovi",
   "twoFactorRemoveHelp": "Non potrai più usarlo per accedere.",
+  "twoFactorScan": "Scansiona questo codice QR con la tua app di autenticazione, poi conferma con il codice a 6 cifre che mostra.",
   "twoFactorTitle": "Autenticazione a due fattori",
   "unreadMentions": "{count, plural, one {{count} menzione} other {{count} menzioni}}",
   "unreadMessages": "Non letto"

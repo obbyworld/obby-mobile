@@ -8,8 +8,10 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 /// Shows what else a login to our account needs besides the password.
 class TwoFactorSheet extends StatefulWidget {
@@ -31,8 +33,9 @@ class _TwoFactorSheetState extends State<TwoFactorSheet> with AccountRequests {
   bool? _isEnabled;
   bool _isListed = false;
 
-  /// The secret of the authenticator app that we add.
-  String? _secret;
+  /// What the authenticator app that we add has to know. The address holds the
+  /// same secret for a camera.
+  ({String secret, String? address})? _enrolment;
   bool _isDisabling = false;
 
   @override
@@ -71,9 +74,9 @@ class _TwoFactorSheetState extends State<TwoFactorSheet> with AccountRequests {
         _isListed = true;
         _credentials.clear();
       case TwoFactorUpdateChallenge(kind: .totp, :final data):
-        _secret = _secretOf(data);
+        _enrolment = _enrolmentOf(data);
       case TwoFactorUpdateAdded():
-        _secret = null;
+        _enrolment = null;
         _name.clear();
         _code.clear();
         session.send(
@@ -85,10 +88,13 @@ class _TwoFactorSheetState extends State<TwoFactorSheet> with AccountRequests {
     }
   }
 
-  static String? _secretOf(String challenge) {
+  static ({String secret, String? address})? _enrolmentOf(String challenge) {
     try {
       return switch (jsonDecode(challenge)) {
-        {'secret': final String secret} => secret,
+        {'secret': final String secret, 'uri': final String address}
+            when address.startsWith('otpauth://totp/') =>
+          (secret: secret, address: address),
+        {'secret': final String secret} => (secret: secret, address: null),
         _ => null,
       };
     } on FormatException {
@@ -127,7 +133,7 @@ class _TwoFactorSheetState extends State<TwoFactorSheet> with AccountRequests {
 
   void _leaveForm() => setState(() {
     _isDisabling = false;
-    _secret = null;
+    _enrolment = null;
     failure = null;
     _code.clear();
   });
@@ -141,7 +147,7 @@ class _TwoFactorSheetState extends State<TwoFactorSheet> with AccountRequests {
         child: Text(l10n.accountBack),
       ),
     ];
-    if (_secret case final secret?) {
+    if (_enrolment case (:final secret, :final address)?) {
       return AccountForm(
         key: const ValueKey('add'),
         action: l10n.accountVerify,
@@ -154,12 +160,37 @@ class _TwoFactorSheetState extends State<TwoFactorSheet> with AccountRequests {
           ),
         ),
         children: [
-          Text(l10n.twoFactorEnterSecret),
-          SelectableText(
-            secret,
-            textDirection: TextDirection.ltr,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge!.mono,
+          Text(
+            address == null ? l10n.twoFactorEnterSecret : l10n.twoFactorScan,
+          ),
+          if (address != null)
+            Center(
+              child: SizedBox.square(
+                dimension: 200,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(ObbyRadius.control),
+                  child: PrettyQrView.data(
+                    data: address,
+                    decoration: const PrettyQrDecoration(
+                      background: Colors.white,
+                      shape: PrettyQrSquaresSymbol(),
+                      quietZone: PrettyQrQuietZone.standard,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: SelectableText(
+                  secret,
+                  textDirection: TextDirection.ltr,
+                  style: Theme.of(context).textTheme.bodyLarge!.mono,
+                ),
+              ),
+              CopyButton(secret, isSecret: true),
+            ],
           ),
           NetworkField(
             _name,

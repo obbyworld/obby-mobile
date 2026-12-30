@@ -312,6 +312,7 @@
   "twoFactorProvider": "Gekoppelde login",
   "twoFactorRemove": "Verwijderen",
   "twoFactorRemoveHelp": "Je kunt er niet meer mee inloggen.",
+  "twoFactorScan": "Scan deze QR-code met je authenticator-app en bevestig met de 6-cijferige code die de app toont.",
   "twoFactorTitle": "Tweestapsverificatie",
   "unreadMentions": "{count, plural, one {{count} vermelding} other {{count} vermeldingen}}",
   "unreadMessages": "Ongelezen"

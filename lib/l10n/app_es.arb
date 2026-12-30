@@ -312,6 +312,7 @@
   "twoFactorProvider": "Inicio de sesión vinculado",
   "twoFactorRemove": "Eliminar",
   "twoFactorRemoveHelp": "Ya no podrás iniciar sesión con él.",
+  "twoFactorScan": "Escanea este código QR con tu aplicación de autenticación y confirma con el código de 6 dígitos que muestra.",
   "twoFactorTitle": "Autenticación en dos pasos",
   "unreadMentions": "{count, plural, one {{count} mención} other {{count} menciones}}",
   "unreadMessages": "No leído"

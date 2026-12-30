@@ -312,6 +312,7 @@
   "twoFactorProvider": "关联的登录",
   "twoFactorRemove": "移除",
   "twoFactorRemoveHelp": "你将无法再用它登录。",
+  "twoFactorScan": "用验证器应用扫描此二维码，然后输入它显示的 6 位验证码确认。",
   "twoFactorTitle": "双重验证",
   "unreadMentions": "{count, plural, other {{count}条提及}}",
   "unreadMessages": "未读"

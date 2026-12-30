@@ -165,7 +165,7 @@ class AccountForm extends StatelessWidget {
                     : () {
                         if (Form.of(context).validate()) onSubmit();
                       },
-                child: Text(action),
+                child: Text(action, textAlign: .center),
               ),
             ),
             ...others,
