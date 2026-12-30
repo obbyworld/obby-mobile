@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
-import 'package:obby_mobile/data/links/open_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gated_image.dart';
+import 'package:obby_mobile/features/chat/chat_line.dart';
+import 'package:obby_mobile/features/chat/chat_row.dart';
+import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
-import 'package:obby_mobile/ui/message_text/message_text.dart';
-import 'package:obby_mobile/ui/message_text/open_link_dialog.dart';
 
 import 'leak_messages.dart';
 
@@ -28,28 +32,89 @@ class LeakChat extends StatelessWidget {
   Widget build(BuildContext context) => ListView.builder(
     itemCount: messages.length,
     itemBuilder: (context, index) =>
-        SelectionArea(child: _row(context, messages[index])),
+        SelectionArea(child: _row(messages[index])),
   );
 
-  Widget _row(BuildContext context, LeakMessage message) => ListTile(
+  Widget _row(LeakMessage message) => Column(
     key: ValueKey(message.path),
-    leading: SizedBox.square(
-      dimension: 40,
-      child: _image(_trusted(message.avatar, MediaUse.avatar)),
+    children: [
+      ChatRow(_lineOf(message), scope: _scopeOf(message)),
+      ChatRow(
+        _lineOf(message, send: _refusedWith(message.text)),
+        scope: _scopeOf(message),
+      ),
+      for (final word in message.text.split(RegExp(r'\s')))
+        _image(_trusted(word, MediaUse.media)),
+    ],
+  );
+
+  /// The message replies to itself, so its text is in the quote as well.
+  ChatLine _lineOf(LeakMessage message, {PendingSend? send}) {
+    final shown = ChatMessage(
+      key: const MessageKey(timeMs: 0, seq: 0),
+      msgid: message.path,
+      sender: 'mallory',
+      kind: const MessageKindPrivmsg(),
+      text: message.text,
+      mentionsMe: false,
+      tags: const {},
+      historical: false,
+      own: false,
+      replyTo: message.path,
+      reactions: {
+        message.text: const ['mallory'],
+      },
+      linkPreview: LinkPreview(
+        title: message.text,
+        snippet: message.text,
+        image: message.previewImage,
+      ),
+    );
+    return ChatLine(
+      [SavedMessage(id: 0, message: shown)],
+      startsGroup: true,
+      repliedTo: shown,
+      send: send,
+    );
+  }
+
+  static PendingSend _refusedWith(String text) => PendingSend(
+    id: 0,
+    chat: 0,
+    timeMs: 0,
+    command: CommandSend(id: 0, target: '#general', text: text),
+    failure: jsonEncode(SendFailureRefused(code: '404', text: text).toJson()),
+  );
+
+  ChatScope _scopeOf(LeakMessage message) => ChatScope(
+    target: '#general',
+    me: 'matt',
+    can: const Abilities(reply: true, react: true, unreact: true, delete: true),
+    send: (_) {},
+    sendAgain: (_) {},
+    forgetSend: (_) {},
+    onReply: (_) {},
+    recentEmoji: ValueNotifier(const []),
+    emojiTone: ValueNotifier(0),
+    fold: (name) => name,
+    personOf: (nick) => ValueNotifier(
+      Person(
+        nick: nick,
+        bot: false,
+        operator: false,
+        metadata: {'avatar': ?message.avatar, 'display-name': message.text},
+      ),
     ),
-    title: MessageText(
-      _parser.parse(message.text),
-      onLink: (address, shownText) => _open(context, address, shownText),
-      emoji: (_, _) => _picture(_emojiOf(message)),
-      pictures: (_, address) => _picture(_trusted(address, MediaUse.media)),
-    ),
-    subtitle: Column(
-      children: [
-        _image(_trusted(message.previewImage, MediaUse.previewImage)),
-        for (final word in message.text.split(RegExp(r'\s')))
-          _image(_trusted(word, MediaUse.media)),
-      ],
-    ),
+    parser: _parser,
+    avatars: (_, metadata, fallback) =>
+        _picture(_trusted(metadata['avatar'], MediaUse.avatar)) ?? fallback,
+    onReplyTo: (_) {},
+    onPerson: (_) {},
+    onIrcLink: (_) {},
+    previewImages: (_, address) =>
+        _picture(_trusted(address, MediaUse.previewImage)),
+    emoji: (_, _) => _picture(_emojiOf(message)),
+    pictures: (_, address) => _picture(_trusted(address, MediaUse.media)),
   );
 
   TrustedUrl? _trusted(String? address, MediaUse use) {
@@ -78,26 +143,4 @@ class LeakChat extends StatelessWidget {
           image: GatedImage(url, gate: gate, longestSide: 300),
           errorBuilder: (_, _, _) => const SizedBox.shrink(),
         );
-
-  Future<void> _open(
-    BuildContext context,
-    String address,
-    String shownText,
-  ) async {
-    final link = ChatLink.parse(address);
-    if (link is! ExternalLink) return;
-    final confirmed = await confirmLink(
-      link,
-      shownText: shownText,
-      ask: (link, shownAs) => askToOpenLink(context, (
-        host: link.host,
-        address: link.address,
-        shownAs: shownAs,
-        hasLogin: link.hasLogin,
-        isLookalike: link.isLookalike,
-        isPlaintext: link.isPlaintext,
-      )),
-    );
-    if (confirmed != null) await openLink(confirmed);
-  }
 }

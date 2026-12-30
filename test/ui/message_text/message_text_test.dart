@@ -20,7 +20,6 @@ void main() {
     String text, {
     PictureBuilder? emoji,
     PictureBuilder? pictures,
-    VoidCallback? onShowMore,
   }) => MessageText(
     parser.parse(text),
     onLink: (address, shownText) => tapped.add('$shownText > $address'),
@@ -28,7 +27,6 @@ void main() {
         channel == '#known' ? () => tapped.add(channel) : null,
     emoji: emoji,
     pictures: pictures,
-    onShowMore: onShowMore,
   );
 
   testWidgets('a tapped link reports its address and what it said', (
@@ -176,15 +174,10 @@ void main() {
     }
   });
 
-  testWidgets('a cut message offers the rest', (tester) async {
-    var isAsked = false;
-    await pumpApp(
-      tester,
-      message('a ' * 9000, onShowMore: () => isAsked = true),
-    );
-    await tester.scrollUntilVisible(find.text('Show more'), 500);
-    await tester.tap(find.text('Show more'));
-    expect(isAsked, isTrue);
+  testWidgets('a cut message says that there is more', (tester) async {
+    await pumpApp(tester, message('a ' * 9000));
+    await tester.scrollUntilVisible(find.text('…'), 500);
+    expect(find.text('…'), findsOne);
   });
 
   testWidgets('each line reads in the direction of its first letter', (

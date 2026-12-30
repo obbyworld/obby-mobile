@@ -9,6 +9,7 @@ import 'package:obby_mobile/features/channels/list_row.dart';
 import 'package:obby_mobile/features/channels/name_dialog.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:obby_mobile/ui/reorder/reorder_list.dart';
 import 'package:obby_mobile/ui/reorder/reorder_row.dart';
@@ -39,7 +40,7 @@ class ChannelListPane extends StatefulWidget {
   });
 
   final ChannelListModel model;
-  final PictureBuilder pictureBuilder;
+  final AvatarBuilder pictureBuilder;
 
   /// Opens a channel, a private chat or [ChannelListModel.noticesId].
   final ValueChanged<String> onOpen;

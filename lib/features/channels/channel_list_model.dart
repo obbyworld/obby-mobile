@@ -2,14 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 
-/// Builds the picture a channel or person has in its [metadata]. [fallback] is
-/// what to show without one, or until it has loaded.
-typedef PictureBuilder = Widget Function(
-  BuildContext context,
-  Map<String, String> metadata,
-  Widget fallback,
-);
-
 typedef Unread = ({int unread, int mentions});
 
 /// One network as the engine reports it, with what the reader set up beside

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_mobile/features/channels/list_marks.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/reorder/drop_slot.dart';
 import 'package:obby_mobile/ui/reorder/reorder_list.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';

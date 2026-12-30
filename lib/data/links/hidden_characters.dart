@@ -41,6 +41,13 @@ String shownName(String name) => _replaceHidden(
   '\u{fffd}',
 ).trim();
 
+/// The name a channel or a person gave itself in its [metadata].
+String? displayNameIn(Map<String, String> metadata) =>
+    switch (shownName(metadata['display-name'] ?? '')) {
+      '' => null,
+      final name => name,
+    };
+
 String _replaceHidden(String text, String mark) {
   final joiners = {
     for (final match in _visibleJoiner.allMatches(text)) match.start,

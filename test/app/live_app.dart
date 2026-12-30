@@ -1,0 +1,64 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/settings/app_folders.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
+
+import '../engine/scripted_server.dart';
+import 'saved_app.dart';
+
+/// The whole app with its real engine and a server on a real socket. It needs
+/// a [LiveTestWidgetsFlutterBinding], so that the clock runs as on a phone.
+extension LiveApp on WidgetTester {
+  Future<void> until(bool Function() isRight) async {
+    final waited = Stopwatch()..start();
+    while (!isRight()) {
+      if (waited.elapsed > const Duration(seconds: 20)) {
+        final texts = widgetList<Text>(find.byType(Text));
+        fail('never came: ${[for (final text in texts) text.data]}');
+      }
+      await pump(const Duration(milliseconds: 20));
+    }
+    await pump(const Duration(milliseconds: 50));
+  }
+
+  Future<void> untilShown(String text) =>
+      until(() => find.text(text).evaluate().isNotEmpty);
+
+  Future<ValueStore> open(AppFolders folders) async {
+    await pumpWidget(ObbyApp(folders));
+    return state<ObbyAppState>(find.byType(ObbyApp)).startup!.values;
+  }
+
+  Future<void> leave() async {
+    final startup = state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    await until(() => startup.connections != null);
+    await startup.close();
+    await startup.values.file.save();
+    await pump();
+    await pumpWidget(const SizedBox());
+  }
+}
+
+/// A phone where the server 'one' is open, which is the one on [port].
+Future<AppFolders> phoneOn(
+  int port, {
+  List<String> channels = const ['#tea'],
+  void Function(ValueStore values)? change,
+}) async {
+  final folders = newFolders();
+  await saveValues(folders, (values) {
+    saveServer(values, 'one', port: port, channels: channels);
+    values.of(Setting.allowsPlainText, server: 'one').value = true;
+    values.of(Setting.openServer).value = 'one';
+    change?.call(values);
+  });
+  return folders;
+}
+
+bool hasJoined(ScriptedServer server, String channel) =>
+    server.clients.lastOrNull?.heard.any(
+      (line) => line.startsWith('JOIN') && line.contains(channel),
+    ) ??
+    false;

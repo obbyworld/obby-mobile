@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/ui/message_text/run_style.dart';
 
@@ -10,6 +11,32 @@ class ParsedMessage {
 
   /// Whether the message goes on after the last block.
   final bool isCut;
+
+  /// The words alone on one line, for a quote.
+  String get oneLine => blocks
+      .map(
+        (block) => switch (block) {
+          ProseBlock(:final pieces) => _textOf(pieces),
+          CodeBlock(:final code) => code,
+          TableBlock(:final rows) =>
+            rows.expand((row) => row.map(_textOf)).join(' '),
+        },
+      )
+      .join(' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  static String _textOf(List<Piece> pieces) =>
+      pieces.map((piece) => piece.text).join();
+
+  /// The address of the first link, which is what a preview is about.
+  String? get firstLink => blocks
+      .whereType<ProseBlock>()
+      .expand((block) => block.pieces)
+      .map((piece) => piece.target)
+      .nonNulls
+      .firstWhereOrNull((target) => target.kind == TargetKind.link)
+      ?.value;
 }
 
 @immutable

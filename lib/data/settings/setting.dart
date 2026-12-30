@@ -67,6 +67,7 @@ enum Setting<T extends Object> {
     searchWords: 'keywords ping highlight',
   ),
   sendTyping<bool>(true, group: .chat, searchWords: 'typing privacy'),
+  swipeToReply<bool>(false, group: .chat, searchWords: 'gesture quote'),
   renderMarkdown<bool>(true, group: .chat, searchWords: 'format bold code'),
   showMotd<bool>(true, group: .chat, searchWords: 'message of the day'),
   showEvents<bool>(true, group: .events, searchWords: 'system noise'),
@@ -169,6 +170,12 @@ enum Setting<T extends Object> {
     searchWords: 'silence notifications',
     scope: SettingScope.chat,
   ),
+
+  /// The emoji picked last, newest first.
+  recentEmojis<List<String>>([]),
+
+  /// The skin tone from 1 to 5, or 0 for none.
+  emojiTone<int>(0),
 
   /// The ids of the servers, in the reader's order.
   servers<List<String>>([]),

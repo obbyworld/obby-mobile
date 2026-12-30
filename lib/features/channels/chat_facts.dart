@@ -1,25 +1,18 @@
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/raw_text.dart';
-
-enum Presence { online, away, offline }
 
 /// A topic or a status on one line, without its codes.
 String shownText(String text) =>
     removeHidden(RawText(text, mostCharacters: 160, mostLines: 1).text).trim();
-
-String? _displayName(Map<String, String> metadata) =>
-    switch (shownName(metadata['display-name'] ?? '')) {
-      '' => null,
-      final name => name,
-    };
 
 Map<String, String> metadataOf(TargetSummary target) => target.isChannel
     ? target.channelMetadata
     : target.person?.metadata ?? const {};
 
 String titleOf(TargetSummary target) =>
-    _displayName(metadataOf(target)) ??
+    displayNameIn(metadataOf(target)) ??
     shownName(
       target.isChannel
           ? target.name.replaceFirst(RegExp(r'^[#^$](?=.)'), '')
@@ -29,7 +22,7 @@ String titleOf(TargetSummary target) =>
 /// The real name of a chat that calls itself something else. We always show
 /// it, so nobody can pose as another channel or person.
 String? realNameOf(TargetSummary target) =>
-    _displayName(metadataOf(target)) == null ? null : shownName(target.name);
+    displayNameIn(metadataOf(target)) == null ? null : shownName(target.name);
 
 /// The second line.
 String detailOf(TargetSummary target) => [
@@ -49,7 +42,7 @@ bool hasDetail(TargetSummary target) => [
 String? _statusOf(TargetSummary target) =>
     target.person?.away ?? metadataOf(target)['status'];
 
-String nameOf(LocalUser me) => _displayName(me.metadata) ?? shownName(me.nick);
+String nameOf(LocalUser me) => displayNameIn(me.metadata) ?? shownName(me.nick);
 
 bool needsKey(TargetSummary channel) => channel.modes.containsKey('k');
 

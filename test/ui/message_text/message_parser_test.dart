@@ -333,4 +333,23 @@ void main() {
     ).parse('https://a.example [b](https://b.example) ' * 90);
     expect(asked, 50);
   });
+
+  test('one line has the words of every block and no marks', () {
+    expect(
+      _parser()
+          .parse('hel**lo**\n> quoted\n```dart\nfinal a;\n```\n- one\n- two')
+          .oneLine,
+      'hello quoted final a; one two',
+    );
+  });
+
+  test('the first link is an address, not a picture or a channel', () {
+    String? first(String text) => _parser().parse(text).firstLink;
+    expect(
+      first('#ops [a](https://b.example/x) https://c.example'),
+      'https://b.example/x',
+    );
+    expect(first('![cat](https://a.example/a.png)'), isNull);
+    expect(first('no link'), isNull);
+  });
 }

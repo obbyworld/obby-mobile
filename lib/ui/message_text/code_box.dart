@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/ui/message_text/code_colors.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
+import 'package:obby_mobile/ui/panes/pane_scope.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
@@ -15,28 +16,38 @@ class CodeBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = ObbyColors.of(context);
     final text = Theme.of(context).textTheme;
-    final code = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.fromLTRB(12, block.language == null ? 14 : 0, 12, 12),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            for (final (:text, :role) in colorCode(block.code, block.language))
-              TextSpan(
-                text: text,
-                style: TextStyle(color: _inkOf(role, colors)),
-              ),
-          ],
+    final code = SidewaysGesture(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.fromLTRB(
+          12,
+          block.language == null ? 14 : 0,
+          12,
+          12,
         ),
-        style: text.bodyMedium!.mono,
-        softWrap: false,
+        child: Text.rich(
+          TextSpan(
+            children: [
+              for (final (:text, :role) in colorCode(
+                block.code,
+                block.language,
+              ))
+                TextSpan(
+                  text: text,
+                  style: TextStyle(color: _inkOf(role, colors)),
+                ),
+            ],
+          ),
+          style: text.bodyMedium!.mono,
+          softWrap: false,
+        ),
       ),
     );
     return Directionality(
       textDirection: TextDirection.ltr,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: colors.raised,
+          color: colors.pane,
           borderRadius: BorderRadius.circular(ObbyRadius.control),
         ),
         child: switch (block.language) {

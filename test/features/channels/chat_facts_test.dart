@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
 
 import '../../../tool/demo/channels.dart';
 

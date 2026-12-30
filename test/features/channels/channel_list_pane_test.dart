@@ -7,6 +7,7 @@ import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:obby_mobile/ui/reorder/reorder_row.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
@@ -47,7 +48,7 @@ class _Pane extends StatefulWidget {
   final ConnectionPhase phase;
   final TextDirection direction;
   final double textScale;
-  final PictureBuilder pictureBuilder;
+  final AvatarBuilder pictureBuilder;
 
   static Widget _noPicture(
     BuildContext context,

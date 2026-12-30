@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
-import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
-import 'package:obby_mobile/features/channels/list_marks.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/after_wait.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
+import 'package:obby_mobile/ui/message_text/one_line.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
@@ -100,7 +100,7 @@ class UserPanel extends StatelessWidget {
 
   final LocalUser me;
   final ConnectionPhase phase;
-  final PictureBuilder pictureBuilder;
+  final AvatarBuilder pictureBuilder;
   final int mentions;
   final VoidCallback onOpenMenu;
   final VoidCallback? onSearch;

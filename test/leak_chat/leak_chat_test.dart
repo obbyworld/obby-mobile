@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/features/chat/preview_card.dart';
+import 'package:obby_mobile/features/chat/reactions_bar.dart';
+import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
@@ -26,6 +29,7 @@ void main() {
   late NetworkWatch watch;
   final opened = <Object?>[];
   var copies = 0;
+  var readers = 0;
 
   setUp(() async {
     canary = await Canary.start();
@@ -34,6 +38,7 @@ void main() {
     watch = NetworkWatch();
     opened.clear();
     copies = 0;
+    readers = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') copies++;
@@ -117,6 +122,15 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pump(const Duration(milliseconds: 300));
       }
+      for (final part in [ReplyQuote, PreviewCard, ReactionsBar]) {
+        await tester.tap(
+          find.descendant(of: row, matching: find.byType(part)).first,
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        if (find.byType(OpenLinkDialog).evaluate().isEmpty) continue;
+        await tester.tap(find.text('Cancel'));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
       for (final copy
           in find
               .descendant(of: row, matching: find.byType(CopyButton))
@@ -126,12 +140,22 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
       }
 
-      await tester.longPressAt(tester.getTopLeft(text) + const Offset(8, 8));
-      await tester.pump(const Duration(milliseconds: 300));
-      for (final action in ['Select all', 'Copy']) {
-        if (find.text(action).evaluate().isEmpty) continue;
-        await tester.tap(find.text(action).first, warnIfMissed: false);
-        await tester.pump(const Duration(milliseconds: 300));
+      for (final action in ['Copy link', 'Copy', 'Select text']) {
+        await tester.longPressAt(
+          tester.getTopLeft(text.first) + const Offset(8, 8),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(switch (find.text(action)) {
+          final entry when entry.evaluate().isNotEmpty => entry.last,
+          _ => find.text('View profile'),
+        });
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      if (find.byType(BottomSheet).evaluate().isNotEmpty) {
+        readers++;
+        await settle(tester);
+        await tester.tapAt(const Offset(200, 10));
+        await tester.pump(const Duration(milliseconds: 400));
       }
       await settle(tester);
     }
@@ -165,6 +189,7 @@ void main() {
       );
       expect(await useChat(tester, messages), greaterThan(20));
       expect(copies, greaterThan(messages.length ~/ 2));
+      expect(readers, greaterThan(messages.length ~/ 2));
       expect(canary.lookups, isEmpty);
       expect(canary.requests, isEmpty);
       expect(watch.attempts, isEmpty);

@@ -64,10 +64,22 @@ class MessageParser {
     final known = _cache.remove(text);
     if (known != null) return _cache[text] = known;
     if (_cache.length >= _mostCached) _cache.remove(_cache.keys.first);
-    return _cache[text] = _parse(text);
+    return _cache[text] = _parse(
+      text,
+      mostCharacters: mostCharacters,
+      mostLines: mostLines,
+    );
   }
 
-  ParsedMessage _parse(String text) {
+  /// Reads far more of a message than a row of a chat shows.
+  ParsedMessage parseWhole(String text) =>
+      _parse(text, mostCharacters: 60000, mostLines: 1000);
+
+  ParsedMessage _parse(
+    String text, {
+    required int mostCharacters,
+    required int mostLines,
+  }) {
     final raw = RawText(
       text,
       mostCharacters: mostCharacters,

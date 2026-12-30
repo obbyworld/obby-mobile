@@ -1,0 +1,110 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/features/chat/chat_scope.dart';
+import 'package:obby_mobile/features/chat/message_actions.dart';
+import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
+import 'package:obby_mobile/ui/theme/obby_colors.dart';
+
+SendFailure? failureOf(PendingSend send) => switch (send.failure) {
+  null => null,
+  final failure => SendFailure.fromJson(
+    jsonDecode(failure) as Map<String, dynamic>,
+  ),
+};
+
+/// Our message until the server confirms it. One that waits looks almost like
+/// any other, and one that failed says why.
+class WaitingRow extends StatelessWidget {
+  const new(
+    this.send,
+    this.message, {
+    required this.scope,
+    required this.child,
+    super.key,
+  });
+
+  final PendingSend send;
+  final ChatMessage message;
+  final ChatScope scope;
+  final Widget child;
+
+  static const _fade = Duration(milliseconds: 800);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final failure = failureOf(send);
+    if (failure == null) {
+      return Semantics(
+        label: l10n.chatSending,
+        child: TweenAnimationBuilder(
+          tween: Tween<double>(begin: 1, end: 0.6),
+          duration: _fade,
+          // Most messages are confirmed before we begin to fade them.
+          curve: const Interval(0.6, 1),
+          builder: (_, opacity, child) =>
+              Opacity(opacity: opacity, child: child),
+          child: child,
+        ),
+      );
+    }
+    final colors = ObbyColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        child,
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: showsPictures(context) ? 68 : 16,
+            end: 16,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _reasonOf(failure, l10n),
+                style: Theme.of(context).textTheme.bodySmall!
+                    .copyWith(color: colors.danger),
+              ),
+              Wrap(
+                children: [
+                  for (final (label, onPressed) in [
+                    (l10n.chatTryAgain, () => scope.sendAgain(send)),
+                    (l10n.messageCopy, () => copyMessage(context, message)),
+                    (l10n.chatDelete, () => scope.forgetSend(send)),
+                  ])
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsetsDirectional.only(end: 16),
+                        minimumSize: const Size.square(48),
+                        alignment: AlignmentDirectional.centerStart,
+                      ),
+                      onPressed: onPressed,
+                      child: Text(label),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _reasonOf(SendFailure failure, L10n l10n) => switch (failure) {
+    SendFailureRefused(:final text) => l10n.chatNotSentBecause(
+      '\u2068${shownName(text)}\u2069',
+    ),
+    SendFailureDisconnected() => l10n.chatNotSentOffline,
+    SendFailureUnanswered() ||
+    SendFailureWithheld(reason: .unconfirmed) => l10n.chatNotConfirmed,
+    SendFailureMissingCapability() ||
+    SendFailureInvalid() ||
+    SendFailureWithheld() => l10n.chatNotSent,
+  };
+}

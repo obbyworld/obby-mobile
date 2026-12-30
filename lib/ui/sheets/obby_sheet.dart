@@ -30,12 +30,7 @@ Future<T?> showObbyListSheet<T>(
 }) => isCompact(MediaQuery.of(context))
     ? _showSheet(
         context,
-        (context) => DraggableScrollableSheet(
-          expand: false,
-          minChildSize: 0,
-          maxChildSize: 1,
-          snap: true,
-          snapSizes: const [0.5],
+        (context) => _ListSheet(
           builder: (context, scroll) =>
               _Titled(title, child: builder(context, scroll)),
         ),
@@ -45,6 +40,57 @@ Future<T?> showObbyListSheet<T>(
         title,
         (context) => builder(context, PrimaryScrollController.of(context)),
       );
+
+class _ListSheet extends StatefulWidget {
+  const new({required this.builder});
+
+  final ScrollableWidgetBuilder builder;
+
+  @override
+  State<_ListSheet> createState() => _ListSheetState();
+}
+
+class _ListSheetState extends State<_ListSheet> {
+  final _size = DraggableScrollableController();
+  bool _hasKeyboard = false;
+
+  /// Half of what a keyboard leaves shows next to nothing.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final hasKeyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (hasKeyboard && !_hasKeyboard) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_size.isAttached) return;
+        if (reducesMotion(context)) return _size.jumpTo(1);
+
+        _size.animateTo(
+          1,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+        );
+      });
+    }
+    _hasKeyboard = hasKeyboard;
+  }
+
+  @override
+  void dispose() {
+    _size.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => DraggableScrollableSheet(
+    controller: _size,
+    expand: false,
+    minChildSize: 0,
+    maxChildSize: 1,
+    snap: true,
+    snapSizes: const [0.5],
+    builder: widget.builder,
+  );
+}
 
 Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet(

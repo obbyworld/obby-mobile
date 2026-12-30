@@ -1,0 +1,125 @@
+import 'dart:async';
+
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/features/chat/chat_view.dart';
+import 'package:obby_mobile/features/chat/reply_quote.dart';
+import 'package:obby_mobile/ui/timeline/timeline_jump_buttons.dart';
+
+import '../engine/engine_fixture.dart';
+import '../engine/scripted_server.dart';
+import '../features/chat/history_server.dart';
+import 'live_app.dart';
+
+void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => FlutterSecureStoragePlatform.instance = LockableKeyStore());
+
+  void openTea(ValueStore values) =>
+      values.of(Setting.openChat, server: 'one').value = '#tea';
+
+  Finder said(String text) =>
+      find.textContaining(text, findRichText: true).hitTestable();
+
+  testWidgets('the open chat shows what was said and what comes, '
+      'and all of it after a restart', (tester) async {
+    final tea = HistoryServer()..add(130);
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: tea.answer,
+    );
+    final folders = await phoneOn(server.port, change: openTea);
+    await tester.open(folders);
+    await tester.until(() => said('line 130').evaluate().isNotEmpty);
+    server.clients.last.say(':bob!u@h PRIVMSG #tea :fresh');
+    await tester.until(() => said('fresh').evaluate().isNotEmpty);
+
+    var flings = 0;
+    while (find.textContaining('beginning').evaluate().isEmpty) {
+      expect(flings++, lessThan(60));
+      await tester.fling(find.byType(ChatView), const Offset(0, 500), 4000);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.leave();
+    await server.stop();
+
+    await tester.open(folders);
+    await tester.until(() => said('line 1').evaluate().isNotEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('a quote leads to a message that only the server has', (
+    tester,
+  ) async {
+    final tea = HistoryServer()..add(400);
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: tea.answer,
+    );
+    await tester.open(await phoneOn(server.port, change: openTea));
+    await tester.until(() => said('line 400').evaluate().isNotEmpty);
+    server.clients.last.say(
+      '@msgid=a;+draft/reply=m20 :bob!u@h PRIVMSG #tea :as I said',
+    );
+    await tester.until(() => said('as I said').evaluate().isNotEmpty);
+    await tester.tap(find.byType(ReplyQuote));
+    await tester.until(() => said('line 20').evaluate().isNotEmpty);
+    expect(said('line 400'), findsNothing);
+    await tester.tap(find.byType(TimelineJumpButtons));
+    await tester.until(() => said('as I said').evaluate().isNotEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('says why the server did not delete a message', (tester) async {
+    final tea = HistoryServer()..add(1);
+    final server = await ScriptedServer.start(
+      offers: '${HistoryServer.offers} draft/message-redaction',
+      answer: (client, line) {
+        if (!line.contains('REDACT')) return tea.answer(client, line);
+        client.say(':irc.test FAIL REDACT REDACT_FORBIDDEN #tea m1 :Too late');
+        return true;
+      },
+    );
+    await tester.open(await phoneOn(server.port, change: openTea));
+    await tester.until(() => said('line 1').evaluate().isNotEmpty);
+    server.clients.last.say('@msgid=own :maya!u@h PRIVMSG #tea :a typo');
+    await tester.until(() => said('a typo').evaluate().isNotEmpty);
+    await tester.longPress(said('a typo'));
+    for (var i = 0; i < 2; i++) {
+      await tester.until(() => find.text('Delete').evaluate().isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Delete').last);
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    await tester.until(() => said('Too late').evaluate().isNotEmpty);
+    expect(said('a typo'), findsOneWidget);
+    await tester.leave();
+  });
+
+  testWidgets('a message that was refused can go away', (tester) async {
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: (client, line) {
+        if (!line.contains('PRIVMSG')) return line.contains('CHATHISTORY');
+        client.say(':irc.test 404 maya #tea :Cannot send to channel (+m)');
+        return true;
+      },
+    );
+    await tester.open(await phoneOn(server.port, change: openTea));
+    await tester.until(() => hasJoined(server, '#tea'));
+    final session = tester
+        .state<ObbyAppState>(find.byType(ObbyApp))
+        .startup!
+        .connections!['one']!;
+    await session.untilRegistered();
+    unawaited(session.say('#tea', 'hello?'));
+    await tester.until(() => said('(+m)').evaluate().isNotEmpty);
+    await tester.tap(find.text('Delete'));
+    await tester.until(() => said('hello?').evaluate().isEmpty);
+    await tester.leave();
+  });
+}
