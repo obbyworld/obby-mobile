@@ -258,13 +258,20 @@ final class ChatSaver {
   Future<void> _saveSteps(List<_Step> steps) async {
     await _tellMissed();
     for (final step in steps) {
-      final changes = await switch (step) {
-        _Parts(:final all) => _saveParts(all),
-        _Change(:final run) => run(),
-      };
-      _onSaved(changes, _diskResult);
-      _diskResult = null;
+      await _saveStep(step).onError<Object>(
+        // What fails and never should takes none of the next steps along.
+        (error, trace) => Zone.current.handleUncaughtError(error, trace),
+      );
     }
+  }
+
+  Future<void> _saveStep(_Step step) async {
+    final changes = await switch (step) {
+      _Parts(:final all) => _saveParts(all),
+      _Change(:final run) => run(),
+    };
+    _onSaved(changes, _diskResult);
+    _diskResult = null;
   }
 
   /// The memory comes first, so what a reader copies from the disk meanwhile is

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
@@ -41,6 +43,45 @@ void main() {
     addTearDown(memory.closeForAll);
     saved = [];
     diskResults = [];
+  });
+
+  test('what cannot be read takes nothing else along', () async {
+    final file = newHistoryFile();
+    disk = await openHistory(file);
+    final saver = newSaver();
+    for (var i = 1; i <= 3; i++) {
+      saver.addMessage('#general', said('$i', at: i));
+    }
+    saver
+      ..addEdit(edited('late', const MessageEditReact(by: 'bob', emoji: '+')))
+      ..addSend(const CommandSend(id: 7, target: '#general', text: 'mine'));
+    await saver.idle;
+    sqlite3.open(file.path)
+      ..execute("UPDATE messages SET message = '{}' WHERE time_ms = 3")
+      ..execute("UPDATE waiting_edits SET edit = '{}'")
+      ..execute("UPDATE sends SET command = '{}'")
+      ..close();
+
+    saver.addMessage('#general', said('4', at: 4, msgid: 'late'));
+    await saver.close();
+    expect(await disk.texts(), ['1', '2', '', '4']);
+    final sends = await disk.read.sends(general);
+    expect(sends.map((send) => send.id), [7]);
+    for (final message in (await disk.read.window(general)).messages) {
+      expect(message.message.reactions, isEmpty);
+    }
+  });
+
+  test('a step that fails takes none of the next ones along', () async {
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      final saver = newSaver()
+        ..whenSaved(() => throw StateError('never'))
+        ..addMessage('#general', said('hello', at: 1));
+      await saver.close();
+    }, (error, _) => errors.add(error));
+    expect(errors, [isStateError]);
+    expect(await disk.texts(), ['hello']);
   });
 
   test('a hole is saved together with the message behind it', () async {

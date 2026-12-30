@@ -21,6 +21,26 @@ typedef MessagePlace = ({int timeMs, int id});
 final class SavedMessage {
   const new({required this.id, required this.message});
 
+  /// A message that this version cannot read shows as an empty one, so the rest
+  /// of its chat stays readable.
+  new fromRow({
+    required this.id,
+    required int timeMs,
+    required ChatMessage? message,
+  }) : message =
+           message ??
+           ChatMessage(
+             key: MessageKey(timeMs: timeMs, seq: 0),
+             sender: '',
+             kind: const MessageKindNotice(),
+             text: '',
+             mentionsMe: false,
+             tags: const {},
+             historical: true,
+             own: false,
+             reactions: const {},
+           );
+
   /// Never used again after the message is gone.
   final int id;
   final ChatMessage message;

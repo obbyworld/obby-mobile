@@ -657,7 +657,7 @@ class Messages extends Table with TableInfo<Messages, SavedMessage> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
-  late final GeneratedColumnWithTypeConverter<ChatMessage, String> message =
+  late final GeneratedColumnWithTypeConverter<ChatMessage?, String> message =
       GeneratedColumn<String>(
         'message',
         aliasedName,
@@ -665,7 +665,7 @@ class Messages extends Table with TableInfo<Messages, SavedMessage> {
         type: DriftSqlType.string,
         requiredDuringInsert: true,
         $customConstraints: 'NOT NULL',
-      ).withConverter<ChatMessage>(Messages.$convertermessage);
+      ).withConverter<ChatMessage?>(Messages.$convertermessage);
   static const VerificationMeta _unreadWeightMeta = const VerificationMeta(
     'unreadWeight',
   );
@@ -778,10 +778,14 @@ class Messages extends Table with TableInfo<Messages, SavedMessage> {
   @override
   SavedMessage map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return SavedMessage(
+    return SavedMessage.fromRow(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
+      )!,
+      timeMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_ms'],
       )!,
       message: Messages.$convertermessage.fromSql(
         attachedDatabase.typeMapping.read(
@@ -797,7 +801,7 @@ class Messages extends Table with TableInfo<Messages, SavedMessage> {
     return Messages(attachedDatabase, alias);
   }
 
-  static TypeConverter<ChatMessage, String> $convertermessage = messageJson;
+  static TypeConverter<ChatMessage?, String> $convertermessage = messageJson;
   @override
   bool get dontWriteConstraints => true;
 }
@@ -807,7 +811,7 @@ class MessagesCompanion extends UpdateCompanion<SavedMessage> {
   final Value<int> chat;
   final Value<int> timeMs;
   final Value<String?> msgid;
-  final Value<ChatMessage> message;
+  final Value<ChatMessage?> message;
   final Value<int> unreadWeight;
   final Value<String> words;
   final Value<String> marks;
@@ -826,7 +830,7 @@ class MessagesCompanion extends UpdateCompanion<SavedMessage> {
     required int chat,
     required int timeMs,
     this.msgid = const Value.absent(),
-    required ChatMessage message,
+    required ChatMessage? message,
     required int unreadWeight,
     required String words,
     required String marks,
@@ -863,7 +867,7 @@ class MessagesCompanion extends UpdateCompanion<SavedMessage> {
     Value<int>? chat,
     Value<int>? timeMs,
     Value<String?>? msgid,
-    Value<ChatMessage>? message,
+    Value<ChatMessage?>? message,
     Value<int>? unreadWeight,
     Value<String>? words,
     Value<String>? marks,

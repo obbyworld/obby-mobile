@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS messages (
   unread_weight INTEGER NOT NULL,
   words TEXT NOT NULL,
   marks TEXT NOT NULL
-) WITH SavedMessage;
+) WITH SavedMessage.fromRow;
 
 CREATE INDEX IF NOT EXISTS messages_by_place ON messages (chat, time_ms);
 CREATE INDEX IF NOT EXISTS messages_by_time ON messages (time_ms);
