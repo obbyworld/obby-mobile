@@ -337,6 +337,32 @@ void main() {
     }
   });
 
+  test('a renamed channel keeps its key, and nobody else gets it', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    final session = (await phone.connect())['one']!;
+    var joined = phone.values.of(Setting.joinedChannels, server: 'one');
+    await session.untilRegistered();
+    session.send(const CommandJoin(channel: '#club', key: 'sesame'));
+    await joined.until((names) => names.isNotEmpty);
+    server.clients.single.say(':irc.test RENAME #club #lounge :better');
+    await joined.until((names) => names.contains('#lounge'));
+    session.send(const CommandJoin(channel: '#club'));
+    await joined.until((names) => names.length == 2);
+
+    await phone.restart();
+    bool asks(String line) => server.clients.last.heard.contains(line);
+    await soon(() => asks('JOIN #lounge sesame') && asks('JOIN #club'));
+    joined = phone.values.of(Setting.joinedChannels, server: 'one');
+    server.clients.last
+      ..say(':irc.test RENAME #lounge #den :better')
+      ..say(':ada!u@h PART #den');
+    await joined.until((names) => names.length == 1);
+    await phone.disconnect();
+    expect(phone.keyStore.data.keys, everyElement(isNot(contains('#'))));
+  });
+
   test('chats we cannot read do not keep us offline', () async {
     final server = await ScriptedServer.start();
     final phone = await Phone.start()

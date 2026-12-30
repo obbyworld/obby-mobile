@@ -125,6 +125,14 @@ final class SecretStore {
     }
   }
 
+  /// Does nothing when there is no secret under [from].
+  Future<void> rename(SecretId from, SecretId to) async {
+    final secret = await read(from);
+    if (secret == null) return;
+    await save(to, secret, replaceLost: true);
+    await delete(from);
+  }
+
   Future<void> delete(SecretId id) => _delete((name) => name == id._name);
 
   Future<void> forgetServer(String id) =>

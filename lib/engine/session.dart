@@ -478,6 +478,7 @@ final class Session {
         _onPersonChanged(fold(to));
       case ModelChangeChannelRenamed(:final from, :final to):
         renameChannel(_values, server, from, to, fold: fold);
+        _moveChannelKey(fold(from), fold(to));
         _targets.markStale();
       case ModelChangeMessageEdited() || ModelChangeWhoisReceived():
     }
@@ -546,9 +547,12 @@ final class Session {
   }
 
   void _saveSecret(SecretId id, Secret secret) =>
+      _changeSecrets(() => _secrets.save(id, secret, replaceLost: true));
+
+  void _changeSecrets(Future<void> Function() change) =>
       _savingSecrets = _savingSecrets.then((_) async {
         try {
-          await _secrets.save(id, secret, replaceLost: true);
+          await change();
         } on SecretException {
           // The server refuses us without it, and then the reader enters it.
         }
@@ -562,9 +566,17 @@ final class Session {
     }
   }
 
+  void _moveChannelKey(CaseFolded from, CaseFolded to) {
+    if (from == to) return;
+    final before = SecretId(server, .channelKey, from);
+    final after = SecretId(server, .channelKey, to);
+    _changeSecrets(() => _secrets.rename(before, after));
+  }
+
   void _onLeft(String channel) {
     removeChannel(_values, server, channel, fold: fold);
-    _secrets.delete(SecretId(server, .channelKey, fold(channel))).ignore();
+    final key = SecretId(server, .channelKey, fold(channel));
+    _changeSecrets(() => _secrets.delete(key));
   }
 
   Future<T?> _read<T extends Object>(T? Function(ObbyClient) read) =>
