@@ -61,6 +61,15 @@ class ObbyColors extends ThemeExtension<ObbyColors> {
   ];
   static const onIdentity = Color(0xFF12131C);
 
+  /// The same colour for the same [name], in any case.
+  static Color identityOf(String name) {
+    final sum = name.toLowerCase().codeUnits.fold(
+      0,
+      (sum, unit) => (sum * 31 + unit) & 0xFFFF,
+    );
+    return identity[sum % identity.length];
+  }
+
   static ObbyColors of(BuildContext context) =>
       Theme.of(context).extension<ObbyColors>()!;
 

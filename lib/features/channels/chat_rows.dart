@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
-import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_rows.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
 import 'package:obby_mobile/features/channels/list_marks.dart';
 import 'package:obby_mobile/features/channels/list_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
+import 'package:obby_mobile/ui/message_text/one_line.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:obby_mobile/ui/reorder/reorder_list.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -27,7 +28,7 @@ class ChatRow extends StatelessWidget {
   final ChannelListRows rows;
   final CaseFolded id;
   final RowPhase phase;
-  final PictureBuilder pictureBuilder;
+  final AvatarBuilder pictureBuilder;
   final VoidCallback onTap;
   final VoidCallback onOptions;
 
