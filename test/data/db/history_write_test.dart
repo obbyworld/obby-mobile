@@ -308,6 +308,21 @@ void main() {
       expect((window.older as MissingHere).gap, const HistoryGap(39, 41));
     });
 
+    test('a change of the gaps alone is told once', () async {
+      final store = await openHistory();
+      await store.save([said('before', at: 10)]);
+      const missing = (fromMs: 10, toMs: 50);
+      const nothing = (covered: missing, isEmpty: true);
+      for (final isKept in [true, false]) {
+        await store.write.clearChat(general);
+        await store.save([said('before', at: 10)]);
+        expect(await store.save([], gap: missing, isKept: isKept), isNotNull);
+        expect(await store.save([], gap: missing, isKept: isKept), isNull);
+      }
+      expect(await store.save([], page: nothing), isNotNull);
+      expect(await store.save([], page: nothing), isNull);
+    });
+
     test('a gap is recorded while saving is off', () async {
       final store = await openHistory();
       await store.save([said('before', at: 10)]);

@@ -122,6 +122,12 @@ final class ChatSaver {
       ]),
   );
 
+  /// Runs [act] once all that came before is saved.
+  void whenSaved(void Function() act) => _change(() async {
+    act();
+    return const [];
+  });
+
   void addSend(CommandSend command) {
     final CommandSend(:id, :target, :file) = command;
     _sends[id] = target;
@@ -291,11 +297,11 @@ final class ChatSaver {
     return [
       ...changes,
       for (final change in onDisk)
-        if (_inMemory.contains(change.chat.target))
-          // The memory has reported what was added.
-          (chat: change.chat, added: const [], edited: change.edited)
-        else
-          change,
+        if (!_inMemory.contains(change.chat.target))
+          change
+        // The memory has reported the rest.
+        else if (change.edited.isNotEmpty)
+          (chat: change.chat, added: const [], edited: change.edited),
     ];
   }
 

@@ -63,6 +63,25 @@ void main() {
     expect(window.older, isA<MissingHere>());
   });
 
+  for (final keepsHistory in [true, false]) {
+    test('a hole at the end is told, '
+        '${keepsHistory ? 'on the disk' : 'in the memory'}', () async {
+      final saver = newSaver(keepsHistory: keepsHistory)
+        ..addMessage('#general', said('old', at: 1000));
+      await saver.idle;
+      saved.clear();
+      saver.addGap(
+        const ObbyEventHistoryGap(
+          target: '#general',
+          afterMs: 1000,
+          beforeMs: 5000,
+        ),
+      );
+      await saver.close();
+      expect(saved.expand((it) => it).map((it) => it.chat), [general]);
+    });
+  }
+
   test('a burst costs few writes and stays in order', () async {
     final saver = newSaver();
     for (var i = 1; i <= 500; i++) {

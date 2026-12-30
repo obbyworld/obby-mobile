@@ -58,6 +58,16 @@ final class Send extends WorkerCall {
   final Command command;
 }
 
+/// Asks for a page of the history. The answer is the page once it is saved, why
+/// there is none, or null when nobody is left to say so.
+final class Ask extends WorkerCall {
+  const new(this.server, this.answer, this.command);
+
+  final String server;
+  final SendPort answer;
+  final CommandHistory command;
+}
+
 /// Leaves a server, and answers once all of it is saved.
 final class Remove extends WorkerCall {
   const new(this.server, this.done);

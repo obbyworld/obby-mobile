@@ -18,6 +18,15 @@ void main() {
   late ChatSaver saver;
   late ChatTimeline timeline;
 
+  ChatTimeline timelineOf(ChatKey chat) => ChatTimeline(
+    disk: disk,
+    memory: memory,
+    key: () => chat,
+    casemapping: () => 'ascii',
+    changes: const Stream.empty(),
+    ask: (_, _) => throw UnsupportedError('there is no server'),
+  );
+
   void setUpChat() {
     saver = ChatSaver(
       disk: disk,
@@ -29,13 +38,7 @@ void main() {
       mayKeep: (_) => true,
       onSaved: (_, _) {},
     );
-    timeline = ChatTimeline(
-      disk: disk,
-      memory: memory,
-      key: () => general,
-      casemapping: () => 'ascii',
-      changes: const Stream.empty(),
-    );
+    timeline = timelineOf(general);
     addTearDown(saver.close);
   }
 
@@ -182,13 +185,7 @@ void main() {
     add(said('secret', at: 2, encryption: _encrypted));
     saver.renameChat('#general', '#lounge');
     await saver.idle;
-    final renamed = ChatTimeline(
-      disk: disk,
-      memory: memory,
-      key: () => (network: network, target: '#lounge'),
-      casemapping: () => 'ascii',
-      changes: const Stream.empty(),
-    );
+    final renamed = timelineOf((network: network, target: '#lounge'));
     expect((await renamed.newest()).texts, ['plain', 'secret']);
   });
 

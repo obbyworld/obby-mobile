@@ -27,6 +27,7 @@ final class ChatTimeline {
     required this._key,
     required this._casemapping,
     required this._changes,
+    required this._ask,
   });
 
   final HistoryStore _disk;
@@ -36,6 +37,7 @@ final class ChatTimeline {
   final ChatKey Function() _key;
   final String Function() _casemapping;
   final Stream<ChatChanges> _changes;
+  final Future<ObbyEvent> Function(HistoryRange range, int limit) _ask;
 
   static const MessagePlace _end = (
     timeMs: 0x7fffffffffffffff,
@@ -69,6 +71,11 @@ final class ChatTimeline {
   /// The messages just after [place].
   Future<HistoryWindow> after(MessagePlace place, {int limit = 100}) =>
       _read(place, (history, chat) => history.after(chat, place, limit: limit));
+
+  /// Asks the server for more. Ends with an [ObbyEventHistoryPage] once it is
+  /// saved, or with an [ObbyEventHistoryFailed].
+  Future<ObbyEvent> ask(HistoryRange range, {int limit = 100}) =>
+      _ask(range, limit);
 
   /// Where the message with this msgid is, or null when we do not have it.
   Future<MessagePlace?> placeOf(String msgid) async =>

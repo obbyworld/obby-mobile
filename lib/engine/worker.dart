@@ -72,6 +72,11 @@ final class _Worker {
         _with(server, (connection) => connection?.send(command));
       case Read(:final server):
         _with(server, (connection) => call.answerFrom(connection?.client));
+      case Ask(:final server, :final answer, :final command):
+        _with(server, (connection) {
+          if (connection == null) return answer.send(null);
+          connection.ask(command, answer);
+        });
       case Remove(:final server, :final done):
         _with(server, (connection) async {
           await connection?.close();

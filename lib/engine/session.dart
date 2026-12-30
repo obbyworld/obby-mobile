@@ -180,7 +180,26 @@ final class Session {
     key: () => keyOf(chat),
     casemapping: () => _of(Setting.casemapping).value,
     changes: _changes.stream,
+    ask: (range, limit) => _ask(chat, range, limit),
   );
+
+  Future<ObbyEvent> _ask(String chat, HistoryRange range, int limit) async {
+    final id = newId();
+    final command = CommandHistory(
+      id: id,
+      target: chat,
+      range: range,
+      limit: limit,
+    );
+    return await _answerTo<ObbyEvent>(
+          (answer) => Ask(server, answer, command),
+        ) ??
+        ObbyEventHistoryFailed(
+          id: id,
+          target: chat,
+          reason: const SendFailureUnanswered(),
+        );
+  }
 
   /// The name of this chat in the search over all saved chats.
   ChatKey keyOf(String chat) =>
@@ -474,10 +493,15 @@ final class Session {
     _secrets.delete(SecretId(server, .channelKey, fold(channel))).ignore();
   }
 
-  Future<T?> _read<T extends Object>(T? Function(ObbyClient) read) async {
+  Future<T?> _read<T extends Object>(T? Function(ObbyClient) read) =>
+      _answerTo((answer) => Read(server, answer, read));
+
+  Future<T?> _answerTo<T extends Object>(
+    WorkerCall Function(SendPort answer) call,
+  ) async {
     if (_isClosed) return null;
     final answer = ReceivePort();
-    _post(Read(server, answer.sendPort, read));
+    _post(call(answer.sendPort));
     return await answer.first as T?;
   }
 

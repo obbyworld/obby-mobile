@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart';
 import 'package:obby_client/types.dart';
@@ -164,11 +165,17 @@ final class HistoryWriter {
 
     final range = await _db.knownRange(chat.id).getSingle();
     final gapsAfter = keeps ? _gapsAfter : _gapsAfterUnsaved;
-    await _changeGaps(chat.id, (gaps) => gapsAfter(writes, range, gaps));
+    final hasNewGaps = await _changeGaps(
+      chat.id,
+      (gaps) => gapsAfter(writes, range, gaps),
+    );
 
     final messages = keeps ? writes.messages : const <ChatMessage>[];
     final edits = keeps ? writes.edits : _redactionsIn(writes);
-    if (messages.isEmpty && edits.isEmpty) return null;
+    if (messages.isEmpty && edits.isEmpty) {
+      const none = <SavedMessage>[];
+      return hasNewGaps ? (chat: writes.chat, added: none, edited: none) : null;
+    }
 
     final newestId = await _db.newestRowId().getSingle() ?? 0;
     final merge = await _merge(
@@ -378,13 +385,15 @@ final class HistoryWriter {
     ));
   }
 
-  Future<void> _changeGaps(
+  /// Returns false when they stay as they are.
+  Future<bool> _changeGaps(
     int chat,
     HistoryGaps Function(HistoryGaps gaps) change,
   ) async {
     final before = await _db.readGaps(chat);
     final after = change(before);
-    if (identical(before, after)) return;
+    const isSame = ListEquality<HistoryGap>();
+    if (isSame.equals(before.all, after.all)) return false;
     await _db.dropGapsOf(chat);
     await _db.batch(
       (batch) => batch.insertAll(_db.gaps, [
@@ -397,6 +406,7 @@ final class HistoryWriter {
           ),
       ]),
     );
+    return true;
   }
 
   Future<ChatRow> _addChat(ChatKey chat) async {

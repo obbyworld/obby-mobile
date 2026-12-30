@@ -56,6 +56,7 @@ Future<List<SavedTarget>> _readChats(
           key: () => (network: server.network, target: target),
           casemapping: () => server.casemapping,
           changes: const Stream.empty(),
+          ask: (_, _) => throw UnsupportedError('there is no connection yet'),
         ),
         target,
         channel: channels[target],

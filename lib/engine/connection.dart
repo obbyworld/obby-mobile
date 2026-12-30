@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:collection/collection.dart';
 import 'package:obby_client/obby_client.dart';
@@ -60,6 +61,9 @@ final class Connection {
 
   bool _areKeysKnown = false;
 
+  /// Who waits for the page with this id.
+  final Map<int, SendPort> _asking = {};
+
   static const int _mostAtOnce = 8 * 1024;
 
   Endpoint _endpoint;
@@ -102,6 +106,18 @@ final class Connection {
     _driver.send(command);
   }
 
+  void ask(CommandHistory command, SendPort answer) {
+    _asking[command.id] = answer;
+    _driver.send(command);
+  }
+
+  void _stopAsking() {
+    for (final answer in _asking.values) {
+      answer.send(null);
+    }
+    _asking.clear();
+  }
+
   /// Ends when everything is saved.
   Future<void> close() async {
     _stopTrying();
@@ -110,6 +126,7 @@ final class Connection {
     await Future<void>.delayed(Duration.zero);
     unawaited(_events.cancel());
     _driver.close();
+    _stopAsking();
     if (_link case final link?) _onLinkEnded(link);
     await saver.close();
   }
@@ -193,8 +210,15 @@ final class Connection {
         _areKeysKnown = false;
       case ObbyEventModelChanged(:final change):
         _onChange(change);
-      case ObbyEventHistoryPage():
+      case ObbyEventHistoryPage(:final id):
         saver.addPage(event);
+        if (_asking.remove(id) case final answer?) {
+          saver.whenSaved(() => answer.send(event));
+        }
+      case ObbyEventHistoryFailed(:final id):
+        _asking.remove(id)?.send(event);
+      case ObbyEventEventsLost():
+        _stopAsking();
       case ObbyEventHistoryGap():
         saver.addGap(event);
       case ObbyEventSendConfirmed(:final id):
