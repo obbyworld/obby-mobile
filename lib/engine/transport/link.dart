@@ -100,11 +100,13 @@ final class Link {
       ..connectionFactory = (_, _, _) async =>
           ConnectionTask.fromSocket(_connect(endpoint)..ignore(), () {});
     try {
+      final [path, ...query] = endpoint.webSocketPath.split('?');
       final address = Uri(
         scheme: endpoint.isSecure ? 'wss' : 'ws',
         host: endpoint.host,
         port: endpoint.port,
-        path: endpoint.webSocketPath,
+        path: path,
+        query: query.isEmpty ? null : query.join('?'),
       );
       final socket = await WebSocket.connect(
         '$address',

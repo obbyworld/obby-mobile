@@ -47,7 +47,7 @@ void main() {
   setUpAll(installNetworkGuard);
   tearDownAll(() => HttpOverrides.global = null);
 
-  for (final path in ['', '/irc']) {
+  for (final path in ['', '/irc?token=b%20c']) {
     final kind = path.isEmpty ? 'a socket' : 'a websocket';
 
     Future<ScriptedServer> start({SecurityContext? identity, int port = 0}) =>
@@ -73,7 +73,9 @@ void main() {
     });
 
     test('$kind carries whole lines both ways', () async {
-      await expectTalk(endpointOf(await start(), webSocketPath: path));
+      final server = await start();
+      await expectTalk(endpointOf(server, webSocketPath: path));
+      expect(server.asked, path);
     });
 
     test('$kind says nothing to a server with a bad certificate', () async {

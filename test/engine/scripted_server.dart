@@ -65,6 +65,7 @@ final class ScriptedServer {
         () => http.close(force: true),
       );
       http.listen((request) async {
+        server.asked = '${request.uri}';
         final socket = await WebSocketTransformer.upgrade(
           request,
           protocolSelector: webSocketProtocol == null
@@ -116,6 +117,9 @@ final class ScriptedServer {
   final bool Function(ScriptedClient client, String line)? _answer;
   final Future<Object?> Function() _stop;
   final List<ScriptedClient> clients = [];
+
+  /// The path and the query of the last WebSocket.
+  String asked = '';
 
   Future<void> stop() async {
     await _stop();
