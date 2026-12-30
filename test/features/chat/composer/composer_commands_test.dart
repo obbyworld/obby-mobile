@@ -39,7 +39,7 @@ RawMessage _line(String command, List<String> params) =>
 void main() {
   for (final (line, expected) in [
     (
-      '/me waves\nand sits',
+      '/Me waves\nand sits',
       [
         {
           'type': 'send',

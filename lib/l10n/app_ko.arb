@@ -114,6 +114,7 @@
   "composerNotInChannel": "더 이상 이 채널에 있지 않습니다",
   "composerNotOffered": "이 서버는 이 기능을 지원하지 않습니다",
   "composerSend": "메시지 보내기",
+  "composerSentBefore": "보낸 메시지 다시 쓰기",
   "composerUnanswered": "서버가 응답하지 않았습니다",
   "composerWithheldKeyChanged": "메시지가 전송되지 않았습니다: 암호화 키가 변경되었습니다. 새 키를 확인하거나, 암호화를 끝내고 암호화 없이 보내세요.",
   "composerWithheldKeysUnavailable": "메시지를 보내지 못했습니다. 이 기기에서 암호화 키를 읽을 수 없습니다.",

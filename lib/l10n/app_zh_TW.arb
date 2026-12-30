@@ -114,6 +114,7 @@
   "composerNotInChannel": "你已不在此頻道中",
   "composerNotOffered": "此伺服器不支援該操作",
   "composerSend": "傳送訊息",
+  "composerSentBefore": "重新撰寫已傳送的訊息",
   "composerUnanswered": "伺服器沒有回應",
   "composerWithheldKeyChanged": "訊息未傳送：加密金鑰已變更。請驗證新金鑰，或結束加密以不加密傳送。",
   "composerWithheldKeysUnavailable": "訊息未傳送：此裝置無法讀取你的加密金鑰。",

@@ -114,6 +114,7 @@
   "composerNotInChannel": "Artık bu kanalda değilsiniz",
   "composerNotOffered": "Bu sunucu bunu desteklemiyor",
   "composerSend": "Mesajı gönder",
+  "composerSentBefore": "Gönderilen bir iletiyi yeniden yaz",
   "composerUnanswered": "Sunucu yanıt vermedi",
   "composerWithheldKeyChanged": "Mesaj gönderilmedi: şifreleme anahtarı değişti. Yeni anahtarı doğrulayın veya şifresiz göndermek için şifrelemeyi sonlandırın.",
   "composerWithheldKeysUnavailable": "İleti gönderilmedi: bu cihaz şifreleme anahtarlarınızı okuyamadı.",

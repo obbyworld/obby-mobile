@@ -114,6 +114,7 @@
   "composerNotInChannel": "Du är inte längre i den här kanalen",
   "composerNotOffered": "Den här servern stöder inte det",
   "composerSend": "Skicka meddelande",
+  "composerSentBefore": "Skriv ett skickat meddelande igen",
   "composerUnanswered": "Servern svarade inte",
   "composerWithheldKeyChanged": "Meddelandet skickades inte: krypteringsnyckeln har ändrats. Verifiera den nya nyckeln, eller avsluta krypteringen för att skicka okrypterat.",
   "composerWithheldKeysUnavailable": "Meddelandet skickades inte: enheten kunde inte läsa dina krypteringsnycklar.",

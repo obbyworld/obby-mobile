@@ -114,6 +114,7 @@
   "composerNotInChannel": "Você não está mais neste canal",
   "composerNotOffered": "Este servidor não oferece suporte a isso",
   "composerSend": "Enviar mensagem",
+  "composerSentBefore": "Escrever de novo uma mensagem enviada",
   "composerUnanswered": "O servidor não respondeu",
   "composerWithheldKeyChanged": "Mensagem não enviada: a chave de criptografia mudou. Verifique a nova chave ou encerre a criptografia para enviar sem criptografia.",
   "composerWithheldKeysUnavailable": "Mensagem não enviada: este dispositivo não conseguiu ler suas chaves de criptografia.",

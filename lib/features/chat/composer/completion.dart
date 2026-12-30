@@ -68,8 +68,16 @@ final class Completion extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Offers whole texts for an empty field.
+  void offer(List<String> texts) {
+    _suggestions = [
+      for (final text in texts) (title: '', detail: text, inserted: text),
+    ];
+    notifyListeners();
+  }
+
   void close() {
-    _closedAt = _wordStart;
+    if (_word.isNotEmpty) _closedAt = _wordStart;
     _find();
   }
 
@@ -90,6 +98,13 @@ final class Completion extends ChangeNotifier {
 
   void accept(Suggestion suggestion) {
     final text = _text.text;
+    if (text.isEmpty) {
+      _text.value = TextEditingValue(
+        text: suggestion.inserted,
+        selection: .collapsed(offset: suggestion.inserted.length),
+      );
+      return close();
+    }
     final start = _wordStart!;
     if (text[start] == ':') {
       rememberEmoji(_values.of(Setting.recentEmojis), suggestion.inserted);

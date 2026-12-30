@@ -114,6 +114,7 @@
   "composerNotInChannel": "Du bist nicht mehr in diesem Kanal",
   "composerNotOffered": "Dieser Server unterstützt das nicht",
   "composerSend": "Nachricht senden",
+  "composerSentBefore": "Gesendete Nachricht erneut schreiben",
   "composerUnanswered": "Der Server hat nicht geantwortet",
   "composerWithheldKeyChanged": "Nachricht nicht gesendet: Der Verschlüsselungsschlüssel hat sich geändert. Prüfe den neuen Schlüssel oder beende die Verschlüsselung, um unverschlüsselt zu senden.",
   "composerWithheldKeysUnavailable": "Nachricht nicht gesendet: Dieses Gerät konnte deine Schlüssel nicht lesen.",

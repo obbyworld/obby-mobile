@@ -17,7 +17,10 @@ final class TypedCommand {
 
   /// Null when [text] is a message. A comment, which starts with `//`, is one.
   static TypedCommand? read(String text) => switch (_line.firstMatch(text)) {
-    final match? => TypedCommand._(match[1]!, match[2]!.trimRight()),
+    final match? => TypedCommand._(
+      match[1]!.toLowerCase(),
+      match[2]!.trimRight(),
+    ),
     null => null,
   };
 
@@ -31,7 +34,7 @@ final class TypedCommand {
     final words = _rest.split(_space);
     final first = words.first;
     final others = _rest.substring(first.length).trimLeft();
-    return switch (name.toLowerCase()) {
+    return switch (name) {
       'me' when _rest.isEmpty => _needs(.text),
       'me' => _does(say(_rest, .action)),
       'msg' || 'whisper' when first.isEmpty => _needs(.nick),

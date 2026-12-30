@@ -14,6 +14,7 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/completion.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/composer/reply_quote.dart';
+import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
 import 'package:obby_mobile/features/chat/composer/suggestion_list.dart';
 import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/features/chat/composer/typing_notices.dart';
@@ -83,6 +84,9 @@ class _ComposerState extends State<Composer> {
   /// What we sent, until the engine says how that ended.
   final Map<int, _Sent> _sent = {};
 
+  /// Which of the sent texts is in the field.
+  int? _recalled;
+
   /// The last command, while an answer to it can come.
   String? _ran;
   Timer? _ranLongAgo;
@@ -135,7 +139,10 @@ class _ComposerState extends State<Composer> {
 
   void _onEvent(ObbyEvent event) {
     if (event case ObbyEventSendConfirmed(:final id)) {
-      if (_sent.remove(id)?.opens case final chat?) _open(chat);
+      final sent = _sent.remove(id);
+      if (sent == null || sent.isHere) return;
+      _forgetCommand();
+      if (sent.opens case final chat?) _open(chat);
     } else if (event case ObbyEventSendFailed(:final id, :final reason)) {
       if (_sent.remove(id) case final sent?) _onFailed(sent, reason);
     } else if (event
@@ -164,6 +171,7 @@ class _ComposerState extends State<Composer> {
   }
 
   void _onFailed(_Sent sent, SendFailure reason) {
+    if (!sent.isHere) _forgetCommand();
     final texts = L10n.of(context);
     final notice = switch (reason) {
       SendFailureWithheld(:final reason) => _noticeOf(reason),
@@ -302,7 +310,7 @@ class _ComposerState extends State<Composer> {
       setState(() => _isHeld = true);
       return;
     }
-    if (command != null) _awaitAnswer(text, commands);
+    if (!saysHere) _awaitAnswer(text, commands);
     for (final command in commands) {
       if (command is CommandSend) {
         _sent[command.id] = (
@@ -320,6 +328,7 @@ class _ComposerState extends State<Composer> {
         _session.send(const CommandSetAway());
       }
     }
+    SentTexts.add(_session, _chat, text);
     _text.clear();
     _typing.end();
     _dropNotice();
@@ -363,7 +372,9 @@ class _ComposerState extends State<Composer> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return .ignored;
-    if (!_isChoosingCharacters && _completes(event)) return .handled;
+    if (!_isChoosingCharacters && (_completes(event) || _recalls(event))) {
+      return .handled;
+    }
     if (_isEnter(event) && !_isChoosingCharacters && _sendsOnEnter) {
       if (event is KeyDownEvent) _send();
       return .handled;
@@ -399,6 +410,40 @@ class _ComposerState extends State<Composer> {
         return false;
     }
     return true;
+  }
+
+  /// Whether the arrows go through what we sent, from an empty field on.
+  bool _recalls(KeyEvent event) {
+    final step = switch (event.logicalKey) {
+      .arrowUp => 1,
+      .arrowDown => -1,
+      _ => 0,
+    };
+    final sent = SentTexts.of(_session, _chat);
+    final TextEditingValue(:text, :selection) = _text.value;
+    final at = switch (_recalled) {
+      _ when text.isEmpty => -1,
+      final at?
+          when text == sent.elementAtOrNull(at) &&
+              selection.end == text.length =>
+        at,
+      _ => null,
+    };
+    if (step == 0 || at == null || HardwareKeyboard.instance.isShiftPressed) {
+      return false;
+    }
+    final next = at + step;
+    if (next < -1 || next >= sent.length) return at >= 0;
+    _recalled = next < 0 ? null : next;
+    _write(next < 0 ? '' : sent[next]);
+    _completion.close();
+    _onTyped(_text.text);
+    return true;
+  }
+
+  void _offerSentTexts() {
+    _focus.requestFocus();
+    _completion.offer(SentTexts.of(_session, _chat));
   }
 
   void _accept(Suggestion suggestion) {
@@ -545,12 +590,20 @@ class _ComposerState extends State<Composer> {
       height: max(kMinInteractiveDimension, line + 2 * _textPadding),
       child: ValueListenableBuilder(
         valueListenable: _text,
-        builder: (context, value, _) => IconButton(
-          tooltip: L10n.of(context).composerSend,
-          color: ObbyColors.of(context).accent,
-          icon: const Icon(Icons.send_rounded),
-          onPressed: _canSend(value.text) ? _send : null,
-        ),
+        builder: (context, value, _) =>
+            value.text.isEmpty && SentTexts.of(_session, _chat).isNotEmpty
+            ? IconButton(
+                tooltip: L10n.of(context).composerSentBefore,
+                color: ObbyColors.of(context).muted,
+                icon: const Icon(Icons.history_rounded),
+                onPressed: _offerSentTexts,
+              )
+            : IconButton(
+                tooltip: L10n.of(context).composerSend,
+                color: ObbyColors.of(context).accent,
+                icon: const Icon(Icons.send_rounded),
+                onPressed: _canSend(value.text) ? _send : null,
+              ),
       ),
     );
   }

@@ -114,6 +114,7 @@
   "composerNotInChannel": "Et ole enää tällä kanavalla",
   "composerNotOffered": "Tämä palvelin ei tue tätä",
   "composerSend": "Lähetä viesti",
+  "composerSentBefore": "Kirjoita lähetetty viesti uudelleen",
   "composerUnanswered": "Palvelin ei vastannut",
   "composerWithheldKeyChanged": "Viestiä ei lähetetty: salausavain vaihtui. Vahvista uusi avain tai lopeta salaus lähettääksesi salaamattomana.",
   "composerWithheldKeysUnavailable": "Viestiä ei lähetetty: tämä laite ei voinut lukea salausavaimiasi.",

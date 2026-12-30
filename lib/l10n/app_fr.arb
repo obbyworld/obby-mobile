@@ -114,6 +114,7 @@
   "composerNotInChannel": "Vous n'êtes plus dans ce canal",
   "composerNotOffered": "Ce serveur ne prend pas cela en charge",
   "composerSend": "Envoyer le message",
+  "composerSentBefore": "Réécrire un message envoyé",
   "composerUnanswered": "Le serveur n’a pas répondu",
   "composerWithheldKeyChanged": "Message non envoyé : la clé de chiffrement a changé. Vérifiez la nouvelle clé, ou terminez le chiffrement pour envoyer non chiffré.",
   "composerWithheldKeysUnavailable": "Message non envoyé : cet appareil n'a pas pu lire vos clés de chiffrement.",

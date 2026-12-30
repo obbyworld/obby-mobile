@@ -114,6 +114,7 @@
   "composerNotInChannel": "Už nejste v tomto kanálu",
   "composerNotOffered": "Tento server to nepodporuje",
   "composerSend": "Odeslat zprávu",
+  "composerSentBefore": "Napsat znovu odeslanou zprávu",
   "composerUnanswered": "Server neodpověděl",
   "composerWithheldKeyChanged": "Zpráva nebyla odeslána: šifrovací klíč se změnil. Ověřte nový klíč, nebo ukončete šifrování a odešlete ji nešifrovaně.",
   "composerWithheldKeysUnavailable": "Zpráva neodeslána: toto zařízení nemohlo přečíst vaše šifrovací klíče.",

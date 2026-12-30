@@ -114,6 +114,7 @@
   "composerNotInChannel": "Nie jesteś już na tym kanale",
   "composerNotOffered": "Ten serwer tego nie obsługuje",
   "composerSend": "Wyślij wiadomość",
+  "composerSentBefore": "Napisz ponownie wysłaną wiadomość",
   "composerUnanswered": "Serwer nie odpowiedział",
   "composerWithheldKeyChanged": "Wiadomość nie została wysłana: klucz szyfrowania się zmienił. Zweryfikuj nowy klucz albo zakończ szyfrowanie, aby wysłać bez szyfrowania.",
   "composerWithheldKeysUnavailable": "Wiadomość nie została wysłana: to urządzenie nie mogło odczytać twoich kluczy szyfrowania.",

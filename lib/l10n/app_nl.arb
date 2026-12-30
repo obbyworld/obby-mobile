@@ -114,6 +114,7 @@
   "composerNotInChannel": "Je bent niet meer in dit kanaal",
   "composerNotOffered": "Deze server ondersteunt dat niet",
   "composerSend": "Bericht verzenden",
+  "composerSentBefore": "Verzonden bericht opnieuw schrijven",
   "composerUnanswered": "De server heeft niet geantwoord",
   "composerWithheldKeyChanged": "Bericht niet verstuurd: de versleutelingssleutel is gewijzigd. Controleer de nieuwe sleutel, of beëindig de versleuteling om onversleuteld te versturen.",
   "composerWithheldKeysUnavailable": "Bericht niet verzonden: dit apparaat kon je versleutelingssleutels niet lezen.",

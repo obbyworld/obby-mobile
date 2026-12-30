@@ -159,6 +159,7 @@
   "composerNotInChannel": "You are no longer in this channel",
   "composerNotOffered": "This server does not support that",
   "composerSend": "Send message",
+  "composerSentBefore": "Write a sent message again",
   "composerUnanswered": "The server did not answer",
   "composerWithheldKeyChanged": "Message not sent: the encryption key changed. Verify the new key, or end encryption to send unencrypted.",
   "composerWithheldKeysUnavailable": "Message not sent: this device could not read your encryption keys.",

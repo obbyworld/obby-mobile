@@ -114,6 +114,7 @@
   "composerNotInChannel": "このチャンネルには参加していません",
   "composerNotOffered": "このサーバーは対応していません",
   "composerSend": "メッセージを送信",
+  "composerSentBefore": "送信したメッセージをもう一度書く",
   "composerUnanswered": "サーバーから応答がありませんでした",
   "composerWithheldKeyChanged": "メッセージは送信されませんでした: 暗号化キーが変更されました。新しいキーを確認するか、暗号化を終了して暗号化なしで送信してください。",
   "composerWithheldKeysUnavailable": "メッセージは送信されませんでした。この端末で暗号鍵を読み取れませんでした。",
