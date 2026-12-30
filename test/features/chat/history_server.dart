@@ -25,7 +25,7 @@ final class HistoryServer {
       final number = said.length + 1;
       said.add((
         id: 'm$number',
-        time: _start.add(Duration(minutes: number)),
+        time: DateTime.parse(timeOf(number)),
         nick: nick,
         text: 'line $number',
       ));
@@ -66,6 +66,9 @@ final class HistoryServer {
     }
     return false;
   }
+
+  static String timeOf(int number) =>
+      _start.add(Duration(minutes: number)).toIso8601String();
 
   static String lineOf(SaidLine line) =>
       'time=${line.time.toIso8601String()};msgid=${line.id} '

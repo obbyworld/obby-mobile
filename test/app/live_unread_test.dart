@@ -1,0 +1,148 @@
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/ui/timeline/timeline.dart';
+
+import '../engine/engine_fixture.dart';
+import '../engine/scripted_server.dart';
+import '../features/chat/history_server.dart';
+import 'live_app.dart';
+
+void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => FlutterSecureStoragePlatform.instance = LockableKeyStore());
+
+  Finder said(String text) =>
+      find.textContaining(text, findRichText: true).hitTestable();
+
+  Object? lineIn(WidgetTester tester) => tester
+      .widgetList<Timeline>(find.byWidgetPredicate((it) => it is Timeline))
+      .firstOrNull
+      ?.unreadId;
+
+  void openTea(ValueStore values) =>
+      values.of(Setting.openChat, server: 'one').value = '#tea';
+
+  /// Keeps our read position in #tea, as another device left it. We never read
+  /// #tea when there is none.
+  Future<ScriptedServer> serverWith(
+    HistoryServer tea, {
+    required int? read,
+    bool keepsMarkers = true,
+  }) => ScriptedServer.start(
+    offers: [
+      HistoryServer.offers,
+      if (keepsMarkers) 'draft/read-marker',
+    ].join(' '),
+    answer: (client, line) {
+      if (line.contains('JOIN') && keepsMarkers) {
+        client
+          ..say(':irc.test 900 maya maya!u@h maya :You are now logged in')
+          ..say(':maya!u@h JOIN #tea')
+          ..say(
+            ':irc.test MARKREAD #tea '
+            '${read == null ? '*' : 'timestamp=${HistoryServer.timeOf(read)}'}',
+          );
+        return true;
+      }
+      if (line.contains('MARKREAD')) return true;
+      return tea.answer(client, line);
+    },
+  );
+
+  List<String> marksOf(ScriptedServer server) => [
+    for (final line in server.clients.last.heard)
+      if (line.contains('MARKREAD')) line.split('timestamp=').last,
+  ];
+
+  testWidgets('a chat opens at what is new, and is read at its end', (
+    tester,
+  ) async {
+    final tea = HistoryServer()..add(100);
+    final server = await serverWith(tea, read: 98);
+    final folders = await phoneOn(server.port, change: openTea);
+    await tester.open(folders);
+    await tester.until(() => said('line 100').evaluate().isNotEmpty);
+    await tester.until(() => lineIn(tester) != null);
+    await tester.until(() => marksOf(server).isNotEmpty);
+    expect(marksOf(server), [HistoryServer.timeOf(100)]);
+    await tester.until(() => lineIn(tester) == null);
+    await tester.leave();
+
+    // Much is said while the app is closed.
+    tea.add(60);
+    await tester.open(folders);
+    await tester.until(() => said('line 101').evaluate().isNotEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    expect(said('line 101'), findsOneWidget);
+    expect(said('line 160'), findsNothing);
+    expect(marksOf(server), isEmpty);
+    await tester.tap(find.byTooltip('Scroll to bottom'));
+    await tester.until(() => marksOf(server).isNotEmpty);
+    expect(marksOf(server), [HistoryServer.timeOf(160)]);
+    await tester.leave();
+  });
+
+  testWidgets('another device reads the chat', (tester) async {
+    final tea = HistoryServer()..add(160);
+    final server = await serverWith(tea, read: 98);
+    final folders = await phoneOn(server.port, change: openTea);
+    await tester.open(folders);
+    await tester.until(() => lineIn(tester) != null);
+    await tester.until(() => said('line 99').evaluate().isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    final top = tester.getTopLeft(said('line 105'));
+    void readElsewhere(int number) => server.clients.last.say(
+      ':irc.test MARKREAD #tea timestamp=${HistoryServer.timeOf(number)}',
+    );
+
+    final before = lineIn(tester);
+    readElsewhere(120);
+    await tester.until(() => lineIn(tester) != before);
+    expect(lineIn(tester), isNotNull);
+    readElsewhere(160);
+    await tester.until(() => lineIn(tester) == null);
+    expect(tester.getTopLeft(said('line 105')), top);
+    expect(marksOf(server), isEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('what comes while nobody looks stays new', (tester) async {
+    final tea = HistoryServer()..add(100);
+    final server = await serverWith(tea, read: 100, keepsMarkers: false);
+    final folders = await phoneOn(server.port, change: openTea);
+    await tester.open(folders);
+    await tester.until(() => said('line 100').evaluate().isNotEmpty);
+    // The first look tells us where to go on.
+    await tester.pump(const Duration(milliseconds: 1500));
+    void turn(AppLifecycleState state) =>
+        tester.binding.handleAppLifecycleStateChanged(state);
+    turn(.inactive);
+    for (var i = 0; i < 40; i++) {
+      tea.saySomething(server.clients.last);
+    }
+    await tester.until(() => lineIn(tester) != null);
+    await tester.until(() => said('line 101').evaluate().isNotEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    turn(.resumed);
+    await tester.pump(const Duration(seconds: 2));
+    expect(said('line 101'), findsOneWidget);
+    expect(find.text('40'), findsWidgets, reason: 'they are still unread');
+    await tester.tap(find.byTooltip('Scroll to bottom'));
+    await tester.until(() => find.text('40').evaluate().isEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('a channel we never read starts at its end', (tester) async {
+    final server = await serverWith(HistoryServer()..add(100), read: null);
+    await tester.open(await phoneOn(server.port, change: openTea));
+    await tester.until(() => said('line 100').evaluate().isNotEmpty);
+    await tester.until(() => marksOf(server).isNotEmpty);
+    expect(lineIn(tester), isNull);
+    expect(marksOf(server), [HistoryServer.timeOf(100)]);
+    await tester.leave();
+  });
+}
