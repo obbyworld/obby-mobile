@@ -11,7 +11,9 @@ import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/engine/session.dart' show foldName;
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/panes/pane_layout.dart';
 import 'package:obby_mobile/ui/strips/action_strip.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:provider/provider.dart';
@@ -65,13 +67,17 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     } on FileSystemException {
       return;
     }
-    _openLastChat();
-    _shell.addListener(_rememberChat);
+    _restoreShell();
+    _shell.addListener(_rememberShell);
     unawaited(_startup!.run());
   }
 
-  void _openLastChat() {
+  void _restoreShell() {
     final values = _startup!.values;
+    _shell.listWidth = values
+        .of(Setting.listWidth)
+        .value
+        .clamp(PaneLayout.minListWidth, PaneLayout.maxListWidth);
     final server = values.of(Setting.openServer).value;
     if (!values.of(Setting.servers).value.contains(server)) return;
     final chat = values.of(Setting.openChat, server: server).value;
@@ -82,12 +88,16 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     }
   }
 
-  void _rememberChat() {
+  void _rememberShell() {
     final values = _startup!.values;
-    final server = _shell.server;
+    final ShellState(:server, :chat, :listWidth) = _shell;
+    values.of(Setting.listWidth).value = listWidth;
     values.of(Setting.openServer).value = server ?? '';
     if (server == null) return;
-    values.of(Setting.openChat, server: server).value = _shell.chat ?? '';
+    values.of(Setting.openChat, server: server).value = chat ?? '';
+    if (chat == null) return;
+    final id = foldName(values, server, chat);
+    values.of(Setting.closedAtMs, server: server, chat: id).value = 0;
   }
 
   @override

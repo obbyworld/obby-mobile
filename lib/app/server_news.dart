@@ -23,6 +23,7 @@ final class ServerNews {
       ..markStale()
       ..addListener(_count);
     _session.targets.addListener(_count);
+    _session.state.addListener(_keepPicture);
     _saves = _session.changes.listen((_) => _saved.markStale());
     _events = _session.events.listen((events) => events.forEach(_onEvent));
   }
@@ -47,33 +48,95 @@ final class ServerNews {
   final _invites = ValueNotifier<List<ObbyEventInvited>>(const []);
   static const _mostInvites = 5;
 
+  /// The private chats the reader closed, with nothing new since.
+  ValueListenable<Set<CaseFolded>> get closed => _closed;
+  final _closed = ValueNotifier<Set<CaseFolded>>(const {});
+  final Set<ValueNotifier<int>> _closings = {};
+
+  /// Until somebody writes again, or the reader opens the chat.
+  void closeChat(TargetSummary target) {
+    final id = _session.fold(target.name);
+    // The clock of the server decides what comes later.
+    _closingOf(id).value = max(1, _newestMs(target, _savedOf(id)));
+  }
+
   void dismiss(ObbyEventInvited invite) => _removeInvites(invite.channel);
 
   void dispose() {
     unawaited(_saves.cancel());
     unawaited(_events.cancel());
     _session.targets.removeListener(_count);
+    _session.state.removeListener(_keepPicture);
     for (final isMuted in _mutes) {
       isMuted.removeListener(_addUp);
+    }
+    for (final closing in _closings) {
+      closing.removeListener(_count);
     }
     _saved.dispose();
     _total.dispose();
     _unread.dispose();
     _invites.dispose();
+    _closed.dispose();
+  }
+
+  /// The next start shows it before we are connected.
+  void _keepPicture() {
+    final ClientState(:phase, :isupport, :services) = _session.state.value;
+    if (phase != ConnectionPhase.registered || isupport.isEmpty) return;
+    _values.of(Setting.icon, server: _session.server).value =
+        isupport['draft/ICON'] ?? isupport['ICON'] ?? '';
+    _values.of(Setting.fileHosts, server: _session.server).value = [
+      ?services.fileHost,
+      ...services.openFileHosts,
+    ];
   }
 
   void _count() {
     final saved = {for (final chat in _saved.value) chat.target: chat};
     final unread = <CaseFolded, Unread>{};
+    final closed = <CaseFolded>{};
     for (final target in _session.targets.value) {
       final id = _session.fold(target.name);
+      if (_isClosed(target, id, saved[id])) {
+        closed.add(id);
+        continue;
+      }
       final count = unreadOf(target, saved[id]);
       if (count.unread > 0 || count.mentions > 0) unread[id] = count;
     }
+    if (!setEquals(closed, _closed.value)) _closed.value = closed;
     if (mapEquals(unread, _unread.value)) return;
     _unread.value = unread;
     _addUp();
   }
+
+  bool _isClosed(TargetSummary target, CaseFolded id, ChatSummary? saved) {
+    if (target.isChannel || target.encryption is! EncryptionStateNone) {
+      return false;
+    }
+    final closing = _closingOf(id);
+    if (closing.value == 0) return false;
+    if (_newestMs(target, saved) <= closing.value) return true;
+    closing.value = 0;
+    return false;
+  }
+
+  ValueNotifier<int> _closingOf(CaseFolded id) {
+    final closing = _values.of(
+      Setting.closedAtMs,
+      server: _session.server,
+      chat: id,
+    );
+    if (_closings.add(closing)) closing.addListener(_count);
+    return closing;
+  }
+
+  ChatSummary? _savedOf(CaseFolded id) =>
+      _saved.value.where((chat) => chat.target == id).firstOrNull;
+
+  static int _newestMs(TargetSummary target, ChatSummary? saved) =>
+      max(target.newest?.timeMs ?? 0, saved?.newestMs ?? 0);
 
   void _addUp() {
     var unread = 0;

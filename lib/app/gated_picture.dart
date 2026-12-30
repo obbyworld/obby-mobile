@@ -33,14 +33,15 @@ class GatedPicture extends StatelessWidget {
     };
     if (link == null) return fallback;
     final startup = context.read<Startup>();
-    final services = startup.connections?[server]?.state.value.services;
-    return ValueListenableBuilder(
-      valueListenable: startup.values.of(Setting.mediaLevel),
-      builder: (context, level, _) {
+    final level = startup.values.of(Setting.mediaLevel);
+    final fileHosts = startup.values.of(Setting.fileHosts, server: server);
+    return ListenableBuilder(
+      listenable: Listenable.merge([level, fileHosts]),
+      builder: (context, _) {
         final context = GateContext(
           server: server,
-          level: level,
-          trustedOrigins: [?services?.fileHost, ...?services?.openFileHosts],
+          level: level.value,
+          trustedOrigins: fileHosts.value,
           typedHost: startup.values.of(Setting.host, server: server).value,
         );
         return switch (decide(link, MediaUse.avatar, context)) {

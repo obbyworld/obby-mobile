@@ -181,6 +181,9 @@ enum Setting<T extends Object> {
   servers<List<String>>([]),
   openServer<String>(''),
 
+  /// How wide the list beside an open chat is.
+  listWidth<double>(0),
+
   serverName<String>('', scope: .server),
   host<String>('', scope: .server),
   port<int>(6697, scope: .server),
@@ -218,14 +221,26 @@ enum Setting<T extends Object> {
   /// An ARGB colour, or 0 for our own choice.
   accentColour<int>(0, scope: .server),
   dismissedStrips<List<String>>([], scope: .server),
+
+  /// The address of the picture the server had last. It still has to pass the
+  /// `Gate`.
+  icon<String>('', scope: .server),
+
+  /// Where the server keeps files, as it said last.
+  fileHosts<List<String>>([], scope: .server),
   joinedChannels<List<String>>([], scope: .server),
 
   /// Order, folders and collapsed state of the channel list.
   channelTree<List<Object?>>([], scope: .server),
   pinnedChats<List<String>>([], scope: .server),
+  showsPrivateChats<bool>(true, scope: .server),
   openChat<String>('', scope: .server),
 
   scrollPosition<ScrollPosition>(.newest, scope: .chat),
+
+  /// The reader closed this private chat when its newest message was from this
+  /// moment, or 0. A later message brings the chat back.
+  closedAtMs<int>(0, scope: .chat),
 
   /// Only for `Drafts`, which knows what may be saved.
   draft<Draft>(Draft(), scope: .chat);

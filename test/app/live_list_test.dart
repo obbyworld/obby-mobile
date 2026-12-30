@@ -131,6 +131,51 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets(
+    'a conversation that we close stays away until somebody writes, also '
+    'after a restart',
+    (tester) async {
+      final server = await ScriptedServer.start();
+      final folders = await phoneOn(server.port);
+      Future<void> connect() async {
+        final before = server.clients.length;
+        await tester.open(folders);
+        await tester.until(
+          () => server.clients.length > before && hasJoined(server, '#tea'),
+        );
+      }
+
+      final bob = find.descendant(
+        of: find.byType(ChatRow),
+        matching: find.text('bob'),
+      );
+      await connect();
+      server.clients.last.say(':bob!u@h PRIVMSG maya :psst');
+      await tester.until(() => bob.evaluate().isNotEmpty);
+      await tester.tap(bob);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.longPress(bob);
+      await tester.untilShown('Close conversation');
+      await tester.tap(find.text('Close conversation'));
+      await tester.until(() => bob.evaluate().isEmpty);
+      await tester.leave();
+
+      await connect();
+      server.clients.last.say(':bob!u@h PRIVMSG #tea :maya: hello');
+      await tester.until(() => _mark(ChatRow, '1').evaluate().isNotEmpty);
+      expect(bob, findsNothing);
+      server.clients.last.say(':bob!u@h PRIVMSG maya :psst again');
+      await tester.until(() => bob.evaluate().isNotEmpty);
+      await tester.leave();
+
+      await connect();
+      await tester.until(() => bob.evaluate().isNotEmpty);
+      await tester.leave();
+    },
+  );
+
   testWidgets('the network names itself where the reader gave no name', (
     tester,
   ) async {
@@ -182,8 +227,11 @@ void main() {
           return false;
         },
       );
-      await tester.open(await phoneOn(server.port));
+      final values = await tester.open(await phoneOn(server.port));
       await tester.until(() => hasJoined(server, '#tea'));
+      final saved = values.of(Setting.icon, server: 'one');
+      await tester.until(() => saved.value == icon);
+      expect(values.of(Setting.fileHosts, server: 'one').value, [files]);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.leave();
     }

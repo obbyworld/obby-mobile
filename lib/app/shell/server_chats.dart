@@ -45,7 +45,6 @@ class ServerChats extends StatefulWidget {
 
 class _ServerChatsState extends State<ServerChats> {
   late final Startup _startup = context.read();
-  bool _showsDirects = true;
   StreamSubscription<void>? _events;
 
   Session? get _session => widget.session;
@@ -103,9 +102,14 @@ class _ServerChatsState extends State<ServerChats> {
     listenable: Listenable.merge([
       _session?.targets,
       _of(Setting.joinedChannels),
+      _news?.closed,
     ]),
     builder: (context, _) {
-      final targets = _targets;
+      final closed = _news?.closed.value ?? const {};
+      final targets = [
+        for (final target in _targets)
+          if (!closed.contains(_fold(target.name))) target,
+      ];
       return ListenableBuilder(
         listenable: Listenable.merge([
           _session?.state,
@@ -116,6 +120,7 @@ class _ServerChatsState extends State<ServerChats> {
           _of(Setting.isEnabled),
           _of(Setting.channelTree),
           _of(Setting.pinnedChats),
+          _of(Setting.showsPrivateChats),
           for (final target in targets) _isMuted(_fold(target.name)),
         ]),
         builder: (context, _) => _pane(targets),
@@ -141,7 +146,7 @@ class _ServerChatsState extends State<ServerChats> {
             if (_fold(target.name) case final id when _isMuted(id).value) id,
         },
         pinned: {..._of(Setting.pinnedChats).value},
-        showsDirects: _showsDirects,
+        showsDirects: _of(Setting.showsPrivateChats).value,
         selectedId: chat == null ? null : _fold(chat),
       ),
       pictureBuilder: (context, metadata, fallback) => GatedPicture(
@@ -152,7 +157,7 @@ class _ServerChatsState extends State<ServerChats> {
       onOpen: (id) => _open(_nameOf(targets, id)),
       onOrderChanged: (order) =>
           _of(Setting.channelTree).value = order.toJson(),
-      onShowDirects: (shows) => setState(() => _showsDirects = shows),
+      onShowDirects: (shows) => _of(Setting.showsPrivateChats).value = shows,
       onAddChannel: () => unawaited(_addChannel()),
       onAddDirect: () => unawaited(_addDirect()),
       onOpenNetworkMenu: _showNetworkMenu,
@@ -180,6 +185,14 @@ class _ServerChatsState extends State<ServerChats> {
 
   void _open(String chat) =>
       widget.shell.openChat(server: widget.server, chat: chat);
+
+  void _close(TargetSummary target) {
+    if (widget.shell.chat case final chat?
+        when _fold(chat) == _fold(target.name)) {
+      widget.shell.closeChat();
+    }
+    _news?.closeChat(target);
+  }
 
   void _join(String channel) {
     _session?.send(CommandJoin(channel: channel));
@@ -284,6 +297,14 @@ class _ServerChatsState extends State<ServerChats> {
               if (other != id) other,
             if (!isPinned) id,
           ],
+        ),
+      if (!target.isChannel &&
+          !isPinned &&
+          target.encryption is EncryptionStateNone)
+        RowAction(
+          label: l10n.channelsCloseChat,
+          icon: Icons.close_rounded,
+          onPressed: () => _close(target),
         ),
       if (target.isChannel && _session != null)
         RowAction(

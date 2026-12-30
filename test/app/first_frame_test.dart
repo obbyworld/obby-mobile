@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/shell/list_pane.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/ui/panes/list_divider.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 
 import 'saved_app.dart';
@@ -73,6 +75,27 @@ void main() {
     );
     await tester.pumpWidget(ObbyApp(folders));
     expect(find.text('#Tea').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('the list keeps its width', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1180, 820);
+    addTearDown(tester.view.reset);
+    final folders = newFolders();
+    await tester.runAsync(
+      () => saveValues(
+        folders,
+        (values) => values.of(Setting.listWidth).value = 380,
+      ),
+    );
+    await tester.pumpWidget(ObbyApp(folders));
+    expect(tester.getSize(find.byType(ListPane)).width, 380);
+    await tester.drag(find.byType(ListDivider), const Offset(40, 0));
+    await tester.pump();
+    expect(tester.getSize(find.byType(ListPane)).width, 420);
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    expect(startup.values.of(Setting.listWidth).value, 420);
   });
 
   testWidgets('without servers the app opens on Home', (tester) async {

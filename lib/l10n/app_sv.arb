@@ -4,6 +4,7 @@
   "channelsAddChannel": "Lägg till kanal",
   "channelsAlerts": "Öppna Servermeddelanden för att se vad som gick fel",
   "channelsAway": "Borta",
+  "channelsCloseChat": "Stäng konversationen",
   "channelsConnecting": "Ansluter",
   "channelsCopyName": "Kopiera kanalnamn",
   "channelsCopyNickname": "Kopiera smeknamn",

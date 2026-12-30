@@ -4,7 +4,6 @@ import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
-import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/server_rail.dart';
 import 'package:obby_mobile/features/servers/server_rail_model.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
@@ -33,7 +32,7 @@ class SavedServers extends StatelessWidget {
           selectedId: shell.server,
           pictureBuilder: (context, server, fallback) => GatedPicture(
             server: server,
-            address: _iconOf(startup.connections?[server]),
+            address: values.of(Setting.icon, server: server).value,
             fallback: fallback,
           ),
           onHome: () => shell.openServer(null),
@@ -57,6 +56,7 @@ class SavedServers extends StatelessWidget {
     return [
       startup.values.of(Setting.serverName, server: server),
       startup.values.of(Setting.isEnabled, server: server),
+      startup.values.of(Setting.icon, server: server),
       session?.state,
       session?.problem,
       startup.news[session]?.total,
@@ -74,10 +74,5 @@ class SavedServers extends StatelessWidget {
       unread: news?.unread ?? 0,
       mentions: news?.mentions ?? 0,
     );
-  }
-
-  static String? _iconOf(Session? session) {
-    final said = session?.state.value.isupport;
-    return said?['draft/ICON'] ?? said?['ICON'];
   }
 }

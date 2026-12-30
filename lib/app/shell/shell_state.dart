@@ -63,6 +63,12 @@ class ShellState extends ChangeNotifier {
     panes.show(Pane.chat);
   }
 
+  void closeChat() {
+    _chat = _side = null;
+    notifyListeners();
+    panes.show(Pane.list);
+  }
+
   void openSide(SidePane side) {
     _side = side;
     notifyListeners();
