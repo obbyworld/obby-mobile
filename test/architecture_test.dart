@@ -31,6 +31,21 @@ final _guarded = <_Guard>[
     example: "Image.network('x')",
   ),
   (
+    name: RegExp(r'\bUrlSource\('),
+    homes: [],
+    example: "player.play(UrlSource('x'))",
+  ),
+  (
+    name: RegExp(r'\bAudioSource\.uri\('),
+    homes: [],
+    example: 'AudioSource.uri(uri)',
+  ),
+  (
+    name: RegExp(r'''\bMedia\(\s*['"]http'''),
+    homes: [],
+    example: "Media('https://example.org')",
+  ),
+  (
     name: RegExp('package:(html|http|dio|web_socket_channel|web_socket)/'),
     homes: [],
     example: "import 'package:http/http.dart';",
@@ -76,7 +91,7 @@ final _guarded = <_Guard>[
     example: 'debugPrint(line)',
   ),
   (
-    name: RegExp('package:obby_client/'),
+    name: RegExp('package:obby_client/obby_client'),
     homes: ['lib/engine/'],
     example: "import 'package:obby_client/obby_client.dart';",
   ),
@@ -93,7 +108,7 @@ final _bannedPackages = RegExp(
 
 /// Code that runs in an isolate of its own, where no guard is up yet.
 final _isolateStart = RegExp(
-  r'\bIsolate\.(run|spawn|spawnUri)\b|\bcompute\(|vm:entry-point|\bvoid main\(',
+  r'\bIsolate\.(run|spawn|spawnUri)\b|\bcompute\b|vm:entry-point|\bmain\(',
 );
 
 void main() {
@@ -154,7 +169,14 @@ void main() {
       expect(name.hasMatch(example), isTrue, reason: example);
     }
     expect(_bannedPackages.hasMatch('packages:\n  google_fonts:\n'), isTrue);
-    expect(_isolateStart.hasMatch('Isolate.run(work)'), isTrue);
+    for (final start in [
+      'Isolate.run(work)',
+      'compute<int, int>(work, 1)',
+      'Future<void> main() async {',
+      'main() => run();',
+    ]) {
+      expect(_isolateStart.hasMatch(start), isTrue, reason: start);
+    }
   });
 
   test('every isolate puts the network guard up', () {
