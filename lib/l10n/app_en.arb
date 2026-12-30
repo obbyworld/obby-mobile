@@ -189,6 +189,7 @@
   "chatReply": "Reply",
   "chatSelectText": "Select text",
   "chatSending": "Sending",
+  "chatShowAnswer": "Show answer",
   "chatTopicSetBy": "Set by {nick}, {time}",
   "chatTryAgain": "Try again",
   "chatTyping": "{count, plural, one {{names} is typing} other {{names} are typing}}",

@@ -137,6 +137,7 @@
   "chatReply": "回复",
   "chatSelectText": "选择文本",
   "chatSending": "发送中",
+  "chatShowAnswer": "显示回复",
   "chatTopicSetBy": "由 {nick} 设置，{time}",
   "chatTryAgain": "重试",
   "chatTyping": "{count, plural, other {{names} 正在输入}}",

@@ -19,6 +19,7 @@ import 'package:obby_mobile/features/chat/composer/composer.dart';
 import 'package:obby_mobile/features/chat/gap_row.dart';
 import 'package:obby_mobile/features/chat/read_state.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
+import 'package:obby_mobile/features/chat/server_notice.dart';
 import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/after_wait.dart';
@@ -42,7 +43,9 @@ class ChatView extends StatefulWidget {
     required this.onPerson,
     required this.onIrcLink,
     required this.onOpen,
+    required this.onShowNotices,
     this.unread,
+    this.notices,
     this.previewImages,
     this.emoji,
     this.pictures,
@@ -58,6 +61,10 @@ class ChatView extends StatefulWidget {
   final AvatarBuilder avatars;
   final ValueChanged<String> onPerson;
   final ValueChanged<ServerLink> onIrcLink;
+
+  /// What the server said to us alone.
+  final ValueListenable<List<ServerNotice>>? notices;
+  final VoidCallback onShowNotices;
 
   /// What waits in each chat of this server.
   final ValueListenable<Map<CaseFolded, ({int unread, int mentions})>>? unread;
@@ -118,6 +125,8 @@ class _ChatViewState extends State<ChatView> {
 
   /// What did not work just now.
   String? _note;
+  VoidCallback? _onNote;
+  int? _answer;
   Timer? _unnote;
   late final StreamSubscription<void> _events;
 
@@ -139,6 +148,8 @@ class _ChatViewState extends State<ChatView> {
       onInactive: _savePosition,
       onStateChange: _onLifecycle,
     );
+    _answer = widget.notices?.value.lastOrNull?.id;
+    widget.notices?.addListener(_onNotice);
     unawaited(_open());
   }
 
@@ -152,6 +163,7 @@ class _ChatViewState extends State<ChatView> {
   @override
   void dispose() {
     _savePosition();
+    widget.notices?.removeListener(_onNotice);
     _read.dispose();
     _days.dispose();
     _unmark?.cancel();
@@ -433,8 +445,21 @@ class _ChatViewState extends State<ChatView> {
     }
   }
 
-  void _tell(String? note) {
-    setState(() => _note = note);
+  void _onNotice() {
+    final notice = widget.notices!.value.lastOrNull;
+    if (notice == null || notice.kind != .answer || notice.id == _answer) {
+      return;
+    }
+    _answer = notice.id;
+    // Its first line stands for all of them.
+    _tell(shownName(notice.text), onTap: widget.onShowNotices);
+  }
+
+  void _tell(String? note, {VoidCallback? onTap}) {
+    setState(() {
+      _note = note;
+      _onNote = onTap;
+    });
     _unnote?.cancel();
     if (note != null) {
       _unnote = Timer(const Duration(seconds: 6), () => _tell(null));
@@ -524,7 +549,12 @@ class _ChatViewState extends State<ChatView> {
             top: 0,
             left: 0,
             right: 0,
-            child: ActionStrip(note, onDismiss: () => _tell(null)),
+            child: ActionStrip(
+              note,
+              action: _onNote == null ? null : L10n.of(context).chatShowAnswer,
+              onAction: _onNote,
+              onDismiss: () => _tell(null),
+            ),
           ),
       ],
     );

@@ -137,6 +137,7 @@
   "chatReply": "Antworten",
   "chatSelectText": "Text auswählen",
   "chatSending": "Wird gesendet",
+  "chatShowAnswer": "Antwort anzeigen",
   "chatTopicSetBy": "Gesetzt von {nick}, {time}",
   "chatTryAgain": "Erneut versuchen",
   "chatTyping": "{count, plural, one {{names} schreibt} other {{names} schreiben}}",

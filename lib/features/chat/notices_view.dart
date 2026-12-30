@@ -10,6 +10,7 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
+import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:obby_mobile/ui/timeline/timeline.dart';
 import 'package:obby_mobile/ui/timeline/timeline_controller.dart';
 import 'package:obby_mobile/ui/timeline/timeline_jump_buttons.dart';
@@ -112,18 +113,56 @@ class NoticeRow extends StatelessWidget {
           ),
         Expanded(
           child: SelectionArea(
-            child: MessageText(
-              _parser.parse(notice.text),
-              tail: TextSpan(
-                text: '  ${timeText(context, notice.time)}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              onLink: (address, shownText) =>
-                  openChatLink(context, onIrcLink, address, shownText),
-            ),
+            child: notice.kind.isPreformatted
+                ? _Preformatted(
+                    time: _timeOf(context),
+                    child: _buildText(context),
+                  )
+                : _buildText(context, tail: _timeOf(context, gap: '  ')),
           ),
         ),
       ],
     ),
   );
+
+  TextSpan _timeOf(BuildContext context, {String gap = ''}) => TextSpan(
+    text: '$gap${timeText(context, notice.time)}',
+    style: Theme.of(context).textTheme.bodySmall,
+  );
+
+  Widget _buildText(BuildContext context, {InlineSpan? tail}) => MessageText(
+    _parser.parse(notice.text),
+    tail: tail,
+    onLink: (address, shownText) =>
+        openChatLink(context, onIrcLink, address, shownText),
+  );
+}
+
+/// Lines that keep their width, because servers draw with them.
+class _Preformatted extends StatelessWidget {
+  const new({required this.child, required this.time});
+
+  final Widget child;
+  final InlineSpan time;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Theme(
+            data: theme.copyWith(
+              textTheme: text.copyWith(bodyLarge: text.bodyMedium!.mono),
+            ),
+            child: IntrinsicWidth(child: child),
+          ),
+        ),
+        Text.rich(time),
+      ],
+    );
+  }
 }

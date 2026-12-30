@@ -137,6 +137,7 @@
   "chatReply": "답장",
   "chatSelectText": "텍스트 선택",
   "chatSending": "보내는 중",
+  "chatShowAnswer": "응답 보기",
   "chatTopicSetBy": "{nick} 님이 설정함, {time}",
   "chatTryAgain": "다시 시도",
   "chatTyping": "{count, plural, other {{names} 님이 입력 중}}",

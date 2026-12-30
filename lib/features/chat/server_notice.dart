@@ -7,6 +7,9 @@ enum NoticeKind {
   /// The server refused something.
   problem,
 
+  /// What came back for a command that the reader typed.
+  answer,
+
   /// The start of the message of the day, which every connection brings again.
   welcome,
 
@@ -14,6 +17,9 @@ enum NoticeKind {
   welcomeLine;
 
   bool get isWelcome => this == welcome || this == welcomeLine;
+
+  /// Its lines are set for a terminal.
+  bool get isPreformatted => this == answer || isWelcome;
 }
 
 /// Something the server said to us alone.
@@ -44,12 +50,17 @@ final class ServerNotice {
 
 typedef NoticeText = ({NoticeKind kind, String text});
 
-final _refusal = RegExp(r'^[45]\d\d$');
+final _number = RegExp(r'^[2-7]\d\d$');
 final _welcomeMark = RegExp('^- ?');
-const _noMessageOfTheDay = '422';
 
-/// What of [event] is for the notices, or null.
-NoticeText? noticeOf(ObbyEvent event) {
+/// Ends of lists, and what a server tells without being asked: our modes, the
+/// address and the age of a channel, and our host.
+const _silent = {'221', '328', '329', '369', '374', '376', '396'};
+
+/// What of [event] is for the notices, or null. Until the server is done with
+/// its [isGreeting], it counts its users and refuses commands of ours that it
+/// does not know, and nobody asked for that.
+NoticeText? noticeOf(ObbyEvent event, {required bool isGreeting}) {
   switch (event) {
     case ObbyEventServerReply(:final severity, :final text):
       return (kind: severity == .fail ? .problem : .said, text: text);
@@ -59,19 +70,30 @@ NoticeText? noticeOf(ObbyEvent event) {
       return switch (command.toUpperCase()) {
         'NOTICE' || 'PRIVMSG' || 'WALLOPS' => (kind: .said, text: text),
         'ERROR' => (kind: .problem, text: text),
-        '375' => (kind: .welcome, text: text.replaceFirst(_welcomeMark, '')),
-        '372' => (
-          kind: .welcomeLine,
+        '375' => (
+          kind: isGreeting ? .welcome : .answer,
           text: text.replaceFirst(_welcomeMark, ''),
         ),
-        _noMessageOfTheDay => null,
-        // The first word is our nick, and those after it say what was refused.
-        final number when _refusal.hasMatch(number) => (
-          kind: .problem,
-          text: params.length > 2
-              ? '${params.sublist(1, params.length - 1).join(' ')}: $text'
-              : text,
+        '372' => (
+          kind: isGreeting ? .welcomeLine : .answer,
+          text: text.replaceFirst(_welcomeMark, ''),
         ),
+        // The first word is our nick, and the second the name of the topic.
+        '704' || '705' || '706' when !isGreeting => (kind: .answer, text: text),
+        final number
+            when !isGreeting &&
+                _number.hasMatch(number) &&
+                !_silent.contains(number) =>
+          number.startsWith(RegExp('[45]'))
+              ? (
+                  kind: .problem,
+                  text: [
+                    if (params.length > 2)
+                      params.sublist(1, params.length - 1).join(' '),
+                    text,
+                  ].join(': '),
+                )
+              : (kind: .answer, text: params.skip(1).join(' ')),
         _ => null,
       };
     default:

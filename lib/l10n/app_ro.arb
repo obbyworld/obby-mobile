@@ -137,6 +137,7 @@
   "chatReply": "Răspunde",
   "chatSelectText": "Selectează text",
   "chatSending": "Se trimite",
+  "chatShowAnswer": "Arată răspunsul",
   "chatTopicSetBy": "Setat de {nick}, {time}",
   "chatTryAgain": "Încearcă din nou",
   "chatTyping": "{count, plural, one {{names} scrie} other {{names} scriu}}",

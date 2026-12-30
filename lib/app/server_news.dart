@@ -80,6 +80,9 @@ final class ServerNews {
   static const _mostNotices = 200;
   int _lastNotice = 0;
 
+  /// The message of the day ends it, or that there is none.
+  bool _isGreeting = true;
+
   /// What of [notices] the reader has not seen, and should hear of.
   ValueListenable<({bool isNew, bool hasProblem})> get unseen => _unseen;
   final _unseen = ValueNotifier<({bool isNew, bool hasProblem})>((
@@ -190,7 +193,15 @@ final class ServerNews {
   }
 
   void _onEvent(ObbyEvent event) {
-    if (noticeOf(event) case final notice?) _addNotice(notice);
+    if (event is ObbyEventRegistered) _isGreeting = true;
+    if (noticeOf(event, isGreeting: _isGreeting) case final notice?) {
+      _addNotice(notice);
+    }
+    if (event case ObbyEventRawLine(
+      message: RawMessage(command: '376' || '422'),
+    )) {
+      _isGreeting = false;
+    }
     if (event case ObbyEventInvited(:final channel, :final nick)
         when _session.fold(nick) ==
             _session.fold(_session.state.value.me.nick)) {
@@ -243,7 +254,17 @@ final class ServerNews {
     if (kind == .problem && !isEnabled.value) return;
 
     final known = _notices.value;
-    if (kind == .welcomeLine && (known.lastOrNull?.kind.isWelcome ?? false)) {
+    final now = DateTime.now();
+    final goesOn = switch (known.lastOrNull) {
+      ServerNotice(kind: final before) when kind == .welcomeLine =>
+        before.isWelcome,
+      // Nothing tells where a long text ends, so what comes at once is one.
+      ServerNotice(kind: final before, :final time)
+          when kind == before && kind != .problem =>
+        now.difference(time) < const Duration(seconds: 1),
+      _ => false,
+    };
+    if (goesOn) {
       _notices.value = [
         ...known.take(known.length - 1),
         known.last.withLine(text),
@@ -252,7 +273,7 @@ final class ServerNews {
     }
     // What a server says while we connect is the same each time, and a login
     // that fails has a strip of its own.
-    if (!kind.isWelcome && _session.state.value.phase == .registered) {
+    if (!_isGreeting && _session.state.value.phase == .registered) {
       _unseen.value = (
         isNew: true,
         hasProblem: _unseen.value.hasProblem || kind == .problem,
@@ -264,12 +285,7 @@ final class ServerNews {
     ];
     _notices.value = [
       ...kept.skip(max(0, kept.length + 1 - _mostNotices)),
-      ServerNotice(
-        id: ++_lastNotice,
-        time: DateTime.now(),
-        text: text,
-        kind: kind,
-      ),
+      ServerNotice(id: ++_lastNotice, time: now, text: text, kind: kind),
     ];
   }
 

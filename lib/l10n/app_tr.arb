@@ -137,6 +137,7 @@
   "chatReply": "Yanıtla",
   "chatSelectText": "Metin seç",
   "chatSending": "Gönderiliyor",
+  "chatShowAnswer": "Yanıtı göster",
   "chatTopicSetBy": "{nick} ayarladı, {time}",
   "chatTryAgain": "Tekrar dene",
   "chatTyping": "{count, plural, other {{names} yazıyor}}",

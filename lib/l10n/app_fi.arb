@@ -137,6 +137,7 @@
   "chatReply": "Vastaa",
   "chatSelectText": "Valitse tekstiä",
   "chatSending": "Lähetetään",
+  "chatShowAnswer": "Näytä vastaus",
   "chatTopicSetBy": "Asettanut {nick}, {time}",
   "chatTryAgain": "Yritä uudelleen",
   "chatTyping": "{count, plural, one {{names} kirjoittaa} other {{names} kirjoittavat}}",

@@ -86,10 +86,12 @@ class _Chat extends StatelessWidget {
                   session: session,
                   chat: chat,
                   unread: news?.unread,
+                  notices: news?.notices,
                   avatars: _picture,
                   onPerson: (nick) => _showPerson(context, nick),
                   onIrcLink: (link) => _showServerLink(context, link),
                   onOpen: _open,
+                  onShowNotices: () => _open(ChannelListModel.noticesId),
                   channelAction: (channel) =>
                       () => _openChannel(session, channel),
                 ),

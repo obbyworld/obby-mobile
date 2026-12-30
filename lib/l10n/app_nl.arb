@@ -137,6 +137,7 @@
   "chatReply": "Beantwoorden",
   "chatSelectText": "Tekst selecteren",
   "chatSending": "Bezig met verzenden",
+  "chatShowAnswer": "Antwoord tonen",
   "chatTopicSetBy": "Ingesteld door {nick}, {time}",
   "chatTryAgain": "Opnieuw proberen",
   "chatTyping": "{count, plural, one {{names} is aan het typen} other {{names} zijn aan het typen}}",

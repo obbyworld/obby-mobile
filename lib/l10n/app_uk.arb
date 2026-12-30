@@ -137,6 +137,7 @@
   "chatReply": "Відповісти",
   "chatSelectText": "Вибрати текст",
   "chatSending": "Надсилання",
+  "chatShowAnswer": "Показати відповідь",
   "chatTopicSetBy": "Тему встановив(-ла) {nick}, {time}",
   "chatTryAgain": "Спробувати ще раз",
   "chatTyping": "{count, plural, one {{names} пише} few {{names} пишуть} other {{names} пишуть}}",

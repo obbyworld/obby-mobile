@@ -137,6 +137,7 @@
   "chatReply": "Odpovědět",
   "chatSelectText": "Vybrat text",
   "chatSending": "Odesílání",
+  "chatShowAnswer": "Zobrazit odpověď",
   "chatTopicSetBy": "Nastavil(a) {nick}, {time}",
   "chatTryAgain": "Zkusit znovu",
   "chatTyping": "{count, plural, one {{names} píše} few {{names} píšou} other {{names} píše}}",

@@ -137,6 +137,7 @@
   "chatReply": "Svara",
   "chatSelectText": "Markera text",
   "chatSending": "Skickar",
+  "chatShowAnswer": "Visa svaret",
   "chatTopicSetBy": "Satt av {nick}, {time}",
   "chatTryAgain": "Försök igen",
   "chatTyping": "{count, plural, one {{names} skriver} other {{names} skriver}}",

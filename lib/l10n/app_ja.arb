@@ -137,6 +137,7 @@
   "chatReply": "返信",
   "chatSelectText": "テキストを選択",
   "chatSending": "送信中",
+  "chatShowAnswer": "応答を表示",
   "chatTopicSetBy": "設定者: {nick}、{time}",
   "chatTryAgain": "再試行",
   "chatTyping": "{count, plural, other {{names} が入力中}}",
