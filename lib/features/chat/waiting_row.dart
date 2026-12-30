@@ -5,6 +5,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
+import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/message_actions.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
@@ -101,10 +102,8 @@ class WaitingRow extends StatelessWidget {
       '\u2068${shownName(text)}\u2069',
     ),
     SendFailureDisconnected() => l10n.chatNotSentOffline,
-    SendFailureUnanswered() ||
-    SendFailureWithheld(reason: .unconfirmed) => l10n.chatNotConfirmed,
-    SendFailureMissingCapability() ||
-    SendFailureInvalid() ||
-    SendFailureWithheld() => l10n.chatNotSent,
+    SendFailureUnanswered() => l10n.chatNotConfirmed,
+    SendFailureWithheld(:final reason) => withheldReason(reason, l10n),
+    SendFailureMissingCapability() || SendFailureInvalid() => l10n.chatNotSent,
   };
 }

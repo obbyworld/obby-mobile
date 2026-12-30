@@ -237,6 +237,52 @@ void main() {
       expect(it.text, isEmpty);
     });
 
+    testWidgets('of another name leaves the command gone', (tester) async {
+      final it = await _start(tester);
+      await it.run(tester, '/topic #garden Welcome');
+      await it.tell(
+        ObbyEventRawLine(message: _line('401', ['ada', 'zed', 'No such nick'])),
+      );
+      expect(it.text, isEmpty);
+      expect(find.text('zed: No such nick'), findsOne);
+      await it.tell(
+        ObbyEventRawLine(
+          message: _line('482', ['ada', '#Garden', 'Not an operator']),
+        ),
+      );
+      expect(it.text, '/topic #garden Welcome');
+    });
+
+    testWidgets('of a private message leaves what we typed since', (
+      tester,
+    ) async {
+      final it = await _start(tester);
+      await it.run(tester, '/msg bob hi');
+      await it.keyboardSays('hello channel');
+      await it.tell(
+        ObbyEventSendFailed(
+          id: it.sent.single.id,
+          reason: const SendFailureUnanswered(),
+        ),
+      );
+      expect(it.text, 'hello channel');
+    });
+
+    testWidgets('of a message with a password never brings it back', (
+      tester,
+    ) async {
+      final it = await _start(tester);
+      await it.run(tester, '/msg NickServ identify hunter2');
+      await it.tell(
+        ObbyEventSendFailed(
+          id: it.sent.single.id,
+          reason: const SendFailureRefused(code: '401', text: 'No such nick'),
+        ),
+      );
+      expect(find.text('No such nick'), findsOne);
+      expect(it.text, isEmpty);
+    });
+
     testWidgets('of something else is not ours', (tester) async {
       final it = await _start(tester);
       await it.run(tester, '/nick bob');

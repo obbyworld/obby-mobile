@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -187,6 +188,50 @@ void main() {
     await tester.until(() => said('(+m)').evaluate().isNotEmpty);
     await tester.tap(find.text('Delete'));
     await tester.until(() => said('hello?').evaluate().isEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('a message that encryption holds back stays, with its reason', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start(offers: 'message-tags');
+    await tester.open(
+      await phoneOn(
+        server.port,
+        change: (values) =>
+            values.of(Setting.openChat, server: 'one').value = 'bob',
+      ),
+    );
+    await tester.until(() => hasJoined(server, '#tea'));
+    final session = tester
+        .state<ObbyAppState>(find.byType(ObbyApp))
+        .startup!
+        .connections!['one']!;
+    await tester.until(() => session.keys.value == .ready);
+    session.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+    );
+    await tester.until(
+      () => session.targets.value.any(
+        (it) => it.encryption is EncryptionStateNegotiating,
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'only for bob');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('Send message'));
+    for (var i = 0; i < 2; i++) {
+      await tester.until(
+        () => said("encryption isn't active yet").evaluate().isNotEmpty,
+      );
+      expect(said('only for bob'), findsOne);
+      await tester.tap(find.text('Try again'));
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(said('only for bob'), findsOne);
+    expect(
+      server.clients.last.heard.where((line) => line.contains('only for bob')),
+      isEmpty,
+    );
     await tester.leave();
   });
 }

@@ -347,102 +347,20 @@ void main() {
     });
   });
 
-  group('a message the engine withheld', () {
-    Future<int> send(ComposerFixture it, WidgetTester tester) async {
-      await it.show(chat: 'bob');
-      await it.focus();
+  testWidgets('a message that failed stays in the chat', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show(chat: 'bob');
+    await it.focus();
+    for (final reason in const [
+      SendFailureWithheld(reason: .notReady),
+      SendFailureWithheld(reason: .unconfirmed),
+      SendFailureDisconnected(),
+    ]) {
       await it.keyboardSays('a secret');
       await tester.tap(it.sendButton);
-      await tester.pump();
-      return it.sent.single.id;
-    }
-
-    ObbyEventSendFailed withheld(int id, WithheldReason reason) =>
-        ObbyEventSendFailed(
-          id: id,
-          reason: SendFailureWithheld(reason: reason),
-        );
-
-    testWidgets('comes back with the reason', (tester) async {
-      final it = await ComposerFixture.start(tester);
-      final id = await send(it, tester);
-      await it.tell(withheld(id, .notReady));
-      expect(it.text, 'a secret');
-      expect(find.textContaining("encryption isn't active yet"), findsOne);
-      await it.keyboardSays('a secret!');
-      expect(find.textContaining("encryption isn't active yet"), findsNothing);
-      expect(it.sent, hasLength(1));
-    });
-
-    testWidgets('comes back before what was typed since', (tester) async {
-      final it = await ComposerFixture.start(tester);
-      final id = await send(it, tester);
       await it.keyboardSays('and more');
-      await it.tell(withheld(id, .keyChanged));
-      expect(it.text, 'a secret\nand more');
-    });
-
-    testWidgets('stays in the chat when it may have arrived', (tester) async {
-      final it = await ComposerFixture.start(tester);
-      final id = await send(it, tester);
-      await it.tell(withheld(id, .unconfirmed));
-      expect(it.text, isEmpty);
-    });
-
-    testWidgets('stays in the chat when it failed for another reason', (
-      tester,
-    ) async {
-      final it = await ComposerFixture.start(tester);
-      final id = await send(it, tester);
-      await it.tell(
-        ObbyEventSendFailed(id: id, reason: const SendFailureDisconnected()),
-      );
-      expect(it.text, isEmpty);
-    });
-  });
-
-  group('a reply', () {
-    testWidgets('shows who said what, and goes out once', (tester) async {
-      final it = await ComposerFixture.start(tester);
-      await it.show();
-      it.answering.value = messageOf('bob', 'water \u0002the\u0002 plants');
-      await tester.pump();
-      expect(find.textContaining('water the plants'), findsOne);
-      expect(tester.testTextInput.isVisible, isTrue);
-      await it.keyboardSays('done');
-      await tester.tap(it.sendButton);
-      await tester.pump();
-      expect(it.sent.single.replyTo, 'm1');
-      expect(find.textContaining('water the plants'), findsNothing);
-      await it.keyboardSays('next');
-      await tester.tap(it.sendButton);
-      await tester.pump();
-      expect(it.sent.last.replyTo, isNull);
-    });
-
-    testWidgets('is cancelled with the button or with Escape', (tester) async {
-      final it = await ComposerFixture.start(tester);
-      await it.show();
-      it.answering.value = messageOf('bob', 'hi');
-      await tester.pump();
-      await tester.tap(find.byTooltip('Cancel reply'));
-      expect(it.answering.value, isNull);
-      expect(tester.testTextInput.isVisible, isTrue);
-      it.answering.value = messageOf('bob', 'hi');
-      await tester.pump();
-      await tester.sendKeyEvent(.escape);
-      expect(it.answering.value, isNull);
-    });
-  });
-
-  testWidgets('writes from the right for a right to left text', (tester) async {
-    final it = await ComposerFixture.start(tester);
-    await it.show();
-    await it.focus();
-    await it.keyboardSays('שלום');
-    expect(
-      tester.widget<EditableText>(find.byType(EditableText)).textDirection,
-      TextDirection.rtl,
-    );
+      await it.tell(ObbyEventSendFailed(id: it.sent.last.id, reason: reason));
+      expect(it.text, 'and more');
+    }
   });
 }

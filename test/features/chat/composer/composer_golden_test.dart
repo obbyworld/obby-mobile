@@ -164,7 +164,7 @@ void main() {
     await compare(tester, 'large_text_nicks');
   });
 
-  testWidgets('right to left, with a message that came back', (tester) async {
+  testWidgets('right to left, with a command that came back', (tester) async {
     final it = await start(tester);
     await it.show(
       chat: 'bob',
@@ -173,7 +173,7 @@ void main() {
       messages: _messages,
     );
     await it.focus();
-    await it.keyboardSays('hello');
+    await it.keyboardSays('/msg carol hello');
     await tester.tap(it.sendButton);
     await tester.pump();
     await it.tell(
@@ -182,7 +182,7 @@ void main() {
         reason: const SendFailureWithheld(reason: .notReady),
       ),
     );
-    await compare(tester, 'rtl_withheld');
+    await compare(tester, 'rtl_refused');
   });
 
   testWidgets('disconnected', (tester) async {

@@ -58,14 +58,8 @@ class Composer extends StatefulWidget {
   State<Composer> createState() => _ComposerState();
 }
 
-/// What was said here is in the timeline, also when it failed. A command can
-/// say something in another chat, which then opens.
-typedef _Sent = ({
-  String text,
-  ChatMessage? answering,
-  bool isHere,
-  String? opens,
-});
+/// A command that says something to somebody else, whose chat then opens.
+typedef _Sent = ({String line, String? opens});
 
 class _ComposerState extends State<Composer> {
   static const _writingPause = Duration(seconds: 1);
@@ -162,11 +156,11 @@ class _ComposerState extends State<Composer> {
   void _onEvent(ObbyEvent event) {
     if (event case ObbyEventSendConfirmed(:final id)) {
       final sent = _sent.remove(id);
-      if (sent == null || sent.isHere) return;
+      if (sent == null) return;
       _forgetCommand();
       if (sent.opens case final chat?) _open(chat);
     } else if (event case ObbyEventSendFailed(:final id, :final reason)) {
-      if (_sent.remove(id) case final sent?) _onFailed(sent, reason);
+      if (_sent.remove(id) case final sent?) _onFailed(sent.line, reason);
     } else if (event
         case ObbyEventModelChanged(
           change: ModelChangeNickChanged(:final from, :final to) ||
@@ -185,29 +179,36 @@ class _ComposerState extends State<Composer> {
       _joining = null;
       _open(channel);
     } else if (_ran case final line?) {
-      final notice = refusalOf(event, line, L10n.of(context));
-      if (notice == null) return;
-      _forgetCommand();
-      // A password does not come back on the screen, and a command does not mix
-      // with what was typed since.
-      final isDropped = canHoldSecret(line) || _text.text.isNotEmpty;
-      _takeBack(isDropped ? '' : line, null, notice);
+      switch (refusalOf(event, line, L10n.of(context))) {
+        case (:final reason, namesCommand: true):
+          _onRefused(line, reason);
+        case (:final reason, namesCommand: false):
+          setState(() => _notice = reason);
+        case null:
+      }
     }
   }
 
-  void _onFailed(_Sent sent, SendFailure reason) {
-    if (!sent.isHere) _forgetCommand();
+  void _onFailed(String line, SendFailure reason) {
     final texts = L10n.of(context);
-    final notice = switch (reason) {
-      SendFailureWithheld(:final reason) => _noticeOf(reason),
-      _ when sent.isHere => null,
+    _onRefused(line, switch (reason) {
+      SendFailureWithheld(:final reason) => withheldReason(reason, texts),
       SendFailureRefused(:final text) => shownName(text),
       SendFailureMissingCapability() => texts.composerNotOffered,
       SendFailureInvalid() => texts.composerInvalid,
       SendFailureUnanswered() => texts.composerUnanswered,
       SendFailureDisconnected() => texts.composerNotConnected,
-    };
-    if (notice != null) _takeBack(sent.text, sent.answering, notice);
+    });
+  }
+
+  void _onRefused(String line, String reason) {
+    _forgetCommand();
+    setState(() => _notice = reason);
+    // A password does not come back on the screen, and a command does not mix
+    // with what was typed since.
+    if (_text.text.isNotEmpty || canHoldSecret(line)) return;
+    _text.readRaw(line);
+    _keepDraft();
   }
 
   /// Whoever writes already stays here.
@@ -219,28 +220,6 @@ class _ComposerState extends State<Composer> {
     _ranLongAgo?.cancel();
     _ran = null;
     _joining = null;
-  }
-
-  /// Null when the message may have arrived, so the reader has to decide on it
-  /// in the chat.
-  String? _noticeOf(WithheldReason reason) {
-    final texts = L10n.of(context);
-    return switch (reason) {
-      .notReady => texts.composerWithheldNotReady,
-      .keyChanged => texts.composerWithheldKeyChanged,
-      .keysUnavailable => texts.composerWithheldKeysUnavailable,
-      .tooLong || .notEncryptable => texts.composerWithheldNotEncryptable,
-      .unconfirmed => null,
-    };
-  }
-
-  void _takeBack(String text, ChatMessage? answering, String notice) {
-    if (text.isNotEmpty) {
-      _text.readRaw([text, if (_text.text.isNotEmpty) _raw].join('\n'));
-    }
-    widget.answering.value ??= answering;
-    setState(() => _notice = notice);
-    _keepDraft();
   }
 
   void _follow(String newName) {
@@ -378,13 +357,9 @@ class _ComposerState extends State<Composer> {
     }
     if (!saysHere) _awaitAnswer(text, commands);
     for (final command in commands) {
-      if (command is CommandSend) {
-        _sent[command.id] = (
-          text: text,
-          answering: saysHere ? widget.answering.value : null,
-          isHere: saysHere,
-          opens: saysHere || command.context != null ? null : command.target,
-        );
+      if (command case CommandSend(:final id, :final target, :final context)
+          when !saysHere) {
+        _sent[id] = (line: text, opens: context == null ? target : null);
       }
       _session.send(command);
     }

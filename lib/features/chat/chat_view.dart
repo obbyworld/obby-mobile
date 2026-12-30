@@ -20,7 +20,6 @@ import 'package:obby_mobile/features/chat/gap_row.dart';
 import 'package:obby_mobile/features/chat/read_state.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/features/chat/server_notice.dart';
-import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/after_wait.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
@@ -332,10 +331,7 @@ class _ChatViewState extends State<ChatView> {
       history.windows,
       fold: _session.fold,
       shows: _shows,
-      sends: [
-        for (final send in history.sends)
-          if (_isShown(send)) send,
-      ],
+      sends: history.sends,
       messageOf: _messageOf,
       marked: _marked,
     );
@@ -353,12 +349,6 @@ class _ChatViewState extends State<ChatView> {
       MessageKindTopic() || MessageKindMode() => isOn(Setting.showEvents),
     };
   }
-
-  /// The text of a message we held back is in the field again.
-  static bool _isShown(PendingSend send) => switch (failureOf(send)) {
-    SendFailureWithheld(:final reason) => reason == .unconfirmed,
-    _ => true,
-  };
 
   /// Looks like what the server will send back.
   ChatMessage _messageOf(PendingSend send) {
