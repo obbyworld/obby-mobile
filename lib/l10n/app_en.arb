@@ -181,6 +181,7 @@
   "chatOperator": "IRC operator",
   "chatOperatorsOnly": "Only for operators",
   "chatPickEmoji": "Pick an emoji",
+  "chatRanCommand": "The bot says {nick} ran {command}",
   "chatReact": "Add reaction",
   "chatReactionRefused": "Could not change the reaction",
   "chatReadAll": "Read all",

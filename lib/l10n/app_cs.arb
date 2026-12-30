@@ -129,6 +129,7 @@
   "chatOperator": "Operátor IRC",
   "chatOperatorsOnly": "Jen pro operátory",
   "chatPickEmoji": "Vyberte emoji",
+  "chatRanCommand": "Podle bota {nick} spustil(a) {command}",
   "chatReact": "Přidat reakci",
   "chatReactionRefused": "Reakci se nepodařilo změnit",
   "chatReadAll": "Přečíst vše",

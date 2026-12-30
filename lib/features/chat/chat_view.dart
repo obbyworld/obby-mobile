@@ -9,6 +9,7 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/chat_history.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
@@ -29,6 +30,7 @@ import 'package:obby_mobile/ui/timeline/timeline.dart';
 import 'package:obby_mobile/ui/timeline/timeline_controller.dart';
 import 'package:obby_mobile/ui/timeline/timeline_jump_buttons.dart';
 import 'package:obby_mobile/ui/timeline/timeline_position.dart';
+import 'package:obby_mobile/ui/timeline/timeline_range.dart';
 import 'package:provider/provider.dart';
 
 /// What was said in one chat. Give it a key of the server and the chat.
@@ -103,6 +105,12 @@ class _ChatViewState extends State<ChatView> {
   bool _isOnline = false;
   List<ChatItem> _items = const [];
 
+  late final LiveValue<List<DayCount>> _days = LiveValue(
+    const [],
+    _session.timelineOf(widget.chat).days,
+  )..addListener(_onDays);
+  TimelineRange? _range;
+
   /// The message we are on the way to, or that we just reached.
   MessagePlace? _goal;
   int? _marked;
@@ -145,6 +153,7 @@ class _ChatViewState extends State<ChatView> {
   void dispose() {
     _savePosition();
     _read.dispose();
+    _days.dispose();
     _unmark?.cancel();
     _unnote?.cancel();
     unawaited(_events.cancel());
@@ -248,7 +257,31 @@ class _ChatViewState extends State<ChatView> {
   void _onHistory() {
     setState(() => _items = _newItems());
     _followReader();
+    if (_items.isNotEmpty &&
+        !(_isInRange(_items.first) && _isInRange(_items.last))) {
+      _days.markStale();
+    }
   }
+
+  bool _isInRange(ChatItem item) {
+    final range = _range;
+    return range != null &&
+        !item.time.isBefore(range.first) &&
+        item.time.isBefore(range.last);
+  }
+
+  void _onDays() => setState(
+    () => _range = _days.value.isEmpty
+        ? null
+        : TimelineRange([
+            for (final (:day, :messages) in _days.value)
+              (
+                start: day,
+                end: DateTime(day.year, day.month, day.day + 1),
+                weight: messages,
+              ),
+          ]),
+  );
 
   void _onSetting() => setState(() {
     _refreshScope();
@@ -478,6 +511,7 @@ class _ChatViewState extends State<ChatView> {
       loadOlder: history.start == null ? history.loadOlder : null,
       loadNewer: history.isAtEnd ? null : history.loadNewer,
       loadAround: _loadAround,
+      range: _range,
       unreadId: _read.firstUnread?.id,
       start: _buildStart(context, history.start),
       jumpButtons: _buildJumpButtons(history.reader),

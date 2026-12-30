@@ -129,6 +129,7 @@
   "chatOperator": "IRC operatörü",
   "chatOperatorsOnly": "Yalnızca operatörler için",
   "chatPickEmoji": "Bir emoji seçin",
+  "chatRanCommand": "Bota göre {nick}, {command} çalıştırdı",
   "chatReact": "Tepki ekle",
   "chatReactionRefused": "Tepki değiştirilemedi",
   "chatReadAll": "Hepsini oku",

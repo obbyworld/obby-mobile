@@ -9,6 +9,7 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/ui/timeline/timeline_jump_buttons.dart';
+import 'package:obby_mobile/ui/timeline/timeline_scrubber.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -72,6 +73,26 @@ void main() {
     expect(said('line 400'), findsNothing);
     await tester.tap(find.byType(TimelineJumpButtons));
     await tester.until(() => said('as I said').evaluate().isNotEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('the thumb goes to the oldest message we have, and back', (
+    tester,
+  ) async {
+    final tea = HistoryServer()..add(90);
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: tea.answer,
+    );
+    await tester.open(await phoneOn(server.port, change: openTea));
+    await tester.until(() => said('line 90').evaluate().isNotEmpty);
+    await tester.drag(said('line 85'), const Offset(0, 200));
+    final thumb = find.byKey(TimelineScrubber.thumbKey);
+    await tester.until(() => thumb.hitTestable().evaluate().isNotEmpty);
+    await tester.drag(thumb, const Offset(0, -900));
+    await tester.until(() => said('line 1').evaluate().isNotEmpty);
+    await tester.drag(thumb, const Offset(0, 900));
+    await tester.until(() => said('line 90').evaluate().isNotEmpty);
     await tester.leave();
   });
 

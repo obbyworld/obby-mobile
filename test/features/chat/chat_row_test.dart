@@ -62,6 +62,28 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Verified account')), findsOne);
   });
 
+  testWidgets('a bot tells who asked it, and we do not vouch for it', (
+    tester,
+  ) async {
+    await _show(tester, [
+      demoMessage(
+        'weather',
+        'Sunny',
+        invokedBy: const BotInvocation(
+          nick: 'iris',
+          command: 'forecast',
+          options: {'city': 'Lisbon'},
+        ),
+      ),
+    ]);
+    expect(
+      find.textContaining(
+        'The bot says \u2068iris\u2069 ran \u2068/forecast Lisbon\u2069',
+      ),
+      findsOne,
+    );
+  });
+
   testWidgets('a nick is shown once when there is no other name', (
     tester,
   ) async {

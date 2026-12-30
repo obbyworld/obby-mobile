@@ -129,6 +129,7 @@
   "chatOperator": "IRC オペレーター",
   "chatOperatorsOnly": "オペレーターのみ",
   "chatPickEmoji": "絵文字を選択",
+  "chatRanCommand": "ボットによると {nick} が {command} を実行",
   "chatReact": "リアクションを追加",
   "chatReactionRefused": "リアクションを変更できませんでした",
   "chatReadAll": "すべて読む",

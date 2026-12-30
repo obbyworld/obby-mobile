@@ -129,6 +129,7 @@
   "chatOperator": "Operador de IRC",
   "chatOperatorsOnly": "Somente para operadores",
   "chatPickEmoji": "Escolha um emoji",
+  "chatRanCommand": "O bot diz que {nick} executou {command}",
   "chatReact": "Adicionar reação",
   "chatReactionRefused": "Não foi possível alterar a reação",
   "chatReadAll": "Ler tudo",

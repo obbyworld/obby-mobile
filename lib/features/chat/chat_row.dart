@@ -194,6 +194,8 @@ class _MessageRow extends StatelessWidget {
       if (_message.redacted case final redacted?)
         _Note(Icons.delete_outline_rounded, _deletedText(context, redacted))
       else ...[
+        if (_message.invokedBy case final invocation?)
+          _Note(Icons.terminal_rounded, _ranText(context, invocation)),
         if (_message.replyTo case final msgid?)
           ReplyQuote(
             line.repliedTo,
@@ -210,6 +212,15 @@ class _MessageRow extends StatelessWidget {
         if (_message.reactions.isNotEmpty) ReactionsBar(_message, scope),
       ],
     ];
+  }
+
+  /// Nobody checked this, so we say who claims it.
+  static String _ranText(BuildContext context, BotInvocation invocation) {
+    final BotInvocation(:nick, :command, :options) = invocation;
+    return L10n.of(context).chatRanCommand(
+      '\u2068${shownName(['/$command', ...options.values].join(' '))}\u2069',
+      '\u2068${shownName(nick)}\u2069',
+    );
   }
 
   Widget _buildBody(BuildContext context, MessageAuthor? actor) =>

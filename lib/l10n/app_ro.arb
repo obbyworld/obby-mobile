@@ -129,6 +129,7 @@
   "chatOperator": "Operator IRC",
   "chatOperatorsOnly": "Doar pentru operatori",
   "chatPickEmoji": "Alegeți un emoji",
+  "chatRanCommand": "Botul spune că {nick} a rulat {command}",
   "chatReact": "Adaugă reacție",
   "chatReactionRefused": "Reacția nu a putut fi schimbată",
   "chatReadAll": "Citește tot",

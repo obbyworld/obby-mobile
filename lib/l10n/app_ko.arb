@@ -129,6 +129,7 @@
   "chatOperator": "IRC 운영자",
   "chatOperatorsOnly": "운영자 전용",
   "chatPickEmoji": "이모지 선택",
+  "chatRanCommand": "봇에 따르면 {nick} 님이 {command} 실행",
   "chatReact": "반응 추가",
   "chatReactionRefused": "반응을 변경하지 못했습니다",
   "chatReadAll": "모두 읽기",

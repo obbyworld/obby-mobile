@@ -129,6 +129,7 @@
   "chatOperator": "IRC-operator",
   "chatOperatorsOnly": "Alleen voor operators",
   "chatPickEmoji": "Kies een emoji",
+  "chatRanCommand": "Volgens de bot voerde {nick} {command} uit",
   "chatReact": "Reactie toevoegen",
   "chatReactionRefused": "Kan de reactie niet wijzigen",
   "chatReadAll": "Alles lezen",

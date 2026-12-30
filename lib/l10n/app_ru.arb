@@ -129,6 +129,7 @@
   "chatOperator": "Оператор IRC",
   "chatOperatorsOnly": "Только для операторов",
   "chatPickEmoji": "Выберите эмодзи",
+  "chatRanCommand": "По словам бота, {nick} выполнил(а) {command}",
   "chatReact": "Добавить реакцию",
   "chatReactionRefused": "Не удалось изменить реакцию",
   "chatReadAll": "Прочитать всё",

@@ -129,6 +129,7 @@
   "chatOperator": "IRC-operatör",
   "chatOperatorsOnly": "Endast för operatörer",
   "chatPickEmoji": "Välj en emoji",
+  "chatRanCommand": "Enligt boten körde {nick} {command}",
   "chatReact": "Lägg till reaktion",
   "chatReactionRefused": "Det gick inte att ändra reaktionen",
   "chatReadAll": "Läs allt",

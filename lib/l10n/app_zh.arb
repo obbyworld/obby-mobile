@@ -129,6 +129,7 @@
   "chatOperator": "IRC 管理员",
   "chatOperatorsOnly": "仅限管理员",
   "chatPickEmoji": "选择表情",
+  "chatRanCommand": "机器人称 {nick} 运行了 {command}",
   "chatReact": "添加表情",
   "chatReactionRefused": "无法更改回应",
   "chatReadAll": "阅读全部",

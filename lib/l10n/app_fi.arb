@@ -129,6 +129,7 @@
   "chatOperator": "IRC-operaattori",
   "chatOperatorsOnly": "Vain operaattoreille",
   "chatPickEmoji": "Valitse emoji",
+  "chatRanCommand": "Botin mukaan {nick} suoritti komennon {command}",
   "chatReact": "Lisää reaktio",
   "chatReactionRefused": "Reaktiota ei voitu muuttaa",
   "chatReadAll": "Lue kaikki",

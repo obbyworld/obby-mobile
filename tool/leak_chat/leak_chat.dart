@@ -67,6 +67,11 @@ class LeakChat extends StatelessWidget {
       historical: false,
       own: false,
       replyTo: message.path,
+      invokedBy: BotInvocation(
+        nick: message.text,
+        command: message.text,
+        options: {'text': message.text},
+      ),
       reactions: {
         message.text: const ['mallory'],
       },

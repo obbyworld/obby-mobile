@@ -30,6 +30,7 @@ ChatMessage demoMessage(
   LinkPreview? linkPreview,
   MessageEncryption? encryption,
   Redaction? redacted,
+  BotInvocation? invokedBy,
 }) => ChatMessage(
   key: MessageKey(timeMs: _start.add(after).millisecondsSinceEpoch, seq: 0),
   msgid: msgid,
@@ -48,6 +49,7 @@ ChatMessage demoMessage(
   linkPreview: linkPreview,
   encryption: encryption,
   redacted: redacted,
+  invokedBy: invokedBy,
 );
 
 List<SavedMessage> demoSaved(List<ChatMessage> messages) => [
