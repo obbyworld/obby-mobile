@@ -103,6 +103,7 @@ class _Messages extends StatelessWidget {
           key: ValueKey((session, session.fold(chat))),
           session: session,
           chat: chat,
+          unread: context.read<Startup>().news[session]?.unread,
           avatars: (context, metadata, fallback) => GatedPicture(
             server: server,
             address: metadata['avatar'],

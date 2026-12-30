@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' hide ScrollPosition;
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -14,6 +15,7 @@ import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/gap_row.dart';
+import 'package:obby_mobile/features/chat/read_state.dart';
 import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/after_wait.dart';
@@ -35,6 +37,7 @@ class ChatView extends StatefulWidget {
     required this.avatars,
     required this.onPerson,
     required this.onIrcLink,
+    this.unread,
     this.previewImages,
     this.emoji,
     this.pictures,
@@ -50,6 +53,9 @@ class ChatView extends StatefulWidget {
   final AvatarBuilder avatars;
   final ValueChanged<String> onPerson;
   final ValueChanged<ServerLink> onIrcLink;
+
+  /// What waits in each chat of this server.
+  final ValueListenable<Map<CaseFolded, ({int unread, int mentions})>>? unread;
   final PictureBuilder? previewImages;
   final PictureBuilder? emoji;
   final PictureBuilder? pictures;
@@ -60,6 +66,9 @@ class ChatView extends StatefulWidget {
 }
 
 class _ChatViewState extends State<ChatView> {
+  /// Where the "New" line goes, as a part of the height.
+  static const _lineAt = 0.08;
+
   /// The message that the next one replies to.
   final _answering = ValueNotifier<ChatMessage?>(null);
   late final ValueStore _values = context.read();
@@ -76,6 +85,13 @@ class _ChatViewState extends State<ChatView> {
     _values.of(Setting.swipeToReply),
   ]);
   ChatHistory? _history;
+  late final ReadState _read = ReadState(
+    _session,
+    widget.chat,
+    _session.timelineOf(widget.chat),
+  );
+  bool _isOnScreen = true;
+  bool _hasFocus = true;
   late ChatScope _scope;
   late Widget Function(BuildContext context, ChatItem item) _builder;
   bool _isOnline = false;
@@ -105,13 +121,24 @@ class _ChatViewState extends State<ChatView> {
     _session.state.addListener(_onState);
     _settings.addListener(_onSetting);
     _events = _session.events.listen((events) => events.forEach(_onEvent));
-    _lifecycle = AppLifecycleListener(onInactive: _savePosition);
+    _lifecycle = AppLifecycleListener(
+      onInactive: _savePosition,
+      onStateChange: _onLifecycle,
+    );
     unawaited(_open());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isOnScreen = TickerMode.valuesOf(context).enabled;
+    _followReader();
   }
 
   @override
   void dispose() {
     _savePosition();
+    _read.dispose();
     _unmark?.cancel();
     _unnote?.cancel();
     unawaited(_events.cancel());
@@ -125,18 +152,79 @@ class _ChatViewState extends State<ChatView> {
   }
 
   Future<void> _open() async {
-    final ScrollPosition(:place, :alignment) = _saved.value;
+    final ScrollPosition(place: savedPlace, :alignment) = _saved.value;
+    await _read.refresh();
+    if (!mounted) return;
+    final line = _read.firstUnread;
+    final place = savedPlace ?? line;
     final history = ChatHistory(
       _session,
       widget.chat,
       TimelineController(
         position: place == null
             ? const TimelinePosition.latest()
-            : TimelinePosition(place.id, alignment),
+            : TimelinePosition(
+                place.id,
+                savedPlace == null ? _lineAt : alignment,
+              ),
       ),
     );
     _history = history..addListener(_onHistory);
+    history.reader.addListener(_followReader);
+    _read.addListener(_onLine);
     (await history.find(place))();
+  }
+
+  void _onLifecycle(AppLifecycleState state) {
+    _hasFocus = state == .resumed;
+    _followReader();
+  }
+
+  void _onLine() {
+    setState(() {});
+    _followReader();
+  }
+
+  /// Decides from what is on screen now whether the reader sees what comes.
+  void _followReader() {
+    final history = _history;
+    if (history == null || !history.isOpen) return;
+    final TimelineController(:intent, :position, :visible) = history.reader;
+    if (visible == null) return;
+    final line = _read.firstUnread;
+    final isLooking = _isOnScreen && _hasFocus;
+    if (line != null && history.isAtEnd) {
+      if (intent == .following &&
+          (!isLooking || _read.hasMissed) &&
+          _isAbove(line, visible.first)) {
+        _read.takeBack();
+        unawaited(history.reader.jumpTo(line.id, alignment: _lineAt));
+        return;
+      }
+      // What is new takes less than the screen, so this is the end.
+      if (intent == .holding &&
+          position.id == line.id &&
+          position.alignment > _lineAt + 0.01 &&
+          visible.last == _items.last.id) {
+        unawaited(history.reader.jumpToLatest());
+        return;
+      }
+    }
+    _read.update(
+      isLooking: isLooking,
+      isAtEnd: history.isAtEnd && intent == .following,
+      newestMs: history.windows.last.messages.lastOrNull?.message.key.timeMs,
+    );
+  }
+
+  /// Whether [line] is above the first item on screen.
+  bool _isAbove(MessagePlace line, Object firstShown) {
+    if (firstShown == line.id) return false;
+    for (final item in _items) {
+      if (item.id == line.id) return true;
+      if (item.id == firstShown) return false;
+    }
+    return false;
   }
 
   void _savePosition() {
@@ -151,7 +239,10 @@ class _ChatViewState extends State<ChatView> {
         : ScrollPosition(line.saved.last.place, position.alignment);
   }
 
-  void _onHistory() => setState(() => _items = _newItems());
+  void _onHistory() {
+    setState(() => _items = _newItems());
+    _followReader();
+  }
 
   void _onSetting() => setState(() {
     _refreshScope();
@@ -335,9 +426,13 @@ class _ChatViewState extends State<ChatView> {
           timeMs: time.millisecondsSinceEpoch,
           id: 0,
         )),
-        TimelineItemTarget(:final id) when id == _goal?.id =>
-          await _history!.find(_goal),
-        TimelineItemTarget() => null,
+        TimelineItemTarget(:final id) => switch ([
+          _goal,
+          _read.firstUnread,
+        ].nonNulls.where((place) => place.id == id).firstOrNull) {
+          final place? => await _history!.find(place),
+          null => null,
+        },
       };
 
   @override
@@ -353,10 +448,9 @@ class _ChatViewState extends State<ChatView> {
       loadOlder: history.start == null ? history.loadOlder : null,
       loadNewer: history.isAtEnd ? null : history.loadNewer,
       loadAround: _loadAround,
+      unreadId: _read.firstUnread?.id,
       start: _buildStart(context, history.start),
-      jumpButtons: TimelineJumpButtons(
-        onLatest: () => unawaited(history.reader.jumpToLatest()),
-      ),
+      jumpButtons: _buildJumpButtons(history.reader),
     );
     return Stack(
       children: [
@@ -370,6 +464,36 @@ class _ChatViewState extends State<ChatView> {
           ),
       ],
     );
+  }
+
+  Widget _buildJumpButtons(TimelineController reader) {
+    void onLatest() => unawaited(reader.jumpToLatest());
+    final unread = widget.unread;
+    if (unread == null) return TimelineJumpButtons(onLatest: onLatest);
+    return ValueListenableBuilder(
+      valueListenable: unread,
+      builder: (context, chats, _) {
+        final waiting = chats[_session.fold(widget.chat)];
+        return TimelineJumpButtons(
+          onLatest: onLatest,
+          unread: waiting?.unread ?? 0,
+          mentions: waiting?.mentions ?? 0,
+          onNextMention: _goToMention,
+        );
+      },
+    );
+  }
+
+  void _goToMention() {
+    final reader = _history!.reader;
+    final last = reader.visible?.last;
+    final next = _items
+        .skipWhile((item) => item.id != last)
+        .skip(1)
+        .whereType<ChatLine>()
+        .where((line) => line.message.mentionsMe)
+        .firstOrNull;
+    unawaited(next == null ? reader.jumpToLatest() : reader.jumpTo(next.id));
   }
 
   Widget? _buildStart(BuildContext context, HistoryStart? start) {
