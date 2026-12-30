@@ -7,6 +7,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
+import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/session.dart';
 
 import '../../test/engine/engine_fixture.dart';
@@ -153,6 +154,7 @@ void main() {
       expect(session.problem.value, isNull);
     }
     await _goOnEncrypted(again['connada']!, again['connbob']!, 'after a stop');
+    await _readTogether(phone, again, '#conn$run', 'conn-password-$run');
     await _checkDisk(phone);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
@@ -237,6 +239,48 @@ Future<List<String>> _allTexts(Session session, String nick) async {
     } else {
       return texts;
     }
+  }
+}
+
+/// A channel nobody read starts now, and a second session of the account keeps
+/// what the first one has read.
+Future<void> _readTogether(
+  Phone phone,
+  Connections connections,
+  String channel,
+  String password,
+) async {
+  Future<int> readIn(Session session) async {
+    session.send(CommandJoin(channel: channel));
+    bool isRead(TargetSummary chat) =>
+        chat.isChannel && chat.readMarker is ReadMarkerAt;
+    final chats = await session.targets.until((chats) => chats.any(isRead));
+    return (chats.firstWhere(isRead).readMarker as ReadMarkerAt).timeMs;
+  }
+
+  final first = connections['connada']!;
+  final atMs = await readIn(first);
+  T of<T extends Object>(Setting<T> setting) =>
+      phone.values.of(setting, server: 'connada').value;
+  phone.addServer(
+    'second',
+    port: of(Setting.port),
+    isSecure: true,
+    nick: of(Setting.nick),
+  );
+  // Another host gives it a history of its own.
+  phone.values.of(Setting.host, server: 'second').value = '127.0.0.1';
+  phone.values.of(Setting.account, server: 'second').value = of(
+    Setting.account,
+  );
+  await phone.savePassword('second', password);
+  final second = connections.add('second');
+  await second.enter();
+  expect(await readIn(second), atMs);
+  expect(await readIn(first), atMs);
+  print('both sessions have read up to $atMs');
+  for (final session in [first, second]) {
+    session.send(CommandPart(channel: channel));
   }
 }
 
