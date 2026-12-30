@@ -139,7 +139,7 @@ class ChatRow extends StatelessWidget {
         VoiceRoomKind.stream => Icons.screen_share_rounded,
       },
     );
-    return _isDimmed ? fallback : _picture(_target.metadata, fallback);
+    return _isDimmed ? fallback : _picture(metadataOf(_target), fallback);
   }
 
   Widget _avatar(BuildContext context) {
@@ -151,7 +151,7 @@ class ChatRow extends StatelessWidget {
       surface: _isSelected || phase == RowPhase.lifted
           ? colors.raised
           : colors.pane,
-      picture: (fallback) => _picture(_target.metadata, fallback),
+      picture: (fallback) => _picture(metadataOf(_target), fallback),
     );
   }
 

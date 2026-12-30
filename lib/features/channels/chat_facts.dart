@@ -14,8 +14,12 @@ String? _displayName(Map<String, String> metadata) =>
       final name => name,
     };
 
+Map<String, String> metadataOf(TargetSummary target) => target.isChannel
+    ? target.channelMetadata
+    : target.person?.metadata ?? const {};
+
 String titleOf(TargetSummary target) =>
-    _displayName(target.metadata) ??
+    _displayName(metadataOf(target)) ??
     shownName(
       target.isChannel
           ? target.name.replaceFirst(RegExp(r'^[#^$](?=.)'), '')
@@ -25,7 +29,7 @@ String titleOf(TargetSummary target) =>
 /// The real name of a chat that calls itself something else. We always show
 /// it, so nobody can pose as another channel or person.
 String? realNameOf(TargetSummary target) =>
-    _displayName(target.metadata) == null ? null : shownName(target.name);
+    _displayName(metadataOf(target)) == null ? null : shownName(target.name);
 
 /// The second line.
 String detailOf(TargetSummary target, {Person? person}) => [
@@ -36,14 +40,14 @@ String detailOf(TargetSummary target, {Person? person}) => [
 
 /// Whether there may be a second line, without the work of cleaning its text.
 bool hasDetail(TargetSummary target, {Person? person}) => [
-  target.metadata['display-name'],
+  metadataOf(target)['display-name'],
   person?.realname,
   target.topic,
   _statusOf(target, person),
 ].any((part) => part != null && part.isNotEmpty);
 
 String? _statusOf(TargetSummary target, Person? person) =>
-    person?.away ?? target.metadata['status'];
+    person?.away ?? metadataOf(target)['status'];
 
 String nameOf(LocalUser me) => _displayName(me.metadata) ?? shownName(me.nick);
 

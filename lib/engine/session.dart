@@ -111,6 +111,7 @@ final class Session {
 
   static const _notConnected = ClientState(
     phase: ConnectionPhase.disconnected,
+    can: Abilities(reply: false, react: false, unreact: false, delete: false),
     me: LocalUser(nick: '', modes: '', metadata: {}),
     caps: [],
     isupport: {},

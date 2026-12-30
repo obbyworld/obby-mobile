@@ -158,6 +158,7 @@ ClientState sampleState(ConnectionPhase phase) => ClientState(
   isupport: const {},
   commands: const [],
   bots: const [],
+  can: const Abilities(reply: true, react: true, unreact: true, delete: true),
   services: const Services(openFileHosts: [], tokenServices: {}),
   watched: const [
     Watched(nick: 'theo', online: true),
@@ -200,7 +201,10 @@ TargetSummary sampleTarget(
   topic: topic,
   modes: modes,
   namedModes: const {},
-  metadata: metadata,
+  channelMetadata: '#^'.contains(name[0]) ? metadata : const {},
+  person: '#^'.contains(name[0])
+      ? null
+      : Person(nick: name, bot: false, operator: false, metadata: metadata),
   memberCount: 0,
   unread: unread,
   mentions: mentions,
