@@ -1724,10 +1724,9 @@ class Sends extends Table with TableInfo<Sends, PendingSend> {
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+    $customConstraints: 'NOT NULL PRIMARY KEY',
   );
   static const VerificationMeta _chatMeta = const VerificationMeta('chat');
   late final GeneratedColumn<int> chat = GeneratedColumn<int>(
@@ -2410,7 +2409,7 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
 
   Selectable<PendingSend> sendsOf(int chat) {
     return customSelect(
-      'SELECT * FROM sends WHERE chat = ?1 ORDER BY id',
+      'SELECT * FROM sends WHERE chat = ?1 ORDER BY time_ms, id',
       variables: [Variable<int>(chat)],
       readsFrom: {this.sends},
     ).asyncMap(this.sends.mapFromRow);

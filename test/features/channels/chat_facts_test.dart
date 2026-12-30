@@ -45,12 +45,6 @@ void main() {
     expect(detailOf(target), endsWith('😀'));
   });
 
-  test('a call room is known by its prefix', () {
-    expect(roomKindOf(sampleTarget('#obby')), isNull);
-    expect(roomKindOf(sampleTarget('^lounge')), VoiceRoomKind.publish);
-    expect(roomKindOf(sampleTarget(r'$stage')), VoiceRoomKind.stream);
-  });
-
   test('presence stays unknown until the server says something', () {
     expect(presenceOf(null, null), isNull);
     expect(presenceOf(_person(), null), Presence.online);

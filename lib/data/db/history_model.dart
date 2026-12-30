@@ -68,7 +68,7 @@ final class ChatWrites {
   /// ourselves.
   final TimeSpan? gap;
 
-  /// Our messages that the server confirmed, by the id `addSend` gave them.
+  /// The ids of our messages that the server confirmed.
   final List<int> confirmed;
 }
 

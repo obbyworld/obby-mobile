@@ -51,20 +51,21 @@ final class HistoryWriter {
         if (row != null) await _db.markRead(timeMs, row.id);
       });
 
-  /// Returns the id to send with, or null for a chat that may not be saved.
-  Future<int?> addSend(
+  /// Keeps what we are about to send, so a stop of the app does not lose it.
+  Future<void> addSend(
     ChatKey chat,
     Keeping keeping, {
     required int timeMs,
-    required Command command,
+    required CommandSend command,
   }) async {
-    if (!_keeps(keeping)) return null;
-    return await _db.transaction(() async {
+    if (!_keeps(keeping)) return;
+    await _db.transaction(() async {
       final row = await _addChat(chat);
-      return await _db
+      await _db
           .into(_db.sends)
           .insert(
             SendsCompanion.insert(
+              id: Value(command.id),
               chat: row.id,
               timeMs: timeMs,
               command: command,

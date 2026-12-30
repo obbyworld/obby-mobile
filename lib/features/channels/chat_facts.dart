@@ -4,13 +4,6 @@ import 'package:obby_mobile/ui/message_text/raw_text.dart';
 
 enum Presence { online, away, offline }
 
-/// The icon a channel gets, from the prefix that makes it a call room.
-VoiceRoomKind? roomKindOf(TargetSummary channel) => switch (channel.name) {
-  final name when name.startsWith('^') => VoiceRoomKind.publish,
-  final name when name.startsWith(r'$') => VoiceRoomKind.stream,
-  _ => null,
-};
-
 /// A topic or a status on one line, without its codes.
 String shownText(String text) =>
     removeHidden(RawText(text, mostCharacters: 160, mostLines: 1).text).trim();

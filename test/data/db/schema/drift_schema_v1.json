@@ -595,11 +595,11 @@
             "getter_name": "id",
             "moor_type": "int",
             "nullable": false,
-            "customConstraints": "NOT NULL PRIMARY KEY AUTOINCREMENT",
+            "customConstraints": "NOT NULL PRIMARY KEY",
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": [
-              "auto-increment"
+              "primary-key"
             ]
           },
           {
@@ -811,7 +811,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sends\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"chat\" INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, \"time_ms\" INTEGER NOT NULL, \"command\" TEXT NOT NULL, \"failure\" TEXT);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sends\" (\"id\" INTEGER NOT NULL PRIMARY KEY, \"chat\" INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, \"time_ms\" INTEGER NOT NULL, \"command\" TEXT NOT NULL, \"failure\" TEXT);"
         }
       ]
     },

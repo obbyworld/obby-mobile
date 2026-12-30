@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS gaps (
 -- Our own messages the server has not confirmed yet. failure is a code for the reason, or NULL
 -- while the message is on its way.
 CREATE TABLE IF NOT EXISTS sends (
-  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  id INTEGER NOT NULL PRIMARY KEY,
   chat INTEGER NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
   time_ms INTEGER NOT NULL,
   command TEXT NOT NULL MAPPED BY `commandJson`,
@@ -182,7 +182,7 @@ dropGapsOf: DELETE FROM gaps WHERE chat = :chat;
 dropGapsBelowHistory: DELETE FROM gaps WHERE before_ms <=
   coalesce((SELECT min(time_ms) FROM messages WHERE messages.chat = gaps.chat), before_ms);
 
-sendsOf: SELECT * FROM sends WHERE chat = :chat ORDER BY id;
+sendsOf: SELECT * FROM sends WHERE chat = :chat ORDER BY time_ms, id;
 
 failSend: UPDATE sends SET failure = :failure WHERE id = :id;
 

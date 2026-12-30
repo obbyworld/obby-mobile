@@ -429,10 +429,9 @@ class Sends extends Table with TableInfo {
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+    $customConstraints: 'NOT NULL PRIMARY KEY',
   );
   late final GeneratedColumn<int> chat = GeneratedColumn<int>(
     'chat',

@@ -52,9 +52,6 @@ final class ChannelListRows {
       },
       _watched = {
         for (final watched in model.state.watched) watched.nick: watched,
-      },
-      _calls = {
-        for (final room in model.state.calls) model.fold(room.channel): room,
       } {
     order = model.channelOrder.including(channels.keys);
     directOrder = model.directOrder.including(directs.keys);
@@ -95,7 +92,6 @@ final class ChannelListRows {
   final Map<CaseFolded, TargetSummary> directs;
   final Map<CaseFolded, Person> _people;
   final Map<CaseFolded, Watched> _watched;
-  final Map<CaseFolded, VoiceRoom> _calls;
   late final OrderTree order;
   late final OrderTree directOrder;
   late final List<ReorderRow> rows;
@@ -108,9 +104,14 @@ final class ChannelListRows {
   Presence? presence(CaseFolded nick) =>
       presenceOf(_people[nick], _watched[nick]);
 
-  List<VoiceParticipant> callers(CaseFolded channel) => [
-    ...?_calls[channel]?.participants.values,
-  ];
+  /// The server only says who is in the call we are in ourselves.
+  List<VoiceParticipant> callers(CaseFolded channel) =>
+      switch (model.state.call) {
+        final call? when model.fold(call.channel) == channel => [
+          ...call.participants.values,
+        ],
+        _ => const [],
+      };
 
   String detail(CaseFolded id) =>
       detailOf(channels[id] ?? directs[id]!, person: _people[id]);

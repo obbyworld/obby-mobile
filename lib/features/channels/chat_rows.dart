@@ -133,7 +133,7 @@ class ChatRow extends StatelessWidget {
       size: PresenceAvatar.size,
       isDimmed: _isDimmed,
       isQuiet: isQuiet,
-      icon: switch (roomKindOf(_target)) {
+      icon: switch (_target.callKind) {
         null => Icons.tag_rounded,
         VoiceRoomKind.publish => Icons.volume_up_rounded,
         VoiceRoomKind.stream => Icons.screen_share_rounded,

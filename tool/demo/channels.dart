@@ -153,7 +153,6 @@ const _servers = <RailEntry>[
 
 ClientState sampleState(ConnectionPhase phase) => ClientState(
   phase: phase,
-  nick: 'maya',
   me: const LocalUser(nick: 'maya', modes: '', metadata: {'status': 'she/her'}),
   caps: const [],
   isupport: const {},
@@ -164,16 +163,15 @@ ClientState sampleState(ConnectionPhase phase) => ClientState(
     Watched(nick: 'kasper', online: true),
     Watched(nick: 'ines', online: false),
   ],
-  calls: [
-    VoiceRoom(
-      channel: '^lounge',
-      kind: VoiceRoomKind.publish,
-      participants: {
-        for (final nick in ['theo', 'kasper', 'ines', 'bo'])
-          nick: _caller(nick),
-      },
-    ),
-  ],
+  call: VoiceRoom(
+    channel: '^lounge',
+    kind: VoiceRoomKind.publish,
+    joined: true,
+    participants: {
+      for (final nick in ['theo', 'kasper', 'ines', 'bo']) nick: _caller(nick),
+    },
+    tracks: const [],
+  ),
 );
 
 VoiceParticipant _caller(String nick) => VoiceParticipant(
@@ -197,6 +195,7 @@ TargetSummary sampleTarget(
 }) => TargetSummary(
   name: name,
   isChannel: '#^'.contains(name[0]),
+  callKind: name.startsWith('^') ? VoiceRoomKind.publish : null,
   topic: topic,
   modes: modes,
   namedModes: const {},
@@ -204,6 +203,7 @@ TargetSummary sampleTarget(
   memberCount: 0,
   unread: unread,
   mentions: mentions,
+  readMarker: const ReadMarkerNeverRead(),
   typing: const [],
 );
 

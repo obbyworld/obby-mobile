@@ -271,13 +271,13 @@ void main() {
         final store = await openHistory();
         await store.save([said('secret', at: 10)], keeping: keeping);
         await store.write.markRead(general, keeping, 10);
-        final id = await store.write.addSend(
+        await store.write.addSend(
           general,
           keeping,
           timeMs: 10,
-          command: const CommandSendMessage(target: '#general', text: 'secret'),
+          command: const CommandSend(id: 1, target: '#general', text: 'secret'),
         );
-        expect(id, isNull);
+        expect(await store.read.sends(general), isEmpty);
         expect(await store.count(), 0);
         expect(await store.read.summaries(network), isEmpty);
       });
@@ -403,23 +403,19 @@ void main() {
   test('an unconfirmed message survives a restart as failed', () async {
     final file = newHistoryFile();
     final first = await HistoryStore.open(file);
-    const command = CommandSendMessage(target: '#general', text: 'hello');
-    Future<int> send() async => (await first.write.addSend(
+    const command = CommandSend(id: 7, target: '#general', text: 'hello');
+    await first.write.addSend(
       general,
       Keeping.saved,
       timeMs: 10,
       command: command,
-    ))!;
-    final confirmed = await send();
-    await first.write.removeSend(confirmed);
-    final unfinished = await send();
-    expect(unfinished, isNot(confirmed));
+    );
     await first.closeForAll();
 
     final second = await openHistory(file);
     await second.write.failUnfinishedSends('stopped');
     final pending = (await second.read.sends(general)).single;
-    expect(pending.id, unfinished);
+    expect(pending.id, command.id);
     expect(pending.failure, 'stopped');
     expect(pending.command.toJson(), command.toJson());
   });
@@ -441,21 +437,18 @@ void main() {
 
   test('a confirmed message is saved and no longer pending at once', () async {
     final store = await openHistory();
-    Future<int> send() async => (await store.write.addSend(
-      general,
-      Keeping.saved,
-      timeMs: 10,
-      command: const CommandSendMessage(target: '#general', text: 'hello'),
-    ))!;
-    final confirmed = await send();
-    final other = await send();
-    await store.save(
-      [said('hello', at: 11, own: true)],
-      confirmed: [confirmed],
-    );
+    for (final id in [1, 2]) {
+      await store.write.addSend(
+        general,
+        Keeping.saved,
+        timeMs: 10,
+        command: CommandSend(id: id, target: '#general', text: 'hello'),
+      );
+    }
+    await store.save([said('hello', at: 11, own: true)], confirmed: [1]);
     expect(await store.texts(), ['hello']);
-    expect((await store.read.sends(general)).single.id, other);
-    await store.save([], confirmed: [other], keeping: Keeping.historyOff);
+    expect((await store.read.sends(general)).single.id, 2);
+    await store.save([], confirmed: [2], keeping: Keeping.historyOff);
     expect(await store.read.sends(general), isEmpty);
   });
 
