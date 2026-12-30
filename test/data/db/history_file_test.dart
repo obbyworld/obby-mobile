@@ -84,37 +84,45 @@ void main() {
     expect(await app.count(), 40);
   });
 
-  test('a process killed while writing leaves whole batches', () async {
-    final file = newHistoryFile();
+  group('a process killed while writing', () {
     final flutter = Platform.environment['FLUTTER_ROOT'];
-    final process = await Process.start(
-      '$flutter/bin/cache/dart-sdk/bin/dart',
-      ['run', 'test/data/db/endless_writer.dart', file.path],
-    );
-    final lines = process.stdout
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())
-        .map(int.tryParse)
-        .where((line) => line != null);
-    var writer = 0;
-    var reported = 0;
-    await for (final line in lines) {
-      if (writer == 0) {
-        writer = line!;
-        addTearDown(() => Process.killPid(writer, ProcessSignal.sigkill));
-        continue;
-      }
-      reported = line!;
-      if (reported == 30) Process.killPid(writer, ProcessSignal.sigkill);
-    }
+    final dart = '$flutter/bin/cache/dart-sdk/bin/dart';
+    const run = ['run', 'test/data/db/endless_writer.dart'];
 
-    final store = await openHistory(file);
-    final count = await store.count();
-    expect(store.damaged, isNull);
-    expect(count % 50, 0);
-    expect(count, greaterThanOrEqualTo((reported + 1) * 50));
-    _expectSoundFile(file);
-  }, timeout: const Timeout(Duration(minutes: 3)));
+    // The first run may have to compile the engine, which takes minutes.
+    setUpAll(() async {
+      final built = await Process.run(dart, run);
+      expect(built.exitCode, 0, reason: '${built.stderr}');
+    });
+
+    test('leaves whole batches', () async {
+      final file = newHistoryFile();
+      final process = await Process.start(dart, [...run, file.path]);
+      final lines = process.stdout
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .map(int.tryParse)
+          .where((line) => line != null);
+      var writer = 0;
+      var reported = 0;
+      await for (final line in lines) {
+        if (writer == 0) {
+          writer = line!;
+          addTearDown(() => Process.killPid(writer, ProcessSignal.sigkill));
+          continue;
+        }
+        reported = line!;
+        if (reported == 30) Process.killPid(writer, ProcessSignal.sigkill);
+      }
+
+      final store = await openHistory(file);
+      final count = await store.count();
+      expect(store.damaged, isNull);
+      expect(count % 50, 0);
+      expect(count, greaterThanOrEqualTo((reported + 1) * 50));
+      _expectSoundFile(file);
+    }, timeout: const Timeout(Duration(minutes: 1)));
+  });
 
   group('deleted text', () {
     const secret = 'xylophone';

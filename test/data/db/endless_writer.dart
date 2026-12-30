@@ -4,8 +4,9 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 
-/// Writes batches of 50 messages until it is killed.
+/// Writes batches of 50 messages until it is killed, or nothing without a file.
 Future<void> main(List<String> arguments) async {
+  if (arguments.isEmpty) return;
   final store = await HistoryStore.open(File(arguments.single));
   stdout.writeln(pid);
   for (var batch = 0; ; batch++) {
