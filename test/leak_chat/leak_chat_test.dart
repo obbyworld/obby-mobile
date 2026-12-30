@@ -29,6 +29,7 @@ void main() {
   late NetworkWatch watch;
   final opened = <Object?>[];
   var copies = 0;
+  var readers = 0;
 
   setUp(() async {
     canary = await Canary.start();
@@ -37,6 +38,7 @@ void main() {
     watch = NetworkWatch();
     opened.clear();
     copies = 0;
+    readers = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') copies++;
@@ -136,13 +138,19 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
       }
 
-      for (final action in ['Copy link', 'Copy']) {
+      for (final action in ['Copy link', 'Copy', 'Select text']) {
         await tester.longPressAt(tester.getTopLeft(text) + const Offset(8, 8));
         await tester.pump(const Duration(milliseconds: 400));
         await tester.tap(switch (find.text(action)) {
           final entry when entry.evaluate().isNotEmpty => entry,
           _ => find.text('View profile'),
         });
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      if (find.byType(BottomSheet).evaluate().isNotEmpty) {
+        readers++;
+        await settle(tester);
+        await tester.tapAt(const Offset(200, 10));
         await tester.pump(const Duration(milliseconds: 400));
       }
       await settle(tester);
@@ -177,6 +185,7 @@ void main() {
       );
       expect(await useChat(tester, messages), greaterThan(20));
       expect(copies, greaterThan(messages.length ~/ 2));
+      expect(readers, greaterThan(messages.length ~/ 2));
       expect(canary.lookups, isEmpty);
       expect(canary.requests, isEmpty);
       expect(watch.attempts, isEmpty);

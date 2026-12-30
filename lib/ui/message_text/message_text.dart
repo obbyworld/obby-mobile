@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/code_box.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/piece_spans.dart';
@@ -22,7 +21,6 @@ class MessageText extends StatefulWidget {
     this.channelAction,
     this.emoji,
     this.pictures,
-    this.onShowMore,
     this.lead,
     this.tail,
     super.key,
@@ -43,9 +41,6 @@ class MessageText extends StatefulWidget {
   final VoidCallback? Function(String channel)? channelAction;
   final PictureBuilder? emoji;
   final PictureBuilder? pictures;
-
-  /// Shows the rest of a message that was cut.
-  final VoidCallback? onShowMore;
 
   @override
   State<MessageText> createState() => _MessageTextState();
@@ -75,7 +70,7 @@ class _MessageTextState extends State<MessageText> {
 
   @override
   Widget build(BuildContext context) {
-    final MessageText(:message, :onShowMore, :lead, :tail) = widget;
+    final MessageText(:message, :lead, :tail) = widget;
     final spans = PieceSpans(
       context: context,
       colors: ObbyColors.of(context),
@@ -110,16 +105,7 @@ class _MessageTextState extends State<MessageText> {
             },
           ),
         if (tail != null && blocks.lastOrNull is! ProseBlock) Text.rich(tail),
-        if (message.isCut)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: onShowMore == null
-                ? const Text('…')
-                : TextButton(
-                    onPressed: onShowMore,
-                    child: Text(L10n.of(context).messageShowMore),
-                  ),
-          ),
+        if (message.isCut) const Text('…'),
       ],
     );
   }

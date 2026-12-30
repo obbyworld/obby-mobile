@@ -197,6 +197,32 @@ final List<ChatMessage> demoLongRun = [
     ),
 ];
 
+final List<ChatMessage> demoLong = [
+  demoMessage(
+    'grace',
+    'What happened tonight, for those who slept:\n'
+        '- 02:10 the bridge lost its connection to the relay\n'
+        '- 02:11 it tried again, but the timer started at zero, so it tried '
+        'forty times in one second\n'
+        '- 02:12 the relay banned it for ten minutes\n'
+        '- 02:22 the ban ended and the same thing happened again\n\n'
+        'The fix is in the config:\n'
+        '```toml\n[retry]\nfirst = "5s"\nmost = "5m"\n```\n'
+        'Please check your own nodes in #ops, the default is wrong in every '
+        'version before 2.4.',
+    msgid: 'a',
+    account: 'grace',
+  ),
+  demoMessage(
+    'linus',
+    'matt: ${'can you look at the other nodes as well? ' * 12}',
+    after: const Duration(minutes: 1),
+    mentionsMe: true,
+    msgid: 'b',
+  ),
+  demoMessage('Matt', 'On it.', after: const Duration(minutes: 2), own: true),
+];
+
 class ChatDemo extends StatelessWidget {
   new({List<ChatMessage>? messages, super.key})
     : lines = linesOf(

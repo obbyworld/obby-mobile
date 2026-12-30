@@ -47,7 +47,7 @@ class CodeBox extends StatelessWidget {
       textDirection: TextDirection.ltr,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: colors.raised,
+          color: colors.pane,
           borderRadius: BorderRadius.circular(ObbyRadius.control),
         ),
         child: switch (block.language) {

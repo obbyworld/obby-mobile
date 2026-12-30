@@ -31,6 +31,9 @@ void main() {
     ('phone_sheet', const Size(360, 800), Brightness.dark, 1.0, 'en'),
     ('phone_sheet_large', const Size(320, 800), Brightness.light, 2.0, 'de'),
     ('landscape_sheet', const Size(800, 360), Brightness.light, 1.0, 'en'),
+    ('phone_long', const Size(360, 800), Brightness.dark, 1.0, 'en'),
+    ('phone_long_reader', const Size(360, 800), Brightness.dark, 1.0, 'en'),
+    ('wide_long_reader', const Size(1180, 820), Brightness.light, 1.0, 'en'),
     ('phone_right_to_left', const Size(360, 800), Brightness.dark, 1.0, 'en'),
     ('tablet_light', const Size(1180, 820), Brightness.light, 1.0, 'en'),
   ]) {
@@ -54,9 +57,11 @@ void main() {
                 : TextDirection.ltr,
             child: Scaffold(
               body: ChatDemo(
-                messages: look.contains('long_run')
-                    ? demoLongRun
-                    : demoMessages,
+                messages: switch (look) {
+                  _ when look.contains('long_run') => demoLongRun,
+                  _ when look.contains('long') => demoLong,
+                  _ => demoMessages,
+                },
               ),
             ),
           ),
@@ -65,6 +70,10 @@ void main() {
       await tester.pump();
       if (look.contains('sheet')) {
         await tester.longPress(find.byType(MessageText).first);
+        await tester.pumpAndSettle();
+      }
+      if (look.contains('reader')) {
+        await tester.tap(find.text('Read all').first);
         await tester.pumpAndSettle();
       }
       if (look.startsWith('tablet')) {

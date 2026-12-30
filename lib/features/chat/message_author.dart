@@ -78,6 +78,10 @@ TextSpan nameSpan(MessageAuthor author, BuildContext context) => TextSpan(
   ],
 );
 
+String fullTimeText(BuildContext context, DateTime time) =>
+    '${MaterialLocalizations.of(context).formatFullDate(time)}, '
+    '${timeText(context, time)}';
+
 String timeText(BuildContext context, DateTime time) =>
     TimeOfDay.fromDateTime(time).format(context);
 

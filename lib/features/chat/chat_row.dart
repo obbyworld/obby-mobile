@@ -7,12 +7,14 @@ import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/event_text.dart';
 import 'package:obby_mobile/features/chat/message_author.dart';
 import 'package:obby_mobile/features/chat/message_gestures.dart';
+import 'package:obby_mobile/features/chat/message_reader.dart';
 import 'package:obby_mobile/features/chat/preview_card.dart';
 import 'package:obby_mobile/features/chat/reactions_bar.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
+import 'package:obby_mobile/ui/message_text/short_box.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 const _inset = 16.0;
@@ -20,6 +22,7 @@ const _avatarSize = 40.0;
 const _gap = 12.0;
 const _groupGap = 8.0;
 const _mostCharactersInLine = 80;
+const _mostLines = 8;
 
 class ChatRow extends StatelessWidget {
   const new(this.line, {required this.scope, super.key});
@@ -197,22 +200,51 @@ class _MessageRow extends StatelessWidget {
         ),
         null ||
         MessageEncryptionEncrypted() ||
-        MessageEncryptionUnprotected() => MessageText(
-          scope.parser.parse(_message.text),
-          lead: actor == null ? null : nameSpan(actor, context),
-          tail: actor == null
-              ? null
-              : TextSpan(
-                  text: '  ${timeText(context, line.time)}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-          onLink: (address, shownText) =>
-              openChatLink(context, scope, address, shownText),
-          channelAction: scope.channelAction,
-          emoji: scope.emoji,
-          pictures: scope.pictures,
-        ),
+        MessageEncryptionUnprotected() => _buildText(context, actor),
       };
+
+  Widget _buildText(BuildContext context, MessageAuthor? actor) {
+    final text = scope.parser.parse(_message.text);
+    final body = MessageText(
+      text,
+      lead: actor == null ? null : nameSpan(actor, context),
+      tail: actor == null
+          ? null
+          : TextSpan(
+              text: '  ${timeText(context, line.time)}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+      onLink: (address, shownText) =>
+          openChatLink(context, scope, address, shownText),
+      channelAction: scope.channelAction,
+      emoji: scope.emoji,
+      pictures: scope.pictures,
+    );
+    if (!_mayBeLong) return body;
+    final style = Theme.of(context).textTheme.bodyLarge!;
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+    return ShortBox(
+      height: lineHeight * _mostLines,
+      isAlwaysCut: text.isCut,
+      more: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            alignment: AlignmentDirectional.centerStart,
+            padding: const EdgeInsetsDirectional.only(end: 12),
+          ),
+          onPressed: () => showMessageReader(context, _message, scope),
+          child: Text(L10n.of(context).chatReadAll),
+        ),
+      ),
+      child: body,
+    );
+  }
+
+  /// Most messages are short, and those need no button built for them.
+  bool get _mayBeLong =>
+      _message.text.length > 120 || _message.text.contains('\n');
 
   String _deletedText(BuildContext context, Redaction redacted) {
     final l10n = L10n.of(context);

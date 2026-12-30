@@ -8,6 +8,7 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/message_author.dart';
+import 'package:obby_mobile/features/chat/message_reader.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/emoji/emoji_picker.dart';
 import 'package:obby_mobile/ui/emoji/emoji_search.dart';
@@ -90,13 +91,10 @@ Future<void> showMessageSheet(
   // The row may scroll away or change while the sheet is open.
   final context = Navigator.of(row).context;
   final l10n = L10n.of(context);
-  final time = timeOf(message);
   return showRowSheet(
     context,
     title: shownName(message.sender),
-    subtitle:
-        '${MaterialLocalizations.of(context).formatFullDate(time)}, '
-        '${timeText(context, time)}',
+    subtitle: fullTimeText(context, timeOf(message)),
     header: scope.canReact(message) ? _QuickReactions(message, scope) : null,
     actions: [
       if (scope.canReply(message))
@@ -109,7 +107,13 @@ Future<void> showMessageSheet(
         RowAction(
           label: l10n.messageCopy,
           icon: Icons.copy_rounded,
-          onPressed: () => _copy(context, _plainText(message.text)),
+          onPressed: () => copyMessage(context, message),
+        ),
+      if (_hasText(message))
+        RowAction(
+          label: l10n.chatSelectText,
+          icon: Icons.text_fields_rounded,
+          onPressed: () => showMessageReader(context, message, scope),
         ),
       if (_hasText(message))
         if (scope.parser.parse(message.text).firstLink case final link?)
@@ -143,9 +147,15 @@ bool _hasText(ChatMessage message) =>
       MessageEncryptionUnprotected() => message.text.isNotEmpty,
     };
 
-/// The whole message as it was typed, without colours and hidden controls.
-String _plainText(String text) =>
-    RawText(text, mostCharacters: text.length, mostLines: text.length).text;
+/// Copies the whole message as it was typed, without colours and hidden
+/// controls.
+void copyMessage(BuildContext context, ChatMessage message) {
+  final ChatMessage(:text) = message;
+  _copy(
+    context,
+    RawText(text, mostCharacters: text.length, mostLines: text.length).text,
+  );
+}
 
 void _copy(BuildContext context, String text) {
   unawaited(Clipboard.setData(ClipboardData(text: text)));
