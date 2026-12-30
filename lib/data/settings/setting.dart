@@ -170,6 +170,12 @@ enum Setting<T extends Object> {
     scope: SettingScope.chat,
   ),
 
+  /// The emoji picked last, newest first.
+  recentEmojis<List<String>>([]),
+
+  /// The skin tone from 1 to 5, or 0 for none.
+  emojiTone<int>(0),
+
   /// The ids of the servers, in the reader's order.
   servers<List<String>>([]),
   openServer<String>(''),
