@@ -1,0 +1,144 @@
+@Tags(['golden'])
+library;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+
+import 'composer_fixture.dart';
+
+const _small = Size(360, 800);
+const _side = Size(800, 360);
+const _tablet = Size(1180, 820);
+
+/// Enough of a chat to see what lies over it.
+final _messages = ListView(
+  reverse: true,
+  padding: const EdgeInsets.all(16),
+  children: [
+    for (var i = 0; i < 30; i++)
+      const Text('The beans are up, the squash still sleeps.\n'),
+  ],
+);
+
+void main() {
+  setUpAll(() async {
+    for (final (family, asset) in [
+      ('Recursive', 'assets/fonts/Recursive.ttf'),
+      ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+    ]) {
+      await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
+    }
+  });
+
+  Future<ComposerFixture> start(WidgetTester tester) async {
+    final it = await ComposerFixture.start(tester);
+    it.members = [
+      memberOf('alfredo_from_the_very_long_nick_club'),
+      memberOf('alice', displayName: 'Alice Lindqvist'),
+      memberOf('bob', displayName: 'Uncle Alan'),
+      memberOf('the_al'),
+    ];
+    await it.know(commands: ['LIST', 'MODE', 'TOPIC']);
+    return it;
+  }
+
+  Future<void> compare(WidgetTester tester, String name) async {
+    // The field scrolls to the caret one frame later.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/$name.png'),
+    );
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('phone, ${brightness.name}', (tester) async {
+      final it = await start(tester);
+      await it.show(
+        size: _small,
+        brightness: brightness,
+        keyboard: 300,
+        messages: _messages,
+      );
+      await compare(tester, 'phone_empty_${brightness.name}');
+      it.answering.value = messageOf(
+        'bob',
+        'Did you water the tomatoes behind the shed this morning, or not yet?',
+      );
+      await tester.pump();
+      await it.keyboardSays(
+        'Yes, at eight.\nThe ones in the back got more, since they were dry',
+      );
+      await compare(tester, 'phone_reply_${brightness.name}');
+      it.answering.value = null;
+      await it.keyboardSays('@al');
+      await it.hearFromEngine();
+      await tester.sendKeyEvent(.arrowUp);
+      await compare(tester, 'phone_nicks_${brightness.name}');
+    });
+
+    testWidgets('tablet, ${brightness.name}', (tester) async {
+      final it = await start(tester);
+      await it.show(size: _tablet, brightness: brightness, messages: _messages);
+      await it.focus();
+      await it.keyboardSays('/');
+      await compare(tester, 'tablet_commands_${brightness.name}');
+    });
+  }
+
+  testWidgets('phone on its side with the keyboard open', (tester) async {
+    final it = await start(tester);
+    await it.show(size: _side, keyboard: 180, messages: _messages);
+    await it.focus();
+    await it.keyboardSays('one\ntwo\nthree\nfour\nfive\nsix');
+    await compare(tester, 'side_lines');
+    await it.keyboardSays('/');
+    await compare(tester, 'side_commands');
+  });
+
+  testWidgets('200 % text on a narrow phone', (tester) async {
+    final it = await start(tester);
+    await it.show(
+      size: const Size(320, 640),
+      textScale: 2,
+      keyboard: 240,
+      messages: _messages,
+    );
+    it.answering.value = messageOf('bob', 'Did you water the tomatoes?');
+    await tester.pump();
+    await it.keyboardSays('@al');
+    await it.hearFromEngine();
+    await compare(tester, 'large_text_nicks');
+  });
+
+  testWidgets('right to left, with a message that came back', (tester) async {
+    final it = await start(tester);
+    await it.show(
+      chat: 'bob',
+      size: _small,
+      direction: .rtl,
+      messages: _messages,
+    );
+    await it.focus();
+    await it.keyboardSays('hello');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    await it.tell(
+      ObbyEventSendFailed(
+        id: it.sent.single.id,
+        reason: const SendFailureWithheld(reason: .notReady),
+      ),
+    );
+    await compare(tester, 'rtl_withheld');
+  });
+
+  testWidgets('disconnected', (tester) async {
+    final it = await start(tester);
+    await it.know(phase: .disconnected);
+    await it.show(size: _small, messages: _messages);
+    await compare(tester, 'phone_disconnected');
+  });
+}

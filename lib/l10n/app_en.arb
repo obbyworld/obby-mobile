@@ -112,6 +112,15 @@
   "chatWhisperTo": "Whisper to {nick}",
   "close": "Close",
   "composerCancelReply": "Cancel reply",
+  "composerCommandAway": "Mark yourself as away",
+  "composerCommandBack": "Mark yourself as back",
+  "composerCommandJoin": "Join a channel",
+  "composerCommandMe": "Send an action / emote",
+  "composerCommandMsg": "Open a private message to a user",
+  "composerCommandNick": "Change your nickname on this server",
+  "composerCommandOfServer": "Command provided by the IRC server",
+  "composerCommandPart": "Leave a channel",
+  "composerCommandWhisper": "Whisper to a user in the current channel context",
   "composerMessage": "Message {name}",
   "@composerMessage": {
     "placeholders": {

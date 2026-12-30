@@ -11,7 +11,9 @@ import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/chat/composer/completion.dart';
 import 'package:obby_mobile/features/chat/composer/reply_quote.dart';
+import 'package:obby_mobile/features/chat/composer/suggestion_list.dart';
 import 'package:obby_mobile/features/chat/composer/typing_notices.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/text_direction.dart';
@@ -45,6 +47,7 @@ class _ComposerState extends State<Composer> {
 
   /// The part of the height that the text may take on a phone on its side.
   static const double _mostForText = 2 / 3;
+  static const double _textPadding = 13;
 
   late final ValueStore _values = context.read();
   late final Drafts _drafts = context.read();
@@ -53,6 +56,13 @@ class _ComposerState extends State<Composer> {
   final TextEditingController _text = TextEditingController();
   late final FocusNode _focus = FocusNode(onKeyEvent: _onKey);
   late final TypingNotices _typing = TypingNotices(_sayTyping);
+  late final Completion _completion = Completion(
+    _session,
+    _values,
+    _text,
+    chat: _chat,
+    texts: () => L10n.of(context),
+  );
 
   /// What we sent, until the engine says how that ended.
   final Map<int, ({String text, ChatMessage? answering})> _sent = {};
@@ -93,6 +103,7 @@ class _ComposerState extends State<Composer> {
     _lifecycle.dispose();
     unawaited(_events.cancel());
     widget.answering.removeListener(_onAnswering);
+    _completion.dispose();
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -138,7 +149,7 @@ class _ComposerState extends State<Composer> {
 
   void _follow(String newName) {
     _saveDraft(const Draft());
-    setState(() => _chat = newName);
+    setState(() => _chat = _completion.chat = newName);
     _keepDraft();
   }
 
@@ -235,6 +246,7 @@ class _ComposerState extends State<Composer> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return .ignored;
+    if (!_isChoosingCharacters && _completes(event)) return .handled;
     if (_isEnter(event) && !_isChoosingCharacters && _sendsOnEnter) {
       if (event is KeyDownEvent) _send();
       return .handled;
@@ -244,6 +256,37 @@ class _ComposerState extends State<Composer> {
       return .handled;
     }
     return .ignored;
+  }
+
+  /// Whether the suggestions take this key.
+  bool _completes(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (keys.isShiftPressed || keys.isControlPressed || keys.isMetaPressed) {
+      return false;
+    }
+    if (!_completion.isOpen) {
+      if (event.logicalKey != .tab || !_completion.completeNick()) return false;
+      _onTyped(_text.text);
+      return true;
+    }
+    switch (event.logicalKey) {
+      case .arrowUp:
+        _completion.choose(_completion.chosen + 1);
+      case .arrowDown:
+        _completion.choose(_completion.chosen - 1);
+      case .escape:
+        _completion.close();
+      case _ when _isEnter(event) || event.logicalKey == .tab:
+        _accept(_completion.suggestions[_completion.chosen]);
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  void _accept(Suggestion suggestion) {
+    _completion.accept(suggestion);
+    _onTyped(_text.text);
   }
 
   /// Some keyboards on the screen of Android report their Enter as a key event
@@ -267,39 +310,44 @@ class _ComposerState extends State<Composer> {
   Widget build(BuildContext context) => SafeArea(
     top: false,
     minimum: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-    child: TextFieldTapRegion(
-      child: Material(
-        color: ObbyColors.of(context).raised,
-        borderRadius: BorderRadius.circular(ObbyRadius.panel),
-        child: LayoutBuilder(
-          builder: (context, constraints) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: SingleChildScrollView(
-                  reverse: true,
-                  child: ListenableBuilder(
-                    listenable: _whatWeMaySend,
-                    builder: (context, _) => _buildAbove(context),
+    child: SuggestionList(
+      completion: _completion,
+      focus: _focus,
+      onAccept: _accept,
+      child: TextFieldTapRegion(
+        child: Material(
+          color: ObbyColors.of(context).raised,
+          borderRadius: BorderRadius.circular(ObbyRadius.panel),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    reverse: true,
+                    child: ListenableBuilder(
+                      listenable: _whatWeMaySend,
+                      builder: (context, _) => _buildAbove(context),
+                    ),
                   ),
                 ),
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: max(
-                    kMinInteractiveDimension,
-                    constraints.maxHeight * _mostForText,
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: max(
+                      kMinInteractiveDimension,
+                      constraints.maxHeight * _mostForText,
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(child: _buildField(context)),
+                      _buildSendButton(context),
+                    ],
                   ),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(child: _buildField(context)),
-                    _buildSendButton(context),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -355,7 +403,12 @@ class _ComposerState extends State<Composer> {
       onChanged: _onTyped,
       decoration: InputDecoration(
         filled: false,
-        contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 13, 0, 13),
+        border: InputBorder.none,
+        contentPadding: const EdgeInsetsDirectional.only(
+          start: 16,
+          top: _textPadding,
+          bottom: _textPadding,
+        ),
         hintText:
             _problem ?? L10n.of(context).composerMessage(shownName(_chat)),
         hintMaxLines: 1,
@@ -364,13 +417,23 @@ class _ComposerState extends State<Composer> {
     ),
   );
 
-  Widget _buildSendButton(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _text,
-    builder: (context, value, _) => IconButton(
-      tooltip: L10n.of(context).composerSend,
-      color: ObbyColors.of(context).accent,
-      icon: const Icon(Icons.send_rounded),
-      onPressed: _isMessage(value.text) ? _send : null,
-    ),
-  );
+  /// As high as one line of the field, so it lines up with the last one.
+  Widget _buildSendButton(BuildContext context) {
+    final TextStyle(:fontSize!, :height!) = Theme.of(context)
+        .textTheme
+        .bodyLarge!;
+    final line = MediaQuery.textScalerOf(context).scale(fontSize) * height;
+    return SizedBox(
+      height: max(kMinInteractiveDimension, line + 2 * _textPadding),
+      child: ValueListenableBuilder(
+        valueListenable: _text,
+        builder: (context, value, _) => IconButton(
+          tooltip: L10n.of(context).composerSend,
+          color: ObbyColors.of(context).accent,
+          icon: const Icon(Icons.send_rounded),
+          onPressed: _isMessage(value.text) ? _send : null,
+        ),
+      ),
+    );
+  }
 }

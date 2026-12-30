@@ -53,6 +53,7 @@ TargetSummary targetOf(String name, {int memberCount = 1}) => TargetSummary(
   mentions: 0,
   readMarker: const ReadMarkerNotTold(),
   typing: const [],
+  encryption: const EncryptionStateNone(),
 );
 
 /// A composer whose engine we play: we see its commands and say what the engine
@@ -125,13 +126,17 @@ final class ComposerFixture {
       command.state.name,
   ];
 
+  int? _engine;
+
   void _answer(WorkerCall call) {
     switch (call) {
-      case ReadState(:final answer):
+      case SetUp(:final engine):
+        _engine = engine;
+      case Read<ClientState>(:final answer):
         answer.send(_state);
-      case ReadTargets(:final answer):
+      case Read<List<TargetSummary>>(:final answer):
         answer.send(_targets);
-      case ReadMembers(:final answer):
+      case Read<List<Member>>(:final answer):
         answer.send(members);
       case _:
     }
@@ -142,6 +147,7 @@ final class ComposerFixture {
     ConnectionPhase phase = ConnectionPhase.registered,
     List<String> caps = const ['message-tags'],
     List<String> commands = const [],
+    List<Bot> bots = const [],
     List<TargetSummary>? targets,
   }) async {
     _state = ClientState(
@@ -150,11 +156,17 @@ final class ComposerFixture {
       caps: [for (final name in caps) Capability(name: name)],
       isupport: const {},
       commands: commands,
-      bots: const [],
+      bots: bots,
       watched: const [],
     );
     _targets = targets ?? [targetOf('#garden')];
-    session.handle(const LinkChanged(server));
+    if (_engine == null) {
+      session.setUp();
+      while (_engine == null) {
+        await hearFromEngine();
+      }
+    }
+    session.handle(LinkChanged(_engine!));
     await hearFromEngine();
   }
 
@@ -178,7 +190,7 @@ final class ComposerFixture {
   }
 
   Future<void> tell(ObbyEvent event) async {
-    session.handle(Happened(server, '', [event]));
+    session.handle(Happened(_engine!, [event]));
     await hearFromEngine();
   }
 
@@ -189,6 +201,7 @@ final class ComposerFixture {
     double textScale = 1,
     Brightness brightness = Brightness.dark,
     TextDirection direction = TextDirection.ltr,
+    Widget messages = const SizedBox(),
   }) async {
     _tester.view
       ..devicePixelRatio = 1
@@ -216,8 +229,8 @@ final class ComposerFixture {
               padding: EdgeInsets.only(bottom: keyboard),
               child: LayoutBuilder(
                 builder: (context, constraints) => Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    Expanded(child: messages),
                     ConstrainedBox(
                       constraints: BoxConstraints(
                         maxHeight: constraints.maxHeight,
