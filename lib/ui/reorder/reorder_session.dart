@@ -4,33 +4,33 @@ import 'package:obby_mobile/ui/reorder/reorder_row.dart';
 
 /// One drag over a list that stays frozen until the drop.
 final class ReorderSession {
-  new(List<ReorderRow> rows, String id) : _rows = rows, _id = id {
-    _zones = _measure();
+  new(List<ReorderRow> rows, String id) : _zones = _measure(rows, id) {
     _target = _zones.origin;
   }
 
-  final List<ReorderRow> _rows;
-  final String _id;
-  String? _openedGroup;
-  late DropZones _zones;
+  DropZones _zones;
   late DropTarget _target;
 
   DropZones get zones => _zones;
   ReorderLayout get layout => _zones.layout;
   DropTarget get target => _target;
 
-  /// The group this drag opened by hovering it.
-  String? get openedGroup => _openedGroup;
+  /// The group that takes the row now, or null at the top level.
+  String? get group => _target.slot.group;
+
+  /// The closed group that opens when the finger pauses here.
+  String? get closedGroup =>
+      group == null || layout.isOpen(group!) || _target == _zones.origin
+      ? null
+      : group;
 
   /// The move a drop makes now, or null when the row is back where it was.
   ReorderMove? get move {
     final from = _zones.origin.slot;
-    final to = _target.placement;
-    return from == to ? null : ReorderMove(_id, from: from, to: to);
+    return from == _target.slot
+        ? null
+        : ReorderMove(_zones.dragged.id, from: from, to: _target.slot);
   }
-
-  bool get landsInOpenedGroup =>
-      _openedGroup != null && _target.placement.group == _openedGroup;
 
   /// Follows the finger, or gives the row its old place back when it left the
   /// list. Returns whether the target changed.
@@ -40,17 +40,16 @@ final class ReorderSession {
     return _target != previous;
   }
 
-  /// Shows the items of [group] for the time of this drag, and hides those of
-  /// the group that was opened before.
-  void openGroup(String? group) {
-    _openedGroup = group;
-    final previous = _zones;
-    _zones = _measure();
-    _target = _zones.carryOver(_target, previous);
+  void openGroup(String group) {
+    _zones = _measure([
+      for (final row in layout.all)
+        if (row.id == group) row.opened else row,
+    ], _zones.dragged.id);
+    _target = _zones.topOf(group);
   }
 
-  DropZones _measure() {
-    final layout = ReorderLayout(_rows, alsoOpen: _openedGroup, folded: _id);
-    return DropZones(layout, layout.find(_id)!);
+  static DropZones _measure(List<ReorderRow> rows, String id) {
+    final layout = ReorderLayout(rows, folded: id);
+    return DropZones(layout, layout.find(id)!);
   }
 }

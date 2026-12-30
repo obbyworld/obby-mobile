@@ -3,24 +3,27 @@ import 'dart:math';
 import 'dart:ui' show clampDouble;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/drop_slot.dart';
 import 'package:obby_mobile/ui/reorder/edge_scroll.dart';
 import 'package:obby_mobile/ui/reorder/hold_to_lift_recognizer.dart';
-import 'package:obby_mobile/ui/reorder/motion.dart';
 import 'package:obby_mobile/ui/reorder/reorder_layout.dart';
 import 'package:obby_mobile/ui/reorder/reorder_row.dart';
 import 'package:obby_mobile/ui/reorder/reorder_session.dart';
 import 'package:obby_mobile/ui/reorder/shifted_row.dart';
+import 'package:obby_mobile/ui/reorder/undo_bar.dart';
+import 'package:obby_mobile/ui/theme/motion.dart';
 
 const hoverToOpen = Duration(milliseconds: 500);
 const _settleDuration = Duration(milliseconds: 180);
-const _undoDuration = Duration(seconds: 5);
 const _scrollbarFade = Duration(milliseconds: 900);
+
+/// How far a lifted row moves before letting go means a drop.
+const _dragSlop = 8.0;
 
 /// How far a finger may slip off the side of the list and still drop.
 const _sideReach = 48.0;
@@ -28,7 +31,7 @@ const _sideReach = 48.0;
 enum RowPhase {
   resting,
 
-  /// A dragged row hovers this group and would drop into it.
+  /// The dragged row would drop into this group.
   receiving,
 
   /// The row follows the finger above the list.
@@ -37,7 +40,7 @@ enum RowPhase {
 
 typedef ReorderRowBuilder = Widget Function(
   BuildContext context,
-  String id,
+  ReorderRow row,
   RowPhase phase,
 );
 
@@ -55,9 +58,10 @@ class ReorderList extends StatefulWidget {
     this.onActions,
     this.moveToGroup,
     this.onGroupOpened,
-    this.axis = Axis.vertical,
+    this.groupName,
     this.padding = EdgeInsets.zero,
     this.groupIndent = 0,
+    this.undoInset = 0,
     this.showScrollbar = true,
     super.key,
   });
@@ -76,11 +80,16 @@ class ReorderList extends StatefulWidget {
   /// it.
   final VoidCallback? Function(String id)? moveToGroup;
 
-  /// Called when a row dropped into a group that opened under it.
+  /// Called when a drag paused on a closed group and opened it.
   final ValueChanged<String>? onGroupOpened;
-  final Axis axis;
+
+  /// The name of a group, to say where a row went.
+  final String Function(String id)? groupName;
   final EdgeInsets padding;
   final double groupIndent;
+
+  /// How far the undo bar stays above the end of the list.
+  final double undoInset;
   final bool showScrollbar;
 
   @override
@@ -105,51 +114,37 @@ class ReorderListState extends State<ReorderList>
   ReorderSession? _session;
 
   Timer? _hoverTimer;
-  String? _hoverIntent;
+  String? _hovered;
+  Offset _pausedAt = Offset.zero;
   Timer? _scrollbarTimer;
   ScrollPosition? _watchedPosition;
   var _stoppedByThisTouch = false;
   Duration? _lastEdgeTick;
   Size? _screen;
+  var _isHidden = false;
 
-  var _scrollCorrection = 0.0;
-  ({String id, double start})? _keepInPlace;
   var _slidesNextBuild = false;
   VoidCallback? _closeUndoBar;
 
   ReorderLayout get _layout => _session?.layout ?? _restLayout;
   ReorderList get _shown => _lifted?.list ?? widget;
-  bool get _isVertical => widget.axis == Axis.vertical;
-  double get _leading => _isVertical
-      ? widget.padding.top
-      : _isReversed
-      ? widget.padding.right
-      : widget.padding.left;
-  double get _trailing => widget.padding.along(widget.axis) - _leading;
-  bool get _isReversed =>
-      !_isVertical && Directionality.of(context) == TextDirection.rtl;
-  AxisDirection get _axisDirection => _isVertical
-      ? AxisDirection.down
-      : _isReversed
-      ? AxisDirection.left
-      : AxisDirection.right;
-
   RenderBox get _viewport =>
       _viewportKey.currentContext!.findRenderObject()! as RenderBox;
-  double get _viewportExtent => _along(_viewport.size.bottomRight(Offset.zero));
-
-  double _along(Offset offset) => _isVertical ? offset.dy : offset.dx;
+  double get _viewportExtent => _viewport.size.height;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final screen = MediaQuery.sizeOf(context);
-    if (_screen != null && _screen != screen) {
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _lifted != null) _cancel();
-      });
-    }
+    final turned = _screen != null && _screen != screen;
     _screen = screen;
+    _isHidden = !TickerMode.valuesOf(context).enabled;
+    if (!turned && !_isHidden) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_lifted != null) _endLift();
+      if (_isHidden) _finishSettling();
+    });
   }
 
   @override
@@ -186,6 +181,7 @@ class ReorderListState extends State<ReorderList>
 
   /// Moves a row by one place without dragging.
   void step(String id, {required bool forward}) {
+    if (!mounted) return;
     final move = _restLayout.step(id, forward: forward);
     if (move == null) return;
     _commit(move);
@@ -194,6 +190,7 @@ class ReorderListState extends State<ReorderList>
 
   /// Moves a row to a place the reader picked from a list.
   void moveTo(String id, Placement place) {
+    if (!mounted) return;
     final row = _restLayout.find(id);
     if (row == null) return;
     final from = _restLayout.placementOf(row);
@@ -227,49 +224,31 @@ class ReorderListState extends State<ReorderList>
     )];
   }
 
-  double _viewportPosition(Offset local) =>
-      _isReversed ? _viewport.size.width - local.dx : _along(local);
-
   double _contentPosition(Offset local) =>
-      _viewportPosition(local) + _scroll.position.pixels - _leading;
-
-  /// The place on screen of a stretch of the list.
-  Rect _globalRect(double start, double extent) {
-    final size = _viewport.size;
-    final padding = widget.padding;
-    final position = start + _leading - _scroll.position.pixels;
-    final local = _isVertical
-        ? Rect.fromLTWH(
-            padding.left,
-            position,
-            size.width - padding.horizontal,
-            extent,
-          )
-        : Rect.fromLTWH(
-            _isReversed ? size.width - position - extent : position,
-            padding.top,
-            extent,
-            size.height - padding.vertical,
-          );
-    return _viewport.localToGlobal(local.topLeft) & local.size;
-  }
+      local.dy + _scroll.position.pixels - widget.padding.top;
 
   /// The place on screen of a visible row.
   Rect rectOf(String id) {
     final index = _layout.indexOf(id)!;
-    return _globalRect(_layout.starts[index], _layout.visible[index].extent);
+    final padding = widget.padding;
+    final top = _layout.starts[index] + padding.top - _scroll.position.pixels;
+    return _viewport.localToGlobal(Offset(padding.left, top)) &
+        Size(
+          _viewport.size.width - padding.horizontal,
+          _layout.visible[index].extent,
+        );
   }
 
   Drag? _lift(Offset finger) {
     final row = _lifted == null ? _rowAt(finger) : null;
-    if (row?.scope == null) return null;
+    if (row?.scope == null || _isHidden) return null;
     _finishSettling();
     final rect = rectOf(row!.id);
     unawaited(HapticFeedback.mediumImpact());
     _finger.value = finger;
     _overlay.show();
     final lifted = _LiftedRow(
-      id: row.id,
+      row: row,
       size: rect.size,
       grab: finger - rect.topLeft,
       liftedAt: finger,
@@ -294,8 +273,10 @@ class ReorderListState extends State<ReorderList>
     _finger.value = finger;
     final lifted = _lifted!;
     if (_session == null) {
-      if ((finger - lifted.liftedAt).distance <= dragSlop) return;
-      setState(() => _session = ReorderSession(lifted.list.rows, lifted.id));
+      if ((finger - lifted.liftedAt).distance <= _dragSlop) return;
+      setState(
+        () => _session = ReorderSession(lifted.list.rows, lifted.row.id),
+      );
     }
     _track();
   }
@@ -304,15 +285,11 @@ class ReorderListState extends State<ReorderList>
     final session = _session!;
     final local = _viewport.globalToLocal(_finger.value);
     final size = _viewport.size;
-    final across = _isVertical ? local.dx : local.dy;
-    final breadth = _isVertical ? size.width : size.height;
-    final position =
-        clampDouble(_viewportPosition(local), 0, _viewportExtent - 0.5) +
-        _scroll.position.pixels -
-        _leading;
     final changed = session.track(
-      position,
-      isOutside: across < -_sideReach || across > breadth + _sideReach,
+      _contentPosition(
+        Offset(0, clampDouble(local.dy, 0, _viewportExtent - 0.5)),
+      ),
+      isOutside: local.dx < -_sideReach || local.dx > size.width + _sideReach,
     );
     if (changed) {
       if (!isScrolling) unawaited(HapticFeedback.selectionClick());
@@ -325,46 +302,30 @@ class ReorderListState extends State<ReorderList>
     }
   }
 
+  /// Opens a closed group once the finger has rested on it for a while.
   void _updateHover() {
-    final session = _session!;
-    final target = session.target;
-    final hovered = target.into;
-    final opened = session.openedGroup;
-    final intent = hovered != null && !session.layout.isOpen(hovered)
-        ? 'open $hovered'
-        : opened != null && hovered != opened && target.slot.group != opened
-        ? 'close $opened'
-        : null;
-    if (intent == _hoverIntent) return;
-    _hoverIntent = intent;
+    final group = _session!.closedGroup;
+    final hasPaused = (_finger.value - _pausedAt).distance <= _dragSlop;
+    if (group == _hovered && hasPaused) return;
+    _hovered = group;
+    _pausedAt = _finger.value;
     _hoverTimer?.cancel();
-    _hoverTimer = intent == null
+    _hoverTimer = group == null
         ? null
-        : Timer(hoverToOpen, () => _changeOpenedGroup(session.target.into));
+        : Timer(hoverToOpen, () => _openGroup(group));
   }
 
-  void _changeOpenedGroup(String? hovered) {
-    final session = _session!;
-    final gap = session.target.gap;
-    final others = session.zones.others;
-    final anchor =
-        hovered ??
-        (others.elementAtOrNull(gap) ?? others.elementAtOrNull(gap - 1))?.id;
-    if (hovered != null) unawaited(HapticFeedback.lightImpact());
-    setState(() {
-      if (anchor != null) _keepRowInPlace(anchor);
-      session.openGroup(hovered);
-    });
-    _hoverIntent = null;
-    _hoverTimer = null;
-    _applyKeepInPlace();
+  void _openGroup(String group) {
+    unawaited(HapticFeedback.lightImpact());
+    setState(() => _session!.openGroup(group));
+    widget.onGroupOpened?.call(group);
     _track();
   }
 
   double _edgeSpeed(double seconds) => edgeScrollSpeed(
-    position: _viewportPosition(_viewport.globalToLocal(_finger.value)),
+    position: _viewport.globalToLocal(_finger.value).dy,
     extent: _viewportExtent,
-    pickedUpAt: _viewportPosition(_viewport.globalToLocal(_lifted!.liftedAt)),
+    pickedUpAt: _viewport.globalToLocal(_lifted!.liftedAt).dy,
     seconds: seconds,
   );
 
@@ -381,22 +342,20 @@ class ReorderListState extends State<ReorderList>
     final (start, end) = _session!.zones.reach;
     final step = speed * (elapsed - last).inMicroseconds / 1e6;
     final room = _viewportExtent / 5;
+    final top = widget.padding.top;
     final target = speed > 0
         ? min(
             position.pixels + step,
             max(
               position.pixels,
-              min(
-                end + _leading + room - _viewportExtent,
-                position.maxScrollExtent,
-              ),
+              min(end + top + room - _viewportExtent, position.maxScrollExtent),
             ),
           )
         : max(
             position.pixels + step,
             min(
               position.pixels,
-              max(start + _leading - room, position.minScrollExtent),
+              max(start + top - room, position.minScrollExtent),
             ),
           );
     if (target == position.pixels) {
@@ -408,33 +367,14 @@ class ReorderListState extends State<ReorderList>
   }
 
   void _letGo() {
-    final lifted = _lifted!;
+    final id = _lifted!.row.id;
     final session = _session;
-    if (session == null) {
-      _endLift();
-      if (_restLayout.find(lifted.id) != null) {
-        widget.onActions?.call(lifted.id, _finger.value);
-      }
-      return;
-    }
-    final move = _stillPossible(session.move);
-    if (move == null) {
-      _cancel();
-      return;
-    }
-    final into = session.target.into;
-    _keepInPlace = into == null
-        ? (id: lifted.id, start: session.zones.gapStart(session.target))
-        : (
-            id: into,
-            start:
-                _layout.starts[_layout.indexOf(into)!] +
-                session.zones.shiftOf(into, session.target),
-          );
-    final keepsOpen = session.landsInOpenedGroup ? session.openedGroup : null;
+    final move = _stillPossible(session?.move);
     _endLift();
-    if (keepsOpen != null) widget.onGroupOpened?.call(keepsOpen);
-    _commit(move);
+    if (session == null && _restLayout.find(id) != null) {
+      widget.onActions?.call(id, _finger.value);
+    }
+    if (move != null) _commit(move);
   }
 
   /// Rows can come and go during a drag, so we aim again with what is left.
@@ -456,26 +396,13 @@ class ReorderListState extends State<ReorderList>
     );
   }
 
-  void _cancel() {
-    final session = _session;
-    if (session?.openedGroup != null) {
-      final others = session!.zones.others;
-      final gap = session.target.gap;
-      final near =
-          others.elementAtOrNull(gap) ?? others.elementAtOrNull(gap - 1);
-      if (near != null) _keepRowInPlace(near.id);
-    }
-    _endLift();
-  }
-
   void _endLift() {
-    final lifted = _lifted!;
     _hoverTimer?.cancel();
-    _hoverTimer = null;
-    _hoverIntent = null;
+    _hovered = null;
     _edgeTicker.stop();
+    final from = _floatingOrigin().$1;
     setState(() {
-      _settling = _SettlingRow(lifted, from: _finger.value - lifted.grab);
+      _settling = _SettlingRow(_lifted!, from: from);
       _lifted = null;
       _session = null;
       _restLayout = ReorderLayout(widget.rows);
@@ -497,35 +424,25 @@ class ReorderListState extends State<ReorderList>
   void _commit(ReorderMove move) {
     _slidesNextBuild = true;
     widget.onMove(move);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
     final l10n = L10n.of(context);
-    messenger.clearSnackBars();
-    final bar = messenger.showSnackBar(
-      SnackBar(
-        content: Text(l10n.reorderMoved),
-        duration: _undoDuration,
-        persist: false,
-        behavior: SnackBarBehavior.floating,
-        action: SnackBarAction(
-          label: l10n.reorderUndo,
-          onPressed: () {
-            if (!mounted) return;
-            _slidesNextBuild = true;
-            widget.onMove(move.reversed);
-          },
-        ),
+    final group = move.to.group;
+    final list = _viewport.localToGlobal(Offset.zero) & _viewport.size;
+    _closeUndoBar = showUndoBar(
+      context,
+      list: Rect.fromLTRB(
+        list.left,
+        list.top,
+        list.right,
+        list.bottom - widget.undoInset,
       ),
-    );
-    void close() {
-      if (messenger.mounted) bar.close();
-    }
-
-    _closeUndoBar = close;
-    unawaited(
-      bar.closed.then((_) {
-        if (_closeUndoBar == close) _closeUndoBar = null;
-      }),
+      message: group == null || group == move.from.group
+          ? l10n.reorderMoved
+          : l10n.reorderMovedTo(widget.groupName!(group)),
+      onUndo: () {
+        if (!mounted) return;
+        _slidesNextBuild = true;
+        widget.onMove(move.reversed);
+      },
     );
   }
 
@@ -534,8 +451,8 @@ class ReorderListState extends State<ReorderList>
       final index = mounted ? _restLayout.indexOf(id) : null;
       if (index == null) return;
       final position = _scroll.position;
-      final end = _restLayout.starts[index + 1] + _leading;
-      final start = _restLayout.starts[index] + _leading;
+      final end = _restLayout.starts[index + 1] + widget.padding.top;
+      final start = _restLayout.starts[index] + widget.padding.top;
       final target = clampDouble(
         position.pixels,
         min(end - _viewportExtent, start),
@@ -545,29 +462,6 @@ class ReorderListState extends State<ReorderList>
         position.jumpTo(min(target, position.maxScrollExtent));
       }
     });
-  }
-
-  void _keepRowInPlace(String id) =>
-      _keepInPlace = (id: id, start: _layout.starts[_layout.indexOf(id)!]);
-
-  /// Scrolls by what the rows above a row grew or shrank, so it does not move.
-  void _applyKeepInPlace() {
-    final kept = _keepInPlace;
-    _keepInPlace = null;
-    final index = kept == null ? null : _layout.indexOf(kept.id);
-    if (index == null) return;
-    final position = _scroll.position;
-    final longest = max<double>(
-      0,
-      _leading + _layout.extent + _trailing - _viewportExtent,
-    );
-    final target = clampDouble(
-      position.pixels + _layout.starts[index] - kept!.start,
-      0,
-      max(longest, position.pixels),
-    );
-    _scrollCorrection += target - position.pixels;
-    position.correctBy(target - position.pixels);
   }
 
   bool _onMetrics(ScrollMetricsNotification notification) {
@@ -589,7 +483,6 @@ class ReorderListState extends State<ReorderList>
 
   @override
   Widget build(BuildContext context) {
-    if (_lifted == null) _applyKeepInPlace();
     final slides =
         !reducesMotion(context) &&
         (_session != null || _settling != null || _slidesNextBuild);
@@ -597,7 +490,6 @@ class ReorderListState extends State<ReorderList>
     final scrollView = CustomScrollView(
       key: _viewportKey,
       controller: _scroll,
-      scrollDirection: widget.axis,
       slivers: [
         SliverPadding(
           padding: widget.padding,
@@ -606,6 +498,7 @@ class ReorderListState extends State<ReorderList>
       ],
     );
     final session = _session;
+    final theme = Theme.of(context);
     final list = RawGestureDetector(
       excludeFromSemantics: true,
       gestures: {
@@ -613,6 +506,7 @@ class ReorderListState extends State<ReorderList>
             GestureRecognizerFactoryWithHandlers<HoldToLiftRecognizer>(
               () => HoldToLiftRecognizer(debugOwner: this),
               (recognizer) => recognizer
+                ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
                 ..mayLift = _mayLift
                 ..onStart = _lift,
             ),
@@ -627,19 +521,19 @@ class ReorderListState extends State<ReorderList>
         child: NotificationListener<ScrollMetricsNotification>(
           onNotification: _onMetrics,
           child: CustomPaint(
-            foregroundPainter: session == null || session.target.into != null
+            foregroundPainter: session == null
                 ? null
                 : DropSlotPainter(
                     scroll: _scroll,
-                    start: session.zones.gapStart(session.target) + _leading,
+                    start:
+                        session.zones.gapStart(session.target) +
+                        widget.padding.top,
                     extent: session.zones.dragged.extent,
-                    indent: session.target.slot.group == null
-                        ? 0
-                        : widget.groupIndent,
+                    indent: session.group == null ? 0 : widget.groupIndent,
                     padding: widget.padding,
-                    axisDirection: _axisDirection,
-                    textDirection: Directionality.of(context),
-                    color: Theme.of(context).colorScheme.primary,
+                    direction: Directionality.of(context),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.18),
+                    guideColor: theme.dividerTheme.color!,
                   ),
             child: scrollView,
           ),
@@ -679,22 +573,20 @@ class ReorderListState extends State<ReorderList>
   }) {
     final row = layout.visible[index];
     final session = _session;
-    final isAway = row.id == _lifted?.id || row.id == _settling?.lifted.id;
-    final phase = session?.target.into == row.id
+    final isAway = row.id == (_lifted ?? _settling?.lifted)?.row.id;
+    final phase = session != null && session.group == row.id
         ? RowPhase.receiving
         : RowPhase.resting;
     return ShiftedRow(
       key: ValueKey(row.id),
       start: layout.starts[index],
       shift: session?.zones.shiftOf(row.id, session.target) ?? 0,
-      scrollCorrection: _scrollCorrection,
-      axisDirection: _axisDirection,
       slides: slides && !isAway,
       child: Visibility.maintain(
         visible: !isAway,
         child: Material(
           color: widget.background,
-          child: _withActions(row, _shown.builder(context, row.id, phase)),
+          child: _withActions(row, _shown.builder(context, row, phase)),
         ),
       ),
     );
@@ -733,7 +625,7 @@ class ReorderListState extends State<ReorderList>
   Widget _floatingRow(BuildContext context) {
     final lifted = _lifted ?? _settling!.lifted;
     return AnimatedBuilder(
-      animation: Listenable.merge([_finger, _settle]),
+      animation: Listenable.merge([_finger, _settle, _scroll]),
       builder: (context, child) {
         final overlay =
             Overlay.of(this.context).context.findRenderObject()! as RenderBox;
@@ -751,18 +643,27 @@ class ReorderListState extends State<ReorderList>
         child: ExcludeSemantics(
           child: Material(
             type: MaterialType.transparency,
-            child: lifted.list.builder(context, lifted.id, RowPhase.lifted),
+            child: lifted.list.builder(context, lifted.row, RowPhase.lifted),
           ),
         ),
       ),
     );
   }
 
+  /// Where the lifted row is drawn, and how opaque. It never covers the name of
+  /// the group that takes it.
   (Offset, double) _floatingOrigin() {
-    final lifted = _lifted;
-    if (lifted != null) return (_finger.value - lifted.grab, 1);
+    if (_lifted case final lifted?) {
+      final origin = _finger.value - lifted.grab;
+      final session = _session;
+      final group = session?.group;
+      if (group == null) return (origin, 1);
+      final free =
+          rectOf(group).bottom + session!.zones.shiftOf(group, session.target);
+      return (Offset(origin.dx, max(origin.dy, free)), 1);
+    }
     final settling = _settling!;
-    final id = settling.lifted.id;
+    final id = settling.lifted.row.id;
     final progress = Curves.easeOutCubic.transform(_settle.value);
     final row = _restLayout.find(id);
     if (row == null) return (settling.from, 1 - progress);
@@ -777,14 +678,14 @@ class ReorderListState extends State<ReorderList>
 
 class _LiftedRow {
   new({
-    required this.id,
+    required this.row,
     required this.size,
     required this.grab,
     required this.liftedAt,
     required this.list,
   });
 
-  final String id;
+  final ReorderRow row;
   final Size size;
 
   /// The list as it was when the row left it.
@@ -830,7 +731,7 @@ class _RowDrag extends Drag {
 
   @override
   void cancel() {
-    if (_isCurrent) _list._cancel();
+    if (_isCurrent) _list._endLift();
   }
 }
 

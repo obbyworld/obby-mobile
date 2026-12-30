@@ -24,15 +24,25 @@ void main() {
     expect(titleOf(sampleTarget('#a', metadata: {'display-name': ' '})), 'a');
   });
 
-  test('formatting codes and direction marks are gone, long text is cut', () {
+  test('a hidden character in a name shows, so no name can pass for another '
+      'one', () {
+    String title(String name) =>
+        titleOf(sampleTarget('#a', metadata: {'display-name': name}));
+    expect(title('Sta\u200Bff'), 'Sta\uFFFDff');
+    expect(title('\u202EA\nB\x02'), '\uFFFDA\uFFFDB\uFFFD');
+    expect(titleOf(sampleTarget('#sta\u2060ff')), 'sta\uFFFDff');
+    expect(title('👨\u200D👩\u200D👧'), '👨\u200D👩\u200D👧');
+  });
+
+  test('a topic loses its codes and hidden characters and is cut', () {
     final target = sampleTarget(
       '#a',
-      topic: '\x0304,01Red\x03 \x02bold\x02 \u202Eback ${'x' * 5000}',
-      metadata: {'display-name': '\u202EA\nB'},
+      topic: '\x0304,01Red\x03 \x02bold\x02 \u202Eback\u200B ${'😀' * 5000}',
+      metadata: {'display-name': 'A'},
     );
-    expect(titleOf(target), 'AB');
-    expect(detailOf(target), startsWith('#a · Red bold back xxx'));
+    expect(detailOf(target), startsWith('#a · Red bold back 😀😀😀'));
     expect(detailOf(target).length, lessThan(320));
+    expect(detailOf(target), endsWith('😀'));
   });
 
   test('a call room is known by its prefix', () {

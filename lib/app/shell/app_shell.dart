@@ -20,16 +20,19 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: state,
-    builder: (context, _) => PanePager(
-      controller: state.panes,
-      listWidth: state.listWidth,
-      onListWidthChanged: (width) => state.listWidth = width,
-      list: list,
-      chat: chat,
-      side: switch (state.side) {
-        final open? => side(open),
-        null => null,
-      },
+    builder: (context, _) => Scaffold(
+      resizeToAvoidBottomInset: false,
+      body: PanePager(
+        controller: state.panes,
+        listWidth: state.listWidth,
+        onListWidthChanged: (width) => state.listWidth = width,
+        list: list,
+        chat: chat,
+        side: switch (state.side) {
+          final open? => side(open),
+          null => null,
+        },
+      ),
     ),
   );
 }

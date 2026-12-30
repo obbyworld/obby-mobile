@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/shell/app_shell.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
 import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
+import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 import '../../tool/demo/panes.dart';
 
@@ -147,5 +149,26 @@ void main() {
       GoRouter.of(tester.element(find.byType(Navigator).last)).state.uri.path,
       '/',
     );
+  });
+
+  testWidgets('a pane can show a snack bar over the panes', (tester) async {
+    final state = ShellState(vsync: tester);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: obbyTheme(Brightness.dark),
+        home: AppShell(
+          state: state,
+          list: const Text('the list'),
+          chat: const SizedBox(),
+          side: (_) => const SizedBox(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.text('the list')))
+        .showSnackBar(const SnackBar(content: Text('Moved')));
+    await tester.pumpAndSettle();
+    expect(find.text('Moved'), findsOneWidget);
   });
 }

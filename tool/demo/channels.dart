@@ -80,6 +80,7 @@ class _ChannelsDemoState extends State<ChannelsDemo> {
   );
 
   Widget _pane() => ChannelListPane(
+    key: ValueKey(_server),
     model: ChannelListModel(
       networkId: _server ?? '',
       networkName: _isBig ? 'Big network' : 'Fernwood',
@@ -257,11 +258,11 @@ final List<TargetSummary> _longChannels = [
 final OrderTree _smallTree = const OrderTree()
     .including(_smallChannels.map((channel) => channel.name))
     .createFolder('Projects', holding: '#design')
-    .place('#web', const Placement(group: 'folder:1'))
-    .place('#rust', const Placement(group: 'folder:1'))
+    .place('#web', const Placement(group: 'folder 1'))
+    .place('#rust', const Placement(group: 'folder 1'))
     .createFolder('Hangout', holding: '#random')
-    .place('#music', const Placement(group: 'folder:2'))
-    .setFolderOpen('folder:2', open: false);
+    .place('#music', const Placement(group: 'folder 2'))
+    .setFolderOpen('folder 2', open: false);
 
 final List<TargetSummary> _directs = [
   sampleTarget(
@@ -303,10 +304,10 @@ OrderTree _bigTree() {
     for (var i = 2; i < 15; i++) {
       tree = tree.place(
         '#$folder-$i',
-        Placement(group: 'folder:${folder + 1}'),
+        Placement(group: 'folder ${folder + 1}'),
       );
     }
-    tree = tree.setFolderOpen('folder:${folder + 1}', open: folder % 3 != 1);
+    tree = tree.setFolderOpen('folder ${folder + 1}', open: folder % 3 != 1);
   }
   return tree;
 }

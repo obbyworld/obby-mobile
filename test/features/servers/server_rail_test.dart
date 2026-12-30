@@ -40,9 +40,7 @@ const _entries = <RailEntry>[
 ];
 
 class _Rail extends StatefulWidget {
-  const new({this.axis = Axis.vertical});
-
-  final Axis axis;
+  const new();
 
   @override
   State<_Rail> createState() => _RailState();
@@ -62,7 +60,6 @@ class _RailState extends State<_Rail> {
       body: Align(
         alignment: Alignment.topLeft,
         child: ServerRail(
-          axis: widget.axis,
           entries: _entries,
           order: order,
           selectedId: selected,
@@ -99,9 +96,9 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   test('every shape between square and stone fills its side edges', () {
-    const rect = Rect.fromLTWH(10, 20, 48, 48);
+    const rect = Rect.fromLTWH(0, 0, 48, 48);
     for (var sharpness = 0.0; sharpness <= 1; sharpness += 0.1) {
-      final path = FacetBorder(sharpness: sharpness).getOuterPath(rect);
+      final path = FacetClipper(sharpness: sharpness).getClip(rect.size);
       final bounds = path.getBounds();
       expect(bounds.left, closeTo(rect.left, 0.1));
       expect(bounds.top, closeTo(rect.top, 0.1));
@@ -135,32 +132,25 @@ void main() {
     expect(_sharpness(tester, 'Birch'), 1);
   });
 
-  for (final axis in Axis.values) {
-    testWidgets('dragging reorders a ${axis.name} rail', (tester) async {
-      await tester.pumpWidget(_Rail(axis: axis));
-      final gesture = await tester.startGesture(
-        tester.getCenter(_tile('Birch')),
-      );
-      await tester.pump(const Duration(milliseconds: 410));
-      final step = axis == Axis.vertical
-          ? const Offset(0, -10)
-          : const Offset(-10, 0);
-      for (var i = 0; i < 8; i++) {
-        await gesture.moveBy(step);
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await gesture.up();
-      await _settle(tester);
-      final order = tester.state<_RailState>(find.byType(_Rail)).order;
-      expect(order.nodes.map((node) => node.id), [
-        'b',
-        'a',
-        'bouncer:soju',
-        'c',
-        'd',
-      ]);
-    });
-  }
+  testWidgets('dragging reorders the rail', (tester) async {
+    await tester.pumpWidget(const _Rail());
+    final gesture = await tester.startGesture(tester.getCenter(_tile('Birch')));
+    await tester.pump(const Duration(milliseconds: 410));
+    for (var i = 0; i < 8; i++) {
+      await gesture.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await _settle(tester);
+    final order = tester.state<_RailState>(find.byType(_Rail)).order;
+    expect(order.nodes.map((node) => node.id), [
+      'b',
+      'a',
+      'bouncer soju',
+      'c',
+      'd',
+    ]);
+  });
 
   testWidgets('holding a network of a bouncer opens its own actions', (
     tester,
@@ -173,7 +163,7 @@ void main() {
     await tester.tap(find.text('Move up'));
     await _settle(tester);
     final order = tester.state<_RailState>(find.byType(_Rail)).order;
-    expect(order.nodes[1].id, 'bouncer:soju');
+    expect(order.nodes[1].id, 'bouncer soju');
   });
 
   testWidgets('a lost server offers to reconnect', (tester) async {

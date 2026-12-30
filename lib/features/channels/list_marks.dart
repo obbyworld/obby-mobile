@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
+import 'package:obby_mobile/ui/message_text/text_direction.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
-/// The most characters of a name or topic we lay out on one line.
-const _lineLimit = 160;
+/// Large text needs the room that a picture takes.
+bool showsPictures(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) < 1.5;
 
-/// Text from the network on a single line, cut before it is laid out.
+/// Text from the network on a single line, read in its own direction and
+/// aligned with the rows around it.
 class OneLine extends StatelessWidget {
   const new(this.text, {this.style, super.key});
 
@@ -15,10 +18,15 @@ class OneLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    text.characters.take(_lineLimit).string,
+    text,
     maxLines: 1,
     softWrap: false,
     overflow: TextOverflow.ellipsis,
+    textDirection: directionOfText(text),
+    textAlign: switch (Directionality.of(context)) {
+      TextDirection.ltr => TextAlign.left,
+      TextDirection.rtl => TextAlign.right,
+    },
     style: style,
   );
 }
@@ -31,6 +39,7 @@ class IdentityCircle extends StatelessWidget {
     this.icon,
     this.name = '',
     this.isDimmed = false,
+    this.isQuiet = false,
     super.key,
   });
 
@@ -42,19 +51,26 @@ class IdentityCircle extends StatelessWidget {
   final String name;
   final bool isDimmed;
 
+  /// Leaves the eye to the chats with something new.
+  final bool isQuiet;
+
   @override
   Widget build(BuildContext context) {
     final colors = ObbyColors.of(context);
     final sum = id.codeUnits.fold(0, (sum, unit) => (sum * 31 + unit) & 0xFFFF);
     final identity = ObbyColors.identity[sum % ObbyColors.identity.length];
-    final ink = isDimmed ? colors.muted : ObbyColors.onIdentity;
+    final ink = isDimmed || isQuiet ? colors.muted : ObbyColors.onIdentity;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: isDimmed ? colors.muted.withValues(alpha: 0.2) : identity,
+        color: isDimmed
+            ? colors.muted.withValues(alpha: 0.2)
+            : isQuiet
+            ? identity.withValues(alpha: 0.3)
+            : identity,
       ),
       child: icon != null
           ? Icon(icon, size: size * 0.6, color: ink)
@@ -156,42 +172,17 @@ class UnreadMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = ObbyColors.of(context);
-    if (mentions > 0) return ExcludeSemantics(child: MentionBadge(mentions));
+    if (mentions > 0) {
+      return ExcludeSemantics(
+        child: Badge.count(count: mentions, maxCount: 99),
+      );
+    }
     if (unread == 0) return const SizedBox.shrink();
     return Container(
       width: 8,
       height: 8,
       margin: const EdgeInsets.symmetric(horizontal: 7),
       decoration: BoxDecoration(color: colors.text, shape: BoxShape.circle),
-    );
-  }
-}
-
-class MentionBadge extends StatelessWidget {
-  const new(this.count, {super.key});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = ObbyColors.of(context);
-    final style = Theme.of(context).textTheme.labelSmall!.copyWith(
-      color: colors.onAccent,
-      fontWeight: FontWeight.w700,
-      height: 1.2,
-    );
-    return Container(
-      constraints: const BoxConstraints(minWidth: 22),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: ShapeDecoration(
-        color: colors.mention,
-        shape: const StadiumBorder(),
-      ),
-      child: Text(
-        count > 99 ? '99+' : '$count',
-        textAlign: TextAlign.center,
-        style: style,
-      ),
     );
   }
 }

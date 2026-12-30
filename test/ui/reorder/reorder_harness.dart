@@ -5,12 +5,13 @@ import 'package:obby_mobile/ui/reorder/drop_slot.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:obby_mobile/ui/reorder/reorder_list.dart';
 import 'package:obby_mobile/ui/reorder/reorder_row.dart';
+import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 const itemExtent = 56.0;
 const headerExtent = 48.0;
 const indent = 20.0;
-const fixedTop = 'section:top';
-const fixedEnd = 'section:end';
+const fixedTop = 'section top';
+const fixedEnd = 'section end';
 
 /// 300 rows: 20 folders with 14 channels each, a loose channel between them.
 OrderTree bigTree({bool Function(int)? isOpen}) {
@@ -23,9 +24,9 @@ OrderTree bigTree({bool Function(int)? isOpen}) {
   for (var i = 0; i < 20; i++) {
     tree = tree.createFolder('Folder $i', holding: '#$i-0');
     for (var j = 1; j < 14; j++) {
-      tree = tree.place('#$i-$j', Placement(group: 'folder:${i + 1}'));
+      tree = tree.place('#$i-$j', Placement(group: 'folder ${i + 1}'));
     }
-    tree = tree.setFolderOpen('folder:${i + 1}', open: isOpen?.call(i) ?? true);
+    tree = tree.setFolderOpen('folder ${i + 1}', open: isOpen?.call(i) ?? true);
   }
   return tree;
 }
@@ -33,8 +34,8 @@ OrderTree bigTree({bool Function(int)? isOpen}) {
 OrderTree smallTree({bool open = true}) => const OrderTree()
     .including(['#a', '#b', '#c', '#d', '#e', '#f'])
     .createFolder('F', holding: '#c')
-    .place('#d', const Placement(group: 'folder:1'))
-    .setFolderOpen('folder:1', open: open);
+    .place('#d', const Placement(group: 'folder 1'))
+    .setFolderOpen('folder 1', open: open);
 
 List<ReorderRow> rowsOf(OrderTree tree) => [
   const ReorderRow.fixed(fixedTop, extent: headerExtent),
@@ -55,14 +56,12 @@ List<ReorderRow> rowsOf(OrderTree tree) => [
 class ReorderHarness extends StatefulWidget {
   const new({
     required this.tree,
-    this.axis = Axis.vertical,
     this.textDirection = TextDirection.ltr,
     this.width = 320,
     super.key,
   });
 
   final OrderTree tree;
-  final Axis axis;
   final TextDirection textDirection;
   final double width;
 
@@ -81,6 +80,7 @@ class ReorderHarnessState extends State<ReorderHarness> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    theme: obbyTheme(Brightness.dark),
     localizationsDelegates: L10n.localizationsDelegates,
     supportedLocales: L10n.supportedLocales,
     home: Directionality(
@@ -89,14 +89,13 @@ class ReorderHarnessState extends State<ReorderHarness> {
         body: Align(
           alignment: AlignmentDirectional.topStart,
           child: SizedBox(
-            width: widget.axis == Axis.vertical ? widget.width : null,
-            height: widget.axis == Axis.vertical ? null : 72,
+            width: widget.width,
             child: ReorderList(
               rows: rowsOf(tree),
-              axis: widget.axis,
-              showScrollbar: widget.axis == Axis.vertical,
               background: const Color(0xFFFFFFFF),
               groupIndent: indent,
+              groupName: (id) =>
+                  tree.folders.singleWhere((folder) => folder.id == id).name,
               onActions: (id, _) => actions.add(id),
               moveToGroup: (id) =>
                   () => toGroup.add(id),
@@ -106,11 +105,11 @@ class ReorderHarnessState extends State<ReorderHarness> {
                 moves.add(move);
                 replace(tree.place(move.id, move.to));
               },
-              builder: (context, id, phase) => GestureDetector(
-                key: ValueKey('${phase.name} $id'),
+              builder: (context, row, phase) => GestureDetector(
+                key: ValueKey('${phase.name} ${row.id}'),
                 behavior: HitTestBehavior.opaque,
-                onTap: () => taps.add(id),
-                child: Text(id),
+                onTap: () => taps.add(row.id),
+                child: Text(row.id),
               ),
             ),
           ),
@@ -144,7 +143,7 @@ extension ReorderTester on WidgetTester {
           .whereType<DropSlotPainter>()
           .firstOrNull;
 
-  /// The marked gap on screen, for a vertical list.
+  /// The marked gap on screen.
   Rect? get slot {
     final painter = _slotPainter;
     if (painter == null) return null;
@@ -168,7 +167,9 @@ extension ReorderTester on WidgetTester {
             ),
           )
           .map(
-            (widget) => (widget.key! as ValueKey<String>).value.split(' ').last,
+            (widget) => (widget.key! as ValueKey<String>).value.substring(
+              'receiving '.length,
+            ),
           )
           .firstOrNull;
 
@@ -179,12 +180,15 @@ extension ReorderTester on WidgetTester {
         in find
             .byWidgetPredicate(
               (widget) => switch (widget.key) {
-                ValueKey(:final String value) => value.startsWith('resting '),
+                ValueKey(:final String value) => RegExp(
+                  '^(resting|receiving) ',
+                ).hasMatch(value),
                 _ => false,
               },
             )
             .evaluate()) {
-      final id = (element.widget.key! as ValueKey<String>).value.split(' ')[1];
+      final key = (element.widget.key! as ValueKey<String>).value;
+      final id = key.substring(key.indexOf(' ') + 1);
       final box = element.renderObject! as RenderBox;
       rows.add((id, box.localToGlobal(Offset.zero).dy));
     }

@@ -52,7 +52,7 @@ final class BouncerEntry extends RailEntry {
   final Color? accent;
 
   @override
-  String get id => 'bouncer:${control.id}';
+  String get id => 'bouncer ${control.id}';
 
   @override
   String get name => control.name;

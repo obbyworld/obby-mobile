@@ -5,7 +5,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
-import 'package:obby_mobile/features/channels/list_marks.dart';
+import 'package:obby_mobile/features/channels/pane_bars.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:obby_mobile/ui/reorder/reorder_row.dart';
@@ -26,8 +26,8 @@ final List<TargetSummary> _targets = [
 final OrderTree _inFolder = const OrderTree()
     .including(['#one', '#two', '#three', '#four', '^call'])
     .createFolder('Work', holding: '#two')
-    .place('#three', const Placement(group: 'folder:1'))
-    .place('#four', const Placement(group: 'folder:1'));
+    .place('#three', const Placement(group: 'folder 1'))
+    .place('#four', const Placement(group: 'folder 1'));
 
 class _Pane extends StatefulWidget {
   const new({
@@ -66,6 +66,10 @@ class _PaneState extends State<_Pane> {
   late String? selected = widget.selected;
   bool showsDirects = true;
 
+  String network = 'net';
+
+  void switchNetwork() => setState(() => network += 'x');
+
   void receive(List<TargetSummary> next) => setState(() => targets = next);
 
   @override
@@ -80,8 +84,9 @@ class _PaneState extends State<_Pane> {
     ),
     home: Scaffold(
       body: ChannelListPane(
+        key: ValueKey(network),
         model: ChannelListModel(
-          networkId: 'net',
+          networkId: network,
           networkName: 'Fernwood',
           host: 'irc.fernwood.chat',
           state: sampleState(widget.phase),
@@ -120,7 +125,7 @@ void _phone(WidgetTester tester, [Size size = const Size(390, 844)]) {
 _PaneState _state(WidgetTester tester) => tester.state(find.byType(_Pane));
 
 Finder _marksIn(Type row) =>
-    find.descendant(of: find.byType(row), matching: find.byType(MentionBadge));
+    find.descendant(of: find.byType(row), matching: find.byType(Badge));
 
 List<String?> _actionsOf(SemanticsFinder row) => [
   for (final id
@@ -148,12 +153,15 @@ void main() {
     _phone(tester);
     await tester.pumpWidget(
       _Pane(
-        order: _inFolder.setFolderOpen('folder:1', open: false),
+        order: _inFolder.setFolderOpen('folder 1', open: false),
         muted: const {'#four'},
       ),
     );
     expect(find.text('three'), findsNothing);
-    expect(tester.widget<MentionBadge>(_marksIn(FolderRow)).count, 2);
+    expect(
+      find.descendant(of: _marksIn(FolderRow), matching: find.text('2')),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Work'));
     await tester.pump();
     expect(find.text('three'), findsOneWidget);
@@ -166,7 +174,7 @@ void main() {
     _phone(tester);
     await tester.pumpWidget(
       _Pane(
-        order: _inFolder.setFolderOpen('folder:1', open: false),
+        order: _inFolder.setFolderOpen('folder 1', open: false),
         selected: '#two',
       ),
     );
@@ -179,7 +187,7 @@ void main() {
   ) async {
     _phone(tester);
     await tester.pumpWidget(
-      _Pane(order: _inFolder.setFolderOpen('folder:1', open: false)),
+      _Pane(order: _inFolder.setFolderOpen('folder 1', open: false)),
     );
     await _drag(tester, 'One', 'Work');
     expect(_state(tester).order.folderOf('#one')?.name, 'Work');
@@ -322,6 +330,134 @@ void main() {
     ]);
     await tester.pump();
     expect(find.text('picture'), findsOneWidget);
+  });
+
+  testWidgets('a folder opened by pausing on it stays open after the drop', (
+    tester,
+  ) async {
+    _phone(tester);
+    await tester.pumpWidget(
+      _Pane(order: _inFolder.setFolderOpen('folder 1', open: false)),
+    );
+    final way =
+        tester.getCenter(find.text('Work')) -
+        tester.getCenter(find.text('One'));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('One')),
+    );
+    await tester.pump(const Duration(milliseconds: 410));
+    await gesture.moveBy(way);
+    await tester.pump(const Duration(milliseconds: 520));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('three'), findsOneWidget);
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    final folder = _state(tester).order.folders.single;
+    expect(folder.open, isTrue);
+    expect(folder.items.first, '#one');
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('Undo leaves the user panel free with $scale times the text', (
+      tester,
+    ) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: obbyTheme(Brightness.dark),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: scale,
+            maxScaleFactor: scale,
+            child: child!,
+          ),
+          home: const ChannelsDemo(),
+        ),
+      );
+      for (final (from, to) in [('meetups', 'general'), ('D', 'F')]) {
+        await _drag(tester, from, to);
+        await tester.pump(const Duration(milliseconds: 400));
+        final bar = tester.getRect(find.byType(SnackBarAction).last);
+        final panel = tester.getRect(find.byType(UserPanel));
+        expect(bar.bottom, lessThan(panel.top), reason: from);
+        expect(bar.bottom, greaterThan(panel.top - 80), reason: from);
+      }
+    });
+  }
+
+  testWidgets(
+    'a second move replaces Undo, and another network takes it away',
+    (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(_Pane(order: _inFolder));
+      for (final (from, to) in [('theo', 'ines'), ('four', 'One')]) {
+        final way =
+            tester.getCenter(find.text(to)) - tester.getCenter(find.text(from));
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text(from)),
+        );
+        await tester.pump(const Duration(milliseconds: 410));
+        await gesture.moveBy(way + const Offset(0, 4));
+        await tester.pump();
+        await gesture.up();
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Undo'), findsOneWidget);
+      _state(tester).switchNetwork();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Undo'), findsNothing);
+    },
+  );
+
+  testWidgets('a sheet left open over another network changes nothing', (
+    tester,
+  ) async {
+    _phone(tester);
+    await tester.pumpWidget(_Pane(order: _inFolder));
+    for (final action in ['Move down', 'Delete folder', 'Rename folder']) {
+      await tester.longPress(find.text('Work'));
+      await tester.pumpAndSettle();
+      final state = _state(tester);
+      final before = state.order;
+      state.switchNetwork();
+      await tester.pump();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      expect(state.order, same(before), reason: action);
+      expect(find.byType(TextField), findsNothing, reason: action);
+      expect(tester.takeException(), isNull, reason: action);
+    }
+  });
+
+  testWidgets('a room with a display name keeps its real name during a call', (
+    tester,
+  ) async {
+    _phone(tester);
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(const _Pane());
+    _state(tester).receive([
+      sampleTarget('^lounge', metadata: {'display-name': 'Staff room'}),
+    ]);
+    await tester.pump();
+    expect(find.text('^lounge · theo, kasper, ines, bo'), findsOneWidget);
+    expect(find.semantics.byLabel('Staff room, ^lounge, 4 in call'), findsOne);
+    handle.dispose();
+  });
+
+  testWidgets('a line reads in the direction of its own text', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(const _Pane());
+    _state(tester).receive([
+      sampleTarget('#one', topic: 'قناة (عام)!'),
+      sampleTarget('#two', topic: 'Plain text!'),
+    ]);
+    await tester.pump();
+    TextDirection? directionOf(String text) =>
+        tester.widget<Text>(find.text(text)).textDirection;
+    expect(directionOf('قناة (عام)!'), TextDirection.rtl);
+    expect(directionOf('Plain text!'), TextDirection.ltr);
   });
 
   testWidgets('Private messages can be folded away', (tester) async {

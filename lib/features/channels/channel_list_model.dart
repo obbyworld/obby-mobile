@@ -36,7 +36,7 @@ final class ChannelListModel {
   });
 
   /// The [selectedId] of the server notices.
-  static const noticesId = 'row:notices';
+  static const noticesId = 'row notices';
 
   final String networkId;
   final String networkName;

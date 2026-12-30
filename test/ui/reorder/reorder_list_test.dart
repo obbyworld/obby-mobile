@@ -1,10 +1,10 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:obby_mobile/ui/reorder/reorder_row.dart';
 
 import 'reorder_harness.dart';
@@ -35,14 +35,22 @@ void main() {
   }
 
   void expectUnderFinger(WidgetTester tester, Offset finger, Offset grab) {
-    final gap = tester.getTopLeft(anyLifted) + grab - finger;
-    expect(gap.distance, lessThanOrEqualTo(1), reason: 'finger at $finger');
+    final shown = tester.getTopLeft(anyLifted);
+    final free = finger - grab;
+    expect(shown.dx, closeTo(free.dx, 1), reason: 'finger at $finger');
+    expect(shown.dy, greaterThan(free.dy - 1), reason: 'finger at $finger');
+    if (shown.dy > free.dy + 1) {
+      expect(shown.dy, lessThan(finger.dy + headerExtent));
+      expect(tester.receivingId, isNotNull, reason: 'finger at $finger');
+    }
   }
 
   void expectTargetVisible(WidgetTester tester) {
     final receivingId = tester.receivingId;
-    final target = receivingId == null
-        ? tester.slot!
+    final slot = tester.slot!;
+    final isSlotShown = slot.overlaps(tester.viewport);
+    final target = receivingId == null || isSlotShown
+        ? slot
         : tester.getRect(receiving(receivingId));
     final shown = target.intersect(tester.viewport);
     expect(
@@ -75,7 +83,7 @@ void main() {
     expect(haptics.last, 'selectionClick');
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(show(tester.harness.tree), startsWith('#b #a folder:1'));
+    expect(show(tester.harness.tree), startsWith('#b #a folder 1'));
     expect(tester.harness.actions, isEmpty);
     expect(tester.harness.taps, isEmpty);
   }, variant: touchPlatforms);
@@ -186,11 +194,11 @@ void main() {
   ) async {
     phone(tester);
     await tester.pumpWidget(
-      ReorderHarness(tree: bigTree(isOpen: (i) => i % 3 != 1)),
+      ReorderHarness(tree: bigTree(isOpen: (i) => i.isEven)),
     );
     final random = Random(7);
     var landedInFolder = 0;
-    var landedOnFolder = 0;
+    var landedInClosed = 0;
     var movedFolders = 0;
     for (var run = 0; run < 50; run++) {
       tester.scroll.jumpTo(random.nextDouble() * tester.scroll.maxScrollExtent);
@@ -215,31 +223,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       final into = tester.receivingId;
-      final slot = tester.slot;
+      final slot = tester.slot!;
       final shown = tester.shownRows
           .where((row) => row.$1 != id && !row.$1.startsWith('section'))
           .toList();
-      final above = into == null
-          ? shown.where((row) => row.$2 < slot!.top - 1).lastOrNull?.$1
-          : null;
-      final below = into == null
-          ? shown.where((row) => row.$2 > slot!.top - 1).firstOrNull?.$1
-          : null;
-      final inFolder = into == null && tester.slotIsInFolder;
+      final above = shown.where((row) => row.$2 < slot.top - 1).lastOrNull?.$1;
+      final below = shown.where((row) => row.$2 > slot.top - 1).firstOrNull?.$1;
+      final isInFolder = tester.slotIsInFolder;
       await gesture.up();
       await tester.pumpAndSettle();
 
       final after = tester.harness.tree;
       final reason = 'run $run: $id between $above and $below, into $into';
-      final folder = after.folderOf(id)?.id;
-      if (into != null) {
-        landedOnFolder++;
-        expect(folder, into, reason: reason);
-        expect(after.folderOf(id)!.items.first, id, reason: reason);
+      final folder = after.folderOf(id);
+      expect(folder != null, isInFolder, reason: reason);
+      if (into != null) expect(folder!.id, into, reason: reason);
+      if (id.startsWith('folder')) movedFolders++;
+      if (folder != null && !folder.open) {
+        landedInClosed++;
+        expect(folder.items.first, id, reason: reason);
       } else {
-        expect(folder != null, inFolder, reason: reason);
-        if (inFolder) landedInFolder++;
-        if (id.startsWith('folder')) movedFolders++;
+        if (folder != null) landedInFolder++;
         final order = [
           for (final row in rowsOf(after))
             if (row.group == null ||
@@ -254,7 +258,7 @@ void main() {
       expect(keys, [for (final row in rowsOf(before)) row.id]..sort());
     }
     expect(landedInFolder, greaterThan(5));
-    expect(landedOnFolder, greaterThan(2));
+    expect(landedInClosed, greaterThan(0));
     expect(movedFolders, greaterThan(1));
   });
 
@@ -335,41 +339,75 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a closed folder opens under a resting finger and closes again', (
+  testWidgets('a closed folder opens under a resting finger and stays open', (
     tester,
   ) async {
     phone(tester);
     await tester.pumpWidget(ReorderHarness(tree: smallTree(open: false)));
     final gesture = await tester.hold('#a');
-    final header = tester.getRect(resting('folder:1'));
-    await gesture.moveTo(header.center);
+    await gesture.moveTo(tester.getCenter(resting('folder 1')));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(receiving('folder:1'), findsOneWidget);
+    expect(receiving('folder 1'), findsOneWidget);
     expect(resting('#c'), findsNothing);
     await tester.pump(const Duration(milliseconds: 120));
     await tester.pumpAndSettle();
     expect(resting('#c'), findsOneWidget);
-    final opened = tester.getRect(receiving('folder:1'));
-    expect(opened.contains(header.center), isTrue);
+    expect(tester.harness.tree.folders.single.open, isTrue);
 
     await gesture.moveTo(tester.getRect(resting('#e')).bottomCenter);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 520));
-    await tester.pumpAndSettle();
-    expect(resting('#c'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(resting('#c'), findsOneWidget);
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(tester.harness.tree.folders.single.open, isFalse);
-    expect(tester.harness.tree.folderOf('#a'), isNull);
+    expect(show(tester.harness.tree), '#b folder 1(#c #d) #e #a #f');
+    expect(resting('#c'), findsOneWidget);
   });
 
-  testWidgets('a drop inside a folder opened by hovering keeps it open', (
+  testWidgets('a finger that passes over a closed folder does not open it', (
     tester,
   ) async {
     phone(tester);
     await tester.pumpWidget(ReorderHarness(tree: smallTree(open: false)));
     final gesture = await tester.hold('#a');
-    await gesture.moveTo(tester.getCenter(resting('folder:1')));
+    final header = tester.getRect(resting('folder 1'));
+    await tester.glide(
+      gesture,
+      header.topCenter,
+      header.bottomCenter + const Offset(0, itemExtent),
+      frames: 60,
+    );
+    expect(tester.harness.tree.folders.single.open, isFalse);
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a row over a header shows one gap, right under the name', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(ReorderHarness(tree: smallTree()));
+    final gesture = await tester.hold('#e');
+    final header = tester.getRect(resting('folder 1'));
+    await gesture.moveTo(header.center);
+    await tester.pumpAndSettle();
+    final shown = tester.getRect(receiving('folder 1'));
+    expect(shown, header);
+    expect(tester.slot!.top, shown.bottom);
+    expect(tester.slotIsInFolder, isTrue);
+    expect(tester.getRect(anyLifted).top, greaterThanOrEqualTo(shown.bottom));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(show(tester.harness.tree), '#a #b folder 1(#e #c #d) #f');
+  });
+
+  testWidgets('a drop inside a folder opened by pausing lands in its order', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(ReorderHarness(tree: smallTree(open: false)));
+    final gesture = await tester.hold('#a');
+    await gesture.moveTo(tester.getCenter(resting('folder 1')));
     await tester.pump(const Duration(milliseconds: 520));
     await tester.pumpAndSettle();
     await gesture.moveTo(
@@ -378,45 +416,31 @@ void main() {
     await tester.pumpAndSettle();
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(show(tester.harness.tree), '#b folder:1(#c #a #d) #e #f');
-    expect(resting('#a'), findsOneWidget);
+    expect(show(tester.harness.tree), '#b folder 1(#c #a #d) #e #f');
+    expect(find.text('Moved to F'), findsOneWidget);
   });
 
-  testWidgets('closing a hovered folder keeps the rows under the finger', (
+  testWidgets('Undo waits for a screen reader and goes away for others', (
     tester,
   ) async {
     phone(tester);
-    final tree = const OrderTree()
-        .including([for (var i = 0; i < 40; i++) '#$i'])
-        .createFolder('F', holding: '#5')
-        .place('#6', const Placement(group: 'folder:1'))
-        .setFolderOpen('folder:1', open: false);
-    await tester.pumpWidget(ReorderHarness(tree: tree));
-    tester.scroll.jumpTo(200);
-    await tester.pump();
-    final gesture = await tester.hold('#14');
-    await gesture.moveTo(tester.getCenter(resting('folder:1')));
-    await tester.pump(const Duration(milliseconds: 520));
-    await tester.pumpAndSettle();
-    expect(resting('#6'), findsOneWidget);
-    await gesture.moveTo(const Offset(60, 500));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    final below = tester.shownRows
-        .where((row) => row.$2 > 400 && row.$2 < 750 && row.$1 != '#14')
-        .toList();
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(resting('#6'), findsOneWidget);
-    for (var i = 0; i < 30; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      for (final (id, top) in below) {
-        expect(tester.getTopLeft(resting(id)).dy, closeTo(top, 1), reason: id);
-      }
+    for (final isNavigating in [true, false]) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(accessibleNavigation: isNavigating);
+      await tester.pumpWidget(
+        ReorderHarness(key: UniqueKey(), tree: smallTree()),
+      );
+      await tester.pumpAndSettle();
+      final gesture = await tester.hold('#a');
+      await gesture.moveTo(tester.getRect(resting('#b')).bottomCenter);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), isNavigating ? findsOneWidget : findsNothing);
     }
-    expect(resting('#6'), findsNothing);
-    expect(tester.scroll.pixels, 200 - 2 * itemExtent);
-    await gesture.up();
-    await tester.pumpAndSettle();
+    tester.platformDispatcher.clearAllTestValues();
   });
 
   testWidgets('dragging an open folder folds it and moves it whole', (
@@ -424,7 +448,7 @@ void main() {
   ) async {
     phone(tester);
     await tester.pumpWidget(ReorderHarness(tree: smallTree()));
-    final gesture = await tester.hold('folder:1');
+    final gesture = await tester.hold('folder 1');
     expect(resting('#c'), findsOneWidget);
     await gesture.moveBy(const Offset(0, 10));
     await tester.pumpAndSettle();
@@ -433,7 +457,7 @@ void main() {
     await tester.pumpAndSettle();
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(show(tester.harness.tree), 'folder:1(#c #d) #a #b #e #f');
+    expect(show(tester.harness.tree), 'folder 1(#c #d) #a #b #e #f');
     expect(resting('#c'), findsOneWidget);
   });
 
@@ -442,22 +466,22 @@ void main() {
     await tester.pumpWidget(
       ReorderHarness(tree: smallTree().createFolder('G', holding: '#e')),
     );
-    final gesture = await tester.hold('folder:2');
+    final gesture = await tester.hold('folder 2');
     await tester.glide(
       gesture,
-      tester.getTopLeft(resting('folder:2')),
+      tester.getTopLeft(resting('folder 2')),
       const Offset(60, 10),
       frames: 60,
       eachFrame: (_) => expect(tester.receivingId, isNull),
     );
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(show(tester.harness.tree), startsWith('folder:2(#e) #a #b'));
+    expect(show(tester.harness.tree), startsWith('folder 2(#e) #a #b'));
   });
 
   testWidgets('a channel leaves the last folder past its end', (tester) async {
     phone(tester);
-    final tree = smallTree().place('folder:1', const Placement());
+    final tree = smallTree().place('folder 1', const Placement());
     await tester.pumpWidget(ReorderHarness(tree: tree));
     final gesture = await tester.hold('#c');
     await gesture.moveTo(tester.getCenter(resting(fixedEnd)));
@@ -465,7 +489,7 @@ void main() {
     expect(tester.slotIsInFolder, isFalse);
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(show(tester.harness.tree), '#a #b #e #f folder:1(#d) #c');
+    expect(show(tester.harness.tree), '#a #b #e #f folder 1(#d) #c');
   });
 
   testWidgets('undo puts the row back', (tester) async {
@@ -632,6 +656,72 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a list that is hidden during a drag puts the row back', (
+    tester,
+  ) async {
+    phone(tester);
+    Widget pane({required bool isShown}) => TickerMode(
+      enabled: isShown,
+      child: Offstage(
+        offstage: !isShown,
+        child: ReorderHarness(tree: smallTree()),
+      ),
+    );
+    await tester.pumpWidget(pane(isShown: true));
+    final gesture = await tester.hold('#a');
+    await gesture.moveTo(const Offset(60, 300));
+    await tester.pump();
+    await tester.pumpWidget(pane(isShown: false));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('lifted #a')), findsNothing);
+    await gesture.up();
+    await tester.pumpWidget(pane(isShown: true));
+    await tester.pumpAndSettle();
+    expect(tester.harness.moves, isEmpty);
+    expect(resting('#a'), findsOneWidget);
+  });
+
+  testWidgets('a hold that comes due while the list is hidden lifts nothing', (
+    tester,
+  ) async {
+    phone(tester);
+    Widget pane({required bool isShown}) => TickerMode(
+      enabled: isShown,
+      child: ReorderHarness(tree: smallTree()),
+    );
+    await tester.pumpWidget(pane(isShown: true));
+    final gesture = await tester.startGesture(tester.getCenter(resting('#a')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpWidget(pane(isShown: false));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(anyLifted, findsNothing);
+    await gesture.up();
+  });
+
+  for (final (kind, creep) in [
+    (PointerDeviceKind.touch, 14.0),
+    (PointerDeviceKind.mouse, 5.0),
+  ]) {
+    testWidgets('a ${kind.name} that creeps $creep px still lifts the row', (
+      tester,
+    ) async {
+      phone(tester);
+      await tester.pumpWidget(ReorderHarness(tree: smallTree()));
+      final start = tester.getCenter(resting('#b'));
+      final gesture = await tester.startGesture(start, kind: kind);
+      for (var moved = 0.0; moved < creep; moved++) {
+        await gesture.moveBy(const Offset(0, 1));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(lifted('#b'), findsOneWidget);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.harness.taps, isEmpty);
+      expect(tester.harness.actions, ['#b']);
+    });
+  }
+
   testWidgets('screen readers get move and more actions on every row', (
     tester,
   ) async {
@@ -654,10 +744,10 @@ void main() {
 
     act('#e', 'Move up');
     await tester.pumpAndSettle();
-    expect(show(tester.harness.tree), '#a #b #e folder:1(#c #d) #f');
+    expect(show(tester.harness.tree), '#a #b #e folder 1(#c #d) #f');
     act('#d', 'Move down');
     await tester.pumpAndSettle();
-    expect(show(tester.harness.tree), '#a #b #e folder:1(#c) #d #f');
+    expect(show(tester.harness.tree), '#a #b #e folder 1(#c) #d #f');
     act('#a', 'Move to folder');
     act('#a', 'More actions');
     expect(tester.harness.toGroup, ['#a']);
@@ -679,43 +769,6 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
   });
-
-  for (final direction in TextDirection.values) {
-    testWidgets('a horizontal list reorders in ${direction.name}', (
-      tester,
-    ) async {
-      tester.view
-        ..devicePixelRatio = 1
-        ..physicalSize = const Size(800, 360);
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        ReorderHarness(
-          tree: bigTree(isOpen: (_) => false),
-          axis: Axis.horizontal,
-          textDirection: direction,
-        ),
-      );
-      final forward = direction == TextDirection.ltr ? 1 : -1;
-      final gesture = await tester.hold('#loose0');
-      final start = tester.getTopLeft(anyLifted) + const Offset(40, 20);
-      await tester.glide(
-        gesture,
-        start,
-        Offset(direction == TextDirection.ltr ? 795 : 5, 30),
-        eachFrame: (finger) =>
-            expectUnderFinger(tester, finger, const Offset(40, 20)),
-      );
-      for (var i = 0; i < 300; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      expect(tester.scroll.pixels, tester.scroll.maxScrollExtent);
-      await gesture.moveBy(Offset(-40.0 * forward, 0));
-      await tester.pump();
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(tester.harness.tree.nodes.last.id, '#loose0');
-    });
-  }
 }
 
 /// The order, the scroll position and the place of every row on screen.

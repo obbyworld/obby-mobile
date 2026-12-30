@@ -42,6 +42,9 @@ final class ReorderRow {
 
   /// Keeps an item of a closed group on screen, like the selected channel.
   final bool showsWhenClosed;
+
+  ReorderRow get opened =>
+      ReorderRow.group(id, extent: extent, scope: scope!, open: true);
 }
 
 /// A place in the order: inside [group], or at the top level when it is null,

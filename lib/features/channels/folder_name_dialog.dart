@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 const _longestName = 60;
 
@@ -46,7 +47,10 @@ class _FolderNameDialogState extends State<_FolderNameDialog> {
         maxLength: _longestName,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _save(),
-        decoration: const InputDecoration(counterText: ''),
+        decoration: InputDecoration(
+          counterText: '',
+          fillColor: ObbyColors.of(context).pane,
+        ),
       ),
       actions: [
         TextButton(

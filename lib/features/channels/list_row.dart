@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/features/channels/list_marks.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/reorder/drop_slot.dart';
 import 'package:obby_mobile/ui/reorder/reorder_list.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
@@ -17,11 +19,11 @@ class ListRow extends StatelessWidget {
     required this.leading,
     required this.child,
     required this.phase,
+    required this.semanticsLabel,
     this.trailing = const [],
     this.isSelected = false,
     this.isInFolder = false,
     this.onTap,
-    this.semanticsLabel,
     super.key,
   });
 
@@ -32,13 +34,13 @@ class ListRow extends StatelessWidget {
   final bool isSelected;
   final bool isInFolder;
   final VoidCallback? onTap;
-  final String? semanticsLabel;
+  final String semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
     final colors = ObbyColors.of(context);
     final surface = switch (phase) {
-      RowPhase.lifted => colors.raised.withValues(alpha: 0.88),
+      RowPhase.lifted => colors.raised,
       RowPhase.receiving => Color.alphaBlend(
         colors.accent.withValues(alpha: 0.3),
         colors.pane,
@@ -57,18 +59,18 @@ class ListRow extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
             child: Row(
               children: [
-                ExcludeSemantics(child: leading),
-                const SizedBox(width: 12),
+                if (showsPictures(context)) ...[
+                  ExcludeSemantics(child: leading),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
-                  child: semanticsLabel == null
-                      ? child
-                      : Semantics(
-                          label: semanticsLabel,
-                          selected: isSelected,
-                          button: true,
-                          excludeSemantics: true,
-                          child: child,
-                        ),
+                  child: Semantics(
+                    label: semanticsLabel,
+                    selected: isSelected,
+                    button: true,
+                    excludeSemantics: true,
+                    child: child,
+                  ),
                 ),
                 for (final widget in trailing) ...[
                   const SizedBox(width: 8),
@@ -84,7 +86,7 @@ class ListRow extends StatelessWidget {
     if (!isInFolder || phase == RowPhase.lifted) return row;
     return CustomPaint(
       painter: _GuidePainter(
-        color: colors.raised,
+        color: Theme.of(context).dividerTheme.color!,
         direction: Directionality.of(context),
       ),
       child: row,
@@ -92,7 +94,6 @@ class ListRow extends StatelessWidget {
   }
 }
 
-/// The line that ties the channels of a folder to its header.
 class _GuidePainter extends CustomPainter {
   const new({required this.color, required this.direction});
 
@@ -100,17 +101,13 @@ class _GuidePainter extends CustomPainter {
   final TextDirection direction;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    const start = 17.0;
-    final x = direction == TextDirection.ltr ? start : size.width - start;
-    canvas.drawLine(
-      Offset(x, 0),
-      Offset(x, size.height),
-      Paint()
-        ..color = color
-        ..strokeWidth = 2,
-    );
-  }
+  void paint(Canvas canvas, Size size) => paintGroupGuide(
+    canvas,
+    size,
+    indent: folderIndent,
+    color: color,
+    direction: direction,
+  );
 
   @override
   bool shouldRepaint(_GuidePainter old) =>

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_rows.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
@@ -45,8 +46,9 @@ class ChatRow extends StatelessWidget {
     final target = _target;
     final callers = _isDimmed ? const <VoiceParticipant>[] : rows.callers(id);
     final detail = rows.detail(id);
-    final isLocked = target.isChannel && needsKey(target);
+    final realName = realNameOf(target);
     final hasUnread = target.unread > 0 || target.mentions > 0;
+    final isStrong = hasUnread && !_isMuted;
     return ListRow(
       phase: phase,
       isSelected: _isSelected,
@@ -56,20 +58,25 @@ class ChatRow extends StatelessWidget {
         l10n,
         [
           titleOf(target),
-          if (isLocked) l10n.channelsNeedsKey,
+          if (rows.isLocked(id)) l10n.channelsNeedsKey,
           if (!target.isChannel) _spokenPresence(l10n),
-          if (callers.isEmpty) detail else l10n.channelsInCall(callers.length),
+          if (callers.isEmpty)
+            detail
+          else ...[
+            ?realName,
+            l10n.channelsInCall(callers.length),
+          ],
         ],
         unread: target.unread,
         mentions: target.mentions,
         isMuted: _isMuted,
       ),
-      leading: target.isChannel ? _channelIcon() : _avatar(context),
+      leading: target.isChannel
+          ? _channelIcon(isQuiet: !isStrong)
+          : _avatar(context),
       trailing: [
         if (rows.model.pinned.contains(id) && !target.isChannel)
-          _RowIcon(Icons.push_pin_outlined, muted),
-        if (isLocked) _RowIcon(Icons.lock_outline_rounded, muted),
-        if (_isMuted) _RowIcon(Icons.notifications_off_outlined, muted),
+          Icon(Icons.push_pin_outlined, size: 18, color: muted),
         if (_isSelected)
           RowOptionsButton(onPressed: onOptions)
         else if (hasUnread)
@@ -83,14 +90,29 @@ class ChatRow extends StatelessWidget {
             titleOf(target),
             style: _nameStyle(
               context,
-              isStrong: _isSelected || (hasUnread && !_isMuted),
+              isStrong: _isSelected || isStrong,
               isDimmed: _isDimmed,
             ),
           ),
-          if (callers.isNotEmpty)
-            _Callers(callers, picture: _callerPicture)
-          else if (detail.isNotEmpty)
-            OneLine(detail, style: text.bodySmall),
+          Row(
+            spacing: 4,
+            children: [
+              if (rows.isLocked(id))
+                Icon(Icons.lock_outline_rounded, size: 14, color: muted),
+              if (_isMuted)
+                Icon(Icons.notifications_off_outlined, size: 14, color: muted),
+              if (callers.isNotEmpty)
+                Expanded(
+                  child: _Callers(
+                    callers,
+                    realName: realName,
+                    picture: _callerPicture,
+                  ),
+                )
+              else if (detail.isNotEmpty)
+                Expanded(child: OneLine(detail, style: text.bodySmall)),
+            ],
+          ),
         ],
       ),
     );
@@ -105,11 +127,12 @@ class ChatRow extends StatelessWidget {
 
   Presence? get _presence => _isDimmed ? Presence.offline : rows.presence(id);
 
-  Widget _channelIcon() {
+  Widget _channelIcon({required bool isQuiet}) {
     final fallback = IdentityCircle(
       id: id,
       size: PresenceAvatar.size,
       isDimmed: _isDimmed,
+      isQuiet: isQuiet,
       icon: switch (roomKindOf(_target)) {
         null => Icons.tag_rounded,
         VoiceRoomKind.publish => Icons.volume_up_rounded,
@@ -315,16 +338,6 @@ TextStyle _nameStyle(
         );
 }
 
-class _RowIcon extends StatelessWidget {
-  const new(this.icon, this.color);
-
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Icon(icon, size: 18, color: color);
-}
-
 class _FoldLabel extends StatelessWidget {
   const new(this.text, {required this.isOpen, this.isStrong = false});
 
@@ -357,13 +370,14 @@ class _FoldLabel extends StatelessWidget {
 
 /// The people in a call: a few faces, then their names.
 class _Callers extends StatelessWidget {
-  const new(this.callers, {required this.picture});
+  const new(this.callers, {required this.realName, required this.picture});
 
   static const _faces = 3;
   static const _faceSize = 16.0;
   static const _faceStep = 11.0;
 
   final List<VoiceParticipant> callers;
+  final String? realName;
   final Widget Function(VoiceParticipant caller, IdentityCircle fallback)
   picture;
 
@@ -371,6 +385,10 @@ class _Callers extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = ObbyColors.of(context);
     final faces = callers.take(_faces).toList();
+    final nicks = callers
+        .take(12)
+        .map((caller) => shownName(caller.nick))
+        .join(', ');
     return Row(
       children: [
         SizedBox(
@@ -396,7 +414,7 @@ class _Callers extends StatelessWidget {
         const SizedBox(width: 6),
         Expanded(
           child: OneLine(
-            callers.take(12).map((caller) => caller.nick).join(', '),
+            [?realName, nicks].join(' · '),
             style: Theme.of(context).textTheme.bodySmall!.mono
                 .copyWith(color: colors.ok),
           ),

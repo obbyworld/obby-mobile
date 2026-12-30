@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/servers/facet_border.dart';
 import 'package:obby_mobile/features/servers/server_rail_model.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
-import 'package:obby_mobile/ui/reorder/motion.dart';
+import 'package:obby_mobile/ui/theme/motion.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 const tileSize = 48.0;
@@ -19,19 +20,16 @@ class StoneTile extends StatelessWidget {
     required this.isSelected,
     required this.child,
     this.onTap,
-    this.color,
     super.key,
   });
 
   final bool isSelected;
-  final Color? color;
   final VoidCallback? onTap;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final colors = ObbyColors.of(context);
-    final resting = color ?? colors.raised;
     return TweenAnimationBuilder(
       tween: Tween<double>(end: isSelected ? 1 : 0),
       duration: reducesMotion(context) ? Duration.zero : _morph,
@@ -39,10 +37,10 @@ class StoneTile extends StatelessWidget {
       builder: (context, sharpness, child) => CustomPaint(
         foregroundPainter: FacetPlanesPainter(sharpness: sharpness),
         child: ClipPath(
-          clipper: ShapeBorderClipper(shape: FacetBorder(sharpness: sharpness)),
+          clipper: FacetClipper(sharpness: sharpness),
           child: Material(
             animationDuration: Duration.zero,
-            color: Color.lerp(resting, colors.accent, sharpness),
+            color: Color.lerp(colors.raised, colors.accent, sharpness),
             child: child,
           ),
         ),
@@ -73,14 +71,15 @@ class ServerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final name = shownName(server.name);
     return Semantics(
       button: true,
       selected: isSelected,
-      label: _label(l10n),
+      label: _label(l10n, name),
       onTap: onTap,
       excludeSemantics: true,
       child: Tooltip(
-        message: server.name,
+        message: name,
         triggerMode: TooltipTriggerMode.manual,
         child: Center(
           child: Stack(
@@ -103,20 +102,20 @@ class ServerTile extends StatelessWidget {
     );
   }
 
-  String _label(L10n l10n) => [
-    if (server.isOff) l10n.serversOff(server.name) else server.name,
+  String _label(L10n l10n, String name) => [
+    if (server.isOff) l10n.serversOff(name) else name,
     if (!server.isOff)
       ?switch (server.phase) {
         ConnectionPhase.registered => null,
         ConnectionPhase.negotiating ||
-        ConnectionPhase.registering => l10n.serversConnecting,
-        ConnectionPhase.disconnected => l10n.serversNotConnected,
+        ConnectionPhase.registering => l10n.channelsConnecting,
+        ConnectionPhase.disconnected => l10n.channelsNotConnected,
       },
     if (server.mentions > 0)
       l10n.unreadMentions(server.mentions)
     else if (server.unread > 0)
       l10n.unreadMessages,
-    if (server.hasAlert) l10n.serversAlert,
+    if (server.hasAlert) l10n.channelsAlerts,
   ].join(', ');
 
   List<Widget> _marks(BuildContext context) {
@@ -134,7 +133,12 @@ class ServerTile extends StatelessWidget {
         PositionedDirectional(
           bottom: -5,
           end: -7,
-          child: _Badge(child: _MentionCount(server.mentions)),
+          child: _Badge(
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Badge.count(count: server.mentions, maxCount: 99),
+            ),
+          ),
         )
       else if (!isSelected && server.unread > 0)
         PositionedDirectional(
@@ -216,30 +220,4 @@ class _Badge extends StatelessWidget {
       child: Padding(padding: const EdgeInsets.all(2), child: child),
     ),
   );
-}
-
-class _MentionCount extends StatelessWidget {
-  const new(this.count);
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = ObbyColors.of(context);
-    return Container(
-      constraints: const BoxConstraints(minWidth: 18),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: ShapeDecoration(
-        color: colors.mention,
-        shape: const StadiumBorder(),
-      ),
-      child: Text(
-        count > 99 ? '99+' : '$count',
-        textAlign: TextAlign.center,
-        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
-        style: Theme.of(context).textTheme.labelSmall!
-            .copyWith(color: colors.onAccent, fontWeight: FontWeight.w700),
-      ),
-    );
-  }
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
 import 'package:obby_mobile/features/channels/list_marks.dart';
@@ -50,7 +51,7 @@ class NetworkHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        name,
+                        shownName(name),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         textScaler: MediaQuery.textScalerOf(context)
@@ -132,7 +133,7 @@ class UserPanel extends StatelessWidget {
             Presence.away => l10n.channelsAway,
             Presence.offline => l10n.channelsOffline,
           };
-    final showsAvatar = MediaQuery.textScalerOf(context).scale(1) < 1.5;
+    final showsAvatar = showsPictures(context);
     return Material(
       color: colors.raised,
       borderRadius: BorderRadius.circular(ObbyRadius.panel),
@@ -171,7 +172,7 @@ class UserPanel extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             OneLine(nameOf(me), style: text.titleMedium!.mono),
-                            OneLine(status, style: text.bodySmall),
+                            OneLine(shownText(status), style: text.bodySmall),
                           ],
                         ),
                       ),
@@ -191,16 +192,14 @@ class UserPanel extends StatelessWidget {
             tooltip: mentions == 0
                 ? l10n.channelsMentions
                 : l10n.unreadMentions(mentions),
-            icon: Badge(
-              isLabelVisible: mentions > 0,
-              backgroundColor: colors.mention,
-              textColor: colors.onAccent,
-              label: Text(
-                mentions > 99 ? '99+' : '$mentions',
-                textScaler: MediaQuery.textScalerOf(context)
-                    .clamp(maxScaleFactor: 1.3),
+            icon: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Badge.count(
+                count: mentions,
+                maxCount: 99,
+                isLabelVisible: mentions > 0,
+                child: const Icon(Icons.alternate_email_rounded),
               ),
-              child: const Icon(Icons.alternate_email_rounded),
             ),
             color: colors.muted,
             onPressed: onMentions,

@@ -85,10 +85,10 @@ final class ChannelListRows {
   }
 
   static const channelScope = 'channels';
-  static const channelsHeader = 'row:channels';
-  static const channelsEnd = 'row:channels-end';
-  static const directsHeader = 'row:directs';
-  static const directsEnd = 'row:directs-end';
+  static const channelsHeader = 'row channels';
+  static const channelsEnd = 'row channels end';
+  static const directsHeader = 'row directs';
+  static const directsEnd = 'row directs end';
 
   final ChannelListModel model;
   final Map<CaseFolded, TargetSummary> channels;
@@ -112,10 +112,17 @@ final class ChannelListRows {
     ...?_calls[channel]?.participants.values,
   ];
 
-  String detail(CaseFolded id) => switch (channels[id] ?? directs[id]) {
-    final target? => detailOf(target, person: _people[id]),
-    null => '',
-  };
+  String detail(CaseFolded id) =>
+      detailOf(channels[id] ?? directs[id]!, person: _people[id]);
+
+  bool isLocked(CaseFolded id) =>
+      channels.containsKey(id) && needsKey(channels[id]!);
+
+  bool _hasSecondLine(CaseFolded id) =>
+      model.muted.contains(id) ||
+      isLocked(id) ||
+      callers(id).isNotEmpty ||
+      hasDetail(channels[id] ?? directs[id]!, person: _people[id]);
 
   /// What the channels of a folder have together, without the muted ones.
   ({int unread, int mentions}) unreadIn(OrderFolder folder) {
@@ -139,9 +146,7 @@ final class ChannelListRows {
       if (channels.containsKey(id))
         ReorderRow.item(
           id,
-          extent: detail(id).isEmpty && callers(id).isEmpty
-              ? metrics.oneLine
-              : metrics.twoLines,
+          extent: _hasSecondLine(id) ? metrics.twoLines : metrics.oneLine,
           scope: channelScope,
           group: group,
           showsWhenClosed: id == model.selectedId,
@@ -157,7 +162,7 @@ final class ChannelListRows {
           model.pinned.contains(node.id) == pinned)
         ReorderRow.item(
           node.id,
-          extent: detail(node.id).isEmpty ? metrics.oneLine : metrics.twoLines,
+          extent: _hasSecondLine(node.id) ? metrics.twoLines : metrics.oneLine,
           scope: pinned ? 'pinned' : 'directs',
         ),
   ];

@@ -29,11 +29,11 @@ void main() {
                         foregroundPainter: FacetPlanesPainter(
                           sharpness: sharpness,
                         ),
-                        child: Container(
-                          width: size,
-                          height: size,
-                          decoration: ShapeDecoration(
-                            shape: FacetBorder(sharpness: sharpness),
+                        child: ClipPath(
+                          clipper: FacetClipper(sharpness: sharpness),
+                          child: Container(
+                            width: size,
+                            height: size,
                             color: Color.lerp(
                               ObbyColors.dark.raised,
                               ObbyColors.dark.accent,

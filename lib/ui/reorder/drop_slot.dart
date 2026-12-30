@@ -1,10 +1,27 @@
 import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
-const _lineWidth = 3.0;
+/// Draws the line that ties the items of a group to its header, on a stretch
+/// of the list that is [size] large.
+void paintGroupGuide(
+  Canvas canvas,
+  Size size, {
+  required double indent,
+  required Color color,
+  required TextDirection direction,
+}) {
+  final x = switch (direction) {
+    TextDirection.ltr => indent - 3,
+    TextDirection.rtl => size.width - indent + 3,
+  };
+  canvas.drawRect(
+    Rect.fromLTRB(x - 1, 0, x + 1, size.height),
+    Paint()..color = color,
+  );
+}
 
-/// Marks the gap that takes the dragged row: a tinted slot with a line at its
-/// start, set in by [indent] when it lies inside a group.
+/// Marks the gap that takes the dragged row, set in by [indent] when it lies
+/// inside a group.
 class DropSlotPainter extends CustomPainter {
   new({
     required this.scroll,
@@ -12,9 +29,9 @@ class DropSlotPainter extends CustomPainter {
     required this.extent,
     required this.indent,
     required this.padding,
-    required this.axisDirection,
-    required this.textDirection,
+    required this.direction,
     required this.color,
+    required this.guideColor,
   }) : super(repaint: scroll);
 
   final ScrollController scroll;
@@ -22,59 +39,36 @@ class DropSlotPainter extends CustomPainter {
   final double extent;
   final double indent;
   final EdgeInsets padding;
-  final AxisDirection axisDirection;
-  final TextDirection textDirection;
+  final TextDirection direction;
   final Color color;
+  final Color guideColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final position = start - scroll.offset;
-    final slot = switch (axisDirection) {
-      AxisDirection.right => Rect.fromLTRB(
-        position,
-        padding.top,
-        position + extent,
-        size.height - padding.bottom,
-      ),
-      AxisDirection.left => Rect.fromLTRB(
-        size.width - position - extent,
-        padding.top,
-        size.width - position,
-        size.height - padding.bottom,
-      ),
-      AxisDirection.down || AxisDirection.up => Rect.fromLTRB(
-        padding.left + (textDirection == TextDirection.ltr ? indent : 0),
-        position,
-        size.width -
-            padding.right -
-            (textDirection == TextDirection.rtl ? indent : 0),
-        position + extent,
-      ),
-    };
-    final line = switch (axisDirection) {
-      AxisDirection.down ||
-      AxisDirection.up => slot.topLeft & Size(slot.width, _lineWidth),
-      AxisDirection.right => slot.topLeft & Size(_lineWidth, slot.height),
-      AxisDirection.left => Rect.fromLTWH(
-        slot.right - _lineWidth,
-        slot.top,
-        _lineWidth,
-        slot.height,
-      ),
-    };
-    final shape = RRect.fromRectAndRadius(
-      slot.deflate(1),
-      const Radius.circular(ObbyRadius.control),
-    );
+    final gap = Size(size.width - padding.horizontal, extent);
     canvas
-      ..save()
       ..clipRect(Offset.zero & size)
-      ..drawRRect(shape, Paint()..color = color.withValues(alpha: 0.18))
-      ..drawRRect(
-        RRect.fromRectAndRadius(line, const Radius.circular(_lineWidth)),
-        Paint()..color = color,
-      )
-      ..restore();
+      ..translate(padding.left, start - scroll.offset);
+    if (indent > 0) {
+      paintGroupGuide(
+        canvas,
+        gap,
+        indent: indent,
+        color: guideColor,
+        direction: direction,
+      );
+    }
+    final slot = switch (direction) {
+      TextDirection.ltr => Rect.fromLTRB(indent, 0, gap.width, extent),
+      TextDirection.rtl => Rect.fromLTRB(0, 0, gap.width - indent, extent),
+    };
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        slot.deflate(1),
+        const Radius.circular(ObbyRadius.control),
+      ),
+      Paint()..color = color,
+    );
   }
 
   @override
@@ -83,7 +77,7 @@ class DropSlotPainter extends CustomPainter {
       old.extent != extent ||
       old.indent != indent ||
       old.color != color ||
-      old.axisDirection != axisDirection ||
-      old.textDirection != textDirection ||
+      old.guideColor != guideColor ||
+      old.direction != direction ||
       old.padding != padding;
 }

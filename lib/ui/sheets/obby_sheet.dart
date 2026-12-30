@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
+import 'package:obby_mobile/ui/theme/motion.dart';
 
 /// Opens [child] as tall as its content: a bottom sheet on a small window and a
 /// dialog on a wide one.
@@ -51,7 +52,7 @@ Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) =>
       useRootNavigator: true,
       useSafeArea: true,
       isScrollControlled: true,
-      sheetAnimationStyle: MediaQuery.of(context).reduceMotion
+      sheetAnimationStyle: reducesMotion(context)
           ? AnimationStyle.noAnimation
           : null,
       builder: (context) => Padding(

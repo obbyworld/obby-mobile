@@ -96,8 +96,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       await compare(tester, 'dragging_into_folder_${brightness.name}');
-      await gesture.cancel();
+      await gesture.up();
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      await compare(tester, 'moved_${brightness.name}');
     });
   }
 

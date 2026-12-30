@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/ui/message_text/raw_text.dart';
 
 enum Presence { online, away, offline }
 
@@ -10,38 +11,48 @@ VoiceRoomKind? roomKindOf(TargetSummary channel) => switch (channel.name) {
   _ => null,
 };
 
-/// The codes for bold, colours and the like, other control characters, and the
-/// marks that turn the direction of the text after them.
-final _controls = RegExp(
-  r'\x03(?:\d{1,2}(?:,\d{1,2})?)?|\x04(?:[0-9a-fA-F]{6})?'
-  r'|[\x00-\x1F\x7F\u202A-\u202E\u2066-\u2069]',
-);
-
-/// Network text as a row, a sheet and a screen reader can show it.
-String _plain(String text) =>
-    text.replaceAll(_controls, '').characters.take(300).string.trim();
+/// A topic or a status on one line, without its codes.
+String shownText(String text) =>
+    removeHidden(RawText(text, mostCharacters: 160, mostLines: 1).text).trim();
 
 String? _displayName(Map<String, String> metadata) =>
-    switch (_plain(metadata['display-name'] ?? '')) {
+    switch (shownName(metadata['display-name'] ?? '')) {
       '' => null,
       final name => name,
     };
 
 String titleOf(TargetSummary target) =>
     _displayName(target.metadata) ??
-    (target.isChannel
-        ? target.name.replaceFirst(RegExp(r'^[#^$](?=.)'), '')
-        : target.name);
+    shownName(
+      target.isChannel
+          ? target.name.replaceFirst(RegExp(r'^[#^$](?=.)'), '')
+          : target.name,
+    );
 
-/// The second line. A chat that calls itself something else shows its real
-/// name first, so nobody can pose as another channel or person.
+/// The real name of a chat that calls itself something else. We always show
+/// it, so nobody can pose as another channel or person.
+String? realNameOf(TargetSummary target) =>
+    _displayName(target.metadata) == null ? null : shownName(target.name);
+
+/// The second line.
 String detailOf(TargetSummary target, {Person? person}) => [
-  if (_displayName(target.metadata) != null) target.name else ?person?.realname,
-  ?target.topic,
-  ?person?.away ?? target.metadata['status'],
-].map(_plain).where((part) => part.isNotEmpty).join(' · ');
+  realNameOf(target) ?? shownText(person?.realname ?? ''),
+  shownText(target.topic ?? ''),
+  shownText(_statusOf(target, person) ?? ''),
+].where((part) => part.isNotEmpty).join(' · ');
 
-String nameOf(LocalUser me) => _displayName(me.metadata) ?? me.nick;
+/// Whether there may be a second line, without the work of cleaning its text.
+bool hasDetail(TargetSummary target, {Person? person}) => [
+  target.metadata['display-name'],
+  person?.realname,
+  target.topic,
+  _statusOf(target, person),
+].any((part) => part != null && part.isNotEmpty);
+
+String? _statusOf(TargetSummary target, Person? person) =>
+    person?.away ?? target.metadata['status'];
+
+String nameOf(LocalUser me) => _displayName(me.metadata) ?? shownName(me.nick);
 
 bool needsKey(TargetSummary channel) => channel.modes.containsKey('k');
 

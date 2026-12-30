@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/servers/server_rail_model.dart';
 import 'package:obby_mobile/features/servers/server_tile.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
@@ -13,9 +14,13 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 const railBreadth = 72.0;
-const _home = 'rail:home';
-const _add = 'rail:add';
+const _home = 'rail home';
+const _add = 'rail add';
 const _bouncerPadding = 6.0;
+
+/// The rail ends beside the user panel, two lines of text in a padded box.
+double _userPanelHeight(BuildContext context) =>
+    28 + MediaQuery.textScalerOf(context).scale(40);
 
 /// The servers the reader is on, in their own order, between Home and Add.
 class ServerRail extends StatefulWidget {
@@ -30,7 +35,6 @@ class ServerRail extends StatefulWidget {
     required this.onReconnect,
     required this.onOrderChanged,
     this.actionsFor,
-    this.axis = Axis.vertical,
     super.key,
   });
 
@@ -48,7 +52,6 @@ class ServerRail extends StatefulWidget {
 
   /// The actions of a server, shown above the ones that move it.
   final List<RowAction> Function(String id)? actionsFor;
-  final Axis axis;
 
   @override
   State<ServerRail> createState() => _ServerRailState();
@@ -64,7 +67,7 @@ class _ServerRailState extends State<ServerRail> {
     unawaited(
       showRowSheet(
         context,
-        title: server.name,
+        title: shownName(server.name),
         actions: [
           if (!server.isOff && server.phase == ConnectionPhase.disconnected)
             RowAction(
@@ -84,13 +87,8 @@ class _ServerRailState extends State<ServerRail> {
     ServerEntry() => entry,
     BouncerEntry() => () {
       final row = _list.currentState!.rectOf(entry.id);
-      final along = widget.axis == Axis.vertical
-          ? finger.dy - row.top
-          : Directionality.of(context) == TextDirection.ltr
-          ? finger.dx - row.left
-          : row.right - finger.dx;
       final servers = _serversOf(entry);
-      final index = (along - _bouncerPadding) ~/ railStep;
+      final index = (finger.dy - row.top - _bouncerPadding) ~/ railStep;
       return servers[index.clamp(0, servers.length - 1)];
     }(),
   };
@@ -99,24 +97,18 @@ class _ServerRailState extends State<ServerRail> {
   Widget build(BuildContext context) {
     final colors = ObbyColors.of(context);
     final entries = {for (final entry in widget.entries) entry.id: entry};
-    final isVertical = widget.axis == Axis.vertical;
     return Material(
       color: colors.rail,
       child: SafeArea(
-        right: !isVertical,
-        bottom: isVertical,
-        top: isVertical,
+        right: false,
         child: SizedBox(
-          width: isVertical ? railBreadth : null,
-          height: isVertical ? null : railBreadth,
+          width: railBreadth,
           child: ReorderList(
             key: _list,
-            axis: widget.axis,
+            undoInset: _userPanelHeight(context),
             showScrollbar: false,
             background: colors.rail,
-            padding: isVertical
-                ? const EdgeInsets.symmetric(vertical: 8)
-                : const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             rows: [
               const ReorderRow.fixed(_home, extent: railStep),
               for (final node in _order.nodes)
@@ -139,12 +131,11 @@ class _ServerRailState extends State<ServerRail> {
               final entry = entries[id]!;
               _showActions(entry, _serverAt(entry, finger));
             },
-            builder: (context, id, phase) => switch (entries[id]) {
+            builder: (context, row, phase) => switch (entries[row.id]) {
               final ServerEntry server => _tile(server),
               final BouncerEntry bouncer => _BouncerGroup(
                 name: bouncer.name,
                 accent: bouncer.accent,
-                axis: widget.axis,
                 children: [
                   for (final server in _serversOf(bouncer))
                     Semantics(
@@ -157,9 +148,9 @@ class _ServerRailState extends State<ServerRail> {
                 ],
               ),
               null => _RailButton(
-                isHome: id == _home,
-                isSelected: id == _home && widget.selectedId == null,
-                onTap: id == _home ? widget.onHome : widget.onAdd,
+                isHome: row.id == _home,
+                isSelected: row.id == _home && widget.selectedId == null,
+                onTap: row.id == _home ? widget.onHome : widget.onAdd,
               ),
             },
           ),
@@ -204,7 +195,6 @@ class _RailButton extends StatelessWidget {
           selected: isHome ? isSelected : null,
           child: StoneTile(
             isSelected: isSelected,
-            color: colors.pane,
             onTap: onTap,
             child: Icon(
               isHome ? Icons.home_rounded : Icons.add_rounded,
@@ -219,16 +209,10 @@ class _RailButton extends StatelessWidget {
 
 /// The surface that ties the networks of a bouncer together.
 class _BouncerGroup extends StatelessWidget {
-  const new({
-    required this.name,
-    required this.accent,
-    required this.axis,
-    required this.children,
-  });
+  const new({required this.name, required this.accent, required this.children});
 
   final String name;
   final Color? accent;
-  final Axis axis;
   final List<Widget> children;
 
   @override
@@ -240,20 +224,14 @@ class _BouncerGroup extends StatelessWidget {
       explicitChildNodes: true,
       child: Center(
         child: Container(
-          padding: axis == Axis.vertical
-              ? const EdgeInsets.symmetric(vertical: _bouncerPadding - 2)
-              : const EdgeInsets.symmetric(horizontal: _bouncerPadding - 2),
+          padding: const EdgeInsets.symmetric(vertical: _bouncerPadding - 2),
           decoration: BoxDecoration(
             color: accent == null
                 ? colors.pane
                 : Color.alphaBlend(accent.withValues(alpha: 0.18), colors.rail),
             borderRadius: BorderRadius.circular(ObbyRadius.panel + 4),
           ),
-          child: Flex(
-            direction: axis,
-            mainAxisSize: MainAxisSize.min,
-            children: children,
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: children),
         ),
       ),
     );

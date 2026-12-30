@@ -1,62 +1,33 @@
-import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/ui/reorder/reorder_layout.dart';
 import 'package:obby_mobile/ui/reorder/reorder_row.dart';
 
-/// Where the dragged row would land, and how the list shows it.
-@immutable
-final class DropTarget {
-  const new({required this.gap, required this.slot, this.into, this.intoPlace});
-
-  /// The rows part in front of this index, counted without the dragged row.
-  final int gap;
-
-  /// The place in the order that the gap stands for.
-  final Placement slot;
-
-  /// The group under the finger that would take the row, instead of the gap.
-  final String? into;
-  final Placement? intoPlace;
-
-  Placement get placement => intoPlace ?? slot;
-
-  DropTarget get slotOnly => DropTarget(gap: gap, slot: slot);
-
-  @override
-  bool operator ==(Object other) =>
-      other is DropTarget &&
-      other.gap == gap &&
-      other.slot == slot &&
-      other.into == into;
-
-  @override
-  int get hashCode => Object.hash(gap, slot, into);
-}
+/// Where the dragged row would land: the rows part in front of the index `gap`,
+/// counted without the dragged row, and the gap stands for `slot`.
+typedef DropTarget = ({int gap, Placement slot});
 
 /// Turns a finger position into a [DropTarget] by geometry alone.
 final class DropZones {
   new(this.layout, this.dragged) {
     for (final row in layout.visible) {
       if (row.id == dragged.id) continue;
-      others.add(row);
+      _others.add(row);
       _starts.add(_starts.last + row.extent);
     }
-    _first = others.indexWhere((row) => row.scope == dragged.scope);
-    _end = others.lastIndexWhere((row) => row.scope == dragged.scope) + 1;
+    _first = _others.indexWhere((row) => row.scope == dragged.scope);
+    _end = _others.lastIndexWhere((row) => row.scope == dragged.scope) + 1;
   }
 
   final ReorderLayout layout;
   final ReorderRow dragged;
 
   /// The visible rows without the dragged one.
-  final others = <ReorderRow>[];
+  final _others = <ReorderRow>[];
   final _starts = <double>[0];
   late final int _first;
   late final int _end;
 
-  DropTarget get origin => DropTarget(
-    gap: layout.indexOf(dragged.id)!,
-    slot: layout.placementOf(dragged),
-  );
+  DropTarget get origin =>
+      (gap: layout.indexOf(dragged.id)!, slot: layout.placementOf(dragged));
 
   double gapStart(DropTarget target) => _starts[target.gap];
 
@@ -75,102 +46,78 @@ final class DropZones {
         (withoutDragged >= target.gap ? dragged.extent : 0);
   }
 
-  /// The same gap after the visible rows changed, found by the row behind it.
-  DropTarget carryOver(DropTarget target, DropZones previous) {
-    final following = previous.others.elementAtOrNull(target.gap)?.id;
-    final gap = following == null
-        ? others.length
-        : others.indexWhere((row) => row.id == following);
-    return gap < 0 ? origin : DropTarget(gap: gap, slot: target.slot);
-  }
+  /// The place right under the header of [group].
+  DropTarget topOf(String group) =>
+      _topAt(_others.indexWhere((row) => row.id == group));
+
+  DropTarget _topAt(int header) => (
+    gap: header + 1,
+    slot: Placement(
+      group: _others[header].id,
+      before: layout.firstIn(_others[header], without: dragged.id),
+    ),
+  );
 
   /// Finds the target for a finger at [position] while the rows are parted
   /// for [current]. A finger on the gap keeps it, so rows never flicker.
   DropTarget resolve(double position, DropTarget current) {
     if (_first < 0) return origin;
     final gap = gapStart(current);
-    if (position >= gap && position < gap + dragged.extent) {
-      return current.slotOnly;
-    }
+    if (position >= gap && position < gap + dragged.extent) return current;
     final at = position < gap ? position : position - dragged.extent;
     if (at < _starts[_first]) {
-      return DropTarget(
-        gap: _first,
-        slot: Placement(before: others[_first].id),
-      );
+      return (gap: _first, slot: Placement(before: _others[_first].id));
     }
-    if (at >= _starts[_end]) {
-      return DropTarget(gap: _end, slot: const Placement());
-    }
+    if (at >= _starts[_end]) return (gap: _end, slot: const Placement());
     final index = _starts.lastIndexWhere((start) => start <= at);
     return dragged.isGroup
         ? _besideWholeGroup(index, at)
-        : others[index].isGroup
-        ? _aroundHeader(index, at, current)
+        : _others[index].isGroup
+        ? _aroundHeader(index, at)
         : _besideItem(index, at);
   }
 
   double _fraction(int index, double at) =>
-      (at - _starts[index]) / others[index].extent;
+      (at - _starts[index]) / _others[index].extent;
+
+  String? _after(ReorderRow row) => layout.after(row, without: dragged.id);
 
   DropTarget _besideItem(int index, double at) {
-    final row = others[index];
+    final row = _others[index];
     final isBefore = _fraction(index, at) < 0.5;
-    return DropTarget(
+    return (
       gap: isBefore ? index : index + 1,
       slot: Placement(
         group: row.group,
-        before: isBefore ? row.id : layout.after(row, without: dragged.id),
+        before: isBefore ? row.id : _after(row),
       ),
     );
   }
 
-  DropTarget _aroundHeader(int index, double at, DropTarget current) {
-    final header = others[index];
+  DropTarget _aroundHeader(int index, double at) {
+    final header = _others[index];
     final fraction = _fraction(index, at);
     if (fraction < 0.25) {
-      return DropTarget(
-        gap: index,
-        slot: Placement(before: header.id),
-      );
-    }
-    final firstInside = Placement(
-      group: header.id,
-      before: layout.firstIn(header.id, without: dragged.id),
-    );
-    if (fraction < 0.75) {
-      return DropTarget(
-        gap: current.gap,
-        slot: current.slot,
-        into: header.id,
-        intoPlace: firstInside,
-      );
+      return (gap: index, slot: Placement(before: header.id));
     }
     final showsItems =
         layout.isOpen(header.id) ||
-        others.elementAtOrNull(index + 1)?.group == header.id;
-    return DropTarget(
-      gap: index + 1,
-      slot: showsItems
-          ? firstInside
-          : Placement(before: layout.after(header, without: dragged.id)),
-    );
+        _others.elementAtOrNull(index + 1)?.group == header.id;
+    return fraction < 0.75 || showsItems
+        ? _topAt(index)
+        : (gap: index + 1, slot: Placement(before: _after(header)));
   }
 
   DropTarget _besideWholeGroup(int index, double at) {
-    final group = others[index].group ?? others[index].id;
-    final start = others.indexWhere((row) => row.id == group);
+    final group = _others[index].group ?? _others[index].id;
+    final start = _others.indexWhere((row) => row.id == group);
     final end =
         1 +
-        others.lastIndexWhere((row) => row.id == group || row.group == group);
+        _others.lastIndexWhere((row) => row.id == group || row.group == group);
     final isBefore = at < (_starts[start] + _starts[end]) / 2;
-    return DropTarget(
+    return (
       gap: isBefore ? start : end,
-      slot: Placement(
-        before: isBefore
-            ? group
-            : layout.after(others[start], without: dragged.id),
-      ),
+      slot: Placement(before: isBefore ? group : _after(_others[start])),
     );
   }
 }

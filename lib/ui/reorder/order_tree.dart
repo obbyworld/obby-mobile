@@ -122,14 +122,15 @@ final class OrderTree {
     );
   }
 
-  /// Adds a folder at the end, or around [holding] where that item is now.
+  /// Adds a folder at the end, or around [holding] where that item is now. Its
+  /// id has a space, which no channel name or nick can hold.
   OrderTree createFolder(String name, {String? holding}) {
     final ids = _ids;
     var number = 1;
-    while (ids.contains('folder:$number')) {
+    while (ids.contains('folder $number')) {
       number++;
     }
-    final id = 'folder:$number';
+    final id = 'folder $number';
     final home = holding == null ? null : folderOf(holding);
     final created = OrderTree._(
       _insert(

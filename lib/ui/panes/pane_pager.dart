@@ -8,6 +8,7 @@ import 'package:obby_mobile/ui/panes/pane_controller.dart';
 import 'package:obby_mobile/ui/panes/pane_drag_recognizer.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
 import 'package:obby_mobile/ui/panes/pane_scope.dart';
+import 'package:obby_mobile/ui/theme/motion.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 /// A list, a chat and a side pane that stay alive and move as one.
@@ -103,7 +104,7 @@ class _PanePagerState extends State<PanePager>
     );
     _controller.attach(
       _layout,
-      reduceMotion: media.disableAnimations || media.reduceMotion,
+      reduceMotion: reducesMotion(context),
       onJump: () => _fade.forward(from: 0),
     );
   }

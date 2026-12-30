@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 
 /// Where the stone is cut, as shares of its side: the length each corner loses
 /// along the edge it starts on and along the edge it ends on, clockwise from
@@ -19,23 +19,20 @@ const List<Offset> _corners = [
 ///
 /// Both shapes have the same eight points, so every shape between them is as
 /// crisp as the two ends.
-class FacetBorder extends ShapeBorder {
+class FacetClipper extends CustomClipper<Path> {
   const new({required this.sharpness});
 
   final double sharpness;
 
   @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
-    final points = facetPoints(rect, sharpness);
+  Path getClip(Size size) {
+    final points = facetPoints(size, sharpness);
     final path = Path()..moveTo(points.first.dx, points.first.dy);
     for (var corner = 0; corner < 4; corner++) {
       final from = points[corner * 2];
       final to = points[corner * 2 + 1];
       final control = Offset.lerp(
-        _on(rect, _corners[corner]),
+        _on(size, _corners[corner]),
         (from + to) / 2,
         sharpness,
       )!;
@@ -48,43 +45,29 @@ class FacetBorder extends ShapeBorder {
   }
 
   @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      getOuterPath(rect, textDirection: textDirection);
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
-
-  @override
-  ShapeBorder scale(double t) => this;
-
-  @override
-  bool operator ==(Object other) =>
-      other is FacetBorder && other.sharpness == sharpness;
-
-  @override
-  int get hashCode => sharpness.hashCode;
+  bool shouldReclip(FacetClipper old) => old.sharpness != sharpness;
 }
 
 /// The two ends of each corner, clockwise from the left edge.
-List<Offset> facetPoints(Rect rect, double sharpness) {
+List<Offset> facetPoints(Size size, double sharpness) {
   double cut(double facet) => lerpDouble(_roundness, facet, sharpness)!;
   final [topLeft, topRight, bottomRight, bottomLeft] = [
     for (final (enter, leave) in _cuts) (cut(enter), cut(leave)),
   ];
   return [
-    _on(rect, Offset(0, topLeft.$1)),
-    _on(rect, Offset(topLeft.$2, 0)),
-    _on(rect, Offset(1 - topRight.$1, 0)),
-    _on(rect, Offset(1, topRight.$2)),
-    _on(rect, Offset(1, 1 - bottomRight.$1)),
-    _on(rect, Offset(1 - bottomRight.$2, 1)),
-    _on(rect, Offset(bottomLeft.$1, 1)),
-    _on(rect, Offset(0, 1 - bottomLeft.$2)),
+    _on(size, Offset(0, topLeft.$1)),
+    _on(size, Offset(topLeft.$2, 0)),
+    _on(size, Offset(1 - topRight.$1, 0)),
+    _on(size, Offset(1, topRight.$2)),
+    _on(size, Offset(1, 1 - bottomRight.$1)),
+    _on(size, Offset(1 - bottomRight.$2, 1)),
+    _on(size, Offset(bottomLeft.$1, 1)),
+    _on(size, Offset(0, 1 - bottomLeft.$2)),
   ];
 }
 
-Offset _on(Rect rect, Offset share) =>
-    rect.topLeft + Offset(share.dx * rect.width, share.dy * rect.height);
+Offset _on(Size size, Offset share) =>
+    Offset(share.dx * size.width, share.dy * size.height);
 
 /// Shades the planes between the edge of the stone and its flat top, lit from
 /// the top left.
@@ -99,7 +82,7 @@ class FacetPlanesPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (sharpness == 0) return;
-    final outer = facetPoints(Offset.zero & size, sharpness);
+    final outer = facetPoints(size, sharpness);
     final center = size.center(Offset.zero);
     final inner = [for (final point in outer) center + (point - center) * _top];
     for (var i = 0; i < outer.length; i++) {

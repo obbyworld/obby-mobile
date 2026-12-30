@@ -54,12 +54,17 @@
   "reorderMoveToFolder": "Move to folder",
   "reorderMoveUp": "Move up",
   "reorderMoved": "Moved",
+  "reorderMovedTo": "Moved to {folder}",
+  "@reorderMovedTo": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
   "reorderUndo": "Undo",
   "serversAdd": "Add Server",
-  "serversAlert": "Open Server Notices to see what went wrong",
-  "serversConnecting": "Connecting",
   "serversHome": "Home",
-  "serversNotConnected": "Not connected",
   "serversOff": "{serverName}, turned off",
   "@serversOff": {
     "placeholders": {

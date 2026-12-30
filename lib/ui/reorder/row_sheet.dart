@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/reorder_list.dart';
+import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 
 @immutable
 final class RowAction {
@@ -49,69 +50,49 @@ List<RowAction> moveActions(
   ];
 }
 
+/// Lists what can be done with a row. An action does nothing once the widget
+/// that opened the sheet is gone, since it would act on another network.
 Future<void> showRowSheet(
-  BuildContext context, {
+  BuildContext opener, {
   required String title,
   required List<RowAction> actions,
   String subtitle = '',
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (context) =>
-      _RowSheet(title: title, subtitle: subtitle, actions: actions),
+}) => showObbySheet(
+  opener,
+  title: title,
+  child: Builder(
+    builder: (context) {
+      final theme = Theme.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (subtitle.isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 24, 12),
+              child: Text(
+                subtitle,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          for (final action in actions)
+            ListTile(
+              iconColor: action.isDanger ? theme.colorScheme.error : null,
+              textColor: action.isDanger ? theme.colorScheme.error : null,
+              leading: Icon(action.icon),
+              title: Text(action.label),
+              trailing: action.isChecked
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              selected: action.isChecked,
+              onTap: () {
+                Navigator.of(context).pop();
+                if (opener.mounted) action.onPressed();
+              },
+            ),
+        ],
+      );
+    },
+  ),
 );
-
-class _RowSheet extends StatelessWidget {
-  const new({
-    required this.title,
-    required this.subtitle,
-    required this.actions,
-  });
-
-  final String title;
-  final String subtitle;
-  final List<RowAction> actions;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListView(
-      shrinkWrap: true,
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4,
-            children: [
-              Text(title, style: theme.textTheme.titleLarge),
-              if (subtitle.isNotEmpty)
-                Text(
-                  subtitle,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall,
-                ),
-            ],
-          ),
-        ),
-        for (final action in actions)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            iconColor: action.isDanger ? theme.colorScheme.error : null,
-            textColor: action.isDanger ? theme.colorScheme.error : null,
-            leading: Icon(action.icon),
-            title: Text(action.label),
-            trailing: action.isChecked ? const Icon(Icons.check_rounded) : null,
-            selected: action.isChecked,
-            onTap: () {
-              Navigator.of(context).pop();
-              action.onPressed();
-            },
-          ),
-      ],
-    );
-  }
-}

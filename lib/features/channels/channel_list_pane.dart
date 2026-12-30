@@ -16,7 +16,11 @@ import 'package:obby_mobile/ui/reorder/reorder_row.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
-/// The chats of one network, in the reader's own order.
+/// The length over which the list fades out above the user panel.
+const _fade = 24.0;
+
+/// The chats of one network, in the reader's own order. Give it a key with the
+/// id of the network, so nothing of one network stays when another opens.
 class ChannelListPane extends StatefulWidget {
   const new({
     required this.model,
@@ -63,7 +67,7 @@ class ChannelListPane extends StatefulWidget {
 }
 
 class _ChannelListPaneState extends State<ChannelListPane> {
-  var _list = GlobalKey<ReorderListState>();
+  final _list = GlobalKey<ReorderListState>();
 
   ChannelListModel get _model => widget.model;
   OrderTree get _channelOrder => _model.channelOrder.including(_ids(true));
@@ -71,14 +75,6 @@ class _ChannelListPaneState extends State<ChannelListPane> {
   Iterable<CaseFolded> _ids(bool isChannel) => _model.targets
       .where((target) => target.isChannel == isChannel)
       .map((target) => _model.fold(target.name));
-
-  @override
-  void didUpdateWidget(ChannelListPane oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.model.networkId != _model.networkId) {
-      _list = GlobalKey<ReorderListState>();
-    }
-  }
 
   void _move(ReorderMove move) {
     if (_ids(false).contains(move.id)) {
@@ -99,7 +95,7 @@ class _ChannelListPaneState extends State<ChannelListPane> {
       showRowSheet(
         context,
         title: folder?.name ?? (target == null ? '' : titleOf(target)),
-        subtitle: rows.detail(id),
+        subtitle: target == null ? '' : rows.detail(id),
         actions: [
           if (folder == null) ...?widget.actionsFor?.call(id),
           if (folder != null) ..._folderActions(folder),
@@ -212,20 +208,49 @@ class _ChannelListPaneState extends State<ChannelListPane> {
             ),
             ...widget.strips,
             Expanded(
-              child: ReorderList(
-                key: _list,
-                rows: rows.rows,
-                background: colors.pane,
-                groupIndent: folderIndent,
-                padding: const EdgeInsets.fromLTRB(rowMargin, 0, rowMargin, 8),
-                onMove: _move,
-                moveToGroup: (id) => rows.channels.containsKey(id)
-                    ? () => _pickFolder(id)
-                    : null,
-                onGroupOpened: (id) => _setFolderOpen(id, open: true),
-                onActions: (id, _) => _showActions(rows, id),
-                builder: (context, id, phase) =>
-                    _row(L10n.of(context), rows, id, phase),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ReorderList(
+                    key: _list,
+                    rows: rows.rows,
+                    background: colors.pane,
+                    groupIndent: folderIndent,
+                    groupName: (id) => rows.folder(id)!.name,
+                    padding: const EdgeInsets.fromLTRB(
+                      rowMargin,
+                      0,
+                      rowMargin,
+                      _fade,
+                    ),
+                    onMove: _move,
+                    moveToGroup: (id) => rows.channels.containsKey(id)
+                        ? () => _pickFolder(id)
+                        : null,
+                    onGroupOpened: (id) => _setFolderOpen(id, open: true),
+                    onActions: (id, _) => _showActions(rows, id),
+                    builder: (context, row, phase) =>
+                        _row(L10n.of(context), rows, row, phase),
+                  ),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: IgnorePointer(
+                      child: Container(
+                        height: _fade,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              colors.pane.withValues(alpha: 0),
+                              colors.pane,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Padding(
@@ -246,8 +271,9 @@ class _ChannelListPaneState extends State<ChannelListPane> {
     );
   }
 
-  Widget _row(L10n l10n, ChannelListRows rows, String id, RowPhase phase) {
+  Widget _row(L10n l10n, ChannelListRows rows, ReorderRow row, RowPhase phase) {
     final model = rows.model;
+    final id = row.id;
     if (rows.channels.containsKey(id) || rows.directs.containsKey(id)) {
       return ChatRow(
         rows: rows,
@@ -261,7 +287,7 @@ class _ChannelListPaneState extends State<ChannelListPane> {
     if (rows.folder(id) case final folder?) {
       return FolderRow(
         folder: folder,
-        isOpen: folder.open && phase != RowPhase.lifted,
+        isOpen: row.open && phase != RowPhase.lifted,
         total: rows.unreadIn(folder),
         phase: phase,
         onTap: () => _setFolderOpen(id, open: !folder.open),
