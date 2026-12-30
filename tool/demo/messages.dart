@@ -108,7 +108,7 @@ ChatScope demoScope({
   ValueNotifier<List<String>>? recentEmoji,
 }) => ChatScope(
   target: '#general',
-  me: 'Matt',
+  me: 'Maya',
   can: can,
   send: send ?? (_) {},
   sendAgain: sendAgain ?? (_) {},
@@ -121,7 +121,7 @@ ChatScope demoScope({
   parser: MessageParser(
     linkLabel: ChatLink.labelOf,
     fold: (text) => text.toLowerCase(),
-    names: const ['matt'],
+    names: const ['maya'],
   ),
   avatars: (context, metadata, fallback) => fallback,
   onReplyTo: onReplyTo ?? (_) {},
@@ -133,12 +133,12 @@ ChatScope demoScope({
 );
 
 final Map<String, Person> demoPeople = {
-  'grace': demoPerson(
-    'grace',
-    account: 'grace',
-    metadata: {'display-name': 'Grace Hopper'},
+  'iris': demoPerson(
+    'iris',
+    account: 'iris',
+    metadata: {'display-name': 'Iris'},
   ),
-  'linus': demoPerson('linus', operator: true),
+  'theo': demoPerson('theo', operator: true),
   'deploybot': demoPerson('deploybot', bot: true),
 };
 
@@ -150,17 +150,17 @@ final List<ChatMessage> demoMessages = [
     historical: true,
   ),
   demoMessage(
-    'grace',
+    'iris',
     'The bridge dropped again last night, **right after** the cert renewal.',
     after: const Duration(minutes: 1),
-    account: 'grace',
+    account: 'iris',
     msgid: 'a',
   ),
   demoMessage(
-    'grace',
+    'iris',
     'Logs are in #ops, or here: https://logs.example.org/bridge/2026-03-14',
     after: const Duration(minutes: 2),
-    account: 'grace',
+    account: 'iris',
     msgid: 'b',
     linkPreview: const LinkPreview(
       title: 'Bridge reconnects, 14 March',
@@ -168,18 +168,18 @@ final List<ChatMessage> demoMessages = [
     ),
   ),
   demoMessage(
-    'linus',
-    'matt: can you look at the retry timer? I think it starts at zero.',
+    'theo',
+    'maya: can you look at the retry timer? I think it starts at zero.',
     after: const Duration(minutes: 3),
     msgid: 'c',
     replyTo: 'a',
     mentionsMe: true,
     reactions: const {
-      '👀': ['Matt'],
-      '👍': ['ada', 'grace'],
+      '👀': ['Maya'],
+      '👍': ['ada', 'iris'],
     },
   ),
-  demoMessage('Matt', 'On it.', after: const Duration(minutes: 4), own: true),
+  demoMessage('Maya', 'On it.', after: const Duration(minutes: 4), own: true),
   demoMessage(
     'ada',
     'opens the coffee tin',
@@ -203,14 +203,14 @@ final List<ChatMessage> demoMessages = [
     'the staging password is the old one',
     after: const Duration(minutes: 8),
     context: '#general',
-    recipient: 'Matt',
+    recipient: 'Maya',
   ),
   demoMessage(
-    'grace',
+    'iris',
     'oops',
     after: const Duration(minutes: 9),
-    account: 'grace',
-    redacted: const Redaction(by: 'linus', reason: 'wrong channel'),
+    account: 'iris',
+    redacted: const Redaction(by: 'theo', reason: 'wrong channel'),
   ),
 ];
 
@@ -226,16 +226,16 @@ final List<ChatMessage> demoLongRun = [
     'Back.',
   ].indexed)
     demoMessage(
-      'grace',
+      'iris',
       text,
       after: Duration(minutes: index * 11),
-      account: 'grace',
+      account: 'iris',
     ),
 ];
 
 final List<ChatMessage> demoLong = [
   demoMessage(
-    'grace',
+    'iris',
     'What happened tonight, for those who slept:\n'
         '- 02:10 the bridge lost its connection to the relay\n'
         '- 02:11 it tried again, but the timer started at zero, so it tried '
@@ -247,24 +247,24 @@ final List<ChatMessage> demoLong = [
         'Please check your own nodes in #ops, the default is wrong in every '
         'version before 2.4.',
     msgid: 'a',
-    account: 'grace',
+    account: 'iris',
   ),
   demoMessage(
-    'linus',
-    'matt: ${'can you look at the other nodes as well? ' * 12}',
+    'theo',
+    'maya: ${'can you look at the other nodes as well? ' * 12}',
     after: const Duration(minutes: 1),
     mentionsMe: true,
     msgid: 'b',
   ),
-  demoMessage('Matt', 'On it.', after: const Duration(minutes: 2), own: true),
+  demoMessage('Maya', 'On it.', after: const Duration(minutes: 2), own: true),
 ];
 
 /// Messages behind a gap, and ours on their way to the server.
 List<ChatItem> get demoWaiting {
   final saved = demoSaved([
-    demoMessage('grace', 'The release goes out at noon.'),
+    demoMessage('iris', 'The release goes out at noon.'),
     demoMessage(
-      'grace',
+      'iris',
       'Done. Who tells the others?',
       after: const Duration(hours: 3),
     ),
@@ -290,7 +290,7 @@ List<ChatItem> get demoWaiting {
       _demoSend(12, 'Still there?'),
     ],
     messageOf: (send) => demoMessage(
-      'Matt',
+      'Maya',
       (send.command as CommandSend).text,
       after: const Duration(hours: 3, minutes: 1),
       own: true,

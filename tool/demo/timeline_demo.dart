@@ -53,7 +53,7 @@ class DemoHost extends ChangeNotifier {
 
   static const _page = 100;
   static const _pageTakes = Duration(milliseconds: 500);
-  static const _authors = ['ada', 'grace', 'linus', 'margaret', 'dennis'];
+  static const _authors = ['ada', 'iris', 'theo', 'mila', 'jonas'];
   static const _words = [
     'the', 'bridge', 'reconnects', 'after', 'a', 'timeout', 'and', 'then', //
     'history', 'arrives', 'in', 'two', 'batches', 'so', 'check', 'markers',
