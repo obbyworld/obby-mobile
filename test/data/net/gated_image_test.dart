@@ -8,8 +8,11 @@ import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_failure.dart';
 import 'package:obby_mobile/data/net/gated_image.dart';
+import 'package:obby_mobile/data/net/media_cache.dart';
+import 'package:obby_mobile/data/net/media_format.dart';
 
 import '../../../tool/leak_chat/canary.dart';
+import 'sample_files.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -63,6 +66,39 @@ void main() {
     final small = await load(image(longestSide: 1000));
     expect((small.width, small.height), (400, 200));
     expect(canary.requests, hasLength(1));
+  });
+
+  group('a picture is refused before it fills the memory:', () {
+    final refused = throwsA(
+      isA<GateException>().having(
+        (e) => e.failure,
+        'why',
+        GateFailure.tooLarge,
+      ),
+    );
+
+    test('through the gate', () async {
+      canary.answer = (request) => request.response.add(gif(8000, 5001));
+      await expectLater(load(image()), refused);
+    });
+
+    for (final (name, bytes, isShown) in [
+      ('over 40 megapixels', gif(8000, 5001), false),
+      ('moving over 4 megapixels', gif(2000, 2001, frames: 2), false),
+      ('over 500 frames', gif(1, 1, frames: 501), false),
+      ('but not a large one that stands still', gif(2000, 2001), true),
+      ('but not a moving one at the limit', gif(1, 1, frames: 500), true),
+    ]) {
+      test(name, () async {
+        final file = await File('${folder.path}/a').writeAsBytes(bytes);
+        final opened = openPicture(
+          GatedFile(file, MediaFormat.gif),
+          PaintingBinding.instance.instantiateImageCodecWithSize,
+          longestSide: 50,
+        );
+        await expectLater(opened, isShown ? completes : refused);
+      });
+    }
   });
 
   test('a picture that failed can be asked for again', () async {

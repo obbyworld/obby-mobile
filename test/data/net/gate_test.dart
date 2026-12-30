@@ -345,8 +345,8 @@ void main() {
     );
 
     test(
-      'when the image header claims too many pixels',
-      () => refuses(GateFailure.tooLarge, (r) => r.add(png(16000, 16000))),
+      'when an avif header claims too many pixels',
+      () => refuses(GateFailure.tooLarge, (r) => r.add(avif(16000, 16000))),
     );
 
     test(
@@ -372,6 +372,45 @@ void main() {
         use: MediaUse.avatar,
       ),
     );
+  });
+
+  group('a refused answer with a long body does not block the host:', () {
+    for (final (name, refuse) in <(String, void Function(HttpResponse))>[
+      ('no file', (response) => response.statusCode = 404),
+      (
+        'a redirect to a stranger',
+        (response) => response
+          ..statusCode = 302
+          ..headers.set('location', 'https://evil.example.test/'),
+      ),
+      (
+        'compressed twice',
+        (response) => response.headers
+          ..noFolding('content-encoding')
+          ..add('content-encoding', 'br')
+          ..add('content-encoding', 'gzip'),
+      ),
+      (
+        'compressed',
+        (response) => response.headers.set('content-encoding', 'br'),
+      ),
+    ]) {
+      test(name, () async {
+        gate = newGate(times: _quick);
+        canary.answer = (request) {
+          if (request.uri.path == '/good') {
+            request.response.add(onePixelPng);
+          } else {
+            refuse(request.response);
+            request.response.add(List.filled(4 << 20, 0));
+          }
+        };
+        for (var i = 0; i < 3; i++) {
+          expect(await failureOf(trusted('$_files/$i')), isNotNull);
+        }
+        expect(await failureOf(trusted('$_files/good')), isNull);
+      });
+    }
   });
 
   group('time runs out', () {
@@ -454,6 +493,28 @@ void main() {
       ]);
       expect(canary.requests, hasLength(1));
     });
+
+    test(
+      'asked for at a lower level follows no redirect of the higher',
+      () async {
+        final hold = Completer<void>();
+        canary.answer = (request) async {
+          await hold.future;
+          if (request.uri.path == '/a') {
+            redirect(request, 'https://evil.example.test/b');
+          } else {
+            request.response.statusCode = 404;
+          }
+        };
+        final external = gate.fetch(
+          trusted('$_files/a', context: at(MediaLevel.external)),
+        )..ignore();
+        final safe = failureOf(trusted('$_files/a'));
+        hold.complete();
+        await expectLater(external, throwsA(isA<GateException>()));
+        expect(await safe, GateFailure.refusedRedirect);
+      },
+    );
 
     test('is read from disk after a restart', () async {
       await gate.fetch(trusted('$_files/a.png'));

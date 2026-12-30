@@ -160,23 +160,19 @@ final class Gate {
     var hop = url;
     for (var redirects = 0; redirects <= _mostRedirects; redirects++) {
       final response = await _request(transfer, hop);
-      final content = StreamIterator(response);
-      try {
-        final target = response.headers['location']?.first;
-        final isRedirect = const {
-          301,
-          302,
-          303,
-          307,
-          308,
-        }.contains(response.statusCode);
-        if (!isRedirect || target == null) {
-          return await _receive(transfer, url, response, content);
-        }
-        hop = _nextHop(hop, target);
-      } finally {
-        unawaited(content.cancel());
+      final target = response.headers['location']?.first;
+      final isRedirect = const {
+        301,
+        302,
+        303,
+        307,
+        308,
+      }.contains(response.statusCode);
+      if (!isRedirect || target == null) {
+        return await _receive(transfer, url, response);
       }
+      _hangUp(response);
+      hop = _nextHop(hop, target);
     }
     throw const GateException(GateFailure.refusedRedirect);
   }
@@ -232,22 +228,36 @@ final class Gate {
     }
   }
 
+  /// The client counts a response that nobody reads as a busy connection, so
+  /// we have to close the ones we refuse.
+  void _hangUp(HttpClientResponse response) =>
+      unawaited(response.listen(null).cancel());
+
   Future<GatedFile> _receive(
     _Transfer transfer,
     _RemoteUrl url,
     HttpClientResponse response,
-    StreamIterator<List<int>> content,
   ) async {
-    final encoding = response.headers.value(HttpHeaders.contentEncodingHeader);
-    if (response.statusCode != HttpStatus.ok) {
-      throw const GateException(GateFailure.noFile);
+    final encodings = response.headers[HttpHeaders.contentEncodingHeader] ?? [];
+    final refused = response.statusCode != HttpStatus.ok
+        ? GateFailure.noFile
+        : encodings.any((encoding) => encoding != 'identity')
+        ? GateFailure.wrongType
+        : null;
+    if (refused != null) {
+      _hangUp(response);
+      throw GateException(refused);
     }
-    if (encoding != null && encoding != 'identity') {
-      throw const GateException(GateFailure.wrongType);
-    }
-    final part = await _cache.newPart();
+    final content = StreamIterator(response);
+    File? part;
     try {
-      final format = await _write(transfer, url, response, content, part);
+      final head = await _readHead(transfer, content);
+      final format = _formatOf(url, response, head);
+      if (format.kind == MediaKind.audio || format.kind == MediaKind.video) {
+        transfer.finishWithin(times.longMedia);
+      }
+      part = await _cache.newPart();
+      await _write(transfer, content, head, part, _mostBytes(url, format));
       if (format.kind == MediaKind.image || format.kind == MediaKind.data) {
         if (!isWithinLimits(await part.readAsBytes(), format)) {
           throw const GateException(GateFailure.tooLarge);
@@ -256,46 +266,57 @@ final class Gate {
       final TrustedUrl(:_key) = url;
       return await _cache.keep(part, _key.server, _key.address, format);
     } finally {
-      if (part.existsSync()) await part.delete();
+      unawaited(content.cancel());
+      if (part != null && part.existsSync()) await part.delete();
     }
   }
 
-  Future<MediaFormat> _write(
-    _Transfer transfer,
-    _RemoteUrl url,
-    HttpClientResponse response,
-    StreamIterator<List<int>> content,
-    File part,
-  ) async {
-    Future<bool> receive() =>
-        transfer.wait(content.moveNext(), limit: times.silence);
+  Future<bool> _next(_Transfer transfer, StreamIterator<List<int>> content) =>
+      transfer.wait(content.moveNext(), limit: times.silence);
 
+  Future<Uint8List> _readHead(
+    _Transfer transfer,
+    StreamIterator<List<int>> content,
+  ) async {
     final head = BytesBuilder();
-    while (head.length < MediaFormat.headLength && await receive()) {
+    while (head.length < MediaFormat.headLength &&
+        await _next(transfer, content)) {
       head.add(content.current);
     }
-    final start = head.takeBytes();
-    final format = MediaFormat.detect(start);
+    return head.takeBytes();
+  }
+
+  MediaFormat _formatOf(
+    _RemoteUrl url,
+    HttpClientResponse response,
+    Uint8List head,
+  ) {
+    final format = MediaFormat.detect(head);
     final declared = response.headers.value(HttpHeaders.contentTypeHeader);
     if (format == null ||
         !format.fits(declared) ||
         !url._use._accepts(format)) {
       throw const GateException(GateFailure.wrongType);
     }
-    final mostBytes = _mostBytes(url, format);
-    if (response.contentLength > mostBytes) {
+    if (response.contentLength > _mostBytes(url, format)) {
       throw const GateException(GateFailure.tooLarge);
     }
-    if (format.kind == MediaKind.audio || format.kind == MediaKind.video) {
-      transfer.finishWithin(times.longMedia);
-    }
+    return format;
+  }
 
+  Future<void> _write(
+    _Transfer transfer,
+    StreamIterator<List<int>> content,
+    Uint8List head,
+    File part,
+    int mostBytes,
+  ) async {
     final output = await part.open(mode: FileMode.writeOnly);
     try {
-      var written = start.length;
+      var written = head.length;
       if (written > mostBytes) throw const GateException(GateFailure.tooLarge);
-      await output.writeFrom(start);
-      while (await receive()) {
+      await output.writeFrom(head);
+      while (await _next(transfer, content)) {
         written += content.current.length;
         if (written > mostBytes) {
           throw const GateException(GateFailure.tooLarge);
@@ -305,7 +326,6 @@ final class Gate {
     } finally {
       await output.close();
     }
-    return format;
   }
 
   int _mostBytes(_RemoteUrl url, MediaFormat format) => switch (format.kind) {

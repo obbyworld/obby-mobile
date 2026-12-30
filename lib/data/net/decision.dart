@@ -102,10 +102,13 @@ sealed class TrustedUrl {
 
   @override
   bool operator ==(Object other) =>
-      other is TrustedUrl && other._key == _key && other._use == _use;
+      other is TrustedUrl &&
+      other._key == _key &&
+      other._use == _use &&
+      other._context.level == _context.level;
 
   @override
-  int get hashCode => Object.hash(_key, _use);
+  int get hashCode => Object.hash(_key, _use, _context.level);
 
   @override
   String toString() => 'TrustedUrl(${_use.name})';

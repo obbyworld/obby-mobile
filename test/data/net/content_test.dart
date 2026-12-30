@@ -11,9 +11,9 @@ void main() {
   group('the first bytes decide the format', () {
     for (final (name, start, format) in [
       ('png', png(1, 1), MediaFormat.png),
-      ('jpeg', jpeg(1, 1), MediaFormat.jpeg),
+      ('jpeg', bytesOf([0xff, 0xd8, 0xff]), MediaFormat.jpeg),
       ('gif', gif(1, 1), MediaFormat.gif),
-      ('webp', webp(1, 1), MediaFormat.webp),
+      ('webp', bytesOf(['RIFF', big32(0), 'WEBP']), MediaFormat.webp),
       ('avif', avif(1, 1), MediaFormat.avif),
       ('heic', bytesOf([big32(16), 'ftypheic']), MediaFormat.heic),
       ('mp4', bytesOf([big32(16), 'ftypisom']), MediaFormat.mp4),
@@ -75,47 +75,26 @@ void main() {
     }
   });
 
-  group('an image header is read without decoding', () {
-    for (final (format, bytes, header) in [
-      (MediaFormat.png, png(300, 200), (300, 200, 1)),
-      (MediaFormat.png, png(300, 200, frames: 7), (300, 200, 7)),
-      (MediaFormat.jpeg, jpeg(300, 200), (300, 200, 1)),
-      (MediaFormat.gif, gif(300, 200, frames: 3), (300, 200, 3)),
-      (MediaFormat.gif, gif(3, 2, frameWidth: 60000), (60000, 2, 1)),
-      (MediaFormat.webp, webp(300, 200, frames: 4), (300, 200, 4)),
-      (MediaFormat.avif, avif(300, 200), (300, 200, 1)),
+  group('an avif or heic image is refused', () {
+    for (final (reason, bytes) in [
+      ('over 40 megapixels', avif(8000, 5001)),
+      ('over 16384 on a side', avif(16385, 1)),
+      ('with a size beyond 32 bits', avif(0xffffffff, 0xffffffff)),
+      ('with no size', avif(0, 10)),
+      ('without a readable size', bytesOf(['ftypavif'])),
+      (
+        'with its size far into the file',
+        bytesOf([avif(1, 1), Uint8List(100000), avif(8000, 5001)]),
+      ),
     ]) {
-      test('${format.name} $header', () {
-        final (width, height, frames) = header;
-        expect(readImageHeader(bytes, format), (
-          width: width,
-          height: height,
-          frames: frames,
-        ));
-      });
-    }
-  });
-
-  group('an image is refused', () {
-    for (final (reason, format, bytes) in [
-      ('over 40 megapixels', MediaFormat.png, png(8000, 5001)),
-      ('over 16384 on a side', MediaFormat.png, png(16385, 1)),
-      ('with a size beyond 32 bits', MediaFormat.png, png(1 << 31, 1 << 31)),
-      ('with no size', MediaFormat.png, png(0, 10)),
-      ('over 500 frames', MediaFormat.gif, gif(1, 1, frames: 501)),
-      ('over 500 frames', MediaFormat.webp, webp(1, 1, frames: 501)),
-      ('over 500 frames', MediaFormat.png, png(1, 1, frames: 501)),
-      ('without a readable size', MediaFormat.avif, bytesOf(['ftypavif'])),
-      ('that ends in its header', MediaFormat.jpeg, bytesOf([0xff, 0xd8])),
-    ]) {
-      test('$reason (${format.name})', () {
-        expect(isWithinLimits(bytes, format), isFalse);
+      test(reason, () {
+        expect(isWithinLimits(bytes, MediaFormat.avif), isFalse);
+        expect(isWithinLimits(bytes, MediaFormat.heic), isFalse);
       });
     }
 
     test('but not at the limit', () {
-      expect(isWithinLimits(png(8000, 5000), MediaFormat.png), isTrue);
-      expect(isWithinLimits(gif(1, 1, frames: 500), MediaFormat.gif), isTrue);
+      expect(isWithinLimits(avif(8000, 5000), MediaFormat.avif), isTrue);
     });
   });
 
@@ -130,10 +109,8 @@ void main() {
   test('a broken file never throws or hangs', () {
     final random = Random(1);
     final samples = {
-      MediaFormat.png: png(9, 9, frames: 2),
-      MediaFormat.jpeg: jpeg(9, 9),
+      MediaFormat.png: png(9, 9),
       MediaFormat.gif: gif(9, 9, frames: 3),
-      MediaFormat.webp: webp(9, 9, frames: 3),
       MediaFormat.avif: avif(9, 9),
       MediaFormat.json: bytesOf([r'{"a":["b\"",[]]}']),
     };

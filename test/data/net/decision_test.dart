@@ -216,6 +216,16 @@ void main() {
     }
   });
 
+  test('one address at two levels is two permissions', () {
+    TrustedUrl at(MediaLevel level) => (decide(
+      ChatLink.parse(trusted)!,
+      MediaUse.media,
+      _at(level),
+    ) as LoadIt).url;
+    expect(at(MediaLevel.safe), at(MediaLevel.safe));
+    expect(at(MediaLevel.safe), isNot(at(MediaLevel.external)));
+  });
+
   test('a trusted address does not print what it holds', () {
     final decision = decide(
       ChatLink.parse('$trusted?token=secret')!,
