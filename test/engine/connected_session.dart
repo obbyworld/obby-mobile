@@ -1,0 +1,63 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/engine/worker_calls.dart';
+
+import 'engine_fixture.dart';
+
+/// A session that is connected without a worker. [onSend] says what happens
+/// after a command.
+Future<(Phone, Session)> connectedSession(
+  WidgetTester tester, {
+  Map<String, String> isupport = const {},
+  List<ObbyEvent> Function(Command command)? onSend,
+}) async {
+  final phone = await Phone.start()
+    ..addServer('one', port: 1, nick: 'maya');
+  final state = ClientState(
+    phase: ConnectionPhase.registered,
+    can: const Abilities(
+      reply: false,
+      react: false,
+      unreact: false,
+      delete: false,
+    ),
+    me: const LocalUser(nick: 'maya', modes: '', metadata: {}),
+    caps: const [
+      Capability(name: 'draft/account-registration', value: 'email-required'),
+    ],
+    isupport: isupport,
+    commands: const [],
+    bots: const [],
+    watched: const [],
+    services: const Services(openFileHosts: [], tokenServices: {}),
+  );
+  late final Session session;
+  late int engine;
+  session = Session(
+    'one',
+    (call) {
+      switch (call) {
+        case SetUp():
+          engine = call.engine;
+        case Read<ClientState>(:final answer):
+          answer.send(state);
+        case Read(:final answer):
+          answer.send(null);
+        case Send(:final command):
+          session.handle(Happened(engine, onSend?.call(command) ?? const []));
+        case Connect() || Ask() || Remove() || CheckLinks() || KeepHistory():
+      }
+    },
+    values: phone.values,
+    secrets: phone.secrets,
+    disk: phone.disk,
+    memory: phone.memory,
+  );
+  session.setUp();
+  while (session.state.value.phase != ConnectionPhase.registered) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await tester.pump();
+  }
+  return (phone, session);
+}

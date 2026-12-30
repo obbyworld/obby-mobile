@@ -12,7 +12,6 @@ const _unused = {
   'CommandSetNamedMode',
   'CommandRequestModes',
   'CommandListMasks',
-  'CommandListChannels',
   'CommandInvite',
   'CommandSetRealname',
   'CommandFetchMetadata',

@@ -6,11 +6,13 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
+import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/channels/channel_browser.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
@@ -37,8 +39,11 @@ class OpenChat extends StatelessWidget {
           server: server,
           chat: chat,
         ),
-        (final server?, null) => _Greeting(
-          nameOfServer(context.read<Startup>().values, server),
+        (final server?, null) => Column(
+          children: [
+            ChatHeader.titled(L10n.of(context).browseFind),
+            Expanded(child: _FindChannels(shell, server)),
+          ],
         ),
         (null, _) => const SizedBox.expand(),
       },
@@ -73,6 +78,11 @@ class _Chat extends StatelessWidget {
               ]),
               builder: (context, _) => _buildHeader(context, startup, session),
             ),
+            if ((session, startup.news[session]) case (
+              final session?,
+              final news?,
+            ))
+              RefusedStrip(session, news, channel: chat),
             Expanded(
               child: switch ((session, startup.news[session])) {
                 (_, final news?) when _isNotices => NoticesView(
@@ -94,7 +104,7 @@ class _Chat extends StatelessWidget {
                   goal: shell.goal,
                   onShowNotices: () => _open(ChannelListModel.noticesId),
                   channelAction: (channel) =>
-                      () => _openChannel(session, channel),
+                      () => _openChannel(shell, session, channel),
                 ),
                 _ => const SizedBox.expand(),
               },
@@ -106,7 +116,9 @@ class _Chat extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context, Startup startup, Session? session) {
-    if (_isNotices) return const ChatHeader.notices();
+    if (_isNotices) {
+      return ChatHeader.titled(L10n.of(context).channelsNotices);
+    }
     final id = foldName(startup.values, server, chat);
     final target =
         session?.targetOf(chat).value ??
@@ -143,14 +155,6 @@ class _Chat extends StatelessWidget {
   );
 
   void _open(String chat) => shell.openChat(server: server, chat: chat);
-
-  void _openChannel(Session session, String channel) {
-    final id = session.fold(channel);
-    if (!session.targets.value.any((it) => session.fold(it.name) == id)) {
-      session.send(CommandJoin(channel: channel));
-    }
-    _open(channel);
-  }
 
   void _showPerson(BuildContext context, String nick) {
     final l10n = L10n.of(context);
@@ -192,6 +196,51 @@ class _Chat extends StatelessWidget {
       unawaited(Clipboard.setData(ClipboardData(text: text)));
 }
 
+void _openChannel(ShellState shell, Session session, String channel) {
+  if (!_isJoined(session, channel)) {
+    session.send(CommandJoin(channel: channel));
+  }
+  shell.openChat(server: session.server, chat: channel);
+}
+
+bool _isJoined(Session session, String channel) {
+  final id = session.fold(channel);
+  return session.targets.value.any((it) => session.fold(it.name) == id);
+}
+
+/// The channels of a server while none of its chats is open.
+class _FindChannels extends StatelessWidget {
+  const new(this.shell, this.server);
+
+  final ShellState shell;
+  final String server;
+
+  @override
+  Widget build(BuildContext context) {
+    final startup = context.watch<Startup>();
+    final greeting = _Greeting(nameOfServer(startup.values, server));
+    return ListenableBuilder(
+      listenable: Listenable.merge([startup.connections?.sessions]),
+      builder: (context, _) {
+        final session = startup.connections?[server];
+        final news = startup.news[session];
+        if (session == null || news == null) return greeting;
+        return ListenableBuilder(
+          listenable: Listenable.merge([session.state, session.targets]),
+          builder: (context, _) => ChannelBrowser(
+            key: ValueKey(session),
+            directory: news.channels,
+            state: session.state.value,
+            isJoined: (channel) => _isJoined(session, channel),
+            onOpen: (channel) => _openChannel(shell, session, channel),
+            header: greeting,
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _Greeting extends StatelessWidget {
   const new(this.network);
 
@@ -201,24 +250,22 @@ class _Greeting extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          spacing: 8,
-          children: [
-            Text(
-              l10n.homeWelcome(shownName(network)),
-              textAlign: TextAlign.center,
-              style: text.headlineSmall,
-            ),
-            Text(
-              l10n.homePickChannel,
-              textAlign: TextAlign.center,
-              style: text.bodyMedium,
-            ),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+      child: Column(
+        spacing: 8,
+        children: [
+          Text(
+            l10n.homeWelcome(shownName(network)),
+            textAlign: TextAlign.center,
+            style: text.headlineSmall,
+          ),
+          Text(
+            l10n.homePickChannel,
+            textAlign: TextAlign.center,
+            style: text.bodyMedium,
+          ),
+        ],
       ),
     );
   }

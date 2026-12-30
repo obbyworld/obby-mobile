@@ -17,6 +17,7 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
+import 'package:obby_mobile/features/channels/channel_directory.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/name_dialog.dart';
@@ -51,6 +52,7 @@ class ServerChats extends StatefulWidget {
 class _ServerChatsState extends State<ServerChats> {
   late final Startup _startup = context.read();
   StreamSubscription<void>? _events;
+  ChannelDirectory? _channels;
 
   Session? get _session => widget.session;
   ValueStore get _values => _startup.values;
@@ -59,18 +61,19 @@ class _ServerChatsState extends State<ServerChats> {
   @override
   void initState() {
     super.initState();
-    _followRenames();
+    _followSession();
   }
 
   @override
   void didUpdateWidget(ServerChats old) {
     super.didUpdateWidget(old);
-    if (old.session != _session) _followRenames();
+    if (old.session != _session) _followSession();
   }
 
   @override
   void dispose() {
     unawaited(_events?.cancel());
+    _channels?.onTyped = null;
     super.dispose();
   }
 
@@ -87,8 +90,10 @@ class _ServerChatsState extends State<ServerChats> {
     _ => savedChannels(_values, widget.server),
   };
 
-  void _followRenames() {
+  void _followSession() {
     unawaited(_events?.cancel());
+    _channels?.onTyped = null;
+    _channels = _news?.channels?..onTyped = widget.shell.findChannels;
     _events = _session?.events.expand((events) => events).listen((event) {
       if (event
           case ObbyEventModelChanged(
@@ -331,6 +336,11 @@ class _ServerChatsState extends State<ServerChats> {
         context,
         title: shownName(nameOfServer(_values, widget.server)),
         actions: [
+          RowAction(
+            label: l10n.browseFind,
+            icon: Icons.travel_explore_rounded,
+            onPressed: widget.shell.findChannels,
+          ),
           RowAction(
             label: l10n.serverEdit,
             icon: Icons.edit_outlined,

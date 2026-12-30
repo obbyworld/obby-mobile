@@ -2,8 +2,8 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
-import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/app/shell/list_pane.dart';
+import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';

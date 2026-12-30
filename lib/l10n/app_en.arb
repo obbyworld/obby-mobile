@@ -53,6 +53,26 @@
   "accountSetPassword": "Set new password",
   "accountVerify": "Verify",
   "accountWeakPassword": "Choose a longer password",
+  "browseApply": "Apply and refresh",
+  "browseConnect": "Connect to the server to list its channels.",
+  "browseCreatedAfter": "Created after (min ago)",
+  "browseCreatedBefore": "Created before (min ago)",
+  "browseFailed": "Could not load the channels",
+  "browseFilters": "Filters",
+  "browseFind": "Find channels",
+  "browseJoined": "Joined",
+  "browseMask": "Channel name mask",
+  "browseMaxUsers": "Max users",
+  "browseMinUsers": "Min users",
+  "browseNone": "No channels found. Change the search or filters.",
+  "browseNotMask": "Exclude channel name mask",
+  "browseRefresh": "Refresh",
+  "browseSearch": "Search channels...",
+  "browseSort": "Choose sort order",
+  "browseSortName": "Sort by name",
+  "browseSortUsers": "Sort by users",
+  "browseTopicAfter": "Topic set after (min ago)",
+  "browseTopicBefore": "Topic set before (min ago)",
   "cancel": "Cancel",
   "certificateChanged": "{host} shows another certificate than the one you trusted. Compare the fingerprint with the one the network publishes, and trust it only if they match.",
   "@certificateChanged": {
@@ -318,6 +338,22 @@
       }
     }
   },
+  "joinBanned": "You are banned from this channel",
+  "joinEnterKey": "Enter the channel key",
+  "joinFull": "This channel is full",
+  "joinInviteOnly": "Only invited people can join this channel",
+  "joinKey": "Channel key",
+  "joinNeedsAccount": "Log in to join this channel",
+  "joinNeedsKey": "This channel needs a key",
+  "joinTitle": "Join {channel}",
+  "@joinTitle": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "joinWrongKey": "Wrong key, try again",
   "linkHasLogin": "Contains a username",
   "linkLookalike": "Lookalike letters",
   "linkNotEncrypted": "Not encrypted",

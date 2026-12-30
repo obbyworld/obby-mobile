@@ -19,9 +19,10 @@ class ChatHeader extends StatelessWidget {
     this.onTap,
     this.onSearch,
     super.key,
-  });
+  }) : title = '';
 
-  const new notices({super.key})
+  /// For what is no chat.
+  const new titled(this.title, {super.key})
     : target = null,
       id = '',
       phase = .registered,
@@ -29,8 +30,9 @@ class ChatHeader extends StatelessWidget {
       onTap = null,
       onSearch = null;
 
-  /// Null for what the server says to us alone.
+  /// Null when there is a [title].
   final TargetSummary? target;
+  final String title;
 
   /// Gives the colour of the circle.
   final String id;
@@ -43,7 +45,6 @@ class ChatHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final panes = PaneScope.of(context);
-    final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 64),
@@ -72,9 +73,7 @@ class ChatHeader extends StatelessWidget {
                             Semantics(
                               header: true,
                               child: OneLine(
-                                target == null
-                                    ? l10n.channelsNotices
-                                    : titleOf(target!),
+                                target == null ? title : titleOf(target!),
                                 style: text.titleMedium,
                               ),
                             ),
@@ -91,7 +90,7 @@ class ChatHeader extends StatelessWidget {
           ),
           if (onSearch != null)
             IconButton(
-              tooltip: l10n.searchMessages,
+              tooltip: L10n.of(context).searchMessages,
               onPressed: onSearch,
               icon: const Icon(Icons.search_rounded),
             ),
