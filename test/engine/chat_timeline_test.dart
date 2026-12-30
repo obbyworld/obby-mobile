@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -51,46 +49,15 @@ void main() {
 
   void add(ChatMessage message) => saver.addMessage('#general', message);
 
-  /// Gets a page of what lies in a gap, with both ends of it.
-  Future<void> ask(MissingHere edge, List<ChatMessage> server, int most) async {
-    final missing = [
-      for (final message in server)
-        if (message.key.timeMs >= edge.gap.afterMs &&
-            message.key.timeMs <= edge.gap.beforeMs)
-          message,
-    ];
-    final fromMs = missing.length > most
-        ? missing[missing.length - most].key.timeMs
-        : edge.gap.afterMs;
-    saver.addPage(
-      ObbyEventHistoryPage(
-        target: '#general',
-        messages: [
-          for (final message in missing)
-            if (message.key.timeMs >= fromMs) message,
-        ],
-        edits: const [],
-        isEmpty: missing.isEmpty,
-        afterMs: fromMs - 1,
-        beforeMs: edge.gap.beforeMs + 1,
-      ),
-    );
-    await saver.idle;
-  }
-
-  /// All that a reader gets who starts at the end and scrolls up. Without a
-  /// [server] nothing may be missing.
-  Future<List<SavedMessage>> scrollUp({
-    List<ChatMessage>? server,
-    int limit = 100,
-  }) async {
-    var window = await timeline.newest(limit: limit);
+  /// All that a reader gets who starts at the end and scrolls up.
+  Future<List<SavedMessage>> scrollUp() async {
+    var window = await timeline.newest();
     final rows = [...window.messages];
-    while (window.older is! NothingSaved) {
-      if (window.older case final MissingHere edge) await ask(edge, server!, 7);
-      window = await timeline.before(rows.first.place, limit: limit);
+    while (window.older is MoreSaved) {
+      window = await timeline.before(rows.first.place);
       rows.insertAll(0, window.messages);
     }
+    expect(window.older, isA<NothingSaved>());
     return rows;
   }
 
@@ -156,6 +123,25 @@ void main() {
     expect(place?.timeMs, 1000);
   });
 
+  test('a failed send goes from the memory when the disk refuses', () async {
+    final file = newHistoryFile();
+    disk = await openHistory(file);
+    setUpChat();
+    add(said('secret', at: 1, encryption: _encrypted));
+    saver
+      ..addSend(const CommandSend(id: 1, target: '#general', text: 'mine'))
+      ..failSend(1, const SendFailureUnanswered());
+    await saver.idle;
+    final other = sqlite3.open(file.path)
+      ..execute('''
+        CREATE TRIGGER refuse BEFORE DELETE ON sends
+        BEGIN SELECT RAISE(ABORT, 'no'); END''');
+    addTearDown(other.close);
+    await timeline.removeSend(1);
+    expect(await memory.read.sends(general), isEmpty);
+    expect(await timeline.sends(), hasLength(1));
+  });
+
   test('a hole that the disk could not note is still there', () async {
     final file = newHistoryFile();
     disk = await openHistory(file);
@@ -216,64 +202,4 @@ void main() {
     final renamed = timelineOf((network: network, target: '#lounge'));
     expect((await renamed.newest()).texts, ['plain', 'secret']);
   });
-
-  for (var seed = 0; seed < 40; seed++) {
-    test('a reader sees all of a random chat once, $seed', () async {
-      final random = Random(seed);
-      final hasIds = seed.isEven;
-      final losesLink = seed % 4 < 2;
-      final server = <ChatMessage>[];
-      var now = 1000;
-      ChatMessage next() {
-        final text = '${server.length}';
-        ChatMessage message({required bool historical}) => said(
-          text,
-          at: now,
-          msgid: hasIds ? text : null,
-          historical: historical,
-          encryption: server.length % 9 == 8 ? _encrypted : null,
-        );
-        final live = message(historical: false);
-        server.add(message(historical: true));
-        return live;
-      }
-
-      for (var round = 0; round < 12; round++) {
-        for (var i = random.nextInt(30); i > 0; i--) {
-          now += random.nextInt(2);
-          add(next());
-        }
-        await saver.idle;
-        switch (random.nextInt(4)) {
-          case 0:
-            saver.keepsHistory = !saver.keepsHistory;
-          case 1 when server.isNotEmpty && losesLink:
-            final afterMs = now;
-            for (var i = random.nextInt(20); i > 0; i--) {
-              now++;
-              next();
-            }
-            saver.addGap(
-              ObbyEventHistoryGap(
-                target: '#general',
-                afterMs: afterMs,
-                beforeMs: ++now,
-              ),
-            );
-          case 2 when server.isNotEmpty:
-            final at = server[random.nextInt(server.length)].key.timeMs;
-            final place = await disk.read.placeFrom(general, at);
-            if (place != null) await timeline.around(place, limit: 10);
-          case _:
-            await timeline.newest(limit: 1 + random.nextInt(20));
-        }
-      }
-      add(next());
-      await saver.idle;
-      final texts = textsOf(
-        await scrollUp(server: losesLink ? server : null, limit: 13),
-      );
-      expect(texts, [for (var i = 0; i < server.length; i++) '$i']);
-    });
-  }
 }

@@ -2255,6 +2255,14 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     );
   }
 
+  Selectable<int> timesInGaps(int chat) {
+    return customSelect(
+      'SELECT DISTINCT time_ms FROM gaps CROSS JOIN messages ON messages.chat = gaps.chat AND time_ms > after_ms AND time_ms < before_ms WHERE gaps.chat = ?1 AND NOT is_lost',
+      variables: [Variable<int>(chat)],
+      readsFrom: {this.messages, this.gaps},
+    ).map((QueryRow row) => row.read<int>('time_ms'));
+  }
+
   Selectable<SavedMessage> olderMessages(
     int chat,
     int floorMs,

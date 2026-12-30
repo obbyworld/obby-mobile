@@ -42,13 +42,6 @@ final class HistoryWriter {
     return changes;
   }
 
-  /// Moves the read position forward. It never moves back.
-  Future<void> markRead(ChatKey chat, int timeMs, {bool isKept = true}) =>
-      _db.transaction(() async {
-        final row = isKept ? await _addChat(chat) : await _db.findChat(chat);
-        if (row != null) await _db.markRead(timeMs, row.id);
-      });
-
   /// Keeps what we are about to send, so a stop of the app does not lose it.
   Future<void> addSend(
     ChatKey chat, {
@@ -149,6 +142,7 @@ final class HistoryWriter {
       _redactionsIn(writes).isNotEmpty ||
       writes.confirmed.isNotEmpty ||
       writes.gap != null ||
+      writes.readMs != null ||
       writes.messages.isNotEmpty;
 
   static List<ModelChangeMessageEdited> _redactionsIn(ChatWrites writes) => [
@@ -163,18 +157,20 @@ final class HistoryWriter {
         : await _db.findChat(writes.chat);
     if (chat == null) return null;
 
+    final readMs = writes.readMs;
+    if (readMs != null) await _db.markRead(readMs, chat.id);
     final range = await _db.knownRange(chat.id).getSingle();
     final gapsAfter = keeps ? _gapsAfter : _gapsAfterUnsaved;
-    final hasNewGaps = await _changeGaps(
-      chat.id,
-      (gaps) => gapsAfter(writes, range, gaps),
-    );
+    Future<bool> changeGaps() =>
+        _changeGaps(chat.id, (gaps) => gapsAfter(writes, range, gaps));
 
     final messages = keeps ? writes.messages : const <ChatMessage>[];
     final edits = keeps ? writes.edits : _redactionsIn(writes);
     if (messages.isEmpty && edits.isEmpty) {
       const none = <SavedMessage>[];
-      return hasNewGaps ? (chat: writes.chat, added: none, edited: none) : null;
+      return await changeGaps() || readMs != null
+          ? (chat: writes.chat, added: none, edited: none)
+          : null;
     }
 
     final newestId = await _db.newestRowId().getSingle() ?? 0;
@@ -188,6 +184,7 @@ final class HistoryWriter {
       isPage: writes.page != null,
     );
     await _saveMerge(chat, merge, savesWaiting: keeps);
+    await changeGaps();
     if (merge.removesText) _isJournalStale = true;
 
     return (
@@ -391,13 +388,27 @@ final class HistoryWriter {
     HistoryGaps Function(HistoryGaps gaps) change,
   ) async {
     final before = await _db.readGaps(chat);
-    final after = change(before);
-    const isSame = ListEquality<HistoryGap>();
-    if (isSame.equals(before.all, after.all)) return false;
+    var after = change(before);
+    await _writeGaps(chat, before, after);
+    if (after.all.isEmpty) return before.all.isNotEmpty;
+    // A reader stops at a gap, and would never see a message inside it.
+    final changed = after;
+    for (final timeMs in await _db.timesInGaps(chat).get()) {
+      after = after.filled((fromMs: timeMs, toMs: timeMs));
+    }
+    await _writeGaps(chat, changed, after);
+    return !_isSame(before, after);
+  }
+
+  static bool _isSame(HistoryGaps one, HistoryGaps other) =>
+      const ListEquality<HistoryGap>().equals(one.all, other.all);
+
+  Future<void> _writeGaps(int chat, HistoryGaps before, HistoryGaps now) async {
+    if (_isSame(before, now)) return;
     await _db.dropGapsOf(chat);
     await _db.batch(
       (batch) => batch.insertAll(_db.gaps, [
-        for (final gap in after.all)
+        for (final gap in now.all)
           GapsCompanion.insert(
             chat: chat,
             afterMs: gap.afterMs,
@@ -406,7 +417,6 @@ final class HistoryWriter {
           ),
       ]),
     );
-    return true;
   }
 
   Future<ChatRow> _addChat(ChatKey chat) async {

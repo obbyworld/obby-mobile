@@ -12,6 +12,7 @@ import '../data/db/history_fixture.dart';
 import 'engine_fixture.dart';
 
 const ChatKey bob = (network: network, target: 'bob');
+const ChatKey rob = (network: network, target: 'rob');
 const ChatKey services = (network: network, target: 'nickserv');
 
 void main() {
@@ -23,6 +24,7 @@ void main() {
   ChatSaver newSaver({
     bool keepsHistory = true,
     Set<String> secrets = const {},
+    NetworkKey? missedGuest,
   }) => ChatSaver(
     disk: disk,
     memory: memory,
@@ -35,6 +37,8 @@ void main() {
       saved.add(changes);
       if (diskResult != null) diskResults.add(diskResult);
     },
+    missedGuest: missedGuest,
+    pauseAfterRefusal: const Duration(seconds: 1),
   );
 
   setUp(() async {
@@ -237,6 +241,41 @@ void main() {
     ]);
   });
 
+  test('a send is confirmed after its chat got a new name', () async {
+    final saver = newSaver(secrets: {'bob', 'rob'})
+      ..addSend(const CommandSend(id: 1, target: 'bob', text: 'hello'))
+      ..renameChat('bob', 'rob');
+    await saver.idle;
+    expect(await memory.read.sends(rob), hasLength(1));
+    saver.confirmSend(1);
+    await saver.close();
+    expect(await memory.read.sends(rob), isEmpty);
+  });
+
+  test('two chats that get one name keep their own histories', () async {
+    final saver = newSaver(secrets: {'rob'})
+      ..addMessage('rob', said('from rob', at: 1))
+      ..addMessage('bob', said('from bob', at: 2))
+      ..renameChat('bob', 'rob');
+    await saver.close();
+    expect(await memory.texts(rob), ['from rob']);
+    expect(await disk.texts(rob), isEmpty);
+    expect(await disk.texts(bob), ['from bob']);
+  });
+
+  test('a reaction we may not keep still shows on a saved message', () async {
+    final before = newSaver()
+      ..addMessage('#general', said('hello', at: 1, msgid: 'a'));
+    await before.close();
+    final saver = newSaver(keepsHistory: false)
+      ..addEdit(edited('a', const MessageEditReact(by: 'bob', emoji: '+')));
+    await saver.close();
+    for (final (store, count) in [(memory, 1), (disk, 0)]) {
+      final [row] = (await store.read.window(general)).messages;
+      expect(row.message.reactions, hasLength(count));
+    }
+  });
+
   test('a page closes a hole, and only the part it covers', () async {
     final saver = newSaver()
       ..addMessage('#general', said('old', at: 1000))
@@ -307,5 +346,41 @@ void main() {
     final past = await disk.read.before(general, (timeMs: 9, id: 0));
     expect(past.texts, ['before', '']);
     expect(await memory.texts(), ['before', '', 'one', 'two', 'after']);
+  });
+
+  test('a disk that refused hears the new names first', () async {
+    final guest = (address: network.address, login: '', bouncerNetwork: '');
+    const lounge = (network: network, target: '#lounge');
+    final file = newHistoryFile();
+    disk = await openHistory(file);
+    await disk.save(
+      [said('as a guest', at: 1)],
+      chat: (network: guest, target: '#general'),
+    );
+    final other = sqlite3.open(file.path)
+      ..execute('''
+        CREATE TRIGGER refuse BEFORE UPDATE ON networks
+        BEGIN SELECT RAISE(ABORT, 'no'); END''');
+    addTearDown(other.close);
+    final saver = newSaver(missedGuest: guest)
+      ..renameChat('#general', '#lounge')
+      ..renameChat('#lounge', '#general')
+      ..renameChat('#general', '#lounge')
+      ..markRead('#lounge', const ReadMarkerAt(timeMs: 5))
+      ..addMessage('#lounge', said('missed', at: 10));
+    await saver.idle;
+    expect(await memory.texts(lounge), ['missed']);
+    expect(await disk.read.summaries(network), isEmpty);
+
+    other.execute('DROP TRIGGER refuse');
+    await soon(() => diskResults.last == SqlError.SQLITE_OK);
+    saver.addMessage('#lounge', said('after', at: 20));
+    await saver.close();
+    final [chat] = await disk.read.summaries(network);
+    expect(chat.target, '#lounge');
+    expect(chat.readMs, 5);
+    expect(await disk.texts(lounge), ['after']);
+    final past = await disk.read.before(lounge, (timeMs: 9, id: 0));
+    expect(past.texts, ['as a guest']);
   });
 }

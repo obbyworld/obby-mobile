@@ -309,6 +309,7 @@ final class Session {
         server: server,
         engine: _engines.last,
         network: network,
+        guest: guestBefore(_values, server),
         endpoint: _endpoint,
         config: config,
         channels: channels,

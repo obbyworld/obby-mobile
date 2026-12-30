@@ -5,6 +5,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/db/history_writer.dart';
 
 const NetworkKey network = (
   address: 'irc.example.org:6697',
@@ -131,6 +132,13 @@ extension HistoryHelpers on HistoryStore {
     final days = await read.days(chat);
     return days.fold<int>(0, (sum, day) => sum + day.messages);
   }
+}
+
+extension WriteHelpers on HistoryWriter {
+  Future<void> markRead(ChatKey chat, int timeMs, {bool isKept = true}) =>
+      apply([
+        ChatWrites(chat, isKept: isKept, readMs: timeMs),
+      ], applyEdit: applyEdit);
 }
 
 extension WindowTexts on HistoryWindow {

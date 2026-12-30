@@ -138,7 +138,8 @@ final class ChatTimeline {
   /// Removes one of [sends] that failed.
   Future<void> removeSend(int id) async {
     for (final store in [_disk, _memory]) {
-      await store.write.removeSend(id);
+      // A disk that refuses keeps it, and so [sends] still has it.
+      await ifReadable(store.write.removeSend(id));
     }
   }
 
@@ -221,8 +222,8 @@ final class ChatTimeline {
         // memory has it.
         case MissingHere(:final gap) when edge is NothingSaved:
           from = pastGap(gap);
-        case MissingHere():
-          return older;
+        case MissingHere(:final gap):
+          return _both((edge as MissingHere).gap, gap);
         case NothingSaved():
           return edge;
       }
@@ -247,9 +248,24 @@ final class ChatTimeline {
         final isNew = await _copy(chat, messages, fromMs: place.timeMs);
         if (isNew || from.timeMs >= edge.gap.beforeMs) return null;
       }
-      if (newer is! MoreSaved) return newer is MissingHere ? newer : edge;
+      switch (newer) {
+        case MoreSaved():
+          break;
+        case MissingHere(:final gap):
+          return _both(edge.gap, gap);
+        case NothingSaved():
+          return edge;
+      }
     }
   }
+
+  /// What is missing in both. Each can have messages in the other's gap.
+  static MissingHere _both(HistoryGap one, HistoryGap other) => MissingHere(
+    HistoryGap(
+      max(one.afterMs, other.afterMs),
+      min(one.beforeMs, other.beforeMs),
+    ),
+  );
 
   static Future<HistoryWindow> _fromDisk(Future<HistoryWindow> read) async =>
       await ifReadable(read) ?? HistoryWindow.nothing;

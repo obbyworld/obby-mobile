@@ -60,12 +60,13 @@ final class ChatWrites {
     this.page,
     this.gap,
     this.confirmed = const [],
+    this.readMs,
   });
 
   final ChatKey chat;
 
   /// Without this, the messages only say where some are missing. Of the rest we
-  /// keep what was deleted and confirmed.
+  /// keep what was deleted, confirmed and read.
   final bool isKept;
 
   /// In the order they arrived.
@@ -85,6 +86,9 @@ final class ChatWrites {
 
   /// The ids of our messages that the server confirmed.
   final List<int> confirmed;
+
+  /// The read position. It never moves back.
+  final int? readMs;
 }
 
 /// The stretch a request for history covered. A page of older messages covers

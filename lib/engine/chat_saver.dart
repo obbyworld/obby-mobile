@@ -38,6 +38,8 @@ final class ChatSaver {
     required this.keepsHistory,
     required this._mayKeep,
     required this._onSaved,
+    this._missedGuest,
+    this._pauseAfterRefusal = const Duration(seconds: 5),
   });
 
   final HistoryStore _disk;
@@ -53,12 +55,13 @@ final class ChatSaver {
   /// Also gets SQLite's result code when the disk was asked to save something.
   final void Function(List<ChatChanges> changes, int? diskResult) _onSaved;
 
+  final Duration _pauseAfterRefusal;
+
   String casemapping;
   bool keepsHistory;
 
   static const _mostWaiting = 2000;
   static const _mostMissed = 1000;
-  static const _pauseAfterRefusal = Duration(seconds: 5);
 
   List<_Step> _steps = [];
   int _waiting = 0;
@@ -70,8 +73,11 @@ final class ChatSaver {
   /// Runs while we leave the disk alone after it refused.
   Timer? _pause;
 
-  /// What to tell the disk after the pause.
-  Map<CaseFolded, ChatWrites> _missed = {};
+  /// What to tell the disk after the pause, in this order: the guest whose
+  /// history is ours now, the new names, and the rest by the newest names.
+  NetworkKey? _missedGuest;
+  final List<({ChatKey chat, CaseFolded target})> _missedNames = [];
+  final Map<CaseFolded, ChatWrites> _missed = {};
   bool _isClosed = false;
 
   /// Completes when there is room for more, after about as long as one write.
@@ -159,28 +165,45 @@ final class ChatSaver {
       ReadMarkerNeverRead() => 0,
       ReadMarkerAt(:final timeMs) => timeMs,
     };
-    if (timeMs == null) return;
-    final chat = _keyOf(target);
-    final isKept = _isKept(target);
-    _changeBoth(chat, (write) => write.markRead(chat, timeMs, isKept: isKept));
+    if (timeMs != null) _liveIn(target).readMs = timeMs;
   }
 
   void renameChat(String from, String to) {
     final chat = _keyOf(from);
     final renamed = _keyOf(to);
+    _sends.updateAll((_, name) => _keyOf(name) == chat ? to : name);
     _change(() async {
-      final isFree = await _onDisk(
-        () => _disk.write.renameChat(chat, renamed.target),
-      );
-      if (_inMemory.contains(chat.target) &&
-          isFree != false &&
-          await _memory.write.renameChat(chat, renamed.target)) {
-        _inMemory
-          ..remove(chat.target)
-          ..add(renamed.target);
-      }
+      if (await _isFree(renamed)) await _moveChat(chat, renamed);
       return [_touched(chat), _touched(renamed)];
     });
+  }
+
+  /// Two chats that become one by name keep their own histories.
+  Future<bool> _isFree(ChatKey chat) async =>
+      await _memory.read.about(chat) == null &&
+      (await ifReadable(_disk.read.about(chat)) == null ||
+          _missedNames.any((missed) => missed.chat == chat));
+
+  Future<void> _moveChat(ChatKey chat, ChatKey renamed) async {
+    final target = renamed.target;
+    if (await _onDisk(() => _disk.write.renameChat(chat, target)) == null) {
+      await _bringToMemory(chat);
+      _missedNames.add((chat: chat, target: target));
+      if (_missed.remove(chat.target) case final missed?) {
+        _missed[target] = ChatWrites(
+          renamed,
+          isKept: false,
+          gap: missed.gap,
+          edits: missed.edits,
+          confirmed: missed.confirmed,
+          readMs: missed.readMs,
+        );
+      }
+    }
+    if (_inMemory.remove(chat.target)) {
+      await _memory.write.renameChat(chat, target);
+      _inMemory.add(target);
+    }
   }
 
   ChatKey _keyOf(String name) => (
@@ -246,7 +269,7 @@ final class ChatSaver {
   Future<void> _saveAll() async {
     // The rest of this input belongs in the same write.
     await null;
-    while (_steps.isNotEmpty || (_missed.isNotEmpty && _pause == null)) {
+    while (_steps.isNotEmpty || (_hasMissed && _pause == null)) {
       final steps = _steps;
       _steps = [];
       _waiting = 0;
@@ -337,19 +360,25 @@ final class ChatSaver {
         chat,
         messages: [for (final row in messages) row.message],
         ids: [for (final row in messages) row.id],
+        readMs: about?.readMs,
       ),
     ], applyEdit: _applyEdit);
-    if (about?.readMs case final readMs?) {
-      await _memory.write.markRead(chat, readMs);
-    }
   }
 
-  /// Writes to the disk, or returns null and starts a pause when it refuses.
+  /// Writes to the disk once it knows what it missed. Returns null and starts a
+  /// pause when it refuses.
   Future<T?> _onDisk<T extends Object>(
     Future<T> Function() write, {
     bool provesDisk = true,
   }) async {
-    if (_pause != null) return null;
+    await _tellMissed();
+    return _pause == null ? await _try(write, provesDisk: provesDisk) : null;
+  }
+
+  Future<T?> _try<T extends Object>(
+    Future<T> Function() write, {
+    bool provesDisk = true,
+  }) async {
     try {
       final result = await write();
       if (provesDisk) _diskResult = SqlError.SQLITE_OK;
@@ -364,23 +393,39 @@ final class ChatSaver {
   void _endPause() {
     _pause?.cancel();
     _pause = null;
-    if (_missed.isNotEmpty) _saveSoon();
+    if (_hasMissed) _saveSoon();
   }
 
+  bool get _hasMissed =>
+      _missedGuest != null || _missedNames.isNotEmpty || _missed.isNotEmpty;
+
   Future<void> _tellMissed() async {
-    final missed = _missed;
-    if (missed.isEmpty || _pause != null) return;
-    _missed = {};
-    final isTold = await _onDisk(
-      () => _disk.write.apply([...missed.values], applyEdit: _applyEdit),
-    );
-    if (isTold == null && !_isClosed) _missed = missed;
+    if (!_hasMissed || _pause != null) return;
+    final isTold = await _try(() async {
+      if (_missedGuest case final guest?) {
+        await _disk.write.moveHistory(guest, _network);
+        _missedGuest = null;
+      }
+      while (_missedNames.isNotEmpty) {
+        final (:chat, :target) = _missedNames.first;
+        await _disk.write.renameChat(chat, target);
+        _missedNames.removeAt(0);
+      }
+      return await _disk.write.apply([
+        ..._missed.values,
+      ], applyEdit: _applyEdit);
+    });
+    if (isTold != null || _isClosed) {
+      _missedGuest = null;
+      _missedNames.clear();
+      _missed.clear();
+    }
     _onSaved(const [], _diskResult);
     _diskResult = null;
   }
 
   /// Of what the disk did not take we only keep where the hole is, and what was
-  /// deleted and confirmed.
+  /// deleted, confirmed and read.
   void _miss(ChatWrites writes) {
     final ChatWrites(:chat, :gap, :messages, :edits, :confirmed) = writes;
     final before = _missed[chat.target];
@@ -405,6 +450,7 @@ final class ChatSaver {
         ...edits.where((change) => isRedaction(change.edit)),
       ]),
       confirmed: _newest([...?before?.confirmed, ...confirmed]),
+      readMs: writes.readMs ?? before?.readMs,
     );
   }
 
@@ -453,9 +499,11 @@ final class _Part {
   final List<ChatMessage> messages = [];
   final List<ModelChangeMessageEdited> edits = [];
   final List<int> confirmed = [];
+  int? readMs;
 
-  bool get needsMemory =>
-      messages.any((it) => !isKept || it.encryption != null);
+  bool get needsMemory => isKept
+      ? messages.any((it) => it.encryption != null)
+      : messages.isNotEmpty || edits.isNotEmpty || readMs != null;
 
   ChatWrites get forDisk => ChatWrites(
     chat,
@@ -468,6 +516,7 @@ final class _Part {
     page: page,
     gap: gap,
     confirmed: confirmed,
+    readMs: readMs,
   );
 
   ChatWrites get forMemory => ChatWrites(
@@ -477,5 +526,6 @@ final class _Part {
     page: page,
     gap: gap,
     confirmed: confirmed,
+    readMs: readMs,
   );
 }

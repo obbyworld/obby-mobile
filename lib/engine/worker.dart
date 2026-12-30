@@ -5,6 +5,7 @@ import 'package:drift/isolate.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
+import 'package:obby_mobile/engine/chat_timeline.dart' show ifReadable;
 import 'package:obby_mobile/engine/connection.dart';
 import 'package:obby_mobile/engine/saved_chats.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -120,8 +121,8 @@ final class _Worker {
     if (known != null) {
       if (known.engine == setUp.engine) return known..update(setUp);
       await known.close();
-      await _takeHistoryAlong(known.network, setUp);
     }
+    final missedGuest = await _takeHistoryAlong(setUp);
     return Connection(
       setUp,
       _report,
@@ -132,35 +133,45 @@ final class _Worker {
         for (final chat in await _memory.read.summaries(setUp.network))
           chat.target,
       },
+      missedGuest: missedGuest,
       keepsHistory: _keepsHistory,
       // It may have changed them after we were asked for the new one.
       keys: known?.newestKeys ?? setUp.encryptionKeys,
     );
   }
 
-  /// A guest who gets an account goes on with the same chats.
-  Future<void> _takeHistoryAlong(NetworkKey before, SetUp setUp) async {
-    final SetUp(network: account, :engine) = setUp;
-    final (:address, login: _, :bouncerNetwork) = account;
-    final guest = (address: address, login: '', bouncerNetwork: bouncerNetwork);
-    if (before != guest) return;
+  /// A guest who gets an account goes on with the same chats. Returns the guest
+  /// when the disk refuses to move them.
+  Future<NetworkKey?> _takeHistoryAlong(SetUp setUp) async {
+    final SetUp(:guest, network: account, :engine) = setUp;
+    if (guest == null || (await _chatsOf(account)).isNotEmpty) return null;
+    final chats = await _chatsOf(guest);
+    if (chats.isEmpty) return null;
+    await _memory.write.moveHistory(guest, account);
+    NetworkKey? missedGuest;
     try {
-      for (final history in [_disk, _memory]) {
-        await history.write.moveHistory(guest, account);
-        final chats = await history.read.summaries(account);
-        _report(
-          HistorySaved(engine, [
-            for (final ChatSummary(:target) in chats)
-              (
-                chat: (network: account, target: target),
-                added: const [],
-                edited: const [],
-              ),
-          ], null),
-        );
-      }
+      await _disk.write.moveHistory(guest, account);
     } on DriftRemoteException {
-      // The chats start anew, and the old ones stay with the guest.
+      missedGuest = guest;
     }
+    _report(
+      HistorySaved(engine, [
+        for (final target in chats)
+          (
+            chat: (network: account, target: target),
+            added: const [],
+            edited: const [],
+          ),
+      ], null),
+    );
+    return missedGuest;
   }
+
+  Future<Set<String>> _chatsOf(NetworkKey network) async => {
+    for (final history in [_disk, _memory])
+      for (final chat
+          in await ifReadable(history.read.summaries(network)) ??
+              const <ChatSummary>[])
+        chat.target,
+  };
 }

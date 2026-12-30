@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
@@ -13,6 +14,7 @@ import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
+import '../data/db/history_fixture.dart';
 import 'engine_fixture.dart';
 import 'scripted_server.dart';
 
@@ -691,5 +693,49 @@ void main() {
           .contains('#still'),
     );
     expect(one.clients, hasLength(1));
+  });
+
+  group('the history of a guest', () {
+    Future<List<String>> textsOf({
+      List<String> ownChats = const [],
+      bool hasOtherGuest = false,
+    }) async {
+      final server = await ScriptedServer.start(
+        offers: 'sasl=PLAIN',
+        answer: answerRegistration,
+      );
+      final phone = await Phone.start()
+        ..addServer('one', port: server.port);
+      final guest = networkOf(phone.values, 'one');
+      if (hasOtherGuest) phone.addServer('two', port: server.port, nick: 'eve');
+      phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
+      phone.values.of(Setting.account, server: 'one').value = 'ada';
+      await phone.savePassword('one', 'hunter2');
+      final account = networkOf(phone.values, 'one');
+      final carol = (network: guest, target: 'carol');
+      await phone.disk.save([said('saved', at: 1)], chat: carol);
+      await phone.memory.save([said('secret', at: 2)], chat: carol);
+      for (final chat in ownChats) {
+        await phone.disk.save(
+          [said('own', at: 3)],
+          chat: (network: account, target: chat),
+        );
+      }
+      final session = (await phone.connect())['one']!;
+      await session.untilRegistered();
+      return await session.texts('carol');
+    }
+
+    test('goes to the account, also after the app was stopped', () async {
+      expect(await textsOf(), ['saved', 'secret']);
+    });
+
+    test('stays away from an account that has one', () async {
+      expect(await textsOf(ownChats: ['dave']), isEmpty);
+    });
+
+    test('stays with another server of the same guest', () async {
+      expect(await textsOf(hasOtherGuest: true), isEmpty);
+    });
   });
 }

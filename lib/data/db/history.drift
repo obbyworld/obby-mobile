@@ -132,6 +132,10 @@ messagesAddedAfter: SELECT * FROM messages WHERE id > :id AND chat = :chat ORDER
 knownRange: SELECT min(time_ms) AS oldest_ms, max(time_ms) AS newest_ms
   FROM messages WHERE chat = :chat;
 
+timesInGaps: SELECT DISTINCT time_ms FROM gaps
+  CROSS JOIN messages ON messages.chat = gaps.chat AND time_ms > after_ms AND time_ms < before_ms
+  WHERE gaps.chat = :chat AND NOT is_lost;
+
 olderMessages: SELECT * FROM messages
   WHERE chat = :chat AND time_ms >= :floor_ms AND time_ms <= :time_ms
     AND (time_ms < :time_ms OR id < :id)

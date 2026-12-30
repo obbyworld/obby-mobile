@@ -19,6 +19,18 @@ NetworkKey networkOf(ValueStore values, String server) {
   );
 }
 
+/// The guest whose history now belongs to the account of this server, or null
+/// while another entry is still that guest.
+NetworkKey? guestBefore(ValueStore values, String server) {
+  final (:address, :login, :bouncerNetwork) = networkOf(values, server);
+  final guest = (address: address, login: '', bouncerNetwork: bouncerNetwork);
+  final isStillGuest = values
+      .of(Setting.servers)
+      .value
+      .any((other) => networkOf(values, other) == guest);
+  return login.isEmpty || isStillGuest ? null : guest;
+}
+
 /// Deletes a server and all we keep for it.
 ///
 /// The server stays on the list until the last step, so this can be repeated
