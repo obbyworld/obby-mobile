@@ -57,6 +57,7 @@ ThemeData obbyTheme(Brightness brightness) {
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: colors.pane,
       showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 640),
       elevation: 0,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
