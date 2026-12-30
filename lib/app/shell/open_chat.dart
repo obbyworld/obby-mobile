@@ -13,6 +13,7 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
+import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/topic_sheet.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
@@ -73,20 +74,27 @@ class _Chat extends StatelessWidget {
               builder: (context, _) => _buildHeader(context, startup, session),
             ),
             Expanded(
-              child: session == null || _isNotices
-                  ? const SizedBox.expand()
-                  : ChatView(
-                      key: ValueKey((session, session.fold(chat))),
-                      session: session,
-                      chat: chat,
-                      unread: startup.news[session]?.unread,
-                      avatars: _picture,
-                      onPerson: (nick) => _showPerson(context, nick),
-                      onIrcLink: (link) => _showServerLink(context, link),
-                onOpen: _open,
-                      channelAction: (channel) =>
-                          () => _openChannel(session, channel),
-                    ),
+              child: switch ((session, startup.news[session])) {
+                (_, final news?) when _isNotices => NoticesView(
+                  key: ValueKey(news),
+                  notices: news.notices,
+                  onSeen: news.markNoticesSeen,
+                  onIrcLink: (link) => _showServerLink(context, link),
+                ),
+                (final session?, final news) when !_isNotices => ChatView(
+                  key: ValueKey((session, session.fold(chat))),
+                  session: session,
+                  chat: chat,
+                  unread: news?.unread,
+                  avatars: _picture,
+                  onPerson: (nick) => _showPerson(context, nick),
+                  onIrcLink: (link) => _showServerLink(context, link),
+                  onOpen: _open,
+                  channelAction: (channel) =>
+                      () => _openChannel(session, channel),
+                ),
+                _ => const SizedBox.expand(),
+              },
             ),
           ],
         );

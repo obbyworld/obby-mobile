@@ -12,6 +12,7 @@ import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
+import 'package:obby_mobile/features/chat/server_notice.dart';
 
 /// What waits for the reader on one server.
 final class ServerNews {
@@ -73,6 +74,21 @@ final class ServerNews {
     if (_session.problem.value == null) hiddenProblem.value = null;
   }
 
+  /// What the server said to us alone, the oldest first.
+  ValueListenable<List<ServerNotice>> get notices => _notices;
+  final _notices = ValueNotifier<List<ServerNotice>>(const []);
+  static const _mostNotices = 200;
+  int _lastNotice = 0;
+
+  /// What of [notices] the reader has not seen, and should hear of.
+  ValueListenable<({bool isNew, bool hasProblem})> get unseen => _unseen;
+  final _unseen = ValueNotifier<({bool isNew, bool hasProblem})>((
+    isNew: false,
+    hasProblem: false,
+  ));
+
+  void markNoticesSeen() => _unseen.value = (isNew: false, hasProblem: false);
+
   void dismiss(ObbyEventInvited invite) => _removeInvites(invite.channel);
 
   void dispose() {
@@ -91,6 +107,8 @@ final class ServerNews {
     _total.dispose();
     _unread.dispose();
     _invites.dispose();
+    _notices.dispose();
+    _unseen.dispose();
     _closed.dispose();
     hiddenProblem.dispose();
     _registeredNick.dispose();
@@ -172,6 +190,7 @@ final class ServerNews {
   }
 
   void _onEvent(ObbyEvent event) {
+    if (noticeOf(event) case final notice?) _addNotice(notice);
     if (event case ObbyEventInvited(:final channel, :final nick)
         when _session.fold(nick) ==
             _session.fold(_session.state.value.me.nick)) {
@@ -214,6 +233,44 @@ final class ServerNews {
             AccountUpdatePasswordChanged():
       }
     }
+  }
+
+  void _addNotice(NoticeText notice) {
+    final (:kind, :text) = notice;
+    if (kind.isWelcome && !_values.of(Setting.showMotd).value) return;
+    final isEnabled = _values.of(Setting.isEnabled, server: _session.server);
+    // A server also ends the connection with an error when we ask it to.
+    if (kind == .problem && !isEnabled.value) return;
+
+    final known = _notices.value;
+    if (kind == .welcomeLine && (known.lastOrNull?.kind.isWelcome ?? false)) {
+      _notices.value = [
+        ...known.take(known.length - 1),
+        known.last.withLine(text),
+      ];
+      return;
+    }
+    // What a server says while we connect is the same each time, and a login
+    // that fails has a strip of its own.
+    if (!kind.isWelcome && _session.state.value.phase == .registered) {
+      _unseen.value = (
+        isNew: true,
+        hasProblem: _unseen.value.hasProblem || kind == .problem,
+      );
+    }
+    final kept = [
+      for (final notice in known)
+        if (!kind.isWelcome || !notice.kind.isWelcome) notice,
+    ];
+    _notices.value = [
+      ...kept.skip(max(0, kept.length + 1 - _mostNotices)),
+      ServerNotice(
+        id: ++_lastNotice,
+        time: DateTime.now(),
+        text: text,
+        kind: kind,
+      ),
+    ];
   }
 
   void _removeInvites(String channel) {

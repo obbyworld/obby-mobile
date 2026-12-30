@@ -119,6 +119,7 @@ class _ServerChatsState extends State<ServerChats> {
           _session?.problem,
           _news?.unread,
           _news?.invites,
+          _news?.unseen,
           _of(Setting.serverName),
           _of(Setting.isEnabled),
           _of(Setting.channelTree),
@@ -155,6 +156,8 @@ class _ServerChatsState extends State<ServerChats> {
         },
         pinned: {..._of(Setting.pinnedChats).value},
         showsDirects: _of(Setting.showsPrivateChats).value,
+        hasNewNotices: _news?.unseen.value.isNew ?? false,
+        hasAlerts: _news?.unseen.value.hasProblem ?? false,
         selectedId: chat == null ? null : _fold(chat),
       ),
       pictureBuilder: (context, metadata, fallback) => GatedPicture(

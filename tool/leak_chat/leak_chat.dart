@@ -9,6 +9,8 @@ import 'package:obby_mobile/data/net/gated_image.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
+import 'package:obby_mobile/features/chat/notices_view.dart';
+import 'package:obby_mobile/features/chat/server_notice.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
 import 'leak_messages.dart';
@@ -39,6 +41,10 @@ class LeakChat extends StatelessWidget {
     key: ValueKey(message.path),
     children: [
       ChatRow(_lineOf(message), scope: _scopeOf(message)),
+      NoticeRow(
+        ServerNotice(id: 0, time: DateTime(2026), text: message.text),
+        onIrcLink: (_) {},
+      ),
       ChatRow(
         _lineOf(message, send: _refusedWith(message.text)),
         scope: _scopeOf(message),

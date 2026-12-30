@@ -166,6 +166,7 @@
   "chatMessageNotFound": "Could not find this message",
   "chatMoreActions": "More actions",
   "chatNamesAndMore": "{names} and {count} more",
+  "chatNoNotices": "Messages from the server appear here",
   "chatNoTopic": "This channel has no topic",
   "chatNotConfirmed": "The server did not say whether this arrived",
   "chatNotDeleted": "Could not delete the message",

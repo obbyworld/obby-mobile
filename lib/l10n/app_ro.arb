@@ -114,6 +114,7 @@
   "chatMessageNotFound": "Mesajul nu a fost găsit",
   "chatMoreActions": "Mai multe acțiuni",
   "chatNamesAndMore": "{names} și încă {count}",
+  "chatNoNotices": "Mesajele serverului apar aici",
   "chatNoTopic": "Acest canal nu are subiect",
   "chatNotConfirmed": "Serverul nu a spus dacă mesajul a ajuns",
   "chatNotDeleted": "Mesajul nu a putut fi șters",

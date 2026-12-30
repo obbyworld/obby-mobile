@@ -114,6 +114,7 @@
   "chatMessageNotFound": "このメッセージが見つかりません",
   "chatMoreActions": "その他のアクション",
   "chatNamesAndMore": "{names} と他 {count} 人",
+  "chatNoNotices": "サーバーからのメッセージがここに表示されます",
   "chatNoTopic": "このチャンネルにはトピックがありません",
   "chatNotConfirmed": "届いたかどうかサーバーから返答がありません",
   "chatNotDeleted": "メッセージを削除できませんでした",

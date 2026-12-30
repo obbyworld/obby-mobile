@@ -114,6 +114,7 @@
   "chatMessageNotFound": "Dit bericht is niet gevonden",
   "chatMoreActions": "Meer acties",
   "chatNamesAndMore": "{names} en nog {count}",
+  "chatNoNotices": "Berichten van de server verschijnen hier",
   "chatNoTopic": "Dit kanaal heeft geen onderwerp",
   "chatNotConfirmed": "De server heeft niet gezegd of dit is aangekomen",
   "chatNotDeleted": "Kan het bericht niet verwijderen",

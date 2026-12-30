@@ -114,6 +114,7 @@
   "chatMessageNotFound": "Bu mesaj bulunamadı",
   "chatMoreActions": "Daha fazla işlem",
   "chatNamesAndMore": "{names} ve {count} kişi daha",
+  "chatNoNotices": "Sunucudan gelen iletiler burada görünür",
   "chatNoTopic": "Bu kanalın konusu yok",
   "chatNotConfirmed": "Sunucu bunun ulaşıp ulaşmadığını söylemedi",
   "chatNotDeleted": "Mesaj silinemedi",

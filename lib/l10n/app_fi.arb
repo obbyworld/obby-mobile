@@ -114,6 +114,7 @@
   "chatMessageNotFound": "Tätä viestiä ei löytynyt",
   "chatMoreActions": "Lisää toimintoja",
   "chatNamesAndMore": "{names} ja {count} muuta",
+  "chatNoNotices": "Palvelimen viestit näkyvät tässä",
   "chatNoTopic": "Tällä kanavalla ei ole aihetta",
   "chatNotConfirmed": "Palvelin ei kertonut, menikö viesti perille",
   "chatNotDeleted": "Viestiä ei voitu poistaa",

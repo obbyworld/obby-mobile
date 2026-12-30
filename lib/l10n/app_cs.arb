@@ -114,6 +114,7 @@
   "chatMessageNotFound": "Tuto zprávu se nepodařilo najít",
   "chatMoreActions": "Více akcí",
   "chatNamesAndMore": "{names} a {count} dalších",
+  "chatNoNotices": "Zde se zobrazí zprávy od serveru",
   "chatNoTopic": "Tento kanál nemá téma",
   "chatNotConfirmed": "Server neřekl, zda zpráva dorazila",
   "chatNotDeleted": "Zprávu se nepodařilo smazat",

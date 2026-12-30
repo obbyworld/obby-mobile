@@ -114,6 +114,7 @@
   "chatMessageNotFound": "找不到这条消息",
   "chatMoreActions": "更多操作",
   "chatNamesAndMore": "{names} 以及另外 {count} 人",
+  "chatNoNotices": "服务器的消息会显示在这里",
   "chatNoTopic": "此频道没有话题",
   "chatNotConfirmed": "服务器未说明消息是否送达",
   "chatNotDeleted": "无法删除消息",

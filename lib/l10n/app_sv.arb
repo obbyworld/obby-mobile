@@ -114,6 +114,7 @@
   "chatMessageNotFound": "Meddelandet hittades inte",
   "chatMoreActions": "Fler åtgärder",
   "chatNamesAndMore": "{names} och {count} till",
+  "chatNoNotices": "Meddelanden från servern visas här",
   "chatNoTopic": "Den här kanalen har inget ämne",
   "chatNotConfirmed": "Servern sa inte om detta kom fram",
   "chatNotDeleted": "Det gick inte att ta bort meddelandet",

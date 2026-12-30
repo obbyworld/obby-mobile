@@ -114,6 +114,7 @@
   "chatMessageNotFound": "Impossibile trovare questo messaggio",
   "chatMoreActions": "Altre azioni",
   "chatNamesAndMore": "{names} e altri {count}",
+  "chatNoNotices": "I messaggi del server compaiono qui",
   "chatNoTopic": "Questo canale non ha un argomento",
   "chatNotConfirmed": "Il server non ha detto se è arrivato",
   "chatNotDeleted": "Impossibile eliminare il messaggio",

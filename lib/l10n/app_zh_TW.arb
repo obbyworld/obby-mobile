@@ -114,6 +114,7 @@
   "chatMessageNotFound": "找不到這則訊息",
   "chatMoreActions": "更多操作",
   "chatNamesAndMore": "{names} 以及另外 {count} 人",
+  "chatNoNotices": "伺服器的訊息會顯示在這裡",
   "chatNoTopic": "此頻道沒有主題",
   "chatNotConfirmed": "伺服器未說明訊息是否送達",
   "chatNotDeleted": "無法刪除訊息",
