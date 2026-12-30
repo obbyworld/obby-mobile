@@ -39,6 +39,8 @@ final class Drafts {
     Draft draft, {
     required bool isKept,
   }) {
+    // The last draft of a chat can come after its server was forgotten.
+    if (!_values.of(Setting.servers).value.contains(server)) return;
     final saved = _saved(server, chat);
     if (isKept) {
       _unsaved.remove((server, chat));

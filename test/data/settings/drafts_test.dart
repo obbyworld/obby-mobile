@@ -14,6 +14,7 @@ void main() {
 
   void reopen() {
     values = ValueStore.open(File('${folder.path}/values.json'));
+    values.of(Setting.servers).value = ['home', 'work'];
     drafts = Drafts.open(values, Directory('${folder.path}/attachments'));
   }
 
@@ -127,6 +128,24 @@ void main() {
     expect(drafts.read('home', 'bob').isEmpty, isTrue);
     expect(drafts.read('work', '#general').text, 'work');
   });
+
+  test(
+    'a draft that comes after its server was forgotten is dropped',
+    () async {
+      await values.forgetServer('home');
+      for (final isKept in [true, false]) {
+        drafts.write(
+          'home',
+          'bob',
+          const Draft(text: 'late words'),
+          isKept: isKept,
+        );
+        await values.file.save();
+        expect(drafts.read('home', 'bob').isEmpty, isTrue);
+        expect(isOnDisk('late words'), isFalse);
+      }
+    },
+  );
 
   test('nothing outside our own folder is ever deleted', () async {
     final picture = picked('cat.png');

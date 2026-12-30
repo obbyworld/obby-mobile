@@ -84,6 +84,7 @@ final class ComposerFixture {
       ),
     ))!;
     final values = ValueStore.open(File('${folder.path}/values.json'));
+    values.of(Setting.servers).value = [server];
     final calls = <WorkerCall>[];
     late final ComposerFixture fixture;
     final session = Session(
@@ -128,6 +129,9 @@ final class ComposerFixture {
   late List<TargetSummary> _targets;
   List<Member> members = const [];
 
+  /// Whether the engine lets a text to the shown chat reach the disk.
+  bool isKept = true;
+
   /// What the composer told the engine.
   Iterable<Command> get commands =>
       _calls.whereType<Send>().map((call) => call.command);
@@ -149,6 +153,8 @@ final class ComposerFixture {
         answer.send(_targets);
       case Read<List<Member>>(:final answer):
         answer.send(members);
+      case Read<bool>(:final answer):
+        answer.send(isKept);
       case _:
     }
   }
@@ -168,6 +174,7 @@ final class ComposerFixture {
       isupport: const {},
       commands: commands,
       bots: const [],
+      services: const Services(openFileHosts: [], tokenServices: {}),
       watched: const [],
     );
     _targets = targets ?? [targetOf('#garden')];
@@ -181,15 +188,14 @@ final class ComposerFixture {
     await hearFromEngine();
   }
 
-  /// The file of the settings is written outside of the test's own clock.
   Future<void> set<T extends Object>(
     Setting<T> setting,
     T value, {
     String? server,
-  }) => _tester.runAsync(() async {
+  }) {
     values.of(setting, server: server).value = value;
-    await values.file.save();
-  });
+    return hearFromEngine();
+  }
 
   /// The answers of the engine come from outside of the test's own clock.
   Future<void> hearFromEngine() async {

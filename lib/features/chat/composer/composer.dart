@@ -97,6 +97,9 @@ class _ComposerState extends State<Composer> {
   /// It changes when the channel or the person gets a new name.
   late String _chat = widget.chat;
   Timer? _draftSoon;
+
+  /// The last answer to whether a text of this chat may reach the disk.
+  bool _isKept = false;
   TextDirection? _direction;
 
   /// Why the last text came back, until the reader goes on.
@@ -121,6 +124,8 @@ class _ComposerState extends State<Composer> {
     widget.answering.addListener(_onAnswering);
     _events = _session.events.expand((events) => events).listen(_onEvent);
     _lifecycle = AppLifecycleListener(onInactive: _keepDraft);
+    _values.of(Setting.keepHistory).addListener(_onKeepingChanged);
+    unawaited(_storeAsAllowed());
   }
 
   @override
@@ -129,6 +134,7 @@ class _ComposerState extends State<Composer> {
     _ranLongAgo?.cancel();
     _typing.dispose();
     _lifecycle.dispose();
+    _values.of(Setting.keepHistory).removeListener(_onKeepingChanged);
     unawaited(_events.cancel());
     widget.answering.removeListener(_onAnswering);
     _completion.dispose();
@@ -152,6 +158,9 @@ class _ComposerState extends State<Composer> {
         )
         when _session.fold(from) == _session.fold(_chat)) {
       _follow(to);
+    } else if (event case ObbyEventEncryptionChanged(:final nick)
+        when _session.fold(nick) == _session.fold(_chat)) {
+      _onKeepingChanged();
     } else if (event
         case ObbyEventModelChanged(
           change: ModelChangeChannelJoined(:final channel),
@@ -291,8 +300,34 @@ class _ComposerState extends State<Composer> {
     _saveDraft(Draft(text: _text.text, replyTo: widget.answering.value?.msgid));
   }
 
-  void _saveDraft(Draft draft) =>
-      _drafts.write(_session.server, _session.fold(_chat), .historyOff, draft);
+  void _saveDraft(Draft draft) {
+    _store(_session.fold(_chat), draft);
+    unawaited(_storeAsAllowed());
+  }
+
+  /// The draft leaves the disk at once, and returns when it may.
+  void _onKeepingChanged() {
+    _isKept = false;
+    _keepDraft();
+  }
+
+  /// The answer can come when another composer has the chat, so we store the
+  /// draft as it is by then.
+  Future<void> _storeAsAllowed() async {
+    final chat = _session.fold(_chat);
+    _isKept = await _session.isKept(_chat);
+    _store(chat, _drafts.read(_session.server, chat));
+  }
+
+  void _store(CaseFolded chat, Draft draft) => _drafts.write(
+    _session.server,
+    chat,
+    draft,
+    isKept:
+        _isKept &&
+        !draft.text.trimLeft().startsWith('/') &&
+        !canHoldSecret(draft.text),
+  );
 
   void _send() {
     final text = _text.text;

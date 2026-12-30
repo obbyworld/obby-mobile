@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -246,6 +248,87 @@ void main() {
       expect(it.drafts.read(server, '#garden').text, 'hello');
       await tester.tap(it.sendButton);
       expect(it.drafts.read(server, '#garden').text, isEmpty);
+    });
+
+    /// What a restart would find.
+    Future<String> onDisk(ComposerFixture it, String chat) async {
+      await it.hearFromEngine();
+      return it.values
+          .of(Setting.draft, server: server, chat: it.session.fold(chat))
+          .value
+          .text;
+    }
+
+    testWidgets('reaches the disk where the engine allows it', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      await it.keyboardSays('hello');
+      await tester.pump(const Duration(seconds: 2));
+      expect(await onDisk(it, '#garden'), 'hello');
+      await it.keyboardSays('hello there');
+      await it.show(chat: 'bob');
+      expect(await onDisk(it, '#garden'), 'hello there');
+    });
+
+    testWidgets('leaves the disk when the chat gets encrypted', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show(chat: 'bob');
+      await it.focus();
+      await it.keyboardSays('hello');
+      await tester.pump(const Duration(seconds: 2));
+      expect(await onDisk(it, 'bob'), 'hello');
+      it.isKept = false;
+      await it.tell(
+        const ObbyEventEncryptionChanged(
+          nick: 'Bob',
+          state: EncryptionStateNegotiating(),
+        ),
+      );
+      expect(await onDisk(it, 'bob'), isEmpty);
+      expect(it.drafts.read(server, 'bob').text, 'hello');
+      await it.show();
+      await it.show(chat: 'bob');
+      expect(await onDisk(it, 'bob'), isEmpty);
+      expect(it.text, 'hello');
+    });
+
+    testWidgets('leaves the disk when nothing is to be kept', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      await it.keyboardSays('hello');
+      await tester.pump(const Duration(seconds: 2));
+      expect(await onDisk(it, '#garden'), 'hello');
+      await it.set(Setting.keepHistory, false);
+      expect(await onDisk(it, '#garden'), isEmpty);
+      expect(it.text, 'hello');
+    });
+
+    testWidgets('never takes a password to the disk', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      for (final text in ['/oper ada hunter2', ' /x', 'identify hunter2']) {
+        await it.keyboardSays('hello');
+        await tester.pump(const Duration(seconds: 2));
+        expect(await onDisk(it, '#garden'), 'hello');
+        await it.keyboardSays(text);
+        await tester.pump(const Duration(seconds: 2));
+        expect(await onDisk(it, '#garden'), isEmpty, reason: text);
+        expect(it.drafts.read(server, '#garden').text, text);
+      }
+    });
+
+    testWidgets('of a forgotten server is gone', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      await it.keyboardSays('hello');
+      unawaited(it.values.forgetServer(server));
+      await tester.pumpWidget(const SizedBox());
+      expect(await onDisk(it, '#garden'), isEmpty);
+      expect(it.drafts.read(server, '#garden').isEmpty, isTrue);
     });
 
     testWidgets('follows a person with a new nick', (tester) async {
