@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gated_image.dart';
@@ -10,6 +11,7 @@ import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
+import 'package:obby_mobile/features/chat/search/search_result.dart';
 import 'package:obby_mobile/features/chat/server_notice.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
@@ -51,7 +53,19 @@ class LeakChat extends StatelessWidget {
       ),
       for (final word in message.text.split(RegExp(r'\s')))
         _image(_trusted(word, MediaUse.media)),
+      _found(_lineOf(message).message, _scopeOf(message)),
     ],
+  );
+
+  Widget _found(ChatMessage message, ChatScope scope) => SearchResult(
+    message,
+    search: HistorySearch(text: message.text),
+    parser: _parser,
+    place: [message.text],
+    person: scope.personOf(message.sender),
+    fold: scope.fold,
+    avatars: scope.avatars,
+    onTap: () {},
   );
 
   /// The message replies to itself, so its text is in the quote as well.

@@ -90,6 +90,24 @@ ThemeData obbyTheme(Brightness brightness) {
         borderRadius: BorderRadius.circular(ObbyRadius.control),
       ),
     ),
+    chipTheme: ChipThemeData(
+      color: WidgetStateProperty.fromMap({
+        WidgetState.selected: colors.accent,
+        WidgetState.any: colors.raised,
+      }),
+      labelStyle: text.labelLarge!.copyWith(
+        color: WidgetStateColor.fromMap({
+          WidgetState.selected: colors.onAccent,
+          WidgetState.any: colors.text,
+        }),
+      ),
+      side: BorderSide.none,
+      elevation: 0,
+      showCheckmark: false,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ObbyRadius.control),
+      ),
+    ),
     badgeTheme: BadgeThemeData(
       backgroundColor: colors.mention,
       textColor: colors.onAccent,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/router.dart';
 import 'package:obby_mobile/app/shell/app_shell.dart';
+import 'package:obby_mobile/app/shell/chat_search.dart';
 import 'package:obby_mobile/app/shell/list_pane.dart';
 import 'package:obby_mobile/app/shell/open_chat.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
@@ -46,7 +47,12 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       state: _shell,
       list: ListPane(_shell, key: GlobalKey()),
       chat: OpenChat(_shell),
-      side: (side) => const SizedBox.expand(),
+      side: (side) => switch (side) {
+        SidePane.search => ChatSearch(_shell),
+        SidePane.members ||
+        SidePane.profile ||
+        SidePane.bot => const SizedBox.expand(),
+      },
     ),
   );
 

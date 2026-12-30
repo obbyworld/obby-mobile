@@ -91,6 +91,7 @@ class _Chat extends StatelessWidget {
                   onPerson: (nick) => _showPerson(context, nick),
                   onIrcLink: (link) => _showServerLink(context, link),
                   onOpen: _open,
+                  goal: shell.goal,
                   onShowNotices: () => _open(ChannelListModel.noticesId),
                   channelAction: (channel) =>
                       () => _openChannel(session, channel),
@@ -116,6 +117,7 @@ class _Chat extends StatelessWidget {
       target: target,
       id: id,
       phase: phaseOf(startup, server),
+      onSearch: session == null ? null : () => shell.openSide(SidePane.search),
       pictures: _picture,
       onTap: session == null
           ? null

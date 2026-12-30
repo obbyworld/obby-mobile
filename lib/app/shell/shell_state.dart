@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/ui/panes/pane_controller.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
 
@@ -48,12 +49,17 @@ class ShellState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The message to go to in the open chat, until it is on the way.
+  final goal = ValueNotifier<SearchHit?>(null);
+
   /// Leave [side] out for a chat that has no member list.
   void openChat({
     required String server,
     required String chat,
     SidePane? side,
+    SearchHit? goal,
   }) {
+    this.goal.value = goal;
     if (server != _server || chat != _chat) {
       _server = server;
       _chat = chat;
@@ -69,6 +75,12 @@ class ShellState extends ChangeNotifier {
     panes.show(Pane.list);
   }
 
+  void closeSide() {
+    _side = null;
+    notifyListeners();
+    panes.show(Pane.chat);
+  }
+
   void openSide(SidePane side) {
     _side = side;
     notifyListeners();
@@ -77,6 +89,7 @@ class ShellState extends ChangeNotifier {
 
   @override
   void dispose() {
+    goal.dispose();
     panes.dispose();
     super.dispose();
   }

@@ -17,6 +17,7 @@ class ChatHeader extends StatelessWidget {
     required this.phase,
     this.pictures,
     this.onTap,
+    this.onSearch,
     super.key,
   });
 
@@ -25,7 +26,8 @@ class ChatHeader extends StatelessWidget {
       id = '',
       phase = .registered,
       pictures = null,
-      onTap = null;
+      onTap = null,
+      onSearch = null;
 
   /// Null for what the server says to us alone.
   final TargetSummary? target;
@@ -36,6 +38,7 @@ class ChatHeader extends StatelessWidget {
   final ConnectionPhase phase;
   final AvatarBuilder? pictures;
   final VoidCallback? onTap;
+  final VoidCallback? onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +89,12 @@ class ChatHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (onSearch != null)
+            IconButton(
+              tooltip: l10n.searchMessages,
+              onPressed: onSearch,
+              icon: const Icon(Icons.search_rounded),
+            ),
         ],
       ),
     );

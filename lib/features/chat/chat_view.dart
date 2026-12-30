@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' hide ScrollPosition;
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
@@ -43,6 +44,7 @@ class ChatView extends StatefulWidget {
     required this.onPerson,
     required this.onIrcLink,
     required this.onOpen,
+    required this.goal,
     required this.onShowNotices,
     this.unread,
     this.notices,
@@ -68,6 +70,9 @@ class ChatView extends StatefulWidget {
 
   /// What waits in each chat of this server.
   final ValueListenable<Map<CaseFolded, ({int unread, int mentions})>>? unread;
+
+  /// The message to go to. We take it away as soon as we are on our way.
+  final ValueNotifier<SearchHit?> goal;
 
   /// Opens another chat of the same server.
   final ValueChanged<String> onOpen;
@@ -150,6 +155,7 @@ class _ChatViewState extends State<ChatView> {
     );
     _answer = widget.notices?.value.lastOrNull?.id;
     widget.notices?.addListener(_onNotice);
+    widget.goal.addListener(_goToGoal);
     unawaited(_open());
   }
 
@@ -164,6 +170,7 @@ class _ChatViewState extends State<ChatView> {
   void dispose() {
     _savePosition();
     widget.notices?.removeListener(_onNotice);
+    widget.goal.removeListener(_goToGoal);
     _read.dispose();
     _days.dispose();
     _unmark?.cancel();
@@ -200,6 +207,7 @@ class _ChatViewState extends State<ChatView> {
     history.reader.addListener(_followReader);
     _read.addListener(_onLine);
     (await history.find(place))();
+    _goToGoal();
   }
 
   void _onLifecycle(AppLifecycleState state) {
@@ -465,6 +473,21 @@ class _ChatViewState extends State<ChatView> {
       _unnote = Timer(const Duration(seconds: 6), () => _tell(null));
     }
   }
+
+  /// The timeline is there one frame after the first messages.
+  void _goToGoal() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      if (!mounted || !(_history?.isOpen ?? false)) return;
+      final goal = widget.goal.value;
+      if (goal == null || goal.chat != _session.keyOf(widget.chat)) return;
+      widget.goal.value = null;
+      final message = goal.message.message;
+      unawaited(switch (message.msgid) {
+        final msgid? => _goTo(msgid),
+        null => _history!.reader.jumpToTime(timeOf(message)),
+      });
+    })
+    ..ensureVisualUpdate();
 
   Future<void> _goTo(String msgid) async {
     final history = _history!;
