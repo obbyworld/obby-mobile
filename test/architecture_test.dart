@@ -19,7 +19,7 @@ final _guarded = {
   RegExp(r'\b(Socket|SecureSocket|RawSocket|WebSocket)\.\w*[cC]onnect'):
       'lib/engine/transport/',
   RegExp('package:url_launcher/'): 'lib/data/links/',
-  RegExp('package:obby_client/'): 'lib/engine/',
+  RegExp('package:obby_client/obby_client'): 'lib/engine/',
 };
 
 void main() {

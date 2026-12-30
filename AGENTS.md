@@ -21,11 +21,22 @@ transport, the storage, the media and the interface.
 |---|---|---|
 | `lib/app` | app widget, router, theme, adaptive shell | everything |
 | `lib/features/<name>` | screens and view models of one feature | `engine`, `data`, `ui` |
-| `lib/engine` | connections, event pump, typed views of the engine | none of the others |
+| `lib/engine` | the isolate that runs the engine, its sockets and timers | none of the others |
 | `lib/data` | database, settings, secrets, network fetches, push | none of the others |
 | `lib/ui` | shared widgets | none of the others |
 
 `test/architecture_test.dart` enforces this table and the network rule below.
+
+## The engine's types are our types
+
+`package:obby_client/types.dart` holds every command, event and model class, generated from the Rust code. Use them
+directly in `engine`, `data` and `features`.
+
+- We never copy, rename or wrap an engine type. A class of ours holds only what the engine does not know, such as
+  folders or mutes.
+- A `switch` over an engine type lists every case, without `default` or `_`. When we update the engine, the analyzer
+  then points at everything new.
+- Protocol logic that is missing or wrong gets fixed in the engine, never worked around here.
 
 ## Never leak the reader's IP address
 
