@@ -62,6 +62,7 @@ final class ChatSaver {
 
   static const _mostWaiting = 2000;
   static const _mostMissed = 1000;
+  static const _mostCopied = 1000;
 
   List<_Step> _steps = [];
   int _waiting = 0;
@@ -188,6 +189,7 @@ final class ChatSaver {
     final target = renamed.target;
     if (await _onDisk(() => _disk.write.renameChat(chat, target)) == null) {
       await _bringToMemory(chat);
+      await _copyNewest(chat);
       _missedNames.add((chat: chat, target: target));
       if (_missed.remove(chat.target) case final missed?) {
         _missed[target] = ChatWrites(
@@ -363,6 +365,31 @@ final class ChatSaver {
         readMs: about?.readMs,
       ),
     ], applyEdit: _applyEdit);
+    for (final PendingSend(:id, :timeMs, :command, :failure)
+        in await ifReadable(_disk.read.sends(chat)) ?? const <PendingSend>[]) {
+      await _memory.write.addSend(
+        chat,
+        timeMs: timeMs,
+        command: command as CommandSend,
+      );
+      if (failure != null) await _memory.write.failSend(id, failure);
+    }
+  }
+
+  /// Copies much of what the disk has, since nobody finds it there by the new
+  /// name. A stretch without a gap can be longer than this.
+  Future<void> _copyNewest(ChatKey chat) async {
+    final timeline = ChatTimeline.saved(
+      disk: _disk,
+      memory: _memory,
+      chat: chat,
+      casemapping: casemapping,
+    );
+    var edge = (await timeline.newest(limit: _mostCopied)).older;
+    while (edge is MissingHere) {
+      final place = ChatTimeline.pastGap(edge.gap);
+      edge = (await timeline.before(place, limit: _mostCopied)).older;
+    }
   }
 
   /// Writes to the disk once it knows what it missed. Returns null and starts a

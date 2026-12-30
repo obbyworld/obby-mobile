@@ -105,13 +105,11 @@ final class _World {
 
   ChatKey get _chat => (network: network, target: _name);
 
-  ChatTimeline get _timeline => ChatTimeline(
+  ChatTimeline get _timeline => ChatTimeline.saved(
     disk: _disk,
     memory: _memory,
-    key: () => _chat,
-    casemapping: () => 'ascii',
-    changes: const Stream.empty(),
-    ask: (_, _) => throw UnsupportedError('there is no server'),
+    chat: _chat,
+    casemapping: 'ascii',
   );
 
   Future<void> _do(_Step step) async {

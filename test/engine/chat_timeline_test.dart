@@ -17,13 +17,11 @@ void main() {
   late ChatSaver saver;
   late ChatTimeline timeline;
 
-  ChatTimeline timelineOf(ChatKey chat) => ChatTimeline(
+  ChatTimeline timelineOf(ChatKey chat) => ChatTimeline.saved(
     disk: disk,
     memory: memory,
-    key: () => chat,
-    casemapping: () => 'ascii',
-    changes: const Stream.empty(),
-    ask: (_, _) => throw UnsupportedError('there is no server'),
+    chat: chat,
+    casemapping: 'ascii',
   );
 
   void setUpChat() {

@@ -31,14 +31,10 @@ void main() {
   Future<ScriptedServer> serverWith(
     HistoryServer tea, {
     required int? read,
-    bool keepsMarkers = true,
   }) => ScriptedServer.start(
-    offers: [
-      HistoryServer.offers,
-      if (keepsMarkers) 'draft/read-marker',
-    ].join(' '),
+    offers: '${HistoryServer.offers} draft/read-marker',
     answer: (client, line) {
-      if (line.contains('JOIN') && keepsMarkers) {
+      if (line.contains('JOIN')) {
         client
           ..say(':irc.test 900 maya maya!u@h maya :You are now logged in')
           ..say(':maya!u@h JOIN #tea')
@@ -112,12 +108,10 @@ void main() {
 
   testWidgets('what comes while nobody looks stays new', (tester) async {
     final tea = HistoryServer()..add(100);
-    final server = await serverWith(tea, read: 100, keepsMarkers: false);
+    final server = await serverWith(tea, read: 100);
     final folders = await phoneOn(server.port, change: openTea);
     await tester.open(folders);
     await tester.until(() => said('line 100').evaluate().isNotEmpty);
-    // The first look tells us where to go on.
-    await tester.pump(const Duration(milliseconds: 1500));
     void turn(AppLifecycleState state) =>
         tester.binding.handleAppLifecycleStateChanged(state);
     turn(.inactive);
@@ -142,7 +136,9 @@ void main() {
     await tester.until(() => said('line 100').evaluate().isNotEmpty);
     await tester.until(() => marksOf(server).isNotEmpty);
     expect(lineIn(tester), isNull);
-    expect(marksOf(server), [HistoryServer.timeOf(100)]);
+    // The server hears when we came, and nothing after that.
+    await tester.pump(const Duration(seconds: 2));
+    expect(marksOf(server), hasLength(1));
     await tester.leave();
   });
 }

@@ -50,13 +50,11 @@ Future<List<SavedTarget>> _readChats(
   return [
     for (final target in [...channels.keys, ...people])
       await _savedChat(
-        ChatTimeline(
+        ChatTimeline.saved(
           disk: disk,
           memory: memory,
-          key: () => (network: server.network, target: target),
-          casemapping: () => server.casemapping,
-          changes: const Stream.empty(),
-          ask: (_, _) => throw UnsupportedError('there is no connection yet'),
+          chat: (network: server.network, target: target),
+          casemapping: server.casemapping,
         ),
         target,
         channel: channels[target],

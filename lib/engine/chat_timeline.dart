@@ -70,6 +70,17 @@ final class ChatTimeline {
     required this._ask,
   });
 
+  /// Only what is saved, without a server to ask.
+  new saved({
+    required this._disk,
+    required this._memory,
+    required ChatKey chat,
+    required String casemapping,
+  }) : _key = (() => chat),
+       _casemapping = (() => casemapping),
+       _changes = const Stream.empty(),
+       _ask = ((_, _) => throw UnsupportedError('there is no server'));
+
   final HistoryStore _disk;
   final HistoryStore _memory;
 
