@@ -295,6 +295,17 @@ void main() {
     await session.untilSaved('#tea', (texts) => texts.contains('again'));
   });
 
+  test('knows how a server compares names, also before we connect', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    expect(foldName(phone.values, 'one', '#Tea[]'), '#tea{}');
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    await phone.disconnect();
+    expect(foldName(phone.values, 'one', '#Tea[]'), '#tea[]');
+  });
+
   test('says at once that the worker cannot start', () async {
     final phone = await Phone.start();
     sqlite3.open('${phone.folder.path}/history.db')

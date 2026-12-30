@@ -20,6 +20,14 @@ import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/engine/transport/login.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
 
+/// The name of a channel or a person as [server] compares it. This needs no
+/// connection, so the first frame can find what we saved for a chat.
+CaseFolded foldName(ValueStore values, String server, String name) =>
+    ObbyClient.fold(
+      name,
+      casemapping: values.of(Setting.casemapping, server: server).value,
+    );
+
 /// One server, as the screens see it.
 final class Session {
   new(
@@ -163,8 +171,7 @@ final class Session {
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
 
-  CaseFolded fold(String name) =>
-      ObbyClient.fold(name, casemapping: _of(Setting.casemapping).value);
+  CaseFolded fold(String name) => foldName(_values, server, name);
 
   /// The number others compare to be sure they encrypt with us, or null before
   /// the first encrypted chat.
@@ -320,6 +327,7 @@ final class Session {
           ObbyEventLoggedOut() ||
           ObbyEventAllowedCommandsChanged() ||
           ObbyEventBotsChanged() ||
+          ObbyEventServicesChanged() ||
           ObbyEventVoice() ||
           ObbyEventCallEnded() ||
           ObbyEventPresenceChanged() ||
@@ -333,7 +341,6 @@ final class Session {
           ObbyEventLinkDead() ||
           ObbyEventReconnectAfter() ||
           ObbyEventAuthToken() ||
-          ObbyEventServicesChanged() ||
           ObbyEventPushRegistered() ||
           ObbyEventPushUnregistered() ||
           ObbyEventCallOfferNeeded() ||
