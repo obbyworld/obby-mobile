@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
@@ -43,6 +44,12 @@ String? _statusOf(TargetSummary target) =>
     target.person?.away ?? metadataOf(target)['status'];
 
 String nameOf(LocalUser me) => displayNameIn(me.metadata) ?? shownName(me.nick);
+
+IconData channelIconOf(TargetSummary channel) => switch (channel.callKind) {
+  null => Icons.tag_rounded,
+  VoiceRoomKind.publish => Icons.volume_up_rounded,
+  VoiceRoomKind.stream => Icons.screen_share_rounded,
+};
 
 bool needsKey(TargetSummary channel) => channel.modes.containsKey('k');
 

@@ -1,0 +1,186 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/features/channels/chat_facts.dart';
+import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/after_wait.dart';
+import 'package:obby_mobile/ui/avatar/avatar.dart';
+import 'package:obby_mobile/ui/message_text/one_line.dart';
+import 'package:obby_mobile/ui/panes/pane_scope.dart';
+import 'package:obby_mobile/ui/theme/obby_colors.dart';
+
+/// Says which chat is open, and who is typing in it.
+class ChatHeader extends StatelessWidget {
+  const new({
+    required TargetSummary this.target,
+    required this.id,
+    required this.phase,
+    this.pictures,
+    this.onTap,
+    super.key,
+  });
+
+  const new notices({super.key})
+    : target = null,
+      id = '',
+      phase = .registered,
+      pictures = null,
+      onTap = null;
+
+  /// Null for what the server says to us alone.
+  final TargetSummary? target;
+
+  /// Gives the colour of the circle.
+  final String id;
+
+  final ConnectionPhase phase;
+  final AvatarBuilder? pictures;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final panes = PaneScope.of(context);
+    final l10n = L10n.of(context);
+    final text = Theme.of(context).textTheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
+      child: Row(
+        children: [
+          if (!panes.listDocked) BackButton(onPressed: panes.controller.back),
+          Expanded(
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: panes.listDocked ? 16 : 4,
+                    end: 16,
+                  ),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      if (showsPictures(context)) _buildPicture(context),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: OneLine(
+                                target == null
+                                    ? l10n.channelsNotices
+                                    : titleOf(target!),
+                                style: text.titleMedium,
+                              ),
+                            ),
+                            if (target case final target?)
+                              _buildDetail(context, target),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// There is always one, so the name stays where it is when somebody starts to
+  /// type.
+  Widget _buildDetail(BuildContext context, TargetSummary target) {
+    final l10n = L10n.of(context);
+    final small = Theme.of(context).textTheme.bodySmall!;
+    final detail = _detail(l10n, target);
+    return switch (phase) {
+      ConnectionPhase.registered when target.typing.isNotEmpty => Semantics(
+        label: '${_typing(l10n, target.typing)}, $detail',
+        excludeSemantics: true,
+        child: OneLine(
+          _typing(l10n, target.typing),
+          style: small.copyWith(color: ObbyColors.of(context).accent),
+        ),
+      ),
+      ConnectionPhase.registered => OneLine(detail, style: small),
+      ConnectionPhase.negotiating || ConnectionPhase.registering => AfterWait(
+        before: OneLine(detail, style: small),
+        child: OneLine(l10n.channelsConnecting, style: small),
+      ),
+      ConnectionPhase.disconnected => OneLine(
+        l10n.channelsNotConnected,
+        style: small,
+      ),
+    };
+  }
+
+  String _detail(L10n l10n, TargetSummary target) => switch (detailOf(target)) {
+    '' when target.memberCount > 0 => l10n.chatMembers(target.memberCount),
+    '' => switch (_presence(target)) {
+      Presence.online => l10n.channelsOnline,
+      Presence.away => l10n.channelsAway,
+      Presence.offline => l10n.channelsOffline,
+      null when target.isChannel => '',
+      null => l10n.channelsPrivateMessages,
+    },
+    final detail => detail,
+  };
+
+  Widget _buildPicture(BuildContext context) {
+    final target = this.target;
+    if (target == null) {
+      return SizedBox.square(
+        dimension: PresenceAvatar.size,
+        child: Icon(Icons.dns_outlined, color: ObbyColors.of(context).muted),
+      );
+    }
+    Widget picture(IdentityCircle fallback) => switch (pictures) {
+      final builder? => CirclePicture(
+        builder: builder,
+        metadata: metadataOf(target),
+        fallback: fallback,
+      ),
+      null => fallback,
+    };
+    return target.isChannel
+        ? picture(
+            IdentityCircle(
+              id: id,
+              size: PresenceAvatar.size,
+              icon: channelIconOf(target),
+            ),
+          )
+        : PresenceAvatar(
+            id: id,
+            name: titleOf(target),
+            presence: _presence(target),
+            surface: ObbyColors.of(context).chat,
+            picture: picture,
+          );
+  }
+
+  Presence? _presence(TargetSummary target) => switch (target.online) {
+    _ when phase != .registered => null,
+    false => .offline,
+    _ when target.person?.away != null => .away,
+    true => .online,
+    null => null,
+  };
+
+  static String _typing(L10n l10n, List<String> nicks) {
+    const most = 3;
+    final names = [
+      for (final nick in nicks.take(most)) '\u2068${shownName(nick)}\u2069',
+    ].join(', ');
+    return l10n.chatTyping(
+      nicks.length,
+      nicks.length > most
+          ? l10n.chatNamesAndMore(nicks.length - most, names)
+          : names,
+    );
+  }
+}

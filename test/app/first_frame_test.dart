@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/list_pane.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/ui/panes/list_divider.dart';
@@ -74,7 +75,10 @@ void main() {
       }),
     );
     await tester.pumpWidget(offlineApp(folders));
-    expect(find.text('#Tea').hitTestable(), findsOneWidget);
+    expect(
+      find.widgetWithText(ChatHeader, 'Tea').hitTestable(),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the list keeps its width', (tester) async {

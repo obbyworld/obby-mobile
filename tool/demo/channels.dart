@@ -192,6 +192,9 @@ TargetSummary sampleTarget(
   Map<String, String?> modes = const {},
   Map<String, String> metadata = const {},
   String? away,
+  bool? online,
+  int memberCount = 0,
+  List<String> typing = const [],
 }) => TargetSummary(
   name: name,
   isChannel: '#^'.contains(name[0]),
@@ -209,11 +212,12 @@ TargetSummary sampleTarget(
           metadata: metadata,
           away: away,
         ),
-  memberCount: 0,
+  online: online,
+  memberCount: memberCount,
   unread: unread,
   mentions: mentions,
   readMarker: const ReadMarkerNeverRead(),
-  typing: const [],
+  typing: typing,
   encryption: const EncryptionStateNone(),
 );
 

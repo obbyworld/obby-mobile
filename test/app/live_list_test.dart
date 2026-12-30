@@ -5,7 +5,9 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
 import 'package:obby_mobile/features/servers/server_tile.dart';
 
@@ -93,14 +95,23 @@ void main() {
     await tester.enterText(find.byType(TextField), 'co, ffee');
     await tester.tap(find.text('Join'));
     await tester.until(
-      () => find.text('#coffee').hitTestable().evaluate().isNotEmpty,
+      () => find
+          .widgetWithText(ChatHeader, 'coffee')
+          .hitTestable()
+          .evaluate()
+          .isNotEmpty,
     );
     expect(values.of(Setting.openChat, server: 'one').value, '#coffee');
     await tester.until(() => hasJoined(server, '#coffee'));
 
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.longPress(find.text('coffee'));
+    await tester.longPress(
+      find.descendant(
+        of: find.byType(ChannelListPane),
+        matching: find.text('coffee'),
+      ),
+    );
     await tester.untilShown('Leave channel');
     await tester.tap(find.text('Leave channel'));
     await tester.until(

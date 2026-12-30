@@ -46,7 +46,7 @@ class PreviewCard extends StatelessWidget {
             onTap: switch (address) {
               final address? => () => openChatLink(
                 context,
-                scope,
+                scope.onIrcLink,
                 address,
                 title,
               ),

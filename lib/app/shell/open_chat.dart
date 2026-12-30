@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
+import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
@@ -12,10 +13,9 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
+import 'package:obby_mobile/features/chat/topic_sheet.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
-import 'package:obby_mobile/ui/panes/pane_scope.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
-import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:provider/provider.dart';
 
 /// The open chat, or a greeting while there is none.
@@ -31,13 +31,10 @@ class OpenChat extends StatelessWidget {
       // Where we write keeps its own distance.
       bottom: shell.chat == null,
       child: switch ((shell.server, shell.chat)) {
-        (final server?, final chat?) => Column(
-          children: [
-            _Header(chat),
-            Expanded(
-              child: _Messages(shell, server: server, chat: chat),
-            ),
-          ],
+        (final server?, final chat?) => _Chat(
+          shell,
+          server: server,
+          chat: chat,
         ),
         (final server?, null) => _Greeting(
           nameOfServer(context.read<Startup>().values, server),
@@ -48,79 +45,92 @@ class OpenChat extends StatelessWidget {
   );
 }
 
-class _Header extends StatelessWidget {
-  const new(this.chat);
-
-  final String chat;
-
-  @override
-  Widget build(BuildContext context) {
-    final panes = PaneScope.of(context);
-    final name = chat == ChannelListModel.noticesId
-        ? L10n.of(context).channelsNotices
-        : shownName(chat);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Row(
-          children: [
-            if (panes.listDocked)
-              const SizedBox(width: 16)
-            else
-              BackButton(onPressed: panes.controller.back),
-            Expanded(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge!.mono,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The messages of [chat], once we could read our files.
-class _Messages extends StatelessWidget {
+class _Chat extends StatelessWidget {
   const new(this.shell, {required this.server, required this.chat});
 
   final ShellState shell;
   final String server;
   final String chat;
 
+  bool get _isNotices => chat == ChannelListModel.noticesId;
+
   @override
   Widget build(BuildContext context) {
-    final connections = context.watch<Startup>().connections;
-    if (connections == null || chat == ChannelListModel.noticesId) {
-      return const SizedBox.expand();
-    }
-    return ValueListenableBuilder(
-      valueListenable: connections.sessions,
-      builder: (context, _, _) => switch (connections[server]) {
-        final session? => ChatView(
-          key: ValueKey((session, session.fold(chat))),
-          session: session,
-          chat: chat,
-          unread: context.read<Startup>().news[session]?.unread,
-          avatars: (context, metadata, fallback) => GatedPicture(
-            server: server,
-            address: metadata['avatar'],
-            fallback: fallback,
-          ),
-          onPerson: (nick) => _showPerson(context, nick),
-          onIrcLink: (link) => _showServerLink(context, link),
-          onOpen: _open,
-          channelAction: (channel) =>
-              () => _openChannel(session, channel),
-        ),
-        null => const SizedBox.expand(),
+    final startup = context.watch<Startup>();
+    final connections = startup.connections;
+    return ListenableBuilder(
+      listenable: Listenable.merge([connections?.sessions]),
+      builder: (context, _) {
+        final session = connections?[server];
+        return Column(
+          children: [
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                session?.targets,
+                session?.state,
+                session?.problem,
+              ]),
+              builder: (context, _) => _buildHeader(context, startup, session),
+            ),
+            Expanded(
+              child: session == null || _isNotices
+                  ? const SizedBox.expand()
+                  : ChatView(
+                      key: ValueKey((session, session.fold(chat))),
+                      session: session,
+                      chat: chat,
+                      unread: startup.news[session]?.unread,
+                      avatars: _picture,
+                      onPerson: (nick) => _showPerson(context, nick),
+                      onIrcLink: (link) => _showServerLink(context, link),
+                onOpen: _open,
+                      channelAction: (channel) =>
+                          () => _openChannel(session, channel),
+                    ),
+            ),
+          ],
+        );
       },
     );
   }
+
+  Widget _buildHeader(BuildContext context, Startup startup, Session? session) {
+    if (_isNotices) return const ChatHeader.notices();
+    final id = foldName(startup.values, server, chat);
+    final target =
+        session?.targets.value
+            .where((it) => session.fold(it.name) == id)
+            .firstOrNull ??
+        savedTarget(startup.values, server, chat);
+    return ChatHeader(
+      target: target,
+      id: id,
+      phase: phaseOf(startup, server),
+      pictures: _picture,
+      onTap: session == null
+          ? null
+          : target.isChannel
+          ? () => unawaited(
+              showTopicSheet(
+                context,
+                session: session,
+                channel: target,
+                onIrcLink: (link) => _showServerLink(context, link),
+              ),
+            )
+          : () => _showPerson(context, chat),
+    );
+  }
+
+  Widget _picture(
+    BuildContext context,
+    Map<String, String> metadata,
+    Widget fallback,
+  ) => GatedPicture(
+    server: server,
+    address: metadata['avatar'],
+    fallback: fallback,
+  );
 
   void _open(String chat) => shell.openChat(server: server, chat: chat);
 

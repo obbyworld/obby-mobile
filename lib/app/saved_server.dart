@@ -24,9 +24,17 @@ ConnectionPhase phaseOf(Startup startup, String server) {
 /// What the engine will say of the saved channels, before it has read them.
 List<TargetSummary> savedChannels(ValueStore values, String server) => [
   for (final name in values.of(Setting.joinedChannels, server: server).value)
+    savedTarget(values, server, name),
+];
+
+/// A chat we know nothing about but its name.
+TargetSummary savedTarget(ValueStore values, String server, String name) =>
     TargetSummary(
       name: name,
-      isChannel: true,
+      isChannel: values
+          .of(Setting.channelPrefixes, server: server)
+          .value
+          .contains(name[0]),
       modes: const {},
       namedModes: const {},
       channelMetadata: const {},
@@ -36,8 +44,7 @@ List<TargetSummary> savedChannels(ValueStore values, String server) => [
       readMarker: const ReadMarkerNotTold(),
       typing: const [],
       encryption: const EncryptionStateNone(),
-    ),
-];
+    );
 
 /// The same for the connection.
 ClientState savedState(ValueStore values, String server) => ClientState(

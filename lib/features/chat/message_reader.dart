@@ -45,8 +45,12 @@ Future<void> showMessageReader(
                 SelectionArea(
                   child: MessageText(
                     text,
-                    onLink: (address, shownText) =>
-                        openChatLink(context, scope, address, shownText),
+                    onLink: (address, shownText) => openChatLink(
+                      context,
+                      scope.onIrcLink,
+                      address,
+                      shownText,
+                    ),
                     channelAction: (channel) =>
                         switch (scope.channelAction?.call(channel)) {
                           null => null,

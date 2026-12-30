@@ -239,7 +239,7 @@ class _MessageRow extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
       onLink: (address, shownText) =>
-          openChatLink(context, scope, address, shownText),
+          openChatLink(context, scope.onIrcLink, address, shownText),
       channelAction: scope.channelAction,
       emoji: scope.emoji,
       pictures: scope.pictures,

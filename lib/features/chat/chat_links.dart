@@ -1,14 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/open_link.dart';
-import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/ui/message_text/open_link_dialog.dart';
 
 /// Opens an address from a message. It leaves the app only once the reader
 /// agreed.
 Future<void> openChatLink(
   BuildContext context,
-  ChatScope scope,
+  ValueChanged<ServerLink> onIrcLink,
   String address,
   String shownText,
 ) async {
@@ -16,7 +15,7 @@ Future<void> openChatLink(
     case null:
       return;
     case final ServerLink link:
-      scope.onIrcLink(link);
+      onIrcLink(link);
     case final ExternalLink link:
       final confirmed = await confirmLink(
         link,

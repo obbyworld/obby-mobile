@@ -136,11 +136,7 @@ class ChatRow extends StatelessWidget {
       size: PresenceAvatar.size,
       isDimmed: _isDimmed,
       isQuiet: isQuiet,
-      icon: switch (_target.callKind) {
-        null => Icons.tag_rounded,
-        VoiceRoomKind.publish => Icons.volume_up_rounded,
-        VoiceRoomKind.stream => Icons.screen_share_rounded,
-      },
+      icon: channelIconOf(_target),
     );
     return _isDimmed ? fallback : _picture(metadataOf(_target), fallback);
   }
