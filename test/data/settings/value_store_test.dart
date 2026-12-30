@@ -43,6 +43,15 @@ void main() {
     expect(position.alignment, 0.5);
   });
 
+  test('a value keeps its own type when it is first read as another', () {
+    final store = reopened();
+    const all = <Setting<Object>>[Setting.showMotd, Setting.ignoreList];
+    all.forEach(store.of);
+    expect(store.of(Setting.showMotd).value, isTrue);
+    store.of(Setting.ignoreList).value = ['a!*@*'];
+    expect(store.of(Setting.ignoreList).value, ['a!*@*']);
+  });
+
   test('servers and chats keep their own values', () {
     final store = reopened();
     store.of(Setting.nick, server: 'home').value = 'ada';

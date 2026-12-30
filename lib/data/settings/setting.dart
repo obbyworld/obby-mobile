@@ -258,6 +258,10 @@ enum Setting<T extends Object> {
   /// The only system that has this one, or null for all.
   final TargetPlatform? onlyOn;
 
+  /// Gives [use] this setting with its own type, where the caller may see it as
+  /// a more general one.
+  R typed<R>(R Function<S extends Object>(Setting<S> setting) use) => use(this);
+
   /// Returns null for anything this version cannot use.
   T? fromJson(Object? json) {
     final value = switch (initial) {

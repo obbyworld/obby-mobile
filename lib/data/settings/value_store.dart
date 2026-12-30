@@ -36,23 +36,27 @@ final class ValueStore {
       throw ArgumentError.value(scope, setting.name, 'has another scope');
     }
     final owner = (server: server, chat: chat);
-    final path = _pathOf(owner);
-    final value = _values.putIfAbsent(
-      (setting, owner),
-      () => _Value<T>(
-        load: () =>
-            setting.fromJson(_follow(path)?[setting.name]) ?? setting.initial,
-        save: (changed) {
-          // What cannot be written has to fail before it is in the content.
-          final json = jsonDecode(
-            jsonEncode(changed is Enum ? changed.name : changed),
-          );
-          _create(path)[setting.name] = json;
-          unawaited(file.save());
-        },
-      ),
-    );
+    final value = _values.putIfAbsent((
+      setting,
+      owner,
+    ), () => setting.typed(<S extends Object>(own) => _open<S>(own, owner)));
     return value as ValueNotifier<T>;
+  }
+
+  _Value<T> _open<T extends Object>(Setting<T> setting, _Owner owner) {
+    final path = _pathOf(owner);
+    return _Value(
+      load: () =>
+          setting.fromJson(_follow(path)?[setting.name]) ?? setting.initial,
+      save: (changed) {
+        // What cannot be written has to fail before it is in the content.
+        final json = jsonDecode(
+          jsonEncode(changed is Enum ? changed.name : changed),
+        );
+        _create(path)[setting.name] = json;
+        unawaited(file.save());
+      },
+    );
   }
 
   /// Every server that has a value, on the list or not.
