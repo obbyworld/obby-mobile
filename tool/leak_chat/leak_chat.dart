@@ -64,7 +64,7 @@ class LeakChat extends StatelessWidget {
     if (link == null) return null;
     return switch (decide(link, use, gateContext)) {
       LoadIt(:final url) => url,
-      LoadOnTap() || ShowLink() => null,
+      ShowLink() => null,
     };
   }
 
@@ -73,7 +73,7 @@ class LeakChat extends StatelessWidget {
     if (pack == null) return null;
     return switch (decideEmojiImage(message.emojiImage!, pack, gateContext)) {
       LoadIt(:final url) => url,
-      LoadOnTap() || ShowLink() => null,
+      ShowLink() => null,
     };
   }
 

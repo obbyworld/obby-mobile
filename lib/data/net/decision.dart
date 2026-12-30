@@ -28,17 +28,12 @@ enum MediaUse {
   thumbnail(20 * _megabyte),
   previewImage(5 * _megabyte),
   emojiPack(_megabyte),
-  emojiImage(512 * _kilobyte),
-  embed(0),
-  map(0);
+  emojiImage(512 * _kilobyte);
 
   new(this._mostBytes, {this.trustsProviders = false});
 
   final int _mostBytes;
   final bool trustsProviders;
-
-  /// Whether the address is a page to show somewhere else, not a file.
-  bool get isPage => this == embed || this == map;
 
   bool _accepts(MediaFormat format) => switch (this) {
     media => format.kind != MediaKind.data,
@@ -47,7 +42,6 @@ enum MediaUse {
     previewImage ||
     emojiImage => format.kind == MediaKind.image,
     emojiPack => format.kind == MediaKind.data,
-    embed || map => false,
   };
 }
 
@@ -148,22 +142,11 @@ enum LinkReason {
   /// Not https, a login in the address, an odd port, or a host that is a
   /// number or a private name.
   unsafeAddress,
-
-  /// A provider page with nothing to play or no place to show.
-  notPlayable,
 }
 
 sealed class GateDecision;
 
 final class LoadIt extends GateDecision {
-  new(this.url);
-
-  final TrustedUrl url;
-}
-
-/// Show a local placeholder that names the provider. The provider hears from
-/// the reader only after a tap.
-final class LoadOnTap extends GateDecision {
   new(this.url);
 
   final TrustedUrl url;
@@ -181,21 +164,12 @@ GateDecision decide(ChatLink link, MediaUse use, GateContext context) {
     return ShowLink(LinkReason.unsafeAddress);
   }
   final uri = link.contactUri;
-  if (use.isPage && !_isPlayable(uri, use)) {
-    return ShowLink(LinkReason.notPlayable);
-  }
-
-  if (!(context.level >= _neededLevel(uri, use, context))) {
-    return ShowLink(LinkReason.level);
-  }
-  final url = _RemoteUrl(uri, use, context);
-  return use == MediaUse.embed ? LoadOnTap(url) : LoadIt(url);
+  return context.level >= _neededLevel(uri, use, context)
+      ? LoadIt(_RemoteUrl(uri, use, context))
+      : ShowLink(LinkReason.level);
 }
 
 MediaLevel _neededLevel(Uri uri, MediaUse use, GateContext context) {
-  if (use.isPage) {
-    return MediaLevel.trustedSources;
-  }
   if (context._trusts(uri)) return MediaLevel.safe;
   return use.trustsProviders && _isAtAny(uri.host, _providers)
       ? MediaLevel.trustedSources
@@ -268,27 +242,3 @@ const _providers = {
   'imgur.com',
   'openstreetmap.org',
 };
-
-bool _isPlayable(Uri uri, MediaUse use) {
-  final host = uri.host.startsWith('www.') ? uri.host.substring(4) : uri.host;
-  final path = uri.path;
-  if (use == MediaUse.map) {
-    bool isNumber(String name) =>
-        double.tryParse(_parameter(uri, name) ?? '')?.isFinite ?? false;
-    return host == 'openstreetmap.org' && isNumber('mlat') && isNumber('mlon');
-  }
-  return switch (host) {
-    'youtube.com' || 'm.youtube.com' =>
-      (path == '/watch' && (_parameter(uri, 'v') ?? '').isNotEmpty) ||
-          RegExp(r'^/(shorts|live)/[\w-]+').hasMatch(path),
-    'youtu.be' => path.length > 1,
-    'vimeo.com' => RegExp(r'^/\d+').hasMatch(path),
-    'soundcloud.com' =>
-      uri.path.split('/').where((segment) => segment.isNotEmpty).length >= 2,
-    'open.spotify.com' => true,
-    _ => false,
-  };
-}
-
-String? _parameter(Uri uri, String name) =>
-    percentDecoded(uri.query) == null ? null : uri.queryParameters[name];

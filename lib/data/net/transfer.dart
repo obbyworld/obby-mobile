@@ -1,37 +1,5 @@
 part of 'gate.dart';
 
-/// One caller's share of a fetch.
-final class GatedRequest {
-  new _(this._transfer) {
-    _transfer._callers++;
-    // A caller that gave up may never look at the outcome.
-    _file.future.ignore();
-    unawaited(
-      _transfer._result.future.then(
-        (file) {
-          if (!_file.isCompleted) _file.complete(file);
-        },
-        onError: (Object error, StackTrace stack) {
-          if (!_file.isCompleted) _file.completeError(error, stack);
-        },
-      ),
-    );
-  }
-
-  final _Transfer _transfer;
-  final _file = Completer<GatedFile>();
-
-  /// The file, or a [GateException].
-  Future<GatedFile> get file => _file.future;
-
-  /// Gives up. The download stops once nobody else waits for it.
-  void cancel() {
-    if (_file.isCompleted) return;
-    _file.completeError(const GateException(GateFailure.cancelled));
-    if (--_transfer._callers == 0) _transfer.stop(GateFailure.cancelled);
-  }
-}
-
 /// A fetch that every caller of the same address shares.
 class _Transfer {
   new(this.url);
@@ -40,7 +8,9 @@ class _Transfer {
   final _result = Completer<GatedFile>();
   final _stopped = Completer<Never>();
   Timer? _deadline;
-  int _callers = 0;
+
+  /// The file, or a [GateException].
+  Future<GatedFile> get file => _result.future;
 
   bool get isStopped => _stopped.isCompleted;
 

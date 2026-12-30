@@ -60,14 +60,13 @@ final class Gate {
   );
 
   /// Starts to load [url], or joins the load that already runs.
-  GatedRequest fetch(TrustedUrl url) {
+  Future<GatedFile> fetch(TrustedUrl url) {
     final running = _running[url._key];
     if (running != null && running.url == url && !running.isStopped) {
-      return GatedRequest._(running);
+      return running.file;
     }
     final transfer = _Transfer(url);
     _running[url._key] = transfer;
-    final request = GatedRequest._(transfer);
     transfer.run((transfer) async {
       try {
         await running?.settled;
@@ -88,7 +87,7 @@ final class Gate {
         if (_running[url._key] == transfer) _running.remove(url._key);
       }
     });
-    return request;
+    return transfer.file;
   }
 
   /// Deletes what [server] made us load.
@@ -112,7 +111,6 @@ final class Gate {
 
   Future<GatedFile> _load(_Transfer transfer) async {
     final TrustedUrl(:_use, :_key) = transfer.url;
-    if (_use.isPage) throw const GateException(GateFailure.wrongType);
     final cached = await _cache.find(_key.server, _key.address);
     if (cached != null) {
       if (_use._accepts(cached.format)) return cached;

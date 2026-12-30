@@ -78,7 +78,7 @@ void main() {
 
   Future<GateFailure?> failureOf(TrustedUrl url) async {
     try {
-      await gate.fetch(url).file;
+      await gate.fetch(url);
       return null;
     } on GateException catch (error) {
       return error.failure;
@@ -91,14 +91,14 @@ void main() {
         ..headers.set('location', target);
 
   test('a fetch gives a local file and no address', () async {
-    final fetched = await gate.fetch(trusted('$_files/a.png')).file;
+    final fetched = await gate.fetch(trusted('$_files/a.png'));
     expect(fetched.format, MediaFormat.png);
     expect(await fetched.readBytes(), onePixelPng);
     expect(fetched.file.path, isNot(contains('example')));
   });
 
   test('the request says nothing about the app or the reader', () async {
-    await gate.fetch(trusted('$_files/a.png?x=1#part')).file;
+    await gate.fetch(trusted('$_files/a.png?x=1#part'));
     final (:host, :path, :headers) = canary.requests.single;
     expect((host, path), ('files.example.test', '/a.png?x=1'));
     final sent = <String, String>{};
@@ -117,7 +117,7 @@ void main() {
       canary.resolve = (_) => [
         InternetAddress(lookups++ == 0 ? '93.184.216.34' : '127.0.0.1'),
       ];
-      await gate.fetch(trusted('$_files/a.png')).file;
+      await gate.fetch(trusted('$_files/a.png'));
       expect(canary.lookups, ['files.example.test']);
       expect(canary.dialled, [InternetAddress('93.184.216.34')]);
     });
@@ -145,7 +145,7 @@ void main() {
       canary.resolve = (_) => [InternetAddress('192.168.1.5')];
       const home = 'home.example.test';
       final context = at(MediaLevel.safe, typed: home);
-      await gate.fetch(trusted('https://$home/a.png', context: context)).file;
+      await gate.fetch(trusted('https://$home/a.png', context: context));
       expect(canary.requests, hasLength(1));
 
       final elsewhere = at(MediaLevel.external, server: 'other');
@@ -180,7 +180,7 @@ void main() {
       );
       final retrying = Gate(cacheDirectory: folder, network: network);
       addTearDown(retrying.close);
-      await retrying.fetch(trusted('$_files/a.png')).file;
+      await retrying.fetch(trusted('$_files/a.png'));
       expect(canary.requests, hasLength(1));
     });
   });
@@ -190,7 +190,7 @@ void main() {
       canary.answer = (request) => request.uri.path == '/a'
           ? redirect(request, 'b')
           : request.response.add(onePixelPng);
-      await gate.fetch(trusted('$_files/a')).file;
+      await gate.fetch(trusted('$_files/a'));
       expect(canary.requests.map((r) => r.path), ['/a', '/b']);
     });
 
@@ -243,9 +243,9 @@ void main() {
         '/a' => redirect(request, '/b'),
         _ => request.response.add(onePixelPng),
       };
-      await gate.fetch(tapped('https://other.example.test/a')).file;
+      await gate.fetch(tapped('https://other.example.test/a'));
       await expectLater(
-        gate.fetch(tapped('https://other.example.test/away')).file,
+        gate.fetch(tapped('https://other.example.test/away')),
         throwsA(
           isA<GateException>()
               .having((e) => e.failure, 'why', GateFailure.refusedRedirect)
@@ -374,13 +374,6 @@ void main() {
     );
   });
 
-  test('a page to play is never fetched as a file', () async {
-    final link = ChatLink.parse('https://youtu.be/x')!;
-    final decision = decide(link, MediaUse.embed, at(MediaLevel.external));
-    expect(await failureOf((decision as LoadOnTap).url), GateFailure.wrongType);
-    expect(canary.heardNothing, isTrue);
-  });
-
   group('time runs out', () {
     setUp(() => gate = newGate(times: _quick));
 
@@ -433,7 +426,7 @@ void main() {
       );
       addTearDown(slow.close);
       await expectLater(
-        slow.fetch(trusted('$_files/a')).file,
+        slow.fetch(trusted('$_files/a')),
         throwsA(
           isA<GateException>().having(
             (e) => e.failure.isPassing,
@@ -448,7 +441,7 @@ void main() {
   group('one address', () {
     test('asked for many times at once is one request', () async {
       final all = [
-        for (var i = 0; i < 20; i++) gate.fetch(trusted('$_files/a.png')).file,
+        for (var i = 0; i < 20; i++) gate.fetch(trusted('$_files/a.png')),
       ];
       await Future.wait(all);
       expect(canary.requests, hasLength(1));
@@ -456,24 +449,24 @@ void main() {
 
     test('asked for by two uses is one request', () async {
       await Future.wait([
-        gate.fetch(trusted('$_files/a.png')).file,
-        gate.fetch(trusted('$_files/a.png', use: MediaUse.avatar)).file,
+        gate.fetch(trusted('$_files/a.png')),
+        gate.fetch(trusted('$_files/a.png', use: MediaUse.avatar)),
       ]);
       expect(canary.requests, hasLength(1));
     });
 
     test('is read from disk after a restart', () async {
-      await gate.fetch(trusted('$_files/a.png')).file;
+      await gate.fetch(trusted('$_files/a.png'));
       final restarted = newGate();
       addTearDown(restarted.close);
-      await restarted.fetch(trusted('$_files/a.png')).file;
+      await restarted.fetch(trusted('$_files/a.png'));
       expect(canary.requests, hasLength(1));
     });
 
     test('is fetched again for another server', () async {
       final other = at(MediaLevel.safe, server: 'other');
-      await gate.fetch(trusted('$_files/a.png')).file;
-      await gate.fetch(trusted('$_files/a.png', context: other)).file;
+      await gate.fetch(trusted('$_files/a.png'));
+      await gate.fetch(trusted('$_files/a.png', context: other));
       expect(canary.requests, hasLength(2));
     });
 
@@ -506,51 +499,17 @@ void main() {
     });
   });
 
-  group('giving up', () {
-    late Completer<void> hold;
-    setUp(() {
-      hold = Completer<void>();
-      canary.answer = (request) async {
-        await hold.future;
-        request.response.add(onePixelPng);
-      };
-    });
-
-    test('leaves the others waiting for the same file alone', () async {
-      final first = gate.fetch(trusted('$_files/a.png'));
-      final second = gate.fetch(trusted('$_files/a.png'));
-      first.cancel();
-      await expectLater(first.file, throwsA(isA<GateException>()));
-      hold.complete();
-      await second.file;
-      expect(canary.requests, hasLength(1));
-    });
-
-    test('by everyone stops the request, and a new one works', () async {
-      final only = gate.fetch(trusted('$_files/a.png'));
-      while (canary.requests.isEmpty) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
-      only.cancel();
-      hold.complete();
-      await gate.fetch(trusted('$_files/a.png')).file;
-      expect(canary.requests, hasLength(2));
-    });
-
-    test('while waiting for a turn makes no request', () async {
-      final running = [
-        for (var i = 0; i < 2; i++) gate.fetch(trusted('$_files/$i.png')),
-      ];
-      final waiting = gate.fetch(trusted('$_files/late.png'));
-      while (canary.requests.length < 2) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
-      waiting.cancel();
-      hold.complete();
-      await Future.wait(running.map((request) => request.file));
-      await gate.fetch(trusted('$_files/after.png')).file;
-      expect(canary.requests.map((r) => r.path), isNot(contains('/late.png')));
-    });
+  test('closing stops what runs and what waits for a turn', () async {
+    final hold = Completer<void>();
+    canary.answer = (_) => hold.future;
+    final all = [for (var i = 0; i < 3; i++) failureOf(trusted('$_files/$i'))];
+    while (canary.requests.length < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    gate.close();
+    expect(await Future.wait(all), everyElement(GateFailure.cancelled));
+    hold.complete();
+    expect(canary.requests, hasLength(2));
   });
 
   test('two requests run at a time for one host, and six in all', () async {
@@ -563,13 +522,14 @@ void main() {
     final all = [
       for (final host in ['a', 'b', 'c', 'd'])
         for (var i = 0; i < 3; i++)
-          gate
-              .fetch(
-                trusted('https://$host.example.test/$i', context: external),
-              )
-              .file,
+          gate.fetch(
+            trusted('https://$host.example.test/$i', context: external),
+          ),
     ];
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    while (canary.requests.length < 6) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(canary.requests, hasLength(6));
     expect(canary.requests.where((r) => r.host.startsWith('a')), hasLength(2));
     hold.complete();
@@ -580,8 +540,7 @@ void main() {
   group('the cache', () {
     test('drops the file used longest ago when it is full', () async {
       gate = newGate(mostCachedBytes: onePixelPng.length * 2);
-      Future<void> show(String name) =>
-          gate.fetch(trusted('$_files/$name')).file;
+      Future<void> show(String name) => gate.fetch(trusted('$_files/$name'));
       await show('a');
       await show('b');
       await show('a');
@@ -595,19 +554,19 @@ void main() {
 
     test('forgets a server and keeps the others', () async {
       final other = at(MediaLevel.safe, server: 'other');
-      await gate.fetch(trusted('$_files/a')).file;
-      await gate.fetch(trusted('$_files/a', context: other)).file;
+      await gate.fetch(trusted('$_files/a'));
+      await gate.fetch(trusted('$_files/a', context: other));
       await gate.forgetServer('net');
       expect(folder.listSync(recursive: true).whereType<File>(), hasLength(1));
       canary.forget();
-      await gate.fetch(trusted('$_files/a', context: other)).file;
+      await gate.fetch(trusted('$_files/a', context: other));
       expect(canary.requests, isEmpty);
     });
 
     test('survives the system clearing its folder', () async {
-      final kept = await gate.fetch(trusted('$_files/a')).file;
+      final kept = await gate.fetch(trusted('$_files/a'));
       await kept.file.delete();
-      await gate.fetch(trusted('$_files/a')).file;
+      await gate.fetch(trusted('$_files/a'));
       expect(canary.requests, hasLength(2));
     });
 
@@ -674,7 +633,7 @@ void main() {
 
     test('the gate still works', () async {
       gate = newGate();
-      await gate.fetch(trusted('$_files/a.png')).file;
+      await gate.fetch(trusted('$_files/a.png'));
       expect(canary.requests, hasLength(1));
     });
 

@@ -26,7 +26,7 @@ final class GatedImage extends ImageProvider<GatedImage> {
 
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
     try {
-      final fetched = await gate.fetch(url).file;
+      final fetched = await gate.fetch(url);
       final buffer = await ui.ImmutableBuffer.fromFilePath(fetched.file.path);
       return await decode(buffer, getTargetSize: _fit);
     } on Exception {

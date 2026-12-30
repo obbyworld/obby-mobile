@@ -26,7 +26,6 @@ String _decided(String address, MediaUse use, GateContext context) =>
 
 String _name(GateDecision decision) => switch (decision) {
   LoadIt() => 'load',
-  LoadOnTap() => 'tap',
   ShowLink(:final reason) => reason.name,
 };
 
@@ -60,12 +59,6 @@ void main() {
           address,
           [lv, atSafe, atSafe, 'load'],
         ),
-      ([MediaUse.embed], 'https://youtu.be/x', [lv, lv, 'tap', 'tap']),
-      (
-        [MediaUse.map],
-        'https://www.openstreetmap.org/?mlat=1.5&mlon=-2#map=5/1/2',
-        [lv, lv, 'load', 'load'],
-      ),
       (
         [MediaUse.media],
         'https://tile.openstreetmap.org/1/2/3.png',
@@ -80,54 +73,6 @@ void main() {
           ], expected);
         });
       }
-    }
-  });
-
-  group('only a page with something to play becomes a player', () {
-    for (final (address, plays) in [
-      ('https://www.youtube.com/watch?v=abc', true),
-      ('https://m.youtube.com/watch?v=abc', true),
-      ('https://youtube.com/watch?v=', false),
-      ('https://youtube.com/watch?v=%ff', false),
-      ('https://youtube.com/shorts/abc', true),
-      ('https://youtube.com/live/abc', true),
-      ('https://youtube.com/@channel', false),
-      ('https://youtu.be/abc', true),
-      ('https://youtu.be/', false),
-      ('https://vimeo.com/123', true),
-      ('https://vimeo.com/channels/x', false),
-      ('https://soundcloud.com/artist/track', true),
-      ('https://soundcloud.com/artist', false),
-      ('https://open.spotify.com/track/x', true),
-      ('https://notyoutube.com/watch?v=abc', false),
-      ('https://youtube.com.evil.example/watch?v=abc', false),
-      ('https://imgur.com/a', false),
-    ]) {
-      test(address, () {
-        expect(
-          _decided(address, MediaUse.embed, _at(MediaLevel.external)),
-          plays ? 'tap' : 'notPlayable',
-        );
-      });
-    }
-
-    for (final (query, shows) in [
-      ('mlat=1&mlon=2', true),
-      ('mlat=1', false),
-      ('mlat=NaN&mlon=2', false),
-      ('mlat=Infinity&mlon=2', false),
-      ('mlat=x&mlon=2', false),
-    ]) {
-      test('a map at $query', () {
-        expect(
-          _decided(
-            'https://openstreetmap.org/?$query',
-            MediaUse.map,
-            _at(MediaLevel.trustedSources),
-          ),
-          shows ? 'load' : 'notPlayable',
-        );
-      });
     }
   });
 
