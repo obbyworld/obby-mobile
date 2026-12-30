@@ -194,6 +194,7 @@ TargetSummary sampleTarget(
   String? away,
 }) => TargetSummary(
   name: name,
+  mayWrite: true,
   isChannel: '#^'.contains(name[0]),
   callKind: name.startsWith('^') ? VoiceRoomKind.publish : null,
   topic: topic,

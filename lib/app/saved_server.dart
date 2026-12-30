@@ -28,6 +28,7 @@ List<TargetSummary> savedChannels(ValueStore values, String server) => [
       name: name,
       isChannel: true,
       modes: const {},
+      mayWrite: true,
       namedModes: const {},
       channelMetadata: const {},
       memberCount: 0,

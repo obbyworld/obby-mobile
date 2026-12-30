@@ -122,6 +122,68 @@ void main() {
     });
   }
 
+  for (final brightness in Brightness.values) {
+    testWidgets('bot command, ${brightness.name}', (tester) async {
+      final it = await start(tester);
+      it.members = [memberOf('dice')];
+      await it.know(
+        bots: const [
+          Bot(
+            nick: 'dice',
+            network: false,
+            fromConfig: false,
+            commands: [
+              BotCommand(
+                name: 'roll',
+                description: 'Roll some dice for the whole channel',
+                public: true,
+                private: true,
+                pm: false,
+                options: [
+                  BotOption(
+                    name: 'sides',
+                    description: 'How many sides each one has',
+                    kind: .integer,
+                    required: true,
+                    choices: [],
+                  ),
+                  BotOption(
+                    name: 'kind',
+                    kind: .text,
+                    required: false,
+                    choices: ['fair', 'loaded', 'exploding'],
+                  ),
+                  BotOption(
+                    name: 'note',
+                    kind: .text,
+                    required: false,
+                    choices: [],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      await it.show(
+        size: _small,
+        brightness: brightness,
+        keyboard: 300,
+        messages: _messages,
+      );
+      await it.focus();
+      await it.keyboardSays('/');
+      await it.hearFromEngine();
+      await it.keyboardSays('/roll ');
+      await tester.pump();
+      await tester.tap(it.sendButton);
+      await compare(tester, 'phone_bot_${brightness.name}');
+      await tester.enterText(find.byType(EditableText).first, '20');
+      await tester.tap(find.byType(EditableText).at(1));
+      await compare(tester, 'phone_bot_choices_${brightness.name}');
+    });
+  }
+
   testWidgets('phone with what was sent before', (tester) async {
     final it = await start(tester);
     await it.show(size: _small, keyboard: 300, messages: _messages);
