@@ -258,6 +258,23 @@ void main() {
     shade.allows = true;
     await tap(tester, 'Show Notifications');
     expect(isOn.value, isTrue);
+
+    // The reader takes the permission back in the system.
+    bool shows() => tester
+        .widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, 'Show Notifications'),
+        )
+        .value;
+    expect(shows(), isTrue);
+    shade.allows = false;
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(shows(), isFalse);
+    expect(isOn.value, isTrue);
+    shade.allows = true;
+    await tap(tester, 'Show Notifications');
     await tap(tester, 'Show Notifications');
     expect(isOn.value, isFalse);
     await tap(tester, 'Sound and Vibration');

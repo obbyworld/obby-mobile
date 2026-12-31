@@ -8,37 +8,71 @@ import 'package:obby_mobile/features/settings/setting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
-/// Stays off when the system shows none of our notifications.
+/// Off while the system shows none of our notifications.
 class NotificationsRow extends SettingRow {
   const new(super.group, super.title, {super.words});
 
   @override
-  Widget build(BuildContext context) {
-    final isOn = context.read<ValueStore>().of(Setting.showNotifications);
-    return ValueListenableBuilder(
-      valueListenable: isOn,
-      builder: (context, value, _) => SwitchListTile(
-        title: Text(title),
-        subtitle: subtitle,
-        value: value,
-        onChanged: (wanted) =>
-            wanted ? unawaited(_turnOn(context, isOn)) : isOn.value = false,
-      ),
-    );
+  Widget build(BuildContext context) => _Switch(this);
+}
+
+class _Switch extends StatefulWidget {
+  const new(this.row);
+
+  final NotificationsRow row;
+
+  @override
+  State<_Switch> createState() => _SwitchState();
+}
+
+class _SwitchState extends State<_Switch> {
+  late final ValueNotifier<bool> _isOn = context.read<ValueStore>().of(
+    Setting.showNotifications,
+  );
+  late final AppLifecycleListener _lifecycle;
+  bool _isAllowed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _ask);
+    unawaited(_ask());
   }
 
-  static Future<void> _turnOn(
-    BuildContext context,
-    ValueNotifier<bool> isOn,
-  ) async {
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _ask() async {
+    final isAllowed = await areNotificationsAllowed();
+    if (mounted) setState(() => _isAllowed = isAllowed);
+  }
+
+  Future<void> _turnOn() async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = L10n.of(context);
-    isOn.value = await allowNotifications();
-    if (isOn.value) return;
+    final isAllowed = await allowNotifications();
+    _isOn.value = isAllowed;
+    if (mounted) setState(() => _isAllowed = isAllowed);
+    if (isAllowed) return;
     messenger.showSnackBar(
       SnackBar(content: Text(l10n.settingsNotificationsRefused)),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _isOn,
+    builder: (_, isOn, _) => SwitchListTile(
+      title: Text(widget.row.title),
+      subtitle: widget.row.subtitle,
+      value: isOn && _isAllowed,
+      onChanged: (wanted) =>
+          wanted ? unawaited(_turnOn()) : _isOn.value = false,
+    ),
+  );
 }
 
 /// The system keeps the sound of our notifications, so this only leads there.
