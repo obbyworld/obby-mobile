@@ -45,6 +45,11 @@ void main() {
     });
   }
 
+  test('the photos that phones take fit', () {
+    expect(mostPixelsOf(MediaFormat.jpeg), greaterThan(8160 * 6144));
+    expect(mostPixelsOf(MediaFormat.heic), greaterThan(4032 * 3024));
+  });
+
   test('one that fails makes room as well', () async {
     final broken = decode(MediaFormat.png, null);
     final next = decode(MediaFormat.png, null);

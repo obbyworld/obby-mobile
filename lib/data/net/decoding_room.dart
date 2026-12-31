@@ -6,9 +6,8 @@ import 'dart:ui' show Size;
 import 'package:obby_mobile/data/net/media_format.dart';
 
 /// What the pictures that are decoded at the same time may take together. A
-/// photo of 12 megapixels in HEIC has to fit.
+/// photo of 12 megapixels in HEIC has to fit, and one of 50 in JPEG.
 const int _mostBytes = 160 * 1000 * 1000;
-const int _mostPixels = 40 * 1000 * 1000;
 
 /// Measured with pictures of 12 to 40 megapixels that we asked for at a small
 /// size. Only JPEG and some WebP files are scaled while they are decoded, and a
@@ -19,8 +18,7 @@ int _bytesPerPixel(MediaFormat format) => switch (format) {
   _ => 4,
 };
 
-int mostPixelsOf(MediaFormat format) =>
-    min(_mostPixels, _mostBytes ~/ _bytesPerPixel(format));
+int mostPixelsOf(MediaFormat format) => _mostBytes ~/ _bytesPerPixel(format);
 
 /// Lets pictures be decoded side by side while there is memory for that, and
 /// one after the other when they are large.
