@@ -7,6 +7,9 @@ import 'package:obby_mobile/data/links/host_name.dart';
 const _longestAddress = 4096;
 const _mailFields = {'subject', 'body'};
 const _passwordFields = {'password', 'pass', 'key'};
+
+/// Said about a name in old links, as in `irc://host/tea,needkey`.
+const _linkWords = {'ischannel', 'needkey', 'needpass'};
 const _longestName = 64;
 const _mostChannels = 10;
 const _pictureTypes = {
@@ -75,10 +78,7 @@ sealed class ChatLink {
       isSecure: uri.isScheme('ircs'),
       nick: _isName(nick, _nickName) ? nick! : '',
       channels: {
-        for (final name in names.split(','))
-          if (percentDecoded(name) case final channel?
-              when _isName(channel, _channelName))
-            channel,
+        for (final name in names.split(',')) ?_channelIn(percentDecoded(name)),
       }.take(_mostChannels).toList(),
       hasPassword:
           uri.userInfo.contains(':') ||
@@ -101,6 +101,13 @@ sealed class ChatLink {
             name: percentDecoded(value),
       },
     );
+  }
+
+  /// Most links leave the `#` out, since it has a meaning of its own there.
+  static String? _channelIn(String? name) {
+    if (name == null || name.isEmpty || _linkWords.contains(name)) return null;
+    final channel = '#&+!'.contains(name[0]) ? name : '#$name';
+    return _isName(channel, _channelName) ? channel : null;
   }
 
   static bool _isName(String? text, RegExp allowed) =>
