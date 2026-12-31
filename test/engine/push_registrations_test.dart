@@ -30,6 +30,8 @@ final class _Server {
 
   List<ObbyEvent> onSend(Command command) {
     switch (command) {
+      case CommandUnregisterPush() when account == null:
+        return const [];
       case CommandRegisterPush() when refuses:
         return const [
           ObbyEventServerReply(
@@ -301,6 +303,76 @@ void main() {
     expect(one.pushes, {'eve $_b', 'maya $_b/2'});
   });
 
+  testWidgets('a logout on the same connection leaves the address to the next '
+      'login', (tester) async {
+    final stage = await _Stage.open(tester);
+    final one = stage.one;
+    await stage.turnOn();
+    await stage.give(_a);
+    one.account = null;
+    one.session.handle(Happened(one.engine, const [ObbyEventLoggedOut()]));
+    await stage.settle();
+    expect(stage.push.registered, isEmpty);
+    expect(one.pushes, {'maya $_a'});
+    stage.isOn.value = false;
+    one.account = 'maya';
+    one.session.handle(
+      Happened(one.engine, const [ObbyEventLoggedIn(account: 'maya')]),
+    );
+    await stage.settle();
+    expect(one.pushes, isEmpty);
+  });
+
+  testWidgets('turned off right after another login, the address waits for the '
+      'account that gave it', (tester) async {
+    final stage = await _Stage.open(tester);
+    final one = stage.one;
+    await stage.turnOn();
+    await stage.give(_a);
+    one.account = 'eve';
+    one.session.handle(
+      Happened(one.engine, const [ObbyEventLoggedIn(account: 'eve')]),
+    );
+    stage.isOn.value = false;
+    await stage.settle();
+    expect(one.pushes, {'maya $_a'});
+    await stage.register(one);
+    expect(one.pushes, isEmpty);
+  });
+
+  testWidgets('an address that comes back stays in what the server has', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    await stage.turnOn();
+    await stage.give(_a);
+    stage.isOn.value = false;
+    await stage.settle();
+    await stage.turnOn();
+    await stage.give(_a);
+    expect(stage.one.pushes, {'maya $_a'});
+    stage.isOn.value = false;
+    await stage.settle();
+    expect(stage.one.pushes, isEmpty);
+  });
+
+  testWidgets('an address that its app ends goes from the server', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    await stage.turnOn();
+    await stage.give(_a);
+    stage.push.end('one');
+    await stage.settle();
+    expect(stage.one.pushes, isEmpty);
+    expect(stage.registrations!.silentServers, ['one']);
+    expect(stage.push.heard, ['ntfy: +one']);
+
+    await stage.register(stage.one);
+    await stage.give(_b);
+    expect(stage.one.pushes, {'maya $_b'});
+  });
+
   testWidgets('another host with the same key does not get the address', (
     tester,
   ) async {
@@ -398,6 +470,7 @@ void main() {
     await stage.turnOn();
     stage.phone.keyStore.refused = .pushAddresses;
     await stage.give(_a);
+    await stage.register(stage.one);
     expect(stage.one.pushes, isEmpty);
     stage.phone.keyStore.refused = null;
     await stage.register(stage.one);

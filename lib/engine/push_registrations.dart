@@ -102,7 +102,7 @@ final class PushRegistrations extends ChangeNotifier {
     _all.removeWhere((it) {
       final isGone = !sessions.contains(it.session);
       if (isGone) {
-        _drop(it);
+        _leave(it);
         it.stop();
       }
       return isGone;
@@ -114,7 +114,7 @@ final class PushRegistrations extends ChangeNotifier {
         _values,
         _secrets,
         onChange: _check,
-        onLeaving: (it) => it.asked == null ? null : _drop(it),
+        onLeaving: _leave,
         onAnswer: notifyListeners,
       );
       _all.add(it);
@@ -154,7 +154,11 @@ final class PushRegistrations extends ChangeNotifier {
         ? (host: host, account: account, key: pushKey!)
         : null;
     if (asked == null || it.asked != null && it.asked != asked) {
-      _drop(it, account: account);
+      _drop(it);
+    }
+    // After a start, the app can give us the address of the last run again.
+    if (account != null && (it.isDropped || it.address != null)) {
+      _takeBackOld(it, host, account);
     }
     if (asked != null && it.asked == null) {
       it
@@ -163,7 +167,6 @@ final class PushRegistrations extends ChangeNotifier {
       _register(it);
     }
     notifyListeners();
-    if (account != null) _takeBackOld(it, host, account);
     await _give(it);
   }
 
@@ -174,37 +177,35 @@ final class PushRegistrations extends ChangeNotifier {
     unawaited(platform!.register(it.server, const [], null, it.asked!.key));
   }
 
-  /// Without an [account], the one we have now is the one that gave it.
-  void _drop(_Registration it, {String? account}) {
-    if (it.isDropped) return;
-    _takeBack(it, account: account);
+  /// The server hears of it with [_takeBackOld], once we know who we are there.
+  void _drop(_Registration it) {
+    if (it.isDropped && it.asked == null) return;
     unawaited(platform!.unregister(it.server));
     it
       ..asked = null
+      ..address = null
+      ..isTold = false
       ..needsReader = it.isRefused = it.hasNoWay = false
       ..isDropped = true;
     notifyListeners();
   }
 
-  void _takeBack(_Registration it, {String? account}) {
+  /// The connection still stands, but only for this moment.
+  void _leave(_Registration it) {
     final _Registration(:asked, :address) = it;
-    final me = it.session.state.value;
-    if (asked != null &&
-        address != null &&
+    if (asked == null) return;
+    final now = it.session.state.value;
+    if (address != null &&
         it.isTold &&
-        me.phase == .registered &&
-        (account ?? me.me.account) == asked.account) {
+        now.phase == .registered &&
+        now.me.account == asked.account) {
       it.takeBack((host: asked.host, account: asked.account, url: address.url));
     }
-    it
-      ..address = null
-      ..isTold = false;
+    _drop(it);
   }
 
-  /// What an earlier login of this account left at the server.
+  /// All that this account ever gave the server, except the address of now.
   void _takeBackOld(_Registration it, String host, String account) {
-    // The app can give us the same address again.
-    if (it.asked != null && it.address == null) return;
     for (final old in it.given.all) {
       if (old.host == host &&
           old.account == account &&
@@ -242,6 +243,7 @@ final class PushRegistrations extends ChangeNotifier {
     if (!it.isTold || it.address != address) return;
     it.isTold = isSaved;
     if (!isSaved) return;
+    it.takenBack.remove(given);
     it.session.send(
       CommandRegisterPush(
         endpoint: address.url,
@@ -272,7 +274,7 @@ final class PushRegistrations extends ChangeNotifier {
   void _onAddress(PushEndpoint address, String server) {
     final it = _askedFor(server);
     if (it == null) return;
-    if (it.address?.url != address.url) _takeBack(it);
+    if (it.address?.url != address.url) it.isTold = false;
     it
       ..address = address
       ..needsReader = it.isRefused = false;
@@ -290,9 +292,12 @@ final class PushRegistrations extends ChangeNotifier {
     final it = _askedFor(server);
     // This can be about the address before, which we took back.
     if (it == null || it.address == null) return;
-    _takeBack(it);
-    it.isRefused = true;
+    it
+      ..address = null
+      ..isTold = false
+      ..isRefused = it.isDropped = true;
     notifyListeners();
+    unawaited(_check(it));
   }
 
   @override
@@ -348,7 +353,7 @@ final class _Registration {
   bool isTold = false;
 
   /// What the server shall forget, since we connected.
-  final Set<PushAddress> _takenBack = {};
+  final Set<PushAddress> takenBack = {};
 
   /// We are a guest there, or the server has no push.
   bool hasNoWay = false;
@@ -362,11 +367,12 @@ final class _Registration {
       isRefused ||
       session.state.value.phase == .disconnected && given.all.isEmpty;
 
-  /// An earlier run can have left something.
+  /// Whether the app that makes the addresses has none for us. We do not know
+  /// that at the start, since an earlier run can have left one.
   bool isDropped = false;
 
   void takeBack(PushAddress old) {
-    if (!_takenBack.add(old)) return;
+    if (!takenBack.add(old)) return;
     session.send(CommandUnregisterPush(endpoint: old.url));
   }
 
@@ -377,7 +383,7 @@ final class _Registration {
     switch (event) {
       case ObbyEventRegistered():
         isTold = false;
-        _takenBack.clear();
+        takenBack.clear();
         if (address == null) asked = null;
         _change();
       case ObbyEventLoggedIn() ||
@@ -390,7 +396,7 @@ final class _Registration {
         isRefused = false;
         _onAnswer();
       case ObbyEventPushUnregistered(:final endpoint):
-        for (final old in _takenBack) {
+        for (final old in takenBack) {
           if (old.url == endpoint) unawaited(given.remove(old));
         }
       case ObbyEventServerReply(

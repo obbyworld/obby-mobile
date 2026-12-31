@@ -34,6 +34,11 @@ final class FakePush extends UnifiedPushPlatform {
     server,
   );
 
+  late void Function(String instance) _onEnd;
+
+  /// The app that brings the push forgets [server] by itself.
+  void end(String server) => _onEnd(server);
+
   void fail(FailedReason reason, String server) => _onFailure(reason, server);
 
   @override
@@ -77,6 +82,7 @@ final class FakePush extends UnifiedPushPlatform {
     listeners++;
     _onAddress = onNewEndpoint!;
     _onFailure = onRegistrationFailed!;
+    _onEnd = onUnregistered!;
   }
 
   @override
