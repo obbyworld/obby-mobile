@@ -38,6 +38,15 @@ void main() {
     canary
       ..forget()
       ..resolve = (_) => [InternetAddress('93.184.216.34')];
+    gate = Gate(cacheDirectory: folder, network: canary.network);
+  });
+  tearDown(() async {
+    gate.close();
+    await folder.delete(recursive: true);
+  });
+
+  void waitBriefly() {
+    gate.close();
     gate = Gate(
       cacheDirectory: folder,
       network: canary.network,
@@ -47,11 +56,7 @@ void main() {
         uploadAnswer: Duration(milliseconds: 300),
       ),
     );
-  });
-  tearDown(() async {
-    gate.close();
-    await folder.delete(recursive: true);
-  });
+  }
 
   Upload uploadTo(
     FileHost host, {
@@ -266,6 +271,7 @@ void main() {
     });
 
     test('ends when the host takes no more of it', () async {
+      waitBriefly();
       canary.answer = (request) => Completer<void>().future;
       expect(await failureOf(uploadTo(tokenHost)), UploadFailure.unreachable);
     });
@@ -283,6 +289,7 @@ void main() {
   });
 
   test('a host without an answer ends it', () async {
+    waitBriefly();
     canary.answer = (request) async {
       await bodyOf(request);
       await Completer<void>().future;
@@ -316,6 +323,7 @@ void main() {
           ('never', (_) => Completer<void>().future),
         ]) {
       test('stays open when it says $what', () async {
+        if (what == 'never') waitBriefly();
         canary.answer = answer;
         final limits = await limitsOf(gate, tokenHost, context);
         expect(limits.mostBytes, isNull);
