@@ -183,6 +183,8 @@ final class ComposerFixture {
         answer.send(members);
       case Read<bool>(:final answer):
         answer.send(isKept);
+      case Read<String>(:final answer):
+        answer.send(null);
       case _:
     }
   }

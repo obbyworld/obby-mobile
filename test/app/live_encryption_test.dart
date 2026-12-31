@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/app/shell/chat_header.dart';
+import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/features/encryption/encryption_lock.dart';
+import 'package:obby_mobile/features/encryption/encryption_sheet.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/relay_server.dart';
@@ -15,6 +20,7 @@ void main() {
   LiveTestWidgetsFlutterBinding.ensureInitialized();
 
   late Phone other;
+  late AppFolders folders;
 
   /// Opens our chat with iris, who sits at another device.
   Future<(ScriptedServer, Session)> open(
@@ -26,7 +32,7 @@ void main() {
     other = await Phone.start()
       ..addServer('other', port: server.port, nick: 'iris');
     await tester.open(
-      await phoneOn(
+      folders = await phoneOn(
         server.port,
         change: (values) {
           values.of(Setting.openChat, server: 'one').value = 'iris';
@@ -149,7 +155,8 @@ void main() {
       const CommandEncryption(nick: 'maya', action: EncryptionActionStart()),
     );
     await tester.untilShown(
-      '\u2068iris\u2069 wants to start an encrypted chat',
+      '\u2068iris\u2069 wants to start an encrypted chat\n'
+      'Messages are not encrypted until you accept',
     );
     await tester.enterText(find.byType(TextField), 'Yes');
     await tester.binding.setSurfaceSize(const Size(320, 568));
@@ -189,7 +196,7 @@ void main() {
     iris.send(
       const CommandEncryption(nick: 'maya', action: EncryptionActionReject()),
     );
-    await tester.untilShown('\u2068iris\u2069 declined encryption.');
+    await tester.untilShown('\u2068iris\u2069 declined encryption');
     await closeSheet(tester);
 
     final texts = [
@@ -289,8 +296,92 @@ void main() {
     await untilLock(tester, 'Encrypted, not verified');
     await tester.tap(lock('Encrypted, not verified'));
     await end(tester, 'End encryption');
-    await closeSheet(tester);
+    await tester.until(() => find.byType(EncryptionDetails).evaluate().isEmpty);
     await expectPlainOnlyWhenTold(tester, server);
+  });
+
+  testWidgets('no text leaves unencrypted because the disk is full', (
+    tester,
+  ) async {
+    await beTall(tester);
+    final (server, _) = await open(tester);
+    final blocker = Directory('${folders.values.path}.new')..createSync();
+    const refused =
+        'This device could not save your keys. '
+        'Free some space and try again';
+    await tester.tap(lock('Not encrypted'));
+    await tester.tapText('Encrypt this chat');
+    await tester.until(() => find.text(refused).evaluate().length == 2);
+    await closeSheet(tester);
+    await say(tester, 'my secret');
+    await tester.untilShown(
+      'Message not sent: encryption has not started yet. Try again, or close '
+      'the note above the chat to send unencrypted.',
+    );
+    await tester.tapText('Try again');
+    await tester.untilShown(refused);
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(wasPlain(server, 'secret'), isFalse);
+
+    blocker.deleteSync();
+    await tester.tapText('Try again');
+    await tester.untilShown('Encrypting with \u2068iris\u2069…');
+    expect(find.text(refused), findsNothing);
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(wasPlain(server, 'secret'), isFalse);
+    await leave(tester);
+  });
+
+  testWidgets('the lock stays beside the text while the header has no room', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.binding.setSurfaceSize(const Size(700, 360));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(700, 360)
+      ..viewInsets = const FakeViewPadding(bottom: 200);
+    addTearDown(tester.view.reset);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ChatHeader), findsNothing);
+    final (lockAt, fieldAt) = (
+      tester.getRect(lock('Not encrypted')),
+      tester.getRect(find.byType(TextField)),
+    );
+    expect(lockAt.right, lessThanOrEqualTo(fieldAt.left));
+    expect(lockAt.overlaps(fieldAt.inflate(48)), isTrue);
+    await tester.tap(lock('Not encrypted'));
+    await tester.untilShown('Encrypt this chat');
+    await leave(tester);
+  });
+
+  testWidgets('what we decide about one nick never reaches the next', (
+    tester,
+  ) async {
+    await beTall(tester);
+    final (server, _) = await open(tester);
+    await tester.tap(lock('Not encrypted'));
+    await tester.tapText('Encrypt this chat');
+    await tester.tapText('Cancel encryption');
+    await tester.untilShown('End encryption?');
+    server.clients
+        .lastWhere((client) => client.nick == 'maya')
+        .say(':iris!u@h NICK lily');
+    await tester.until(() => find.text('End encryption?').evaluate().isEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(EncryptionDetails), findsNothing);
+
+    await tester.tapText('Cancel encryption');
+    await tester.untilShown('End encryption?');
+    server.clients
+        .lastWhere((client) => client.nick == 'maya')
+        .say(':lily!u@h NICK iris');
+    await tester.until(() => find.text('End encryption?').evaluate().isEmpty);
+    await leave(tester);
   });
 
   testWidgets('a verified person with another key stops the chat until we '
@@ -310,7 +401,7 @@ void main() {
     await tester.untilShown(inRows(before));
     expect(find.text('Your fingerprint'), findsOneWidget);
     await tester.tapText('Mark as verified');
-    await untilLock(tester, 'Encrypted & verified');
+    await untilLock(tester, 'Encrypted and verified');
     await closeSheet(tester);
 
     iris.send(const CommandResetEncryptionIdentity());
@@ -322,9 +413,19 @@ void main() {
     await tester.untilShown('Try again');
     expect(wasPlain(server, 'stranger'), isFalse);
 
+    expect(find.text('Accept new key'), findsNothing);
     await tester.tapText('Verify…');
     await tester.untilShown(inRows(after));
     expect(find.text(inRows(before)), findsOneWidget);
+
+    iris.send(const CommandResetEncryptionIdentity());
+    offer();
+    final last = (await tester.draw(iris.safetyNumber()))!;
+    await tester.until(() => find.text(inRows(after)).evaluate().isEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Accept new key'), findsNothing);
+    await tester.tapText('Verify…');
+    await tester.untilShown(inRows(last));
     await tester.tapText('Accept new key');
     await untilLock(tester, 'Encrypted, not verified');
     await leave(tester);

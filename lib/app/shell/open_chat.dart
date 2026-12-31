@@ -24,6 +24,7 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_browser.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
+import 'package:obby_mobile/features/chat/composer/composer.dart';
 import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/outgoing_strip.dart';
@@ -92,6 +93,7 @@ class _Chat extends StatelessWidget {
             session?.state,
             session?.problem,
             session?.keys,
+            session?.encryptionRequests,
             startup.calls.current,
           ]),
           builder: (context, _) => Column(
@@ -148,7 +150,12 @@ class _Chat extends StatelessWidget {
                   ),
                   child: SingleChildScrollView(child: header),
                 ),
-              Expanded(child: below),
+              Expanded(
+                child: HeaderHidden(
+                  isHidden: constraints.maxHeight < _leastWithHeader,
+                  child: below,
+                ),
+              ),
             ],
           ),
         );
@@ -188,6 +195,18 @@ class _Chat extends StatelessWidget {
       goal: shell.goal,
       line: shell.line,
       onShowNotices: () => _open(ChannelListModel.noticesId),
+      lock: _isPrivate(session)
+          ? ListenableBuilder(
+              listenable: Listenable.merge([
+                session.targetOf(chat),
+                session.state,
+                session.keys,
+              ]),
+              builder: (context, _) =>
+                  _buildLock(context, session, session.targetOf(chat).value) ??
+                  const SizedBox.shrink(),
+            )
+          : null,
       channelAction: (channel) =>
           () => openChannel(shell, session, channel),
     );
@@ -202,15 +221,36 @@ class _Chat extends StatelessWidget {
 
   Widget _buildEncryption(BuildContext context, Session session) {
     final target = session.targetOf(chat).value;
+    final isRefused =
+        session.encryptionRequests.value[session.fold(chat)]?.isRefused ??
+        false;
     return EncryptionStrip(
       target?.encryption ?? const EncryptionStateNone(),
       keys: session.keys.value,
       nick: target?.name ?? chat,
       theirNumber: target?.safetyNumber,
-      send: session.send,
+      send: (command) => session.send(command, chat: chat),
       onVerify: () => showEncryptionSheet(context, session, chat),
+      onTryAgain: isRefused ? () => session.encryptAgain(chat) : null,
+      onGiveUp: () => session.giveUpEncrypting(chat),
     );
   }
+
+  Widget? _buildLock(
+    BuildContext context,
+    Session session,
+    TargetSummary? target,
+  ) => switch (session.targetOf(chat).value) {
+    _ when !_isPrivate(session) => null,
+    // Without a connection we may not know yet how the chat stands.
+    null when session.state.value.phase != .registered => null,
+    _ => EncryptionLock(
+      target?.encryption ?? const EncryptionStateNone(),
+      keys: session.keys.value,
+      nick: target?.name ?? chat,
+      onPressed: () => showEncryptionSheet(context, session, chat),
+    ),
+  };
 
   Widget _buildHeader(BuildContext context, Startup startup, Session? session) {
     if (_isNotices) {
@@ -237,19 +277,7 @@ class _Chat extends StatelessWidget {
               unawaited(context.push('/call'));
             }
           : null,
-      // Without a connection we may not know yet how the chat stands.
-      lock:
-          session == null ||
-              !_isPrivate(session) ||
-              session.state.value.phase != .registered &&
-                  session.targetOf(chat).value == null
-          ? null
-          : EncryptionLock(
-              target.encryption,
-              keys: session.keys.value,
-              nick: target.name,
-              onPressed: () => showEncryptionSheet(context, session, chat),
-            ),
+      lock: session == null ? null : _buildLock(context, session, target),
       pictures: _picture,
       onTap: session == null
           ? null

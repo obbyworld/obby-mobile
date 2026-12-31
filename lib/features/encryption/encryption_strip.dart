@@ -17,6 +17,8 @@ class EncryptionStrip extends StatelessWidget {
     required this.theirNumber,
     required this.send,
     required this.onVerify,
+    this.onTryAgain,
+    this.onGiveUp,
     super.key,
   });
 
@@ -29,37 +31,57 @@ class EncryptionStrip extends StatelessWidget {
   final ValueChanged<Command> send;
   final VoidCallback onVerify;
 
+  /// Asks once more for what the disk refused in this chat, or null.
+  final VoidCallback? onTryAgain;
+
+  /// Leaves the chat as it is instead.
+  final VoidCallback? onGiveUp;
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return switch (keys) {
-      .unavailable => ActionStrip(l10n.encryptionKeysUnreadable),
-      .tooNew => ActionStrip(l10n.encryptionKeysTooNew),
-      .lost || .damaged => ActionStrip(
-        l10n.encryptionKeysLost,
-        action: l10n.encryptionNewKeys,
-        onAction: () => unawaited(makeNewKeys(context, send)),
-      ),
-      .changeRefused => ActionStrip(l10n.encryptionKeysRefused),
-      .notSaved => ActionStrip(l10n.encryptionKeysNotSaved),
-      .loading || .ready => _buildState(context, l10n),
-    };
+    return Column(
+      children: [
+        ?isBlockedBy(keys)
+            ? _buildKeys(context, l10n)
+            : _buildState(context, l10n),
+        if (onTryAgain != null)
+          ActionStrip(
+            l10n.encryptionKeysRefused,
+            action: l10n.startTryAgain,
+            onAction: onTryAgain,
+            onDismiss: onGiveUp,
+          )
+        else if (keys == .notSaved)
+          ActionStrip(l10n.encryptionKeysNotSaved),
+      ],
+    );
   }
 
-  Widget _buildState(BuildContext context, L10n l10n) {
+  Widget? _buildKeys(BuildContext context, L10n l10n) => switch (keys) {
+    .unavailable => ActionStrip(l10n.encryptionKeysUnreadable),
+    .tooNew => ActionStrip(l10n.encryptionKeysTooNew),
+    .lost || .damaged => ActionStrip(
+      l10n.encryptionKeysLost,
+      action: l10n.encryptionNewKeys,
+      onAction: () => unawaited(makeNewKeys(context, send)),
+    ),
+    .loading || .ready || .notSaved => null,
+  };
+
+  Widget? _buildState(BuildContext context, L10n l10n) {
     final text = _textOf(state, l10n);
-    if (text == null) return const SizedBox.shrink();
-    final choices = [
-      if (state is EncryptionStateKeyChanged)
-        (label: l10n.encryptionVerify, onPressed: onVerify),
-      ...encryptionChoices(
-        context,
-        nick: nick,
-        state: state,
-        theirNumber: theirNumber,
-        send: send,
-      ),
-    ];
+    if (text == null) return null;
+    final choices = state is EncryptionStateKeyChanged
+        // Nobody accepts a new key without a look at it.
+        ? [(label: l10n.encryptionVerify, onPressed: onVerify)]
+        : encryptionChoices(
+            context,
+            nick: nick,
+            state: state,
+            theirNumber: theirNumber,
+            send: send,
+          );
     final other = choices.elementAtOrNull(1);
     return ActionStrip(
       text,
@@ -77,7 +99,8 @@ class EncryptionStrip extends StatelessWidget {
       EncryptionStateNone() ||
       EncryptionStateEstablished(peerClosed: false) => null,
       EncryptionStateNegotiating() => l10n.encryptionAsking(name),
-      EncryptionStateOfferReceived() => l10n.encryptionOffered(name),
+      EncryptionStateOfferReceived() =>
+        '${l10n.encryptionOffered(name)}\n${l10n.encryptionNotYet}',
       EncryptionStateEstablished() => l10n.encryptionEndedByThem(name),
       EncryptionStateKeyChanged() => l10n.encryptionKeyChangedBy(name),
       EncryptionStateStopped(:final reason) => switch (reason) {

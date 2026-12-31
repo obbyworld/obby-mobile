@@ -64,6 +64,9 @@ class ActionStrip extends StatelessWidget {
                         ])
                           if (label != null)
                             TextButton(
+                              // It ends a press when the button changes under
+                              // the finger.
+                              key: ValueKey(label),
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,

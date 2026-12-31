@@ -12,7 +12,7 @@ String encryptionLabel(
   String nick,
   L10n l10n,
 ) => isBlockedBy(keys)
-    ? l10n.encryptionKeysMissing
+    ? l10n.encryptionKeysUnusable
     : switch (state) {
         EncryptionStateNone() => l10n.chatNotEncrypted,
         EncryptionStateNegotiating() => l10n.encryptionAsking(isolated(nick)),

@@ -233,29 +233,61 @@ void main() {
       var session = (await phone.connect())['one']!;
       await session.untilRegistered();
       await session.keys.until((keys) => keys == .ready);
-      const start = CommandEncryption(
-        nick: 'bob',
-        action: EncryptionActionStart(),
-      );
+      final requests = session.encryptionRequests;
+      Future<void> untilRefused(String nick) =>
+          requests.until((all) => all[nick]?.isRefused ?? false);
       await phone.values.file.save();
       phone.fillDisk();
-      for (final command in [start, const CommandResetEncryptionIdentity()]) {
-        session.send(command);
-        await session.keys.until((keys) => keys == .changeRefused);
-        phone.networkChanges.add(null);
-        await session.keys.until((keys) => keys == .ready);
-      }
+      session
+        ..send(
+          const CommandEncryption(nick: 'Bob', action: EncryptionActionStart()),
+        )
+        ..send(const CommandResetEncryptionIdentity(), chat: 'carol');
+      expect(requests.value.keys, {'bob', 'carol'});
+      await untilRefused('bob');
+      await untilRefused('carol');
+      session.giveUpEncrypting('carol');
+      expect(requests.value.keys, {'bob'});
+      expect(session.keys.value, KeysStatus.ready);
       expect(await session.safetyNumber(), isNull);
       expect(server.clients.single.heard.join(), isNot(contains('TAGMSG')));
 
+      server.clients.single.say(':bob!u@h NICK rob');
+      await untilRefused('rob');
+      expect(requests.value.keys, {'rob'});
+      session.encryptAgain('rob');
+      expect(requests.value['rob']!.isRefused, isFalse);
+      await untilRefused('rob');
+
       phone.emptyDisk();
-      session.send(start);
-      await session.untilEncryption<EncryptionStateNegotiating>('bob');
+      session.encryptAgain('rob');
+      await session.untilEncryption<EncryptionStateNegotiating>('rob');
+      await requests.until((all) => all.isEmpty);
       await soon(() => !phone.keysAreChanging);
       session = (await phone.restart())['one']!;
-      await session.untilEncryption<EncryptionStateStopped>('bob');
+      await session.untilEncryption<EncryptionStateStopped>('rob');
     },
   );
+
+  test('lost keys stay lost while the disk refuses new ones', () async {
+    final server = await startRelay();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    phone.values.of(Setting.keysMark, server: 'one').value = 'changing';
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    await session.keys.until((keys) => keys == .lost);
+    await phone.values.file.save();
+    phone.fillDisk();
+    session.send(const CommandResetEncryptionIdentity(), chat: 'bob');
+    await session.encryptionRequests.until(
+      (all) => all['bob']?.isRefused ?? false,
+    );
+    expect(session.keys.value, KeysStatus.lost);
+    phone.emptyDisk();
+    session.encryptAgain('bob');
+    await session.keys.until((keys) => keys == .ready);
+  });
 
   test('a stop of the app never brings plain text back', () async {
     final server = await startRelay();

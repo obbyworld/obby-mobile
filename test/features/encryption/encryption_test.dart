@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/secrets/encryption_keys.dart';
+import 'package:obby_mobile/features/encryption/encryption_actions.dart';
 import 'package:obby_mobile/features/encryption/encryption_lock.dart';
 import 'package:obby_mobile/features/encryption/encryption_sheet.dart';
 import 'package:obby_mobile/features/encryption/encryption_strip.dart';
@@ -30,6 +31,8 @@ void main() {
     EncryptionState state, {
     KeysStatus keys = KeysStatus.ready,
     VoidCallback? onVerify,
+    VoidCallback? onTryAgain,
+    VoidCallback? onGiveUp,
   }) => EncryptionStrip(
     state,
     keys: keys,
@@ -37,6 +40,8 @@ void main() {
     theirNumber: theirNumber,
     send: sent.add,
     onVerify: onVerify ?? () => fail('nobody asked for it'),
+    onTryAgain: onTryAgain,
+    onGiveUp: onGiveUp,
   );
 
   EncryptionDetails details(EncryptionState state, {bool isOnline = true}) =>
@@ -91,7 +96,7 @@ void main() {
       'unverified': <String>[],
       'verified': <String>[],
       'closed': ['Encrypt this chat', 'End encryption'],
-      'changed': ['Verify…', 'Accept new key'],
+      'changed': ['Verify…'],
       'stopped': ['Encrypt this chat', 'End encryption'],
     });
   });
@@ -157,10 +162,54 @@ void main() {
       );
       expect(
         find.text('Accept'),
-        keys == .ready || keys == .loading ? findsOneWidget : findsNothing,
+        isBlockedBy(keys) ? findsNothing : findsOneWidget,
         reason: keys.name,
       );
     }
+  });
+
+  testWidgets(
+    'a decision comes before what the disk or the key store refused',
+    (tester) async {
+      final asked = <String>[];
+      await show(
+        tester,
+        strip(
+          const EncryptionStateOfferReceived(),
+          keys: .notSaved,
+          onTryAgain: () => asked.add('again'),
+          onGiveUp: () => asked.add('give up'),
+        ),
+      );
+      expect(buttons(tester), ['Accept', 'Decline', 'Try again']);
+      await tester.tap(find.text('Try again'));
+      await tester.tap(find.byTooltip('Close'));
+      expect(asked, ['again', 'give up']);
+
+      await show(
+        tester,
+        strip(const EncryptionStateNegotiating(), keys: .notSaved),
+      );
+      expect(buttons(tester), ['Cancel encryption']);
+      expect(find.textContaining('could not be saved yet'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a press ends when its button changes', (tester) async {
+    await show(tester, details(const EncryptionStateNegotiating()));
+    final press = await tester.startGesture(
+      tester.getCenter(find.text('Cancel encryption')),
+    );
+    await show(
+      tester,
+      details(
+        const EncryptionStateEstablished(verified: true, peerClosed: false),
+      ),
+    );
+    await press.moveTo(tester.getCenter(find.text('End encryption')));
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(find.text('End encryption?'), findsNothing);
   });
 
   testWidgets('the sheet turns encryption on, but not without a connection', (

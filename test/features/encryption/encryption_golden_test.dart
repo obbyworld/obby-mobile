@@ -61,12 +61,12 @@ void main() {
   const dark = Brightness.dark;
   const ltr = TextDirection.ltr;
   for (final (look, size, scale, brightness, direction, locale) in [
-    ('states', const Size(360, 1250), 1.0, dark, ltr, 'en'),
-    ('states_light', const Size(360, 1250), 1.0, Brightness.light, ltr, 'en'),
-    ('states_large_text', const Size(320, 2750), 2.0, dark, ltr, 'de'),
+    ('states', const Size(360, 1360), 1.0, dark, ltr, 'en'),
+    ('states_light', const Size(360, 1360), 1.0, Brightness.light, ltr, 'en'),
+    ('states_large_text', const Size(320, 3250), 2.0, dark, ltr, 'de'),
     (
       'states_right_to_left',
-      const Size(360, 1250),
+      const Size(360, 1360),
       1.0,
       dark,
       TextDirection.rtl,
@@ -85,10 +85,11 @@ void main() {
           sideDocked: false,
           child: Column(
             children: [
-              for (final (state, keys) in [
+              for (final (state, keys, isRefused) in [
                 for (final state in encryptionStates.values)
-                  (state, KeysStatus.ready),
-                (const EncryptionStateNone(), KeysStatus.lost),
+                  (state, KeysStatus.ready, false),
+                (const EncryptionStateNone(), KeysStatus.lost, false),
+                (const EncryptionStateNone(), KeysStatus.ready, true),
               ]) ...[
                 ChatHeader(
                   target: sampleTarget('iris', online: true),
@@ -110,6 +111,8 @@ void main() {
                   theirNumber: theirNumber,
                   send: (_) {},
                   onVerify: () {},
+                  onTryAgain: isRefused ? () {} : null,
+                  onGiveUp: () {},
                 ),
               ],
             ],

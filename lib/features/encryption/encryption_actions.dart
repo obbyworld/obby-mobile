@@ -7,6 +7,15 @@ import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 
+/// The name of the sheet about the encryption of the open chat, and of the
+/// questions about it. They go away when the chat is with another nick.
+const encryptionRoute = 'encryption';
+
+void closeEncryption(BuildContext context) => Navigator.of(
+  context,
+  rootNavigator: true,
+).popUntil((route) => route.settings.name != encryptionRoute);
+
 typedef EncryptionChoice = ({String label, VoidCallback onPressed});
 
 String isolated(String nick) => '\u2068${shownName(nick)}\u2069';
@@ -15,7 +24,7 @@ String isolated(String nick) => '\u2068${shownName(nick)}\u2069';
 /// the keys.
 bool isBlockedBy(KeysStatus keys) => switch (keys) {
   .unavailable || .lost || .damaged || .tooNew => true,
-  .loading || .ready || .notSaved || .changeRefused => false,
+  .loading || .ready || .notSaved => false,
 };
 
 bool canStartAfter(EncryptionProblem reason) => switch (reason) {
@@ -44,6 +53,7 @@ List<EncryptionChoice> encryptionChoices(
       title: l10n.encryptionEndTitle,
       message: l10n.encryptionEndAbout(isolated(nick)),
       action: l10n.encryptionEnd,
+      name: encryptionRoute,
     );
     if (isSure) act(const EncryptionActionEnd());
   }
@@ -100,6 +110,7 @@ Future<void> makeNewKeys(
     title: l10n.encryptionNewKeysTitle,
     message: l10n.encryptionNewKeysAbout,
     action: l10n.encryptionNewKeys,
+    name: encryptionRoute,
   );
   if (isSure) send(const CommandResetEncryptionIdentity());
 }

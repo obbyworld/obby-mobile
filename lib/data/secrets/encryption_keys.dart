@@ -33,10 +33,6 @@ enum KeysStatus {
   /// The engine has them and the key store refused the last change, which a
   /// restart would undo.
   notSaved,
-
-  /// The disk is full or refuses for another reason, so nothing was encrypted
-  /// and no identity was made. The same command tries again.
-  changeRefused,
 }
 
 /// The encryption keys of one server. They belong to the server and not to the
@@ -53,7 +49,6 @@ final class EncryptionKeys {
   Secret? _newest;
   bool _isNewestStored = false;
   Future<void> _storing = Future.value();
-  KeysStatus? _beforeRefusal;
 
   SecretId get _id => SecretId(_server, .encryptionKeys);
 
@@ -76,7 +71,6 @@ final class EncryptionKeys {
   /// never be mixed up with a server that has no keys yet.
   Future<String?> load() async {
     await _storing;
-    _dropRefusal();
     try {
       if (_newest == null) {
         final stored = await _secrets.read(_id);
@@ -117,12 +111,9 @@ final class EncryptionKeys {
   /// plain text, so the engine must not get the command then.
   Future<bool> expectChange() {
     final noted = _storing.then((_) async {
-      _dropRefusal();
       final before = _mark.value;
       if (await _isMarked(_changing)) return true;
       _mark.value = before;
-      _beforeRefusal = status.value;
-      status.value = .changeRefused;
       return false;
     });
     // The caller hears of an error.
@@ -143,7 +134,6 @@ final class EncryptionKeys {
 
   /// Tries again what the key store refused.
   void retry() {
-    _dropRefusal();
     if (status.value == .notSaved) _store();
   }
 
@@ -151,13 +141,6 @@ final class EncryptionKeys {
   Future<void> close() async {
     await _storing;
     status.dispose();
-  }
-
-  void _dropRefusal() {
-    if (_beforeRefusal case final before?) {
-      _beforeRefusal = null;
-      if (status.value == .changeRefused) status.value = before;
-    }
   }
 
   Future<bool> _isMarked(String mark) async {

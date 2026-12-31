@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/secrets/encryption_keys.dart';
@@ -13,29 +14,78 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 /// Shows how the chat with [nick] is encrypted and what can be done about it.
-void showEncryptionSheet(BuildContext context, Session session, String nick) {
-  final target = session.targetOf(nick);
-  unawaited(
-    showObbySheet<void>(
-      context,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([target, session.keys, session.state]),
-        builder: (context, _) => FutureBuilder(
-          future: session.safetyNumber(),
-          builder: (context, ours) => EncryptionDetails(
-            target.value?.encryption ?? const EncryptionStateNone(),
-            keys: session.keys.value,
-            nick: target.value?.name ?? nick,
-            theirNumber: target.value?.safetyNumber,
-            ourNumber: ours.data,
-            send: session.state.value.phase == .registered
-                ? session.send
-                : null,
-          ),
+void showEncryptionSheet(BuildContext context, Session session, String nick) =>
+    unawaited(
+      showObbySheet<void>(
+        context,
+        name: encryptionRoute,
+        child: _LiveDetails(session, nick),
+      ),
+    );
+
+class _LiveDetails extends StatefulWidget {
+  const new(this.session, this.nick);
+
+  final Session session;
+  final String nick;
+
+  @override
+  State<_LiveDetails> createState() => _LiveDetailsState();
+}
+
+class _LiveDetailsState extends State<_LiveDetails> {
+  late final ValueListenable<TargetSummary?> _target = widget.session.targetOf(
+    widget.nick,
+  );
+  String? _number;
+
+  @override
+  void initState() {
+    super.initState();
+    _number = _target.value?.safetyNumber;
+    _target.addListener(_onTarget);
+  }
+
+  @override
+  void dispose() {
+    _target.removeListener(_onTarget);
+    super.dispose();
+  }
+
+  /// What the reader compares here is no longer the key that they would decide
+  /// about, so they start over.
+  void _onTarget() {
+    final before = _number;
+    _number = _target.value?.safetyNumber;
+    if (before != null && _number != before) closeEncryption(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _LiveDetails(:session, :nick) = widget;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _target,
+        session.keys,
+        session.state,
+        session.encryptionRequests,
+      ]),
+      builder: (context, _) => FutureBuilder(
+        future: session.safetyNumber(),
+        builder: (context, ours) => EncryptionDetails(
+          _target.value?.encryption ?? const EncryptionStateNone(),
+          keys: session.keys.value,
+          nick: _target.value?.name ?? nick,
+          theirNumber: _target.value?.safetyNumber,
+          ourNumber: ours.data,
+          isRefused:
+              session.encryptionRequests.value[session.fold(nick)]?.isRefused ??
+              false,
+          send: session.state.value.phase == .registered ? session.send : null,
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class EncryptionDetails extends StatelessWidget {
@@ -46,6 +96,7 @@ class EncryptionDetails extends StatelessWidget {
     required this.theirNumber,
     required this.ourNumber,
     required this.send,
+    this.isRefused = false,
     super.key,
   });
 
@@ -58,6 +109,9 @@ class EncryptionDetails extends StatelessWidget {
 
   /// Null before our first encrypted chat.
   final String? ourNumber;
+
+  /// Whether the disk refused what the reader asked for last.
+  final bool isRefused;
 
   /// Null while there is no connection.
   final ValueChanged<Command>? send;
@@ -101,11 +155,23 @@ class EncryptionDetails extends StatelessWidget {
             EncryptionStateEstablished() ||
             EncryptionStateStopped() => l10n.encryptionAbout(name),
           }),
+          if (state is EncryptionStateOfferReceived)
+            Text(l10n.encryptionNotYet),
           for (final (label, number) in numbers)
             if (number != null) _Fingerprint(label, number),
           if (numbers.isNotEmpty && theirNumber != null && ourNumber != null)
             Text(l10n.encryptionProof, style: text.bodySmall),
           Text(l10n.encryptionVisible, style: text.bodySmall),
+          if (isRefused)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l10n.encryptionKeysRefused,
+                style: text.bodyMedium!.copyWith(
+                  color: ObbyColors.of(context).danger,
+                ),
+              ),
+            ),
           Column(
             crossAxisAlignment: .stretch,
             children: [
@@ -156,9 +222,13 @@ class EncryptionDetails extends StatelessWidget {
     String label,
     VoidCallback? onPressed, {
     required bool isAdvised,
-  }) => isAdvised
-      ? FilledButton(onPressed: onPressed, child: Text(label))
-      : TextButton(onPressed: onPressed, child: Text(label));
+  }) {
+    // The key ends a press when the button changes under the finger.
+    final key = ValueKey(label);
+    return isAdvised
+        ? FilledButton(key: key, onPressed: onPressed, child: Text(label))
+        : TextButton(key: key, onPressed: onPressed, child: Text(label));
+  }
 }
 
 class _Fingerprint extends StatelessWidget {

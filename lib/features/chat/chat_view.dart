@@ -59,6 +59,7 @@ class ChatView extends StatefulWidget {
     this.mediaChanges,
     this.onClosed,
     this.channelAction,
+    this.lock,
     super.key,
   });
 
@@ -98,6 +99,9 @@ class ChatView extends StatefulWidget {
   final Listenable? mediaChanges;
   final VoidCallback? onClosed;
   final VoidCallback? Function(String channel)? channelAction;
+
+  /// See [Composer.lock].
+  final Widget? lock;
 
   @override
   State<ChatView> createState() => _ChatViewState();
@@ -598,6 +602,7 @@ class _ChatViewState extends State<ChatView> {
             quote: _buildAnswered,
             onOpen: widget.onOpen,
             onPerson: widget.onPerson,
+            lock: widget.lock,
             onAsk: () => _sinceAsked
               ..reset()
               ..start(),

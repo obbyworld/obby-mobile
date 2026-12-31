@@ -53,6 +53,7 @@ class Composer extends StatefulWidget {
     required this.onPerson,
     required this.onLogin,
     this.onAsk,
+    this.lock,
     super.key,
   });
 
@@ -82,8 +83,27 @@ class Composer extends StatefulWidget {
   /// Lets a guest log in, who can send files after that.
   final VoidCallback onLogin;
 
+  /// How the chat is encrypted, for where [HeaderHidden] says that nothing
+  /// above the chat shows it.
+  final Widget? lock;
+
   @override
   State<Composer> createState() => _ComposerState();
+}
+
+/// Whether there is no room for the header of the chat, as above the keyboard
+/// of a phone on its side.
+class HeaderHidden extends InheritedWidget {
+  const new({required this.isHidden, required super.child, super.key});
+
+  final bool isHidden;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HeaderHidden>()?.isHidden ??
+      false;
+
+  @override
+  bool updateShouldNotify(HeaderHidden old) => isHidden != old.isHidden;
 }
 
 /// A command that says something to somebody else, whose chat then opens.
@@ -775,6 +795,14 @@ class _ComposerState extends State<Composer> {
       setState(() => _isHeld = true);
       return;
     }
+    final waiting = _session.encryptionRequests.value;
+    if (commands.any(
+      (it) =>
+          it is CommandSend && waiting.containsKey(_session.fold(it.target)),
+    )) {
+      setState(() => _notice = L10n.of(context).composerNotEncrypted);
+      return;
+    }
     if (!saysHere) _awaitAnswer(text, commands);
     final hasFiles = command == null && _attachments.isNotEmpty;
     if (hasFiles) {
@@ -1033,6 +1061,7 @@ class _ComposerState extends State<Composer> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
+                        if (HeaderHidden.of(context)) ?widget.lock,
                         if (!hasRoom && _answered != null)
                           SizedBox(
                             width: constraints.maxWidth * _widthOfReply,

@@ -18,6 +18,38 @@ void main() {
     expect(it.sent.single.text, text);
   });
 
+  testWidgets('holds what goes to a chat that is not encrypted yet', (
+    tester,
+  ) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show(chat: 'Iris');
+    it.session.send(
+      const CommandEncryption(nick: 'iris', action: EncryptionActionStart()),
+    );
+    Future<void> send(String text) async {
+      await it.focus();
+      await it.keyboardSays(text);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+    }
+
+    await send('secret');
+    expect(it.text, 'secret');
+    expect(find.textContaining('encryption has not started'), findsOne);
+    await it.show();
+    await send('/msg IRIS secret');
+    expect(it.text, '/msg IRIS secret');
+    expect(it.sent, isEmpty);
+
+    it.session.giveUpEncrypting('iris');
+    await tester.tap(it.sendButton);
+    while (it.sent.isEmpty) {
+      await it.hearFromEngine();
+    }
+    expect(it.sent.single.target, 'IRIS');
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   testWidgets('sends nothing for spaces and lines', (tester) async {
     final it = await ComposerFixture.start(tester);
     await it.show();
