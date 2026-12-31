@@ -93,7 +93,8 @@ final class ServerNews {
   final _total = ValueNotifier<Unread>((unread: 0, mentions: 0));
   final Set<ValueNotifier<bool>> _mutes = {};
 
-  /// The invites to us that wait for an answer, one for each channel.
+  /// The invites to us that wait for an answer, one for each channel. Those of
+  /// ignored people are apart, and wait until the reader ignores them no more.
   ValueListenable<List<ObbyEventInvited>> get invites => _invites;
   final _invites = ValueNotifier<List<ObbyEventInvited>>(const []);
   static const _mostInvites = 5;
@@ -316,12 +317,16 @@ final class ServerNews {
     if (event is ObbyEventMessageOfTheDay) _isGreeting = false;
     if (event case ObbyEventInvited(:final channel, :final nick)
         when _session.fold(nick) ==
-                _session.fold(_session.state.value.me.nick) &&
-            !_isIgnored(event)) {
-      _removeInvites(channel);
+            _session.fold(_session.state.value.me.nick)) {
+      final isIgnored = _isIgnored(event);
+      final (alike, others) = (
+        _invites.value.where((it) => _isIgnored(it) == isIgnored),
+        _invites.value.where((it) => _isIgnored(it) != isIgnored),
+      );
       _invites.value = [
         event,
-        ..._invites.value.whereNot(_isIgnored).take(_mostInvites - 1),
+        ...alike.where((it) => !_isTo(it, channel)).take(_mostInvites - 1),
+        ...others,
       ];
     } else if (event case ObbyEventModelChanged(
       change: ModelChangeChannelJoined(:final channel),
@@ -436,12 +441,14 @@ final class ServerNews {
     };
   }
 
+  bool _isTo(ObbyEventInvited invite, String channel) =>
+      _session.fold(invite.channel) == _session.fold(channel);
+
   void _removeInvites(String channel) {
-    final id = _session.fold(channel);
-    if (!_invites.value.any((it) => _session.fold(it.channel) == id)) return;
+    if (!_invites.value.any((it) => _isTo(it, channel))) return;
     _invites.value = [
       for (final invite in _invites.value)
-        if (_session.fold(invite.channel) != id) invite,
+        if (!_isTo(invite, channel)) invite,
     ];
   }
 }
