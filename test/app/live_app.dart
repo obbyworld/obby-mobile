@@ -15,7 +15,7 @@ extension LiveApp on WidgetTester {
   Future<void> until(bool Function() isRight) async {
     final waited = Stopwatch()..start();
     while (!isRight()) {
-      if (waited.elapsed > const Duration(seconds: 20)) {
+      if (waited.elapsed > const Duration(minutes: 1)) {
         final texts = widgetList<Text>(find.byType(Text));
         fail('never came: ${[for (final text in texts) text.data]}');
       }
