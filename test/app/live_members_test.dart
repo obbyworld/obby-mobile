@@ -52,7 +52,11 @@ void main() {
     isAt('bob', 'h', 'Likes tea');
   });
 
-  Future<ScriptedServer> open(WidgetTester tester, Size size) async {
+  Future<ScriptedServer> open(
+    WidgetTester tester,
+    Size size, {
+    bool speaksWebSocket = false,
+  }) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = size;
@@ -61,6 +65,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final bans = <String>[];
     final server = await ScriptedServer.start(
+      speaksWebSocket: speaksWebSocket,
       answer: (client, line) {
         if (line.startsWith('MODE #tea +b ')) {
           bans.add(line.split(' ').last);
@@ -83,8 +88,11 @@ void main() {
       await phoneOn(
         server.port,
         channels: ['#tea', '#coffee'],
-        change: (values) =>
-            values.of(Setting.openChat, server: 'one').value = '#tea',
+        change: (values) => values
+          ..of(Setting.openChat, server: 'one').value = '#tea'
+          ..of(Setting.webSocketPath, server: 'one').value = speaksWebSocket
+              ? '/'
+              : '',
       ),
     );
     await tester.until(() => hasJoined(server, '#coffee'));
@@ -341,6 +349,23 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Kick user'));
     await tester.untilShown('The server refused: Unknown command');
     expect(server.clients.single.heard, contains('KICK #tea bob'));
+    await tester.leave();
+  });
+
+  testWidgets('offers no invite where there is no way to bring somebody', (
+    tester,
+  ) async {
+    final server = await open(
+      tester,
+      const Size(1280, 800),
+      speaksWebSocket: true,
+    );
+    final invite = find.byTooltip('Invite user');
+    await tester.until(() => isShown(invite));
+    server.clients.single.say(':irc.test MODE #tea +i');
+    await tester.until(() => !isShown(invite));
+    server.clients.single.say(':irc.test MODE #tea +o maya');
+    await tester.until(() => isShown(invite));
     await tester.leave();
   });
 

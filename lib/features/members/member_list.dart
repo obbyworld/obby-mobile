@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/members/invite_sheet.dart';
 import 'package:obby_mobile/features/members/member_groups.dart';
 import 'package:obby_mobile/features/members/member_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
@@ -19,7 +21,7 @@ class MemberList extends StatefulWidget {
     required this.onClose,
     required this.onPerson,
     required this.onMore,
-    required this.onInvite,
+    required this.address,
     super.key,
   });
 
@@ -31,7 +33,9 @@ class MemberList extends StatefulWidget {
 
   /// Lists what can be done with somebody.
   final ValueChanged<String> onMore;
-  final VoidCallback onInvite;
+
+  /// Where others can reach the channel, or null.
+  final ValueGetter<ServerLink?> address;
 
   @override
   State<MemberList> createState() => _MemberListState();
@@ -99,11 +103,7 @@ class _MemberListState extends State<MemberList> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: l10n.inviteUser,
-            onPressed: widget.onInvite,
-            icon: const Icon(Icons.person_add_alt_rounded),
-          ),
+          InviteButton(widget.session, widget.channel, address: widget.address),
         ],
       ),
     );
