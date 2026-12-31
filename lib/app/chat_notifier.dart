@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -27,6 +28,9 @@ import 'package:obby_mobile/ui/message_text/message_parser.dart';
 /// Whether the reader has this chat in front of them.
 typedef IsLookingAt = bool Function(Session session, CaseFolded chat);
 
+/// What a notification says, and why the last answer did not go out.
+typedef NotifiedText = ({List<NotifiedMessage> messages, String? note});
+
 /// Shows what waits in each chat of one server as a notification of the phone.
 ///
 /// It comes from the history, by the same marks that count what is unread. So
@@ -36,12 +40,15 @@ final class ChatNotifier {
     this._session,
     this._values,
     this._drafts,
-    this._histories, {
+    this._histories,
+    this._shown, {
     required this._isLookingAt,
   }) {
     _changes = _session.changes.listen(_onChange);
     _settings.addListener(_checkShown);
     _session.departures.addListener(_checkShown);
+    _account.addListener(_onAccount);
+    _events = _session.events.listen(_onEvents);
     _checks = inOrder(_checks, _findShown);
   }
 
@@ -51,37 +58,57 @@ final class ChatNotifier {
   final List<HistoryReader> _histories;
   final IsLookingAt _isLookingAt;
   late final StreamSubscription<void> _changes;
+  late final StreamSubscription<void> _events;
+  late final ValueNotifier<String> _account = _values.of(
+    Setting.account,
+    server: _server,
+  );
   late final Listenable _settings = Listenable.merge([
     _values.of(Setting.showNotifications),
     _values.of(Setting.highlightMentions),
   ]);
 
-  /// What each notification says now, which we do not know of one that an
-  /// earlier run left.
-  final Map<CaseFolded, List<NotifiedMessage>> _shown = {};
+  /// What each notification of the app says now, the one with the oldest news
+  /// first. We do not know that of one that an earlier run left.
+  final Map<NotifiedChat, NotifiedText> _shown;
   final Set<ValueNotifier<bool>> _mutes = {};
-
-  /// Why the last answer to a chat did not go out.
-  final Map<CaseFolded, String> _notes = {};
 
   /// The chats to look at again, and what just came there.
   final Map<CaseFolded, Set<int>> _waiting = {};
+
+  /// The time of the message that made the last sound in a chat.
+  final Map<CaseFolded, int> _soundedMs = {};
   Future<void> _checks = Future.value();
   bool _isDisposed = false;
 
+  static const _mostChats = 20;
   static const _mostShown = 8;
   static const _longestText = 1000;
+  static const _quietMs = 5000;
+  static const _mostSentAnswers = 50;
+
+  /// The nick can be somebody else's by then.
+  static const _longestWait = Duration(minutes: 2);
 
   String get _server => _session.server;
 
+  NotifiedChat _about(CaseFolded chat) => (server: _server, chat: chat);
+
+  Iterable<CaseFolded> get _shownHere => [
+    for (final (:server, :chat) in _shown.keys)
+      if (server == _server) chat,
+  ];
+
   Future<void> _findShown() async {
-    for (final NotifiedChat(:server, :chat) in await shownNotifications()) {
-      if (server == _server) _shown[chat] = const [];
+    for (final about in await shownNotifications()) {
+      if (about.server == _server) {
+        _shown[about] ??= (messages: const [], note: null);
+      }
     }
     _checkShown();
   }
 
-  void _checkShown() => _shown.keys.forEach(_check);
+  void _checkShown() => _shownHere.forEach(_check);
 
   void _onChange(ChatChanges change) {
     final (chat: (network: _, target: chat), :added, edited: _) = change;
@@ -90,7 +117,7 @@ final class ChatNotifier {
       for (final SavedMessage(:id, :message) in added)
         if (!message.historical && !message.own) id,
     };
-    if (news.isNotEmpty || _shown.containsKey(chat)) _check(chat, news);
+    if (news.isNotEmpty || _shown.containsKey(_about(chat))) _check(chat, news);
   }
 
   void _check(CaseFolded chat, [Set<int> news = const {}]) {
@@ -102,121 +129,233 @@ final class ChatNotifier {
 
   Future<void> _update(CaseFolded chat, Set<int> news) async {
     final unread = await _unreadIn(chat);
-    final shown = _shown[chat];
     if (_isDisposed) return;
-    if (unread.isEmpty) {
-      _shown.remove(chat);
-      _notes.remove(chat);
-      if (shown != null) await removeNotification(NotifiedChat(_server, chat));
-      return;
-    }
+    final isShown = _shown.containsKey(_about(chat));
+    if (unread.isEmpty) return isShown ? await _remove(_about(chat)) : null;
     final isNews = news.contains(unread.last.id);
-    if (shown == null && (!isNews || _isLookingAt(_session, chat))) return;
-    await _show(chat, unread, isNews: isNews);
+    if (!isShown && (!isNews || _isLookingAt(_session, chat))) return;
+    final timeMs = unread.last.place.timeMs;
+    final soundedMs = _soundedMs[chat];
+    final makesSound =
+        isNews && (soundedMs == null || (timeMs - soundedMs).abs() >= _quietMs);
+    if (makesSound) _soundedMs[chat] = timeMs;
+    await _show(chat, unread, isNews: isNews, makesSound: makesSound);
   }
 
+  Future<void> _remove(NotifiedChat about) async {
+    _shown.remove(about);
+    await removeNotification(about);
+  }
+
+  /// The answers in it would go out under another name now.
+  void _onAccount() => _checks = inOrder(_checks, () async {
+    for (final chat in _shownHere) {
+      await _remove(_about(chat));
+    }
+  });
+
+  void _onEvents(List<ObbyEvent> events) {
+    for (final event in events) {
+      if (event
+          case ObbyEventModelChanged(
+            change: ModelChangeNickChanged(:final from, :final to) ||
+                ModelChangeChannelRenamed(:final from, :final to),
+          )
+          when _shown.containsKey(_about(_session.fold(from)))) {
+        _checks = inOrder(
+          _checks,
+          () => _move(_session.fold(from), _session.fold(to)),
+        );
+      }
+    }
+  }
+
+  Future<void> _move(CaseFolded from, CaseFolded to) async {
+    await _session.finishSaving();
+    // Two chats that become one by name keep their own messages.
+    if (from == to || (await _unreadIn(from)).isNotEmpty) return;
+    final wasThere = (await shownNotifications()).contains(_about(from));
+    final note = _shown[_about(from)]?.note;
+    await _remove(_about(from));
+    final unread = await _unreadIn(to);
+    if (!wasThere || unread.isEmpty || _isDisposed) return;
+    await _show(to, unread, note: note, isNews: true);
+  }
+
+  /// Shows what waits in the chat. After a [press] that can be nothing, and we
+  /// show it again for the [note] or for the [answer].
   Future<void> _show(
     CaseFolded chat,
     List<SavedMessage> unread, {
-    required bool isNews,
-    bool isEncrypted = false,
+    Press? press,
+    String? note,
+    String? answer,
+    bool isNews = false,
+    bool makesSound = false,
   }) async {
+    final about = _about(chat);
     final l10n = phoneL10n();
     final parser = MessageParser(
       linkLabel: ChatLink.labelOf,
       readsMarkdown: _values.of(Setting.renderMarkdown).value,
     );
-    final messages = [
-      for (final SavedMessage(
-            message: ChatMessage(:sender, :text, :encryption, :key),
-          )
-          in unread)
-        (
-          sender: shownName(sender),
-          text: encryption == null
-              ? _cut(removeHidden(parser.parse(text).oneLine))
-              : l10n.notificationNew,
-          timeMs: key.timeMs,
-        ),
-    ];
-    if (!isNews && listEquals(messages, _shown[chat])) return;
-    _shown[chat] = messages;
+    final before = _shown[about];
+    final now = (
+      messages: [
+        for (final SavedMessage(
+              message: ChatMessage(:sender, :text, :encryption, :key),
+            )
+            in unread)
+          (
+            sender: shownName(sender),
+            text: encryption == null
+                ? _cut(removeHidden(parser.parse(text).oneLine))
+                : l10n.notificationNew,
+            timeMs: key.timeMs,
+          ),
+      ],
+      note: press == null ? note ?? before?.note : note,
+    );
+    if (press == null &&
+        !isNews &&
+        now.note == before?.note &&
+        listEquals(now.messages, before?.messages)) {
+      return;
+    }
+    final isChannel = _session.isChannel(chat);
+    final name = await _nameOf(chat);
+    if (_isDisposed) return;
+    if (isNews) _shown.remove(about);
+    _shown[about] = now;
+    while (_shown.length > _mostChats) {
+      await _remove(_shown.keys.first);
+    }
     await showNotification(
-      NotifiedChat(_server, chat),
-      messages: messages,
-      note: _notes[chat],
+      about,
+      messages: [
+        ...now.messages,
+        if (answer != null)
+          (
+            sender: null,
+            text: _cut(removeHidden(answer)),
+            timeMs: press!.time.millisecondsSinceEpoch,
+          ),
+      ],
+      note: now.note,
       me: shownName(_values.of(Setting.nick, server: _server).value),
-      channel: _session.isChannel(chat) ? shownName(await _nameOf(chat)) : null,
+      channel: isChannel ? shownName(name) : null,
       network: shownName(nameOfServer(_values, _server)),
       hidden: l10n.notificationNew,
       kind: l10n.notificationKind,
       answer: l10n.chatReply,
+      canAnswer: !unread.any(_isForFew),
       markRead: l10n.channelsMarkRead,
+      shownMs: unread.lastOrNull?.place.timeMs ?? press!.shownMs,
       isEncrypted:
-          isEncrypted ||
+          (press?.wasEncrypted ?? false) ||
           unread.any((saved) => saved.message.encryption != null),
+      account: isChannel
+          ? null
+          : unread.isEmpty
+          ? press!.account
+          : unread.last.message.account,
       isNews: isNews,
+      makesSound: makesSound,
     );
   }
 
-  /// Marks all of the chat as read. Returns false while the server is out of
-  /// reach.
-  Future<bool> markRead(CaseFolded chat) async {
-    if (!await _session.untilOpen(chat)) return false;
-    final newest = await _newestUnread(chat, weight: 1, limit: 1);
-    if (newest.isEmpty) return true;
-    _session.send(
-      CommandMarkRead(target: chat, atMs: newest.single.place.timeMs),
-    );
-    await _session.settle();
+  /// Everybody in the chat would read the answer.
+  static bool _isForFew(SavedMessage saved) =>
+      saved.message.context != null || saved.message.recipient != null;
+
+  /// Does what the reader pressed. Returns false when it has to wait.
+  Future<bool> press(Press press) async {
+    if (press.answer case final answer?) {
+      await _answer(press, answer);
+      return true;
+    }
+    if (!await _session.untilOpen(press.about.chat)) return false;
+    await _markRead(press);
     return true;
   }
 
-  /// Says [text] in the chat, which is then read. When it does not go out, the
-  /// chat keeps it and the notification tells. When [isEncrypted], the reader
-  /// answered to something encrypted.
-  Future<void> answer(
-    CaseFolded chat,
-    String text, {
-    required bool isEncrypted,
-  }) async {
-    final l10n = phoneL10n();
-    final isSaid =
-        TypedCommand.read(text) == null &&
-        await _session.untilOpen(chat) &&
-        await _session.mayAnswer(chat, isEncrypted: isEncrypted);
-    if (!isSaid) {
-      _drafts.add(
-        _server,
-        chat,
-        Draft(text: text),
-        isKept: !canHoldSecret(text) && await _session.isKept(chat),
-      );
-      return await _tell(chat, l10n.chatNotSent, isEncrypted: isEncrypted);
-    }
-    final ended = await _session.sendAndHear(
-      _session.say(await _nameOf(chat), messageOf(text), answered: null),
+  Future<void> _markRead(Press press) async {
+    _session.send(
+      CommandMarkRead(target: press.about.chat, atMs: press.shownMs),
     );
-    if (ended is ObbyEventSendConfirmed) {
-      _notes.remove(chat);
-      await markRead(chat);
-      return;
-    }
-    await _tell(
-      chat,
-      ended == null ? l10n.chatNotConfirmed : l10n.chatNotSent,
-      isEncrypted: isEncrypted,
-    );
+    await _session.settle();
+    _check(press.about.chat);
+    await _checks;
   }
 
-  Future<void> _tell(
-    CaseFolded chat,
-    String note, {
-    required bool isEncrypted,
-  }) async {
-    _notes[chat] = note;
-    final unread = await _unreadIn(chat);
-    await _show(chat, unread, isNews: true, isEncrypted: isEncrypted);
+  /// Says [text] in the chat, which is then read as far as the notification
+  /// showed it. Whatever goes wrong, the notification tells.
+  Future<void> _answer(Press press, String text) async {
+    final chat = press.about.chat;
+    final l10n = phoneL10n();
+    final sent = _values.of(Setting.sentAnswers);
+    String? note = l10n.chatNotConfirmed;
+    try {
+      // An earlier run ended before it heard how this went.
+      if (sent.value.contains(press.id)) return;
+      note = l10n.chatNotSent;
+      // Android keeps a notification that was answered until it changes.
+      await _show(
+        chat,
+        await _unreadIn(chat),
+        press: press,
+        answer: press.wasEncrypted ? null : text,
+      );
+      if (!await _maySend(press, text)) {
+        _drafts.add(
+          _server,
+          chat,
+          Draft(text: text),
+          isKept:
+              !press.wasEncrypted &&
+              !canHoldSecret(text) &&
+              await _session.isKept(chat),
+        );
+        return;
+      }
+      final command = _session.say(
+        await _nameOf(chat),
+        messageOf(text),
+        answered: null,
+      );
+      sent.value = [
+        ...sent.value.skip(max(0, sent.value.length - _mostSentAnswers + 1)),
+        press.id,
+      ];
+      await _values.file.save();
+      note = l10n.chatNotConfirmed;
+      final isSent = await _session.sendAndHear(command);
+      if (isSent != null) note = isSent ? null : l10n.chatNotSent;
+      if (note == null) await _markRead(press);
+    } finally {
+      if (note != null) {
+        await _show(
+          chat,
+          await _unreadIn(chat),
+          press: press,
+          note: note,
+          isNews: true,
+          makesSound: true,
+        );
+      }
+    }
+  }
+
+  Future<bool> _maySend(Press press, String text) async {
+    final chat = press.about.chat;
+    return TypedCommand.read(text) == null &&
+        await _session.untilOpen(chat) &&
+        DateTime.now().difference(press.time).abs() < _longestWait &&
+        await _session.mayAnswer(
+          chat,
+          wasEncrypted: press.wasEncrypted,
+          account: press.account,
+        );
   }
 
   /// What the reader wants to hear of in this chat, the oldest first. In a
@@ -299,14 +438,16 @@ final class ChatNotifier {
   void dispose({required bool isGone}) {
     _isDisposed = true;
     unawaited(_changes.cancel());
+    unawaited(_events.cancel());
+    _account.removeListener(_onAccount);
     _settings.removeListener(_checkShown);
     _session.departures.removeListener(_checkShown);
     for (final isMuted in _mutes) {
       isMuted.removeListener(_checkShown);
     }
     if (!isGone) return;
-    for (final chat in _shown.keys) {
-      unawaited(removeNotification(NotifiedChat(_server, chat)));
+    for (final chat in _shownHere) {
+      unawaited(_remove(_about(chat)));
     }
   }
 }

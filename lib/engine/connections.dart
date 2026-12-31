@@ -33,9 +33,11 @@ final class Connections {
     this._disk,
     this._memory,
     this._gate,
+    this._only,
   );
 
-  /// Starts the worker and connects to every saved server that is on.
+  /// Starts the worker and connects to every saved server that is on, or to
+  /// none before [connect] without [connects].
   ///
   /// [networkChanges] only makes us check the links earlier. Throws a
   /// [ConnectionsError] when the worker cannot start.
@@ -47,6 +49,7 @@ final class Connections {
     required HistoryStore memory,
     required Gate gate,
     Stream<void> networkChanges = const Stream.empty(),
+    bool connects = true,
   }) async {
     final connections = Connections._(
       values,
@@ -55,6 +58,7 @@ final class Connections {
       disk,
       memory,
       gate,
+      connects ? null : const {},
     );
     await connections._start(networkChanges);
     values.of(Setting.servers).value.forEach(connections.add);
@@ -67,6 +71,9 @@ final class Connections {
   final HistoryStore _disk;
   final HistoryStore _memory;
   final Gate _gate;
+
+  /// Those we connect to in a run without a window, or null for all.
+  Set<String>? _only;
   final ValueNotifier<List<Session>> _sessions = ValueNotifier(const []);
 
   /// Those we are leaving, which can still report something to store.
@@ -217,8 +224,8 @@ final class Connections {
 
   /// Connects at once where the link is gone, after we slept or moved to
   /// another network.
-  void wake() {
-    _worker.send(const CheckLinks());
+  void wake([String? only]) {
+    _worker.send(CheckLinks(only));
     for (final session in _sessions.value) {
       // The key store answers after the first unlock of the phone.
       if (session.problem.value case PasswordMissing(reason: .unavailable)) {
@@ -229,10 +236,24 @@ final class Connections {
     }
   }
 
+  /// Connects to [server] as well, or to every one.
+  void connect([String? server]) {
+    final only = _only;
+    if (only == null || only.contains(server)) return;
+    _only = server == null ? null : {...only, server};
+    for (final session in _sessions.value) {
+      if (!only.contains(session.server) && _isWanted(session)) {
+        session.connect();
+      }
+    }
+  }
+
+  bool _isWanted(Session session) =>
+      (_only?.contains(session.server) ?? true) &&
+      _values.of(Setting.isEnabled, server: session.server).value;
+
   void _connectIfOn(Session session) =>
-      _values.of(Setting.isEnabled, server: session.server).value
-      ? session.connect()
-      : session.setUp();
+      _isWanted(session) ? session.connect() : session.setUp();
 
   late final Listenable _ruleSettings = Listenable.merge([
     _values.of(Setting.keepHistory),

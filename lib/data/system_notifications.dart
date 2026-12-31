@@ -1,44 +1,96 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 const _channel = OptionalMethodChannel('world.obby.mobile/notifications');
+const _presses = OptionalMethodChannel('world.obby.mobile/background');
 
-typedef NotifiedMessage = ({String sender, String text, int timeMs});
+/// The sender is null for the reader.
+typedef NotifiedMessage = ({String? sender, String text, int timeMs});
 
-/// Which chat a notification is about. There is one for each.
-@immutable
-final class NotifiedChat {
-  const new(this.server, this.chat);
+/// Which chat a notification is about, by its folded name. There is one for
+/// each.
+typedef NotifiedChat = ({String server, String chat});
 
-  /// Null for what we did not write, since any app can open ours.
-  static NotifiedChat? fromTag(String tag) {
-    try {
-      return switch (jsonDecode(tag)) {
-        [final String server, final String chat] => NotifiedChat(server, chat),
-        _ => null,
-      };
-    } on FormatException {
-      return null;
-    }
+/// Null for what we did not write, since any app can open ours.
+NotifiedChat? _chatOf(String tag) => switch (_decoded(tag)) {
+  [final String server, final String chat] => (server: server, chat: chat),
+  _ => null,
+};
+
+String _tagOf(NotifiedChat about) => jsonEncode([about.server, about.chat]);
+
+Object? _decoded(String json) {
+  try {
+    return jsonDecode(json);
+  } on FormatException {
+    return null;
   }
-
-  final String server;
-
-  /// Its folded name.
-  final String chat;
-
-  String get _tag => jsonEncode([server, chat]);
 }
 
-/// Shows [messages], the oldest first, and a [note] of ours after them. The
-/// phone makes a sound with [isNews]. Without it, a notification that the
-/// reader wiped away does not come back.
+/// What a notification said when the reader pressed one of its buttons. The
+/// chat can be another one by the time we act.
+typedef Press = ({
+  String id,
+  NotifiedChat about,
+  DateTime time,
+
+  /// The time of the last message it showed.
+  int shownMs,
+  bool wasEncrypted,
+
+  /// Of whoever sent that message, when we knew it.
+  String? account,
+
+  /// Null marks the chat as read.
+  String? answer,
+});
+
+Press? _pressOf(Object? call) => switch (call) {
+  {
+    'id': final String id,
+    'about': final String about,
+    'pressedMs': final int pressedMs,
+    'answer': final String? answer,
+  } =>
+    switch (_decoded(about)) {
+      [
+        final String server,
+        final String chat,
+        final int shownMs,
+        final bool wasEncrypted,
+        final String? account,
+      ] =>
+        (
+          id: id,
+          about: (server: server, chat: chat),
+          time: DateTime.fromMillisecondsSinceEpoch(pressedMs),
+          shownMs: shownMs,
+          wasEncrypted: wasEncrypted,
+          account: account,
+          answer: answer,
+        ),
+      _ => null,
+    },
+  _ => null,
+};
+
+/// Hands every press to [act], also those from before now. It tells whether
+/// that is done, or else the system asks again later.
+void onPress(Future<bool> Function(Press press) act) =>
+    _presses.setMethodCallHandler(
+      (call) async => switch (_pressOf(call.arguments)) {
+        final press? => await act(press),
+        null => true,
+      },
+    );
+
+/// Shows [messages], the oldest first, and a [note] of ours after them. Only
+/// with [isNews] it comes back after the reader wiped it away.
 ///
 /// [hidden] is all that a locked phone says, besides the [network].
 Future<void> showNotification(
-  NotifiedChat chat, {
+  NotifiedChat about, {
   required List<NotifiedMessage> messages,
   required String? note,
   required String me,
@@ -47,11 +99,22 @@ Future<void> showNotification(
   required String hidden,
   required String kind,
   required String answer,
+  required bool canAnswer,
   required String markRead,
+  required int shownMs,
   required bool isEncrypted,
+  required String? account,
   required bool isNews,
+  required bool makesSound,
 }) => _channel.invokeMethod('show', {
-  'tag': chat._tag,
+  'tag': _tagOf(about),
+  'about': jsonEncode([
+    about.server,
+    about.chat,
+    shownMs,
+    isEncrypted,
+    account,
+  ]),
   'note': note,
   'me': me,
   'channel': channel,
@@ -59,23 +122,25 @@ Future<void> showNotification(
   'hidden': hidden,
   'kind': kind,
   'answer': answer,
+  'canAnswer': canAnswer,
   'markRead': markRead,
   'isEncrypted': isEncrypted,
   'isNews': isNews,
+  'makesSound': makesSound,
   'messages': [
     for (final (:sender, :text, :timeMs) in messages)
       {'sender': sender, 'text': text, 'timeMs': timeMs},
   ],
 });
 
-Future<void> removeNotification(NotifiedChat chat) =>
-    _channel.invokeMethod('remove', chat._tag);
+Future<void> removeNotification(NotifiedChat about) =>
+    _channel.invokeMethod('remove', _tagOf(about));
 
 /// Those on the screen, which can be from an earlier run of the app.
 Future<List<NotifiedChat>> shownNotifications() async => [
   for (final tag
       in await _channel.invokeListMethod<String>('shown') ?? const <String>[])
-    ?NotifiedChat.fromTag(tag),
+    ?_chatOf(tag),
 ];
 
 /// The chats whose notification the reader presses, which can start the app.
@@ -83,7 +148,7 @@ Stream<NotifiedChat> get pressedChats =>
     const EventChannel('world.obby.mobile/pressed_chats')
         .receiveBroadcastStream()
         .cast<String>()
-        .map(NotifiedChat.fromTag)
+        .map(_chatOf)
         .where((chat) => chat != null)
         .cast();
 
@@ -91,6 +156,10 @@ Stream<NotifiedChat> get pressedChats =>
 /// notifications.
 Future<bool> allowNotifications() async =>
     await _channel.invokeMethod<bool>('allow') ?? false;
+
+/// The same without a question.
+Future<bool> areNotificationsAllowed() async =>
+    await _channel.invokeMethod<bool>('isAllowed') ?? false;
 
 /// Opens the page of the system for our notifications, which are of this
 /// [kind].

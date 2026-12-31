@@ -484,6 +484,9 @@ final class Session {
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
 
+  /// The same right now. [personOf] follows with the next frame.
+  Future<Person?> readPerson(String nick) => _read(_personOf(nick));
+
   List<String> get _ignored => _values.of(Setting.ignoreList).value;
 
   /// Whether the reader wants to hear nothing of whoever this is.

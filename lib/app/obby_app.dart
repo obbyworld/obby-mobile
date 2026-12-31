@@ -20,7 +20,7 @@ import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shared_in.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
-import 'package:obby_mobile/data/background_runs.dart';
+import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
@@ -154,14 +154,9 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _start();
+    _start(connects: _hasWindow);
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
-    unawaited(
-      onBackgroundRun((run) async {
-        if (_startup == null) _start();
-        return await _startup?.runInBackground(run) ?? false;
-      }),
-    );
+    onPress(_onPress);
     _links = widget.links.listen((text) {
       if (ChatLink.parse(text) case final ServerLink link) {
         _link = link;
@@ -179,16 +174,42 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     });
   }
 
-  void _onLifecycle(AppLifecycleState state) {
-    if (_hasWindow || state != .resumed && state != .inactive) return;
-    setState(() => _hasWindow = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openWaiting());
-    // The system can refuse what we need while it is locked.
-    if (_startup == null) {
-      _start();
-    } else if (_startup!.connections == null) {
-      unawaited(_startup!.run());
+  int _acting = 0;
+  Future<void> _leaving = Future.value();
+
+  Future<bool> _onPress(Press press) async {
+    _acting++;
+    try {
+      await _leaving;
+      if (_startup == null) _start(connects: false);
+      return await _startup?.press(press) ?? false;
+    } finally {
+      _acting--;
+      if (_acting == 0 && !_hasWindow) {
+        await (_leaving = inOrder(_leaving, _leave));
+      }
     }
+  }
+
+  /// Says goodbye, so that nobody sees us stay until the server misses us.
+  Future<void> _leave() async {
+    final startup = _startup;
+    _startup = null;
+    _shell.removeListener(_rememberShell);
+    await startup?.close();
+    await startup?.values.file.save();
+  }
+
+  Future<void> _onLifecycle(AppLifecycleState state) async {
+    if (_hasWindow || state != .resumed && state != .inactive) return;
+    _hasWindow = true;
+    await _leaving;
+    if (!mounted) return;
+    setState(() {
+      if (_startup case final startup?) return unawaited(startup.run());
+      _start();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openWaiting());
   }
 
   /// What another app hands us can start the app, and then it waits for the
@@ -204,7 +225,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       _shared = null;
       unawaited(takeShared(context, _shell, shared));
     }
-    if (_pressed case NotifiedChat(:final server, :final chat)) {
+    if (_pressed case (:final server, :final chat)) {
       _pressed = null;
       if (_startup!.notifierOf(server) case final notifier?) {
         closeWhatHidesChat(context);
@@ -234,7 +255,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  void _start() {
+  void _start({bool connects = true}) {
     try {
       _startup = Startup(
         widget.folders,
@@ -248,7 +269,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     _restoreShell();
     _shell.addListener(_rememberShell);
     _startup!.addListener(_openWaiting);
-    unawaited(_startup!.run());
+    if (connects) unawaited(_startup!.run());
   }
 
   bool _isLookingAt(Session session, String chat) =>

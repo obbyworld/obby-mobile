@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/app/bouncer_networks.dart';
 import 'package:obby_mobile/app/chat_notifier.dart';
 import 'package:obby_mobile/app/server_news.dart';
-import 'package:obby_mobile/data/background_runs.dart';
 import 'package:obby_mobile/data/db/history_database.dart'
     show HistoryTooNewException;
 import 'package:obby_mobile/data/db/history_reader.dart';
@@ -19,6 +18,7 @@ import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/data/system_notifications.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/connections.dart';
@@ -92,6 +92,7 @@ final class Startup extends ChangeNotifier {
   Map<Session, ServerNews> get news => _news;
   final Map<Session, ServerNews> _news = {};
   final Map<Session, ChatNotifier> _notifiers = {};
+  final Map<NotifiedChat, NotifiedText> _notified = {};
 
   ChatNotifier? notifierOf(String server) => _notifiers[connections?[server]];
 
@@ -108,10 +109,18 @@ final class Startup extends ChangeNotifier {
 
   Future<void>? _running;
 
-  /// Can be repeated after it failed.
-  Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
+  /// Connects to every server. Can be repeated after it failed.
+  Future<void> run() async {
+    await _run(connects: true);
+    connections?.connect();
+  }
 
-  Future<void> _run() async {
+  Future<void> _run({required bool connects}) =>
+      _running ??= _open(connects: connects)
+          .whenComplete(() => _running = null);
+
+  Future<void> _open({required bool connects}) async {
+    if (connections != null) return;
     if (_problem == StartProblem.failed) dismissProblem();
     // The chat that opened a picker still asks for what it gave.
     if (!_isPicking) unawaited(deletePickerCopies());
@@ -131,11 +140,10 @@ final class Startup extends ChangeNotifier {
         memory: memory,
         gate: gate,
         networkChanges: _networkChanges,
+        connects: connects,
       );
-      void follow() => _followSessions(connections, [disk.read, memory.read]);
-      connections.sessions.addListener(follow);
-      follow();
-      _connections = connections;
+      _connections = connections..sessions.addListener(_followSessions);
+      _followSessions();
     } on FileSystemException {
       _problem = StartProblem.failed;
     } on SecretException {
@@ -148,19 +156,17 @@ final class Startup extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Does what the system woke us for. Returns false when it has to wait.
-  Future<bool> runInBackground(BackgroundRun run) async {
-    if (connections == null) await this.run();
-    final notifier = notifierOf(run.about.server);
+  /// Does what the reader pressed in a notification, and connects to no other
+  /// server for it. Returns false when it has to wait.
+  Future<bool> press(Press press) async {
+    final server = press.about.server;
+    await _run(connects: false);
+    final notifier = notifierOf(server);
     if (notifier == null) return connections != null;
-    connections!.wake();
-    switch (run) {
-      case AnswerChat(:final about, :final text, :final isEncrypted):
-        await notifier.answer(about.chat, text, isEncrypted: isEncrypted);
-        return true;
-      case MarkChatRead(:final about):
-        return await notifier.markRead(about.chat);
-    }
+    connections!
+      ..connect(server)
+      ..wake(server);
+    return await notifier.press(press);
   }
 
   bool get _isPicking => values.servers.any(
@@ -172,7 +178,9 @@ final class Startup extends ChangeNotifier {
         ),
   );
 
-  void _followSessions(Connections connections, List<HistoryReader> histories) {
+  void _followSessions() {
+    final connections = _connections!;
+    final histories = [_disk!.read, _memory!.read];
     final sessions = connections.sessions.value;
     _news.removeWhere((session, news) {
       final isGone = !sessions.contains(session);
@@ -192,6 +200,7 @@ final class Startup extends ChangeNotifier {
         values,
         drafts,
         histories,
+        _notified,
         isLookingAt: _isLookingAt,
       );
       _news[session] ??= ServerNews(
@@ -210,6 +219,7 @@ final class Startup extends ChangeNotifier {
   Future<void>? _closing;
 
   Future<void> _close() async {
+    _connections?.sessions.removeListener(_followSessions);
     player.stop();
     calls.leave();
     gate.close();

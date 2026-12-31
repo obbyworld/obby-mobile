@@ -99,8 +99,8 @@ final class _Worker {
           if (connection == null) return done.send(null);
           connection.saver.whenSaved(() => done.send(null));
         }, answer: done);
-      case CheckLinks():
-        for (final server in _connections.keys) {
+      case CheckLinks(:final only):
+        for (final server in only == null ? _connections.keys : [only]) {
           _with(server, (connection) => connection?.checkLink());
         }
       case ChangeRules(:final rules):

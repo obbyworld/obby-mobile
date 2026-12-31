@@ -18,7 +18,7 @@ import androidx.core.app.RemoteInput
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import kotlin.random.Random
+import java.util.UUID
 
 private const val CHANNEL = "messages"
 private const val ID = 1
@@ -27,8 +27,7 @@ private const val OPEN = "world.obby.mobile.OPEN_CHAT"
 private const val ANSWER = "world.obby.mobile.ANSWER"
 private const val MARK_READ = "world.obby.mobile.MARK_READ"
 private const val TEXT = "text"
-private const val ENCRYPTED = "encrypted"
-private const val FIRST_PRESS = 1000
+private const val ABOUT = "about"
 
 /** Shows the messages that wait in a chat. Dart gives each chat a tag and decides what it says. */
 class ChatNotifications(private val context: Context, messenger: BinaryMessenger) {
@@ -44,6 +43,10 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
                     "remove" -> manager.cancel(call.arguments as String, ID)
                     "openSettings" -> openSettings(call.arguments as String)
                     "shown" -> return@setMethodCallHandler result.success(shown())
+                    "isAllowed" ->
+                        return@setMethodCallHandler result.success(
+                            manager.areNotificationsEnabled()
+                        )
                     "allow" -> return@setMethodCallHandler allow(result)
                     else -> return@setMethodCallHandler result.notImplemented()
                 }
@@ -62,62 +65,70 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
     private fun shown() = manager.activeNotifications.filter { it.id == ID }.mapNotNull { it.tag }
 
     private fun show(call: MethodCall) {
-        val tag = call.argument<String>("tag")!!
-        val isNews = call.argument<Boolean>("isNews")!!
-        if (!isNews && tag !in shown()) return
-        val network = call.argument<String>("network")!!
-        val channel = call.argument<String>("channel")
-        val messages = call.argument<List<Map<String, Any>>>("messages")!!
-        createChannel(call.argument<String>("kind")!!)
-        val me = Person.Builder().setName(call.argument<String>("me")!!).build()
+        fun text(name: String): String? = call.argument<String>(name)
+        fun has(name: String) = call.argument<Boolean>(name)!!
+        val tag = text("tag")!!
+        if (!has("isNews") && tag !in shown()) return
+        createChannel(text("kind")!!)
         val style =
-            NotificationCompat.MessagingStyle(me)
-                .setConversationTitle(channel)
-                .setGroupConversation(channel != null)
-        for (message in messages) {
-            val sender = message["sender"] as String
-            style.addMessage(
-                message["text"] as String,
-                message["timeMs"] as Long,
-                Person.Builder().setName(sender).setKey(sender).build(),
+            NotificationCompat.MessagingStyle(person(text("me")!!))
+                .setConversationTitle(text("channel"))
+                .setGroupConversation(text("channel") != null)
+        for (message in call.argument<List<Map<String, Any?>>>("messages")!!) {
+            // Nobody stands for the reader.
+            val sender = (message["sender"] as String?)?.let(::person)
+            style.addMessage(message["text"] as String, message["timeMs"] as Long, sender)
+        }
+        text("note")?.let {
+            val app = context.applicationInfo.loadLabel(context.packageManager)
+            style.addMessage(it, System.currentTimeMillis(), person(app))
+        }
+        fun builder() =
+            NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setSubText(text("network"))
+        val notification =
+            builder()
+                .setStyle(style)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setWhen(style.messages.last().timestamp)
+                .setOnlyAlertOnce(!has("makesSound"))
+                .setSilent(has("isNews") && !has("makesSound"))
+                .setAutoCancel(true)
+                .setContentIntent(opening(tag))
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(builder().setContentTitle(text("hidden")).build())
+        if (has("canAnswer")) {
+            val label = text("answer")!!
+            notification.addAction(
+                button(ANSWER, label, tag, text("about")!!)
+                    .addRemoteInput(RemoteInput.Builder(TEXT).setLabel(label).build())
+                    .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+                    .setAllowGeneratedReplies(false)
+                    .setAuthenticationRequired(true)
+                    .build()
             )
         }
-        call.argument<String>("note")?.let {
-            style.addMessage(it, System.currentTimeMillis(), null as Person?)
-        }
-        val hidden = builder(network).setContentTitle(call.argument<String>("hidden")!!).build()
+        notification.addAction(
+            button(MARK_READ, text("markRead")!!, tag, text("about")!!)
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+                .setAuthenticationRequired(has("isEncrypted"))
+                .build()
+        )
         try {
-            manager.notify(
-                tag,
-                ID,
-                builder(network)
-                    .setStyle(style)
-                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setDefaults(NotificationCompat.DEFAULT_ALL)
-                    .setWhen(style.messages.last().timestamp)
-                    .setOnlyAlertOnce(!isNews)
-                    .setAutoCancel(true)
-                    .setContentIntent(opening(tag))
-                    .addAction(answer(call, tag))
-                    .addAction(markRead(call, tag))
-                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                    .setPublicVersion(hidden)
-                    .build(),
-            )
+            manager.notify(tag, ID, notification.build())
         } catch (_: SecurityException) {
             // The reader took the permission back.
         }
     }
 
-    private fun builder(network: String) =
-        NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setSubText(network)
+    private fun person(name: CharSequence) = Person.Builder().setName(name).setKey("$name").build()
 
     /** The address tells the intents of two chats apart, which Android takes for one otherwise. */
-    private fun intent(action: String, tag: String, target: Class<*>, mark: String? = null) =
-        Intent(action, Uri.fromParts("chat", tag, mark), context, target)
+    private fun intent(action: String, tag: String, target: Class<*>) =
+        Intent(action, Uri.fromParts("chat", tag, null), context, target)
 
     private fun opening(tag: String) =
         PendingIntent.getActivity(
@@ -127,36 +138,28 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
             PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun press(action: String, tag: String, call: MethodCall, flag: Int): PendingIntent {
-        val mark = if (call.argument<Boolean>("isEncrypted")!!) ENCRYPTED else null
-        val intent = intent(action, tag, PressReceiver::class.java, mark)
-        return PendingIntent.getBroadcast(context, 0, intent, flag)
-    }
-
-    private fun answer(call: MethodCall, tag: String): NotificationCompat.Action {
-        val label = call.argument<String>("answer")!!
-        // The system writes the text into this one.
-        val isOpen =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-        return NotificationCompat.Action.Builder(0, label, press(ANSWER, tag, call, isOpen))
-            .addRemoteInput(RemoteInput.Builder(TEXT).setLabel(label).build())
-            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-            .setAllowGeneratedReplies(false)
-            .setAuthenticationRequired(true)
-            .setShowsUserInterface(false)
-            .build()
-    }
-
-    private fun markRead(call: MethodCall, tag: String) =
-        NotificationCompat.Action.Builder(
+    private fun button(
+        action: String,
+        label: String,
+        tag: String,
+        about: String,
+    ): NotificationCompat.Action.Builder {
+        // The system writes the answer into this one.
+        val canChange =
+            when {
+                action != ANSWER -> PendingIntent.FLAG_IMMUTABLE
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> PendingIntent.FLAG_MUTABLE
+                else -> 0
+            }
+        val press = intent(action, tag, PressReceiver::class.java).putExtra(ABOUT, about)
+        val flags = canChange or PendingIntent.FLAG_UPDATE_CURRENT
+        return NotificationCompat.Action.Builder(
                 0,
-                call.argument<String>("markRead")!!,
-                press(MARK_READ, tag, call, PendingIntent.FLAG_IMMUTABLE),
+                label,
+                PendingIntent.getBroadcast(context, 0, press, flags),
             )
-            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
-            .setAuthenticationRequired(call.argument<Boolean>("isEncrypted")!!)
             .setShowsUserInterface(false)
-            .build()
+    }
 
     private fun createChannel(kind: String) =
         manager.createNotificationChannel(
@@ -210,20 +213,13 @@ fun chatIn(intent: Intent): String? =
 /** Hears the buttons of a notification. The app can be gone by then. */
 class PressReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val call = PersistableBundle()
-        call.putString("tag", intent.data?.schemeSpecificPart ?: return)
-        when (intent.action) {
-            ANSWER -> {
-                val typed = RemoteInput.getResultsFromIntent(intent) ?: return
-                val text = typed.getCharSequence(TEXT) ?: return
-                call.putString("what", "answer")
-                call.putString("text", text.toString())
-                call.putString("isEncrypted", "${intent.data?.fragment == ENCRYPTED}")
-            }
-            MARK_READ -> call.putString("what", "markRead")
-            else -> return
-        }
-        // Each has a job of its own, so that a second answer does not replace the first.
-        context.runInBackground(Random.nextInt(FIRST_PRESS, Int.MAX_VALUE), call)
+        val answer = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(TEXT)?.toString()
+        if (intent.action == ANSWER && answer == null) return
+        val press = PersistableBundle()
+        press.putString("id", UUID.randomUUID().toString())
+        press.putString("about", intent.getStringExtra(ABOUT))
+        press.putLong("pressedMs", System.currentTimeMillis())
+        press.putString("answer", answer)
+        context.runInBackground(press)
     }
 }

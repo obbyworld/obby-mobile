@@ -19,6 +19,10 @@ enum Setting<T extends Object> {
   quitMessage<String>(''),
   showNotifications<bool>(false),
   highlightMentions<bool>(true),
+
+  /// The last answers from a notification that may have left, so that none goes
+  /// out again.
+  sentAnswers<List<String>>([]),
   mentionWords<List<String>>([]),
   sendTyping<bool>(true),
   swipeToReply<bool>(false),

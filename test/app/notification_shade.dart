@@ -9,7 +9,8 @@ typedef Notified = ({
   String hidden,
   List<String> says,
   String? note,
-  bool isEncrypted,
+  String about,
+  bool canAnswer,
 });
 
 /// The notifications of a phone.
@@ -33,12 +34,25 @@ final class NotificationShade {
   /// How often the phone made a sound.
   int sounds = 0;
 
-  /// Runs [call] without a window, and tells whether it is done.
-  Future<bool> run(Map<String, String> call) async {
+  /// Presses a button of the notification [tag], and tells whether that is
+  /// done. [about] is for one that an earlier run showed.
+  Future<bool> press(
+    String tag, {
+    String? answer,
+    String? about,
+    String id = 'press',
+    Duration ago = Duration.zero,
+  }) async {
+    final press = {
+      'id': id,
+      'about': about ?? shown[tag]!.about,
+      'pressedMs': DateTime.now().subtract(ago).millisecondsSinceEpoch,
+      'answer': answer,
+    };
     final done = Completer<ByteData?>();
     await _tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       'world.obby.mobile/background',
-      const StandardMethodCodec().encodeMethodCall(MethodCall('run', call)),
+      const StandardMethodCodec().encodeMethodCall(MethodCall('press', press)),
       done.complete,
     );
     return const StandardMethodCodec().decodeEnvelope((await done.future)!)
@@ -47,7 +61,7 @@ final class NotificationShade {
 
   Future<Object?> _answer(MethodCall call) async {
     switch (call.method) {
-      case 'allow':
+      case 'allow' || 'isAllowed':
         return allows;
       case 'openSettings':
         opened.add(call.arguments as String);
@@ -63,20 +77,23 @@ final class NotificationShade {
           'hidden': String hidden,
           'isNews': bool isNews,
           'note': String? note,
-          'isEncrypted': bool isEncrypted,
+          'about': String about,
+          'canAnswer': bool canAnswer,
+          'makesSound': bool makesSound,
           'messages': List<Object?> messages,
         } = call.arguments as Map<Object?, dynamic>;
-        if (isNews) sounds++;
         if (!isNews && !shown.containsKey(tag)) return null;
+        if (makesSound) sounds++;
         shown[tag] = (
           channel: channel,
           network: network,
           hidden: hidden,
           note: note,
-          isEncrypted: isEncrypted,
+          about: about,
+          canAnswer: canAnswer,
           says: [
             for (final message in messages.cast<Map<Object?, Object?>>())
-              '${message['sender']}: ${message['text']}',
+              '${message['sender'] ?? 'me'}: ${message['text']}',
           ],
         );
     }

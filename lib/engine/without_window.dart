@@ -44,31 +44,48 @@ extension WithoutWindow on Session {
     return channel != null && channel.memberCount > 0 && channel.mayWrite;
   }
 
-  /// Whether a message to [chat] would leave as the reader expects it. When
-  /// [isEncrypted], they saw that others encrypt there.
-  Future<bool> mayAnswer(String chat, {required bool isEncrypted}) async {
+  /// Whether a message to [chat] would leave as the reader expects it. They saw
+  /// whether the chat [wasEncrypted], and the [account] of whoever wrote.
+  Future<bool> mayAnswer(
+    String chat, {
+    required bool wasEncrypted,
+    required String? account,
+  }) async {
     if (isChannel(chat)) return true;
     if (keys.value.isBlocking ||
         encryptionRequests.value.containsKey(fold(chat))) {
       return false;
     }
+    final now = (await readPerson(chat))?.account;
+    if (account != null && now != null && account != now) return false;
     final isPlain = await sendsPlain(chat);
-    return isPlain != null && !(isPlain && isEncrypted);
+    return isPlain != null && !(isPlain && wasEncrypted);
   }
 
-  /// Sends [command], and tells how it ended, or null when nobody did in time.
-  Future<ObbyEvent?> sendAndHear(
-    CommandSend command, {
-    Duration patience = const Duration(seconds: 8),
-  }) => firstEvent(
-    (event) => switch (event) {
-      ObbyEventSendConfirmed(:final id) ||
-      ObbyEventSendFailed(:final id) => id == command.id,
-      _ => false,
-    },
-    after: () => send(command),
-    patience: patience,
-  );
+  /// Sends [command], and tells whether it left, or null when nobody knows.
+  Future<bool?> sendAndHear(CommandSend command) async {
+    final event = await firstEvent(
+      (event) => switch (event) {
+        ObbyEventSendConfirmed(:final id) ||
+        ObbyEventSendFailed(:final id) => id == command.id,
+        _ => false,
+      },
+      after: () => send(command),
+      patience: const Duration(seconds: 6),
+    );
+    return switch (event) {
+      ObbyEventSendConfirmed() => true,
+      ObbyEventSendFailed(:final reason) => switch (reason) {
+        SendFailureUnanswered() || SendFailureDisconnected() => null,
+        SendFailureRefused() ||
+        SendFailureMissingCapability() ||
+        SendFailureInvalid() ||
+        SendFailureTooLong() ||
+        SendFailureWithheld() => false,
+      },
+      _ => null,
+    };
+  }
 
   /// Gives what we did a moment to reach the server and the disk.
   Future<void> settle() async {

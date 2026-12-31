@@ -73,6 +73,9 @@ ChatMessage said(
   Map<String, String> tags = const {},
   Redaction? redacted,
   MessageEncryption? encryption,
+  String? account,
+  String? context,
+  String? recipient,
 }) => ChatMessage(
   key: MessageKey(timeMs: at, seq: at),
   msgid: msgid,
@@ -88,6 +91,9 @@ ChatMessage said(
   reactions: const {},
   redacted: redacted,
   encryption: encryption,
+  account: account,
+  context: context,
+  recipient: recipient,
 );
 
 ModelChangeMessageEdited edited(String msgid, MessageEdit edit) =>

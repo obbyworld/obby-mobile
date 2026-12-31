@@ -7,13 +7,16 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
   static let shared = ChatNotifications()
   private static let answer = "answer"
   private static let markRead = "markRead"
-  private static let encrypted = "encrypted"
+
+  /// What a notification offers.
+  private enum Offer: String, CaseIterable {
+    case answer, answerEncrypted, markRead
+  }
+
   private let center = UNUserNotificationCenter.current()
   private let pressed = LinkStream()
-  private var runs: BackgroundRuns?
 
   func register(with messenger: FlutterBinaryMessenger) {
-    runs = BackgroundRuns(messenger: messenger)
     FlutterEventChannel(name: "world.obby.mobile/pressed_chats", binaryMessenger: messenger)
       .setStreamHandler(pressed)
     FlutterMethodChannel(
@@ -28,6 +31,11 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
         result(nil)
       case ("shown", _):
         self.withShown { result($0) }
+      case ("isAllowed", _):
+        center.getNotificationSettings { settings in
+          let isAllowed = settings.authorizationStatus == .authorized
+          DispatchQueue.main.async { result(isAllowed) }
+        }
       case ("allow", _):
         center.requestAuthorization(options: [.alert, .sound]) { isAllowed, _ in
           DispatchQueue.main.async { result(isAllowed) }
@@ -49,47 +57,42 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
   }
 
   private func show(_ call: [String: Any]) {
-    guard let tag = call["tag"] as? String, let isNews = call["isNews"] as? Bool,
-      let network = call["network"] as? String,
-      let messages = call["messages"] as? [[String: Any]]
-    else { return }
+    func text(_ name: String) -> String { call[name] as? String ?? "" }
     let channel = call["channel"] as? String
-    let lines = messages.map { message in
+    let messages = call["messages"] as? [[String: Any]] ?? []
+    var lines = messages.map { message in
       let text = message["text"] as? String ?? ""
       return channel == nil ? text : "\(message["sender"] as? String ?? ""): \(text)"
     }
+    if let note = call["note"] as? String { lines.append(note) }
     let content = UNMutableNotificationContent()
-    content.title = channel ?? messages.last?["sender"] as? String ?? network
-    content.subtitle = network
-    content.body = (lines + [call["note"] as? String].compactMap(\.self))
-      .joined(separator: "\n")
-    content.threadIdentifier = tag
-    content.categoryIdentifier = call["isEncrypted"] as? Bool == true ? Self.encrypted : "open"
-    content.sound = isNews ? .default : nil
-    content.interruptionLevel = isNews ? .active : .passive
-    offerActions(call)
-    let request = UNNotificationRequest(identifier: tag, content: content, trigger: nil)
-    if isNews { return center.add(request) }
-    withShown { if $0.contains(tag) { self.center.add(request) } }
-  }
-
-  private func offerActions(_ call: [String: Any]) {
+    content.title = channel ?? messages.last?["sender"] as? String ?? text("network")
+    content.subtitle = text("network")
+    content.body = lines.joined(separator: "\n")
+    content.threadIdentifier = text("tag")
+    content.userInfo = ["about": text("about")]
+    let makesSound = call["makesSound"] as? Bool == true
+    content.sound = makesSound ? .default : nil
+    content.interruptionLevel = makesSound ? .active : .passive
+    let offer: Offer =
+      call["canAnswer"] as? Bool != true
+      ? .markRead : call["isEncrypted"] as? Bool == true ? .answerEncrypted : .answer
+    content.categoryIdentifier = offer.rawValue
     let answer = UNTextInputNotificationAction(
-      identifier: Self.answer, title: call["answer"] as? String ?? "",
-      options: .authenticationRequired,
-      textInputButtonTitle: call["answer"] as? String ?? "", textInputPlaceholder: "")
-    func category(_ name: String, marksReadWhenLocked: Bool) -> UNNotificationCategory {
+      identifier: Self.answer, title: text("answer"), options: .authenticationRequired,
+      textInputButtonTitle: text("answer"), textInputPlaceholder: "")
+    func category(_ offer: Offer) -> UNNotificationCategory {
       let markRead = UNNotificationAction(
-        identifier: Self.markRead, title: call["markRead"] as? String ?? "",
-        options: marksReadWhenLocked ? [] : .authenticationRequired)
+        identifier: Self.markRead, title: text("markRead"),
+        options: offer == .answerEncrypted ? .authenticationRequired : [])
       return UNNotificationCategory(
-        identifier: name, actions: [answer, markRead], intentIdentifiers: [],
-        hiddenPreviewsBodyPlaceholder: call["hidden"] as? String ?? "")
+        identifier: offer.rawValue, actions: offer == .markRead ? [markRead] : [answer, markRead],
+        intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: text("hidden"))
     }
-    center.setNotificationCategories([
-      category("open", marksReadWhenLocked: true),
-      category(Self.encrypted, marksReadWhenLocked: false),
-    ])
+    center.setNotificationCategories(Set(Offer.allCases.map(category)))
+    let request = UNNotificationRequest(identifier: text("tag"), content: content, trigger: nil)
+    if call["isNews"] as? Bool == true { return center.add(request) }
+    withShown { if $0.contains(request.identifier) { self.center.add(request) } }
   }
 
   // Dart knows which chat the reader looks at, so whatever it shows is for them.
@@ -98,8 +101,8 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
     withCompletionHandler completionHandler:
       @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    let isNews = notification.request.content.sound != nil
-    completionHandler(isNews ? [.banner, .list, .sound] : .list)
+    let makesSound = notification.request.content.sound != nil
+    completionHandler(makesSound ? [.banner, .list, .sound] : .list)
   }
 
   func userNotificationCenter(
@@ -107,54 +110,38 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     let request = response.notification.request
-    var call = ["what": response.actionIdentifier, "tag": request.identifier]
     switch response.actionIdentifier {
     case UNNotificationDefaultActionIdentifier:
       pressed.take(request.identifier)
-      return completionHandler()
-    case Self.answer:
-      call["text"] = (response as? UNTextInputNotificationResponse)?.userText ?? ""
-      call["isEncrypted"] = "\(request.content.categoryIdentifier == Self.encrypted)"
-    case Self.markRead:
-      break
+      completionHandler()
+    case Self.answer, Self.markRead:
+      let press: [String: Any] = [
+        "id": UUID().uuidString, "about": request.content.userInfo["about"] ?? "",
+        "pressedMs": Int(Date().timeIntervalSince1970 * 1000),
+        "answer": (response as? UNTextInputNotificationResponse)?.userText ?? NSNull(),
+      ]
+      act(on: press, onEnd: completionHandler)
     default:
-      return completionHandler()
-    }
-    RunningApp.start(hasWindow: false)
-    guard let runs else { return completionHandler() }
-    runs.run(call, onEnd: completionHandler)
-  }
-}
-
-/// Hands Dart what to do without a window. It waits here until Dart has started.
-final class BackgroundRuns {
-  private let channel: FlutterMethodChannel
-  private var waiting: [() -> Void] = []
-  private var isReady = false
-
-  init(messenger: FlutterBinaryMessenger) {
-    channel = FlutterMethodChannel(
-      name: "world.obby.mobile/background", binaryMessenger: messenger)
-    channel.setMethodCallHandler { [weak self] call, result in
-      guard let self, call.method == "ready" else { return result(FlutterMethodNotImplemented) }
-      isReady = true
-      result(nil)
-      waiting.forEach { $0() }
-      waiting.removeAll()
+      completionHandler()
     }
   }
 
   /// The system stops us soon after the reader leaves, unless we ask for this time.
-  func run(_ call: [String: String], onEnd: @escaping () -> Void) {
+  private func act(on press: [String: Any], onEnd: @escaping () -> Void) {
     var task = UIBackgroundTaskIdentifier.invalid
+    var isOver = false
     func end() {
-      if task == .invalid { return }
-      UIApplication.shared.endBackgroundTask(task)
-      task = .invalid
+      if isOver { return }
+      isOver = true
       onEnd()
+      UIApplication.shared.endBackgroundTask(task)
     }
     task = UIApplication.shared.beginBackgroundTask(expirationHandler: end)
-    let start = { [channel] in channel.invokeMethod("run", arguments: call) { _ in end() } }
-    if isReady { start() } else { waiting.append(start) }
+    let channel = FlutterMethodChannel(
+      name: "world.obby.mobile/background",
+      binaryMessenger: RunningApp.start(hasWindow: false).binaryMessenger)
+    // What we send waits until Dart listens.
+    channel.resizeBuffer(20)
+    channel.invokeMethod("press", arguments: press) { _ in end() }
   }
 }

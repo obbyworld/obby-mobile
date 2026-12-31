@@ -18,20 +18,19 @@ Future<void> main(List<String> arguments) async {
   installNetworkGuard();
   if (Platform.isAndroid && !kDebugMode) logOnlyErrors();
   WidgetsFlutterBinding.ensureInitialized();
+  final isPhone = Platform.isAndroid || Platform.isIOS;
   runApp(
     ObbyApp(
       await AppFolders.find(),
       hasWindow: !arguments.contains('no-window'),
       networkChanges: Connectivity().onConnectivityChanged,
-      links: Platform.isAndroid || Platform.isIOS
+      links: isPhone
           ? const EventChannel('world.obby.mobile/links')
                 .receiveBroadcastStream()
                 .cast()
           : const Stream.empty(),
-      shared: Platform.isAndroid || Platform.isIOS
-          ? sharedWithUs
-          : const Stream.empty(),
-      pressedChats: Platform.isAndroid ? pressedChats : const Stream.empty(),
+      shared: isPhone ? sharedWithUs : const Stream.empty(),
+      pressedChats: isPhone ? pressedChats : const Stream.empty(),
     ),
   );
   unawaited(findDownloads());
