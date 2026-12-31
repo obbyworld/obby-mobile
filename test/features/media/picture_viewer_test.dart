@@ -9,6 +9,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
+import 'package:obby_mobile/features/media/viewer/copy_picture.dart';
 import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/features/media/viewer/zoomable_picture.dart';
 
@@ -284,7 +285,6 @@ void main() {
         'gal',
         'dev.fluttercommunity.plus/share',
         'world.obby.mobile/privacy',
-        'world.obby.mobile/copied',
         'plugins.flutter.io/path_provider',
       ]) {
         final channel = MethodChannel(name);
@@ -373,20 +373,28 @@ void main() {
     ) async {
       Iterable<File> onDisk() =>
           caches.listSync(recursive: true).whereType<File>();
+      void comeBack() {
+        const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      }
+
       listen(tester);
-      tester.binding.handleAppLifecycleStateChanged(.resumed);
-      answers['hasPicture'] = true;
+      answers['needsCopiedPicture'] = true;
       await open(tester, rig, at: 0);
       await tester.tap(find.byTooltip('Copy'));
       await rig.until(tester, () => find.text('Copied').evaluate().isNotEmpty);
-      expect(onDisk(), hasLength(1));
       calls.clear();
-      rig.chat.close();
-      await rig.until(tester, () => calls.isNotEmpty);
+      final watch = watchCopiedPicture();
+      addTearDown(watch.dispose);
+      await tester.pump();
+      comeBack();
+      await rig.until(tester, () => calls.length == 2);
       await tester.pump();
       expect(onDisk(), hasLength(1));
-      answers['hasPicture'] = false;
-      rig.chat.close();
+      answers['needsCopiedPicture'] = false;
+      comeBack();
       await rig.until(tester, () => onDisk().isEmpty);
     });
 

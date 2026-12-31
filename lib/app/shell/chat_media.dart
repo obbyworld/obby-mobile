@@ -13,7 +13,6 @@ import 'package:obby_mobile/features/media/message_media.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/media/player/sound_actions.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
-import 'package:obby_mobile/features/media/viewer/copy_picture.dart';
 import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
@@ -85,7 +84,6 @@ final class ChatMedia {
       player.leave(media.server, chat: chat);
     }
     media.close(chat);
-    if (hasCopyOnDisk) unawaited(deleteCopiedPicture());
   }
 
   Widget show(

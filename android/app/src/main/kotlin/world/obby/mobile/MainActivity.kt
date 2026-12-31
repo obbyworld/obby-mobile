@@ -115,6 +115,7 @@ class MainActivity : FlutterActivity() {
                         copyPicture(call.arguments as String)
                         result.success(null)
                     }
+                    "needsCopiedPicture" -> result.success(needsCopiedPicture())
                     "copyPrivately" -> {
                         copyPrivately(call.arguments as String)
                         result.success(null)
@@ -142,9 +143,16 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun copyPicture(path: String) {
-        val picture = FileProvider.getUriForFile(this, "$packageName.clipboard", File(path))
+        val name = "$packageName.clipboard"
+        val picture = FileProvider.getUriForFile(this, name, File(path))
         getSystemService(ClipboardManager::class.java)
-            .setPrimaryClip(ClipData.newUri(contentResolver, "", picture))
+            .setPrimaryClip(ClipData.newUri(contentResolver, name, picture))
+    }
+
+    // Android tells only the app in front what is on the clipboard.
+    private fun needsCopiedPicture(): Boolean {
+        val clip = getSystemService(ClipboardManager::class.java).primaryClipDescription
+        return !hasWindowFocus() || clip?.label?.toString() == "$packageName.clipboard"
     }
 
     private fun copyPrivately(text: String) {

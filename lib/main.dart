@@ -33,5 +33,5 @@ Future<void> main() async {
   );
   unawaited(findDownloads());
   unawaited(deleteHandedOver());
-  unawaited(deleteCopiedPicture());
+  watchCopiedPicture();
 }
