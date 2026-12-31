@@ -50,6 +50,9 @@ void main() {
     expect(delegate, contains('isExcludedFromBackup = true'));
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
     expect(plist, isNot(contains('UIFileSharingEnabled')));
-    expect(plist, isNot(contains('LSSupportsOpeningDocumentsInPlace')));
+    expect(
+      plist,
+      contains('<key>LSSupportsOpeningDocumentsInPlace</key>\n\t<false/>'),
+    );
   });
 }
