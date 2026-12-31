@@ -106,6 +106,7 @@ void main() {
         'kind': 'Audio',
         'isVideo': false,
         'isPlaying': true,
+        'isReading': false,
         'length': 65000,
         'position': 0,
         'play': 'Play',

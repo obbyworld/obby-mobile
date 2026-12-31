@@ -85,6 +85,7 @@ class _SystemControlsState extends State<SystemControls> {
       'kind': isVideo ? l10n.mediaVideo : l10n.mediaSound,
       'isVideo': isVideo,
       'isPlaying': value.isPlaying,
+      'isReading': value.isBuffering,
       'length': value.duration == MediaPlayer.endless
           ? null
           : value.duration.inMilliseconds,
