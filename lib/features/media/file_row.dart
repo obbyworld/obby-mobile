@@ -139,7 +139,6 @@ class _FileRowState extends State<FileRow> {
 
   @override
   void dispose() {
-    if (_isLoading) widget.gate.cancel(widget.url);
     _progress.dispose();
     super.dispose();
   }

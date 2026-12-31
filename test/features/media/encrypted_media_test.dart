@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -203,6 +204,33 @@ void main() {
     await tester.tap(find.byTooltip('Share').first);
     await rig.until(tester, () => shared.isNotEmpty);
     expect(shared, ['text/plain']);
+    expect(rig.requested, ['/notes.txt.obb']);
+  });
+
+  testMedia('a file goes on when its row leaves, and says nothing', (
+    tester,
+    rig,
+  ) async {
+    final shared = listen(tester);
+    final message = rig.encrypted(
+      'notes.txt',
+      utf8.encode('hello'),
+      mime: 'text/plain',
+    );
+    final answer = rig.answers['/notes.txt.obb']!;
+    final isFree = Completer<void>();
+    rig.answers['/notes.txt.obb'] = (request) =>
+        isFree.future.then((_) => answer(request));
+    await rig.show(tester, [message]);
+    await tester.tap(find.byTooltip('Share'));
+    await rig.until(tester, () => rig.requested.isNotEmpty);
+    await tester.pumpWidget(const SizedBox());
+    isFree.complete();
+    await rig.until(tester, () => rig.kept.length == 1);
+    await rig.show(tester, [message]);
+    expect(shared, isEmpty);
+    await tester.tap(find.byTooltip('Share'));
+    await rig.until(tester, () => shared.isNotEmpty);
     expect(rig.requested, ['/notes.txt.obb']);
   });
 
