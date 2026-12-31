@@ -22,9 +22,10 @@ Future<({Config config, SecretProblem? problem})> loginOf(
   T of<T extends Object>(Setting<T> setting) =>
       values.of(setting, server: server).value;
   SecretProblem? problem;
+  final owner = values.linkOwner(server);
   Future<String?> read(SecretKind kind) async {
     try {
-      return (await secrets.read(SecretId(server, kind)))?.reveal();
+      return (await secrets.read(SecretId(owner, kind)))?.reveal();
     } on SecretException catch (error) {
       problem = error.problem;
       return null;

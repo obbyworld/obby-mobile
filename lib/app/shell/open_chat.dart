@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
+import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/app/shell/server_link.dart';
@@ -17,6 +18,7 @@ import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/topic_sheet.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/panes/while_visible.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 import 'package:provider/provider.dart';
 
@@ -38,15 +40,7 @@ class OpenChat extends StatelessWidget {
           server: server,
           chat: chat,
         ),
-        (final server?, null) => Column(
-          children: [
-            ChatHeader.titled(
-              L10n.of(context).browseFind,
-              icon: Icons.search_rounded,
-            ),
-            Expanded(child: _FindChannels(shell, server)),
-          ],
-        ),
+        (final server?, null) => _NoChat(shell, server),
         (null, _) => const SizedBox.expand(),
       },
     ),
@@ -190,8 +184,9 @@ class _Chat extends StatelessWidget {
       unawaited(Clipboard.setData(ClipboardData(text: text)));
 }
 
-/// The channels of a server while none of its chats is open.
-class _FindChannels extends StatelessWidget {
+/// What there is to open while no chat is: the channels of a server, or the
+/// networks of a bouncer.
+class _NoChat extends StatelessWidget {
   const new(this.shell, this.server);
 
   final ShellState shell;
@@ -200,22 +195,47 @@ class _FindChannels extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final startup = context.watch<Startup>();
+    final l10n = L10n.of(context);
     final greeting = _Greeting(nameOfServer(startup.values, server));
     return ListenableBuilder(
       listenable: Listenable.merge([startup.connections?.sessions]),
       builder: (context, _) {
         final session = startup.connections?[server];
         final news = startup.news[session];
-        if (session == null || news == null) return greeting;
         return ListenableBuilder(
-          listenable: Listenable.merge([session.state, session.targets]),
-          builder: (context, _) => ChannelBrowser(
-            key: ValueKey(session),
-            directory: news.channels,
-            state: session.state.value,
-            isJoined: (channel) => isJoined(session, channel),
-            onOpen: (channel) => openChannel(shell, session, channel),
-            header: greeting,
+          listenable: Listenable.merge([
+            session?.state,
+            session?.targets,
+            news?.networks,
+          ]),
+          builder: (context, _) => WhileVisible(
+            builder: (context) {
+              final isBouncer = news?.networks.isBouncer ?? false;
+              return Column(
+                children: [
+                  ChatHeader.titled(
+                    isBouncer ? l10n.bouncerNetworks : l10n.browseFind,
+                    icon: isBouncer ? Icons.hub_outlined : Icons.search_rounded,
+                  ),
+                  Expanded(
+                    child: switch ((session, news)) {
+                      (final session?, final news?) when isBouncer =>
+                        BouncerPane(shell, session, news.networks),
+                      (final session?, final news?) => ChannelBrowser(
+                        key: ValueKey(session),
+                        directory: news.channels,
+                        state: session.state.value,
+                        isJoined: (channel) => isJoined(session, channel),
+                        onOpen: (channel) =>
+                            openChannel(shell, session, channel),
+                        header: greeting,
+                      ),
+                      _ => greeting,
+                    },
+                  ),
+                ],
+              );
+            },
           ),
         );
       },

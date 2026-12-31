@@ -219,6 +219,12 @@ final class Session {
   }
 
   /// Whose password we use now, or an empty name for a guest.
+  /// Ends once every secret that changed until now is in the key store, or was
+  /// refused.
+  Future<void> get savedSecrets => _savingSecrets;
+
+  String get _linkOwner => _values.linkOwner(server);
+
   /// Whether we log in with the token of a provider.
   bool get usesToken => _newToken != null || _of(Setting.usesToken).value;
 
@@ -485,7 +491,9 @@ final class Session {
       token: newToken,
     );
     final keys = await _keys.load();
-    final channels = account == ''
+    // The bouncer stays in the channels of its networks by itself.
+    final channels =
+        account == '' || _of(Setting.bouncerNetwork).value.isNotEmpty
         ? const <String, String?>{}
         : await channelsOf(server, _values, _secrets);
     final saved = networkOf(_values, server);
@@ -698,7 +706,7 @@ final class Session {
     _newToken = null;
     _of(Setting.account).value = account;
     _changeLoginKind(usesToken: true);
-    _saveSecret(SecretId(server, .oauthToken), token);
+    _saveSecret(SecretId(_linkOwner, .oauthToken), token);
     connect();
   }
 
@@ -707,7 +715,10 @@ final class Session {
     final setting = _of(Setting.usesToken);
     if (setting.value == usesToken) return;
     setting.value = usesToken;
-    final unused = SecretId(server, usesToken ? .accountPassword : .oauthToken);
+    final unused = SecretId(
+      _linkOwner,
+      usesToken ? .accountPassword : .oauthToken,
+    );
     _changeSecrets(() => _secrets.delete(unused));
   }
 
@@ -767,7 +778,7 @@ final class Session {
     );
     _changeSecrets(
       () => _secrets.save(
-        SecretId(server, .accountPassword),
+        SecretId(_linkOwner, .accountPassword),
         password,
         replaceLost: true,
       ),

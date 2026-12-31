@@ -6,9 +6,19 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 /// Asks before a server goes away, and what happens to its saved chats.
 class RemoveServer extends StatefulWidget {
-  const new({required this.hasHistory, required this.onRemove, super.key});
+  const new({
+    required this.hasHistory,
+    required this.action,
+    required this.onRemove,
+    this.note,
+    super.key,
+  });
 
   final bool hasHistory;
+  final String action;
+
+  /// What else goes away with it.
+  final String? note;
 
   /// Says whether it worked.
   final Future<bool> Function({required bool keepsHistory}) onRemove;
@@ -49,6 +59,7 @@ class _RemoveServerState extends State<RemoveServer> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
+          if (widget.note case final note?) Text(note),
           if (widget.hasHistory) ...[
             Text(l10n.serverHistoryStays),
             CheckboxListTile(
@@ -74,7 +85,7 @@ class _RemoveServerState extends State<RemoveServer> {
               foregroundColor: colors.onAccent,
             ),
             onPressed: _isRemoving ? null : () => unawaited(_remove()),
-            child: Text(l10n.serverRemove),
+            child: Text(widget.action),
           ),
         ],
       ),

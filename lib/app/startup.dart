@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/isolate.dart';
 import 'package:flutter/foundation.dart';
+import 'package:obby_mobile/app/bouncer_networks.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/data/db/history_database.dart'
     show HistoryTooNewException;
@@ -89,7 +90,7 @@ final class Startup extends ChangeNotifier {
         memory: memory,
         networkChanges: _networkChanges,
       );
-      void follow() => _followSessions(connections.sessions.value, disk);
+      void follow() => _followSessions(connections, disk);
       connections.sessions.addListener(follow);
       follow();
       _connections = connections;
@@ -105,14 +106,20 @@ final class Startup extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _followSessions(List<Session> sessions, HistoryStore disk) {
+  void _followSessions(Connections connections, HistoryStore disk) {
+    final sessions = connections.sessions.value;
     _news.removeWhere((session, news) {
       final isGone = !sessions.contains(session);
       if (isGone) news.dispose();
       return isGone;
     });
     for (final session in sessions) {
-      _news[session] ??= ServerNews(session, values, disk.read);
+      _news[session] ??= ServerNews(
+        session,
+        values,
+        disk.read,
+        networks: BouncerNetworks(session, values, connections),
+      );
     }
   }
 

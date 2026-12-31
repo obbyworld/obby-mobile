@@ -54,6 +54,33 @@
   "accountSetPassword": "Set new password",
   "accountVerify": "Verify",
   "accountWeakPassword": "Choose a longer password",
+  "bouncerAdd": "Add network",
+  "bouncerColour": "Group colour",
+  "bouncerConnected": "Connected",
+  "bouncerEdit": "Edit {name}",
+  "@bouncerEdit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bouncerEditNetwork": "Edit network",
+  "bouncerNetworks": "Networks",
+  "bouncerNoColour": "Use no colour",
+  "bouncerNone": "Your bouncer doesn't have any networks yet. Add one to get started.",
+  "bouncerPick": "Pick a network to join",
+  "bouncerRemove": "Remove network",
+  "bouncerRemoves": "This removes the network from your bouncer and deletes its saved chat history.",
+  "bouncerRemovesToo": "This also removes its networks: {names}",
+  "@bouncerRemovesToo": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "bouncerUsername": "Username",
   "browseApply": "Apply and refresh",
   "browseConnect": "Connect to the server to list its channels.",
   "browseCreatedAfter": "Created after (min ago)",

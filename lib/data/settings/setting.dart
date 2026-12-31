@@ -20,8 +20,8 @@ enum SettingGroup {
 }
 
 /// Whether there is one value for the app, one for each server or one for each
-/// chat.
-enum SettingScope { app, server, chat }
+/// chat. What is about the [link] is the same for a bouncer and its networks.
+enum SettingScope { app, server, link, chat }
 
 enum PushMethod { google, unifiedPush, background }
 
@@ -179,49 +179,52 @@ enum Setting<T extends Object> {
   listWidth<double>(0),
 
   serverName<String>('', scope: .server),
-  host<String>('', scope: .server),
-  port<int>(6697, scope: .server),
-  isSecure<bool>(true, scope: .server),
+  host<String>('', scope: .link),
+  port<int>(6697, scope: .link),
+  isSecure<bool>(true, scope: .link),
 
   /// The path of a WebSocket, or empty for a plain connection.
-  webSocketPath<String>('', scope: .server),
+  webSocketPath<String>('', scope: .link),
 
   /// The reader agreed to send everything to this server unencrypted.
-  allowsPlainText<bool>(false, scope: .server),
+  allowsPlainText<bool>(false, scope: .link),
 
   /// Only for `EncryptionKeys`: set while the stored keys may be out of date.
   keysMark<String>('', scope: .server),
 
   /// One exact certificate the reader accepted, with the address it is for.
-  acceptedCertificate<String>('', scope: .server),
+  acceptedCertificate<String>('', scope: .link),
 
   /// This host wants encryption on that port, until that moment.
-  stsHost<String>('', scope: .server),
-  stsPort<int>(0, scope: .server),
-  stsUntilMs<int>(0, scope: .server),
+  stsHost<String>('', scope: .link),
+  stsPort<int>(0, scope: .link),
+  stsUntilMs<int>(0, scope: .link),
 
   /// How the server compared names and began the ones of channels, so that we
   /// find a saved chat before it answers.
   casemapping<String>('', scope: .server),
   channelPrefixes<String>('#&', scope: .server),
   nick<String>('', scope: .server),
-  account<String>('', scope: .server),
+  account<String>('', scope: .link),
 
   /// The login is a token of the provider below, and the server says which
   /// account it is for.
-  usesToken<bool>(false, scope: .server),
-  tokenIssuer<String>('', scope: .server),
-  tokenClientId<String>('', scope: .server),
-  tokenScopes<String>('openid', scope: .server),
+  usesToken<bool>(false, scope: .link),
+  tokenIssuer<String>('', scope: .link),
+  tokenClientId<String>('', scope: .link),
+  tokenScopes<String>('openid', scope: .link),
 
   /// What the server calls the provider. Only a token that the server cannot
   /// read needs it.
-  tokenProvider<String>('', scope: .server),
+  tokenProvider<String>('', scope: .link),
 
   /// The account that waits for the code the server sent by email.
   unverifiedAccount<String>('', scope: .server),
   realName<String>('', scope: .server),
   isEnabled<bool>(true, scope: .server),
+
+  /// The bouncer that brings us to this network, or empty for any other server.
+  bouncer<String>('', scope: .server),
 
   /// The bouncer's own id of this network, or empty for any other server.
   bouncerNetwork<String>('', scope: .server),

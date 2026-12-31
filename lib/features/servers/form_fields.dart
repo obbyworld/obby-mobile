@@ -201,6 +201,28 @@ class CodeField extends StatelessWidget {
   }
 }
 
+/// A choice between yes and no.
+class SwitchField extends StatelessWidget {
+  const new(
+    this.label, {
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(label),
+    value: value,
+    onChanged: onChanged,
+  );
+}
+
 /// Asks before a password goes over a link that others can read.
 Future<bool> askToSendPlain(BuildContext context) {
   final l10n = L10n.of(context);

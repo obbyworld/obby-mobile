@@ -334,7 +334,7 @@ class _ServerFormState extends State<ServerForm> {
               ),
               if (widget.link case final link?) ..._linkFields(l10n, link),
               if (widget.saved == null)
-                _Choice(
+                SwitchField(
                   l10n.serverLogIn,
                   value: _logsIn,
                   onChanged: (logsIn) => setState(() => _logsIn = logsIn),
@@ -353,7 +353,7 @@ class _ServerFormState extends State<ServerForm> {
                 ),
                 PasswordField(_password, label: l10n.serverPassword),
               ],
-              _Choice(
+              SwitchField(
                 l10n.serverUsePassword,
                 value: _usesServerPassword,
                 onChanged: (uses) => setState(() => _usesServerPassword = uses),
@@ -435,24 +435,12 @@ class _ServerFormState extends State<ServerForm> {
             isPort(int.tryParse(port!) ?? 0) ? null : l10n.serverPortRequired,
       ),
     if (!_hasFullAddress)
-      _Choice(l10n.serverEncrypt, value: _encrypts, onChanged: _setEncrypts),
+      SwitchField(
+        l10n.serverEncrypt,
+        value: _encrypts,
+        onChanged: _setEncrypts,
+      ),
     ?warning,
     LabeledField(_name, label: l10n.serverName),
   ];
-}
-
-class _Choice extends StatelessWidget {
-  const new(this.label, {required this.value, required this.onChanged});
-
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) => SwitchListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text(label),
-    value: value,
-    onChanged: onChanged,
-  );
 }

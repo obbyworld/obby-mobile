@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/app/bouncer_networks.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -17,7 +18,7 @@ import 'package:obby_mobile/features/chat/server_notice.dart';
 
 /// What waits for the reader on one server.
 final class ServerNews {
-  new(this._session, this._values, this._history) {
+  new(this._session, this._values, this._history, {required this.networks}) {
     _saved
       ..markStale()
       ..addListener(_count);
@@ -60,6 +61,9 @@ final class ServerNews {
   final _refusals = ValueNotifier<Map<CaseFolded, PartedRefused>>(const {});
 
   late final channels = ChannelDirectory(_session);
+
+  /// What a bouncer brings us to. Other servers have none.
+  final BouncerNetworks networks;
 
   /// The private chats the reader closed, with nothing new since.
   ValueListenable<Set<CaseFolded>> get closed => _closed;
@@ -124,6 +128,7 @@ final class ServerNews {
     _unseen.dispose();
     _refusals.dispose();
     channels.dispose();
+    networks.dispose();
     _closed.dispose();
     hiddenProblem.dispose();
     _registeredNick.dispose();

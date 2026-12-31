@@ -90,6 +90,7 @@ bool _isRefusal(ObbyEvent event) => switch (event) {
     'RECOVER',
     'SETPASS',
     '2FA',
+    'BOUNCER',
   }.contains(command),
   ObbyEventCommandRefused(:final command) => const {
     'register',
@@ -98,6 +99,7 @@ bool _isRefusal(ObbyEvent event) => switch (event) {
     'confirm_recovery',
     'set_password',
     'manage_two_factor',
+    'manage_bouncer',
   }.contains(command),
   _ => false,
 };

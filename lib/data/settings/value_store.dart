@@ -26,16 +26,19 @@ final class ValueStore {
     String? server,
     CaseFolded? chat,
   }) {
-    final scope = switch ((server, chat)) {
-      (null, null) => SettingScope.app,
-      (_?, null) => SettingScope.server,
-      (_?, _?) => SettingScope.chat,
-      (null, _?) => null,
+    final isInScope = switch (setting.scope) {
+      SettingScope.app => server == null && chat == null,
+      SettingScope.server ||
+      SettingScope.link => server != null && chat == null,
+      SettingScope.chat => server != null && chat != null,
     };
-    if (scope != setting.scope) {
-      throw ArgumentError.value(scope, setting.name, 'has another scope');
+    if (!isInScope) {
+      throw ArgumentError.value(setting.scope, setting.name, 'needs its owner');
     }
-    final owner = (server: server, chat: chat);
+    final owner = (
+      server: setting.scope == .link ? linkOwner(server!) : server,
+      chat: chat,
+    );
     final value = _values.putIfAbsent((
       setting,
       owner,
@@ -58,6 +61,13 @@ final class ValueStore {
       },
     );
   }
+
+  /// Whose address and login a server uses: those of its bouncer, or its own.
+  String linkOwner(String server) =>
+      switch (of(Setting.bouncer, server: server).value) {
+        '' => server,
+        final bouncer => bouncer,
+      };
 
   /// Every server that has a value, on the list or not.
   Iterable<String> get servers => [

@@ -71,6 +71,7 @@ void main() {
     title: 'Remove Fernwood?',
     sheet: (_) async => RemoveServer(
       hasHistory: true,
+      action: 'Remove server',
       onRemove: ({required keepsHistory}) async => true,
     ),
   );

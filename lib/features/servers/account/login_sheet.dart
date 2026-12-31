@@ -79,6 +79,7 @@ class _LoginSheetState extends State<LoginSheet> {
   _Step get _loginStep => _usesToken ? .provider : .account;
 
   Session get _session => widget.session;
+  String get _linkOwner => widget.values.linkOwner(_session.server);
   String get _savedAccount => _of(Setting.account).value;
 
   ValueNotifier<T> _of<T extends Object>(Setting<T> setting) =>
@@ -288,7 +289,7 @@ class _LoginSheetState extends State<LoginSheet> {
     var isSaved = true;
     try {
       await widget.secrets.save(
-        SecretId(_session.server, .serverPassword),
+        SecretId(_linkOwner, .serverPassword),
         Secret(_password.text),
         replaceLost: true,
       );
@@ -310,8 +311,8 @@ class _LoginSheetState extends State<LoginSheet> {
     Navigator.pop(context);
     _session.goOnAsGuest();
     try {
-      await widget.secrets.delete(SecretId(_session.server, .accountPassword));
-      await widget.secrets.delete(SecretId(_session.server, .oauthToken));
+      await widget.secrets.delete(SecretId(_linkOwner, .accountPassword));
+      await widget.secrets.delete(SecretId(_linkOwner, .oauthToken));
     } on SecretException {
       // Without an account nothing reads it, and a new one replaces it.
     }

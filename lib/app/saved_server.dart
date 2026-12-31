@@ -1,12 +1,22 @@
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/session.dart';
 
 String nameOfServer(ValueStore values, String server) {
   final name = values.of(Setting.serverName, server: server).value;
   return name.isEmpty ? values.of(Setting.host, server: server).value : name;
 }
+
+/// The session of a server, and those of its networks when it is a bouncer.
+/// They come and go together.
+List<Session> sessionsWith(Startup startup, String server) => [
+  ?startup.connections?[server],
+  for (final network in networksOf(startup.values, server))
+    ?startup.connections?[network],
+];
 
 /// How the connection is doing. A server we are about to reach is on its way,
 /// where the engine only knows that it is not connected.

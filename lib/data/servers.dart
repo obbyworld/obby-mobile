@@ -23,6 +23,12 @@ NetworkKey networkOf(ValueStore values, String server) {
   );
 }
 
+/// The networks we use of a bouncer.
+List<String> networksOf(ValueStore values, String bouncer) => [
+  for (final server in values.of(Setting.servers).value)
+    if (values.of(Setting.bouncer, server: server).value == bouncer) server,
+];
+
 /// The guest whose history now belongs to the account of this server, or null
 /// while another entry is still that guest.
 NetworkKey? guestBefore(ValueStore values, String server) {
