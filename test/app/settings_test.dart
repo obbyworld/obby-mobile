@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
@@ -107,6 +108,66 @@ void main() {
     expect(find.text('Search settings'), findsOne);
   });
 
+  Future<void> turn(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('an answer counts when the phone turned meanwhile', (
+    tester,
+  ) async {
+    final values = await openSettings(tester);
+    await tap(tester, 'Appearance');
+    await tap(tester, 'Theme');
+    await turn(tester, const Size(800, 360));
+    await tap(tester, 'Dark');
+    expect(values.of(Setting.theme).value, ThemeMode.dark);
+  });
+
+  testWidgets('what is typed stays when the phone turns', (tester) async {
+    await openSettings(tester);
+    await tap(tester, 'Privacy');
+    await tester.enterText(find.byType(TextField), 'eve@example.org');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    for (final size in const [Size(800, 360), Size(360, 800)]) {
+      await turn(tester, size);
+      await tester.ensureVisible(find.text('eve@example.org'));
+      expect(find.textContaining('Enter a pattern like'), findsOne);
+    }
+  });
+
+  testWidgets('asks before a word that was not added is lost', (tester) async {
+    final values = await openSettings(tester);
+    Future<void> type(String text) async {
+      await tester.enterText(find.byType(TextField).last, text);
+      await tester.pump();
+    }
+
+    await tap(tester, 'Privacy');
+    await type('eve');
+    await goBack(tester);
+    await tap(tester, 'Cancel');
+    expect(find.text('eve'), findsOne);
+    await goBack(tester);
+    await tap(tester, 'Discard');
+    expect(find.text('Search settings'), findsOne);
+    await tap(tester, 'Privacy');
+    expect(find.text('eve'), findsNothing);
+    expect(values.of(Setting.ignoreList).value, ['HistServ!*@*']);
+
+    await turn(tester, const Size(800, 360));
+    await type('eve');
+    await tap(tester, 'Mentions');
+    await type('tea');
+    await tap(tester, 'Privacy');
+    expect(find.text('eve'), findsOne);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await finishMoving(tester);
+    expect(find.text('Search settings'), findsNothing);
+  });
+
   testWidgets('every group has a row', (tester) async {
     await openSettings(tester, size: const Size(1180, 820));
     for (final group in SettingGroup.values) {
@@ -146,6 +207,16 @@ void main() {
     expect(values.of(Setting.showKicks).value, isTrue);
   });
 
+  testWidgets('what is saved can shrink while nothing new is', (tester) async {
+    final values = await openSettings(tester);
+    await tap(tester, 'History');
+    await tap(tester, 'Keep chat history on this device');
+    expect(values.of(Setting.keepHistory).value, isFalse);
+    await tap(tester, 'History disk limit');
+    await tap(tester, '250 MB');
+    expect(values.of(Setting.historyLimitMb).value, 250);
+  });
+
   testWidgets('the theme shows at once', (tester) async {
     await openSettings(tester);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
@@ -182,6 +253,24 @@ void main() {
     await tap(tester, 'Language');
     expect(calls, ['choose']);
   });
+
+  for (final (what, error) in [
+    ('that fails to open', PlatformException(code: 'error')),
+    ('that nobody made', MissingPluginException()),
+  ]) {
+    testWidgets('a language page $what takes its row away', (tester) async {
+      addTearDown(() => LanguageRow.isMissing.value = false);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        LanguageRow.channel,
+        (_) => throw error,
+      );
+      await openSettings(tester);
+      await tap(tester, 'Appearance');
+      await tap(tester, 'Language');
+      expect(find.text('Language'), findsNothing);
+      expect(find.text('Theme'), findsOne);
+    });
+  }
 
   test('picks the language that is closest to the phone', () {
     Locale pick(Locale phone) => resolveLocale([phone], L10n.supportedLocales);
@@ -236,7 +325,7 @@ void main() {
     await add('EVE');
     expect(find.text('Already in the list'), findsOne);
     await add('eve@example.org');
-    expect(find.textContaining('Invalid pattern'), findsOne);
+    expect(find.textContaining('Enter a pattern like'), findsOne);
     await add('*!*@example.org');
     expect(list.value, ['HistServ!*@*', 'eve!*@*', '*!*@example.org']);
 

@@ -10,11 +10,29 @@ class LanguageRow extends SettingRow {
 
   static const channel = MethodChannel('world.obby.mobile/language');
 
+  /// Whether the system has no page for this, which only a tap can tell.
+  static final ValueNotifier<bool> isMissing = ValueNotifier(false);
+
   @override
-  Widget build(BuildContext context) => ListTile(
-    title: Text(title),
-    subtitle: subtitle,
-    trailing: const Icon(Icons.open_in_new_rounded),
-    onTap: () => unawaited(channel.invokeMethod<void>('choose')),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: isMissing,
+    builder: (_, isMissing, _) => isMissing
+        ? const SizedBox.shrink()
+        : ListTile(
+            title: Text(title),
+            subtitle: subtitle,
+            trailing: const Icon(Icons.open_in_new_rounded),
+            onTap: () => unawaited(_choose()),
+          ),
   );
+
+  static Future<void> _choose() async {
+    try {
+      await channel.invokeMethod<void>('choose');
+    } on PlatformException {
+      isMissing.value = true;
+    } on MissingPluginException {
+      isMissing.value = true;
+    }
+  }
 }

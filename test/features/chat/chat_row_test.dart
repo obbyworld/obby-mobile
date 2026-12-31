@@ -121,6 +121,8 @@ void main() {
         fold: base.fold,
         personOf: (_) => person,
         parser: base.parser,
+        ignores: (_) => false,
+        hostsOf: (_) => ValueNotifier(null),
         avatars: base.avatars,
         onReplyTo: base.onReplyTo,
         onPerson: base.onPerson,

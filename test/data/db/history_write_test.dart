@@ -385,12 +385,10 @@ void main() {
     Future<ChatSummary> summary(HistoryStore store) async =>
         (await store.read.summaries(network)).single;
 
-    test('counts wait until the server has told us its marker', () async {
+    test('everything counts until the server has told us its marker', () async {
       final store = await openHistory();
       await store.save([said('hello', at: 10)]);
       expect((await summary(store)).readMs, isNull);
-      expect((await summary(store)).unread, 0);
-      await store.write.markRead(general, 0);
       expect((await summary(store)).unread, 1);
     });
 
@@ -406,6 +404,7 @@ void main() {
       ]);
       expect((await summary(store)).unread, 2);
       expect((await summary(store)).mentions, 1);
+      expect((await summary(store)).replies, 0);
       expect((await summary(store)).newestMs, 50);
       await store.save(
         [],
@@ -419,7 +418,8 @@ void main() {
       await store.write.markRead(general, 0);
       await store.save([said('mine', at: 10, msgid: 'a', own: true)]);
       await store.save([said('sure', at: 20, replyTo: 'a')]);
-      expect((await summary(store)).mentions, 1);
+      final ChatSummary(:mentions, :replies) = await summary(store);
+      expect((mentions, replies), (1, 1));
     });
 
     test('the marker never moves back', () async {
@@ -568,14 +568,25 @@ void main() {
       expect(await store.texts(elsewhere), ['apple']);
     });
 
-    test('everything leaves a history that works', () async {
-      final store = await filled();
-      await store.write.clearEverything();
-      expect(await store.count(), 0);
-      await store.save([said('pear', at: 10, msgid: 'a')]);
-      await store.write.clearChat(general);
-      expect(await store.count(), 0);
-    });
+    test(
+      'everything leaves the read positions and a history that works',
+      () async {
+        final store = await filled();
+        await store.write.addSend(
+          general,
+          timeMs: 20,
+          command: const CommandSend(id: 1, target: '#general', text: 'plum'),
+        );
+        await store.write.clearEverything();
+        expect(await store.count(), 0);
+        expect(await store.read.sends(general), isEmpty);
+        final summaries = await store.read.summaries(network);
+        expect(summaries.map((chat) => chat.readMs), [5, 5]);
+        await store.save([said('pear', at: 10, msgid: 'a')]);
+        await store.write.clearChat(general);
+        expect(await store.count(), 0);
+      },
+    );
   });
 
   group('limits', () {

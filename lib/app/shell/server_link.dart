@@ -13,6 +13,7 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
@@ -33,8 +34,26 @@ void openServerLink(BuildContext context, ShellState shell, ServerLink link) {
   );
   if (session == null) return addServer(context, shell, link: link);
 
-  final ServerLink(:channels) = link;
-  final saved = startup.values
+  if (link.channels.isEmpty) {
+    shell
+      ..openServer(session.server)
+      ..panes.show(Pane.list);
+  } else {
+    openOrAskToJoin(context, shell, session, link.channels);
+  }
+}
+
+/// Opens the first of [channels], after the reader agreed to join those that we
+/// are not in.
+void openOrAskToJoin(
+  BuildContext context,
+  ShellState shell,
+  Session session,
+  List<String> channels,
+) {
+  final values = context.read<Startup>().values;
+  final server = session.server;
+  final saved = values
       .of(Setting.joinedChannels, server: server)
       .value
       .map(session.fold)
@@ -44,28 +63,22 @@ void openServerLink(BuildContext context, ShellState shell, ServerLink link) {
       if (!saved.contains(session.fold(channel)) && !isJoined(session, channel))
         channel,
   ];
-  if (channels.isEmpty) {
-    shell
-      ..openServer(server)
-      ..panes.show(Pane.list);
-  } else if (missing.isEmpty) {
-    shell.openChat(server: server!, chat: channels.first);
-  } else {
-    unawaited(
-      showObbySheet<void>(
-        context,
-        name: linkRoute,
-        title: shownName(nameOfServer(startup.values, server!)),
-        child: _JoinChannels(missing, () {
-          unawaited(joinChannels(session, missing));
-          if (session.state.value.phase == ConnectionPhase.disconnected) {
-            session.connect();
-          }
-          shell.openChat(server: server, chat: channels.first);
-        }),
-      ),
-    );
-  }
+  void open() => shell.openChat(server: server, chat: channels.first);
+  if (missing.isEmpty) return open();
+  unawaited(
+    showObbySheet<void>(
+      context,
+      name: linkRoute,
+      title: shownName(nameOfServer(values, server)),
+      child: _JoinChannels(missing, () {
+        unawaited(joinChannels(session, missing));
+        if (session.state.value.phase == ConnectionPhase.disconnected) {
+          session.connect();
+        }
+        open();
+      }),
+    ),
+  );
 }
 
 /// The saved server that [link] means. A link may leave out what we save, but

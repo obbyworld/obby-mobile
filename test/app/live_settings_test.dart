@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,7 +7,9 @@ import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
+import 'package:obby_mobile/features/channels/list_marks.dart';
 import 'package:obby_mobile/features/chat/swipe_to_reply.dart';
 
 import '../engine/engine_fixture.dart';
@@ -25,8 +29,12 @@ void main() {
     WidgetTester tester, {
     List<String> says = const [],
     void Function(ValueStore values)? change,
+    bool Function(ScriptedClient client, String line)? answer,
   }) async {
-    final server = await ScriptedServer.start(offers: 'message-tags');
+    final server = await ScriptedServer.start(
+      offers: 'message-tags',
+      answer: answer,
+    );
     final values = await tester.open(
       await phoneOn(
         server.port,
@@ -103,6 +111,77 @@ void main() {
     await tester.leave();
   });
 
+  /// What the row of [chat] says is unread.
+  Unread unreadIn(String chat) {
+    final marks = find.descendant(
+      of: find.widgetWithText(ChatRow, chat),
+      matching: find.byType(UnreadMark),
+    );
+    return switch (marks.evaluate().firstOrNull?.widget) {
+      UnreadMark(:final unread, :final mentions) => (
+        unread: unread,
+        mentions: mentions,
+      ),
+      _ => (unread: 0, mentions: 0),
+    };
+  }
+
+  testWidgets('a badge never counts ignored people, or what was deleted', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start();
+    await tester.open(
+      await phoneOn(
+        server.port,
+        channels: ['#tea', '#milk'],
+        change: (values) => values.of(Setting.ignoreList).value = ['eve!*@*'],
+      ),
+    );
+    await tester.until(() => hasJoined(server, '#milk'));
+    final seen = <int>[];
+    Future<void> hear(List<String> nicks, {required int mentions}) async {
+      for (final nick in nicks) {
+        server.clients.last.say(':$nick!u@h PRIVMSG #milk :maya: hello');
+      }
+      await tester.until(() {
+        seen.add(unreadIn('milk').mentions);
+        return seen.last == mentions;
+      });
+    }
+
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    for (var i = 0; i < 2; i++) {
+      await hear(['eve', 'eve', 'bob', 'eve'], mentions: 1);
+      await hear(['eve', 'eve', 'bob', 'bob'], mentions: 3);
+      await startup.connections!.clearHistory();
+      await hear([], mentions: 0);
+    }
+    expect(seen.reduce(max), 3);
+    await tester.leave();
+  });
+
+  testWidgets('without highlights a mention is a message like any other', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start();
+    final values = await tester.open(
+      await phoneOn(
+        server.port,
+        change: (values) => values
+          ..of(Setting.highlightMentions).value = false
+          ..of(Setting.mentionWords).value = ['cake'],
+      ),
+    );
+    await tester.until(() => hasJoined(server, '#tea'));
+    server.clients.last
+      ..say(':bob!u@h PRIVMSG #tea :maya: hello')
+      ..say(':bob!u@h PRIVMSG #tea :who has cake?');
+    await tester.until(() => unreadIn('tea') == (unread: 2, mentions: 0));
+    values.of(Setting.highlightMentions).value = true;
+    await tester.until(() => unreadIn('tea') == (unread: 2, mentions: 2));
+    await tester.leave();
+  });
+
   testWidgets('ignored people do not show up as typing', (tester) async {
     final (server, _) = await openTea(
       tester,
@@ -113,6 +192,67 @@ void main() {
       ..say('@+typing=active :bob!u@h TAGMSG #tea');
     await tester.until(() => shows('typing'));
     expect((shows('bob'), shows('eve')), (true, false));
+    await tester.leave();
+  });
+
+  testWidgets('who is ignored by where they come from is out everywhere', (
+    tester,
+  ) async {
+    final (server, values) = await openTea(
+      tester,
+      answer: (client, line) {
+        // Bob is there before us, and never says a word.
+        if (line == 'WHO #tea') {
+          client
+            ..say(':irc.test 352 maya #tea u bad.example irc.test bob H :0 Bob')
+            ..say(':irc.test 315 maya #tea :End');
+        }
+        return line == 'WHO #tea';
+      },
+      says: [
+        ':ada!u@h JOIN #tea',
+        ':eve!u@bad.example JOIN #tea',
+        '@msgid=a :ada!u@h PRIVMSG #tea :who is it?',
+        for (final (sender, emoji) in [
+          ('ada!u@h', '👍'),
+          ('eve!u@bad.example', '👎'),
+          ('maya!u@h', '👎'),
+          ('bob!u@bad.example', '🎉'),
+        ])
+          '@+reply=a;+draft/react=$emoji :$sender TAGMSG #tea',
+      ],
+      change: (values) =>
+          values.of(Setting.ignoreList).value = ['*!*@bad.example'],
+    );
+    for (final (nick, host) in [
+      ('eve', 'bad.example'),
+      ('bob', 'bad.example'),
+      ('ada', 'h'),
+    ]) {
+      server.clients.last
+        ..say('@+typing=active :$nick!u@$host TAGMSG #tea')
+        ..say(':$nick!u@$host INVITE maya #by-$nick');
+    }
+    server.clients.last.say(':eve!u@bad.example PRIVMSG maya :psst');
+    server.clients.last.say(':ada!u@h PRIVMSG maya :hello');
+
+    bool isRight() =>
+        shows('\u2068ada\u2069 is typing') &&
+        shows('👍 1') &&
+        shows('👎 1') &&
+        !shows('🎉');
+    await tester.until(isRight);
+    await tester.binding.handlePopRoute();
+    await tester.until(
+      () => find.widgetWithText(ChatRow, 'ada').evaluate().isNotEmpty,
+    );
+    await tester.until(() => shows('#by-ada') && !shows('#by-bob'));
+    expect(shows('#by-eve'), isFalse);
+    expect(find.widgetWithText(ChatRow, 'eve'), findsNothing);
+
+    values.of(Setting.ignoreList).value = [];
+    await tester.until(() => shows('#by-eve') && shows('#by-bob'));
+    await tester.until(() => shows('👎 2') && shows('🎉 1'));
     await tester.leave();
   });
 

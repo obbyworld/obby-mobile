@@ -92,6 +92,7 @@ class _PaneState extends State<_Pane> {
           phase: widget.phase,
           state: sampleState(widget.phase),
           targets: targets,
+          unread: sampleUnread(targets),
           fold: (name) => name.toLowerCase(),
           order: order,
           muted: widget.muted,

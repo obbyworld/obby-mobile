@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
-import 'package:obby_mobile/data/settings/ignore_list.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/after_wait.dart';
@@ -16,7 +15,7 @@ class ChatHeader extends StatelessWidget {
     required TargetSummary this.target,
     required this.id,
     required this.phase,
-    this.ignored,
+    this.ignores = _nobody,
     this.pictures,
     this.onTap,
     this.onSearch,
@@ -30,11 +29,13 @@ class ChatHeader extends StatelessWidget {
     : target = null,
       id = '',
       phase = .registered,
-      ignored = null,
+      ignores = _nobody,
       pictures = null,
       onTap = null,
       onSearch = null,
       onMembers = null;
+
+  static bool _nobody(String nick) => false;
 
   /// Null when there is a [title].
   final TargetSummary? target;
@@ -47,7 +48,7 @@ class ChatHeader extends StatelessWidget {
   final ConnectionPhase phase;
 
   /// Whose typing nobody wants to see.
-  final IgnoreList? ignored;
+  final bool Function(String nick) ignores;
   final AvatarBuilder? pictures;
   final VoidCallback? onTap;
   final VoidCallback? onSearch;
@@ -124,7 +125,7 @@ class ChatHeader extends StatelessWidget {
     final detail = _detail(l10n, target);
     final typing = [
       for (final nick in target.typing)
-        if (!(ignored?.hides(nick) ?? false)) nick,
+        if (!ignores(nick)) nick,
     ];
     return switch (phase) {
       ConnectionPhase.registered when typing.isNotEmpty => Semantics(

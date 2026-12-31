@@ -49,14 +49,25 @@ class _PersonProfileState extends State<PersonProfile> {
   late final StreamSubscription<ObbyEvent> _events;
   Whois? _whois;
 
+  /// Whether the server said that nobody has the nick.
+  bool _isGone = false;
+  bool _isAsked = false;
+
   Session get _session => widget.session;
 
   @override
   void initState() {
     super.initState();
     _events = _session.events.expand((events) => events).listen(_onEvent);
+    _session.state.addListener(_ask);
+    _ask();
+  }
+
+  /// Asks the server once, as soon as we are connected.
+  void _ask() {
     final ClientState(:phase, :caps) = _session.state.value;
-    if (phase != .registered) return;
+    if (_isAsked || phase != .registered) return;
+    _isAsked = true;
     _session.send(CommandWhois(nick: _nick));
     if (caps.any((cap) => cap.name == 'draft/metadata-2')) {
       _session.send(CommandFetchMetadata(targets: [_nick]));
@@ -66,22 +77,77 @@ class _PersonProfileState extends State<PersonProfile> {
   @override
   void dispose() {
     unawaited(_events.cancel());
+    _session.state.removeListener(_ask);
     super.dispose();
   }
 
   bool _isSame(String nick) => _session.fold(nick) == _session.fold(_nick);
 
+  /// The nick may belong to somebody else now, so what we learned goes. While
+  /// we wait for an answer, that one is about whoever has the nick then.
+  void _startOver() {
+    if (_whois != null || _isGone) _forget();
+  }
+
+  void _forget() {
+    setState(() {
+      _whois = null;
+      _isGone = _isAsked = false;
+    });
+    _ask();
+  }
+
   void _onEvent(ObbyEvent event) {
-    if (event is! ObbyEventModelChanged) return;
-    switch (event.change) {
-      case ModelChangeWhoisReceived(:final nick, :final whois)
+    switch (event) {
+      case ObbyEventRegistered():
+        _forget();
+      case ObbyEventRawLine(
+            message: RawMessage(command: '401', params: [_, final nick, ...]),
+          )
           when _isSame(nick):
+        setState(() {
+          _whois = null;
+          _isGone = true;
+        });
+      case ObbyEventEventsLost():
+        _startOver();
+      case ObbyEventPresenceChanged(:final nick, :final online)
+          when _isSame(nick) && online == _isGone:
+        _startOver();
+      case ObbyEventModelChanged(:final change):
+        _onChange(change);
+      case _:
+    }
+  }
+
+  void _onChange(ModelChange change) {
+    switch (change) {
+      // The engine tells once more what it knew of somebody who is gone.
+      case ModelChangeWhoisReceived(:final nick, :final whois)
+          when _isSame(nick) && !_isGone:
         setState(() => _whois = whois);
       case ModelChangeNickChanged(:final from, :final to) when _isSame(from):
         setState(() {
           _nick = to;
           _person = _session.personOf(to);
         });
+        // The server looks for the nick that they had when we asked.
+        if (_whois == null) _forget();
+      case ModelChangeNickChanged(to: final nick) ||
+              ModelChangeMemberLeft(:final nick) ||
+              ModelChangeMessageAdded(
+                message: ChatMessage(
+                  sender: final nick,
+                  kind: MessageKindJoin(),
+                  historical: false,
+                ),
+              )
+          when _isSame(nick):
+        _startOver();
+      case ModelChangeMemberChanged(member: Member(:final person)) ||
+              ModelChangePersonChanged(:final person)
+          when _isSame(person.nick) && person.account != _whois?.account:
+        _startOver();
       case _:
     }
   }
@@ -98,8 +164,6 @@ class _PersonProfileState extends State<PersonProfile> {
     final whois = _whois;
     final isOwn = _isSame(me.nick);
     final metadata = isOwn ? me.metadata : person?.metadata ?? const {};
-    // A server that does not know them only says that this was all.
-    final isGone = whois != null && whois.username == null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -116,7 +180,7 @@ class _PersonProfileState extends State<PersonProfile> {
           away: isOwn ? me.away : person?.away ?? whois?.away,
           presence: phase != .registered
               ? null
-              : isGone
+              : _isGone
               ? .offline
               : (person?.away ?? whois?.away) != null
               ? .away

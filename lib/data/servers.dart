@@ -122,6 +122,23 @@ Future<void> forgetServer(
   await values.forgetServer(server);
 }
 
+/// Forgets a private chat that the reader closed. Returns false when something
+/// of it is saved, or when another server may show it.
+Future<bool> forgetChat(
+  String server,
+  ChatKey chat, {
+  required HistoryStore disk,
+  required Drafts drafts,
+  required ValueStore values,
+}) async {
+  if (_isShared(values, server, chat.network)) return false;
+  if (!await disk.write.dropEmptyChat(chat)) return false;
+  drafts.forgetChat(server, chat.target);
+  values.forgetChat(server, chat.target);
+  _moveInLists(values, server, chat.target, null);
+  return true;
+}
+
 typedef FoldName = CaseFolded Function(String name);
 
 /// Keeps a channel for the next start.
@@ -180,7 +197,16 @@ void renameChat(
   required FoldName fold,
 }) {
   drafts.renameChat(server, oldName, newName, fold: fold);
-  final (from, to) = (fold(oldName), fold(newName));
+  _moveInLists(values, server, fold(oldName), fold(newName));
+}
+
+/// Without [to], the chat leaves the lists.
+void _moveInLists(
+  ValueStore values,
+  String server,
+  CaseFolded from,
+  CaseFolded? to,
+) {
   final pinned = values.of(Setting.pinnedChats, server: server);
   if (pinned.value.contains(from)) {
     pinned.value = _replaced(pinned.value, from, to);
@@ -192,7 +218,7 @@ void renameChat(
         if (node case final Map<Object?, Object?> folder)
           {...folder, 'items': _replaced(_itemsOf(folder), from, to)}
         else if (node == from)
-          to
+          ?to
         else
           node,
     ];
@@ -204,7 +230,7 @@ List<Object?> _itemsOf(Object? node) => switch (node) {
   _ => const [],
 };
 
-List<T> _replaced<T>(List<T> items, T before, T after) => [
+List<T> _replaced<T>(List<T> items, T before, T? after) => [
   for (final item in items)
-    if (item == before) after else item,
+    if (item == before) ?after else item,
 ];

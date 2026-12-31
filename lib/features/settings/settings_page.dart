@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/features/settings/setting_group.dart';
 import 'package:obby_mobile/features/settings/setting_row.dart';
 import 'package:obby_mobile/features/settings/setting_rows.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
+import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 /// The groups of settings with a search. A narrow window shows the open group
@@ -23,6 +27,12 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final _navigator = GlobalKey<NavigatorState>();
   final _query = TextEditingController();
+  final GlobalKey _listKey = GlobalKey();
+  final Map<SettingGroup, GlobalKey> _pageKeys = {
+    for (final group in SettingGroup.values) group: GlobalKey(),
+  };
+  final _typed = <Setting<Object>, TextEditingController>{};
+  bool _hasTyped = false;
   SettingGroup? _open;
 
   static const _listWidth = 320.0;
@@ -30,69 +40,117 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void dispose() {
     _query.dispose();
+    for (final text in _typed.values) {
+      text.dispose();
+    }
     super.dispose();
+  }
+
+  TextEditingController _typedIn(Setting<Object> setting) => _typed.putIfAbsent(
+    setting,
+    () => TextEditingController()..addListener(_onTyped),
+  );
+
+  void _onTyped() {
+    final hasTyped = _typed.values.any((text) => text.text.trim().isNotEmpty);
+    if (hasTyped != _hasTyped) setState(() => _hasTyped = hasTyped);
+  }
+
+  Future<void> _askToLeave(NavigatorState navigator) async {
+    if (!await askToDiscard(context) || !mounted) return;
+    for (final text in _typed.values) {
+      text.clear();
+    }
+    navigator.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final scale = textScaleOf(media);
-    final rows = settingRows(L10n.of(context), widget.connections);
+    final rows = settingRows(
+      L10n.of(context),
+      widget.connections,
+      typedIn: _typedIn,
+    );
     final isWide = media.size.width / scale >= 2 * _listWidth;
     final open = _open ?? (isWide ? SettingGroup.values.first : null);
     final list = _GroupList(
+      key: _listKey,
       rows: rows,
       query: _query,
       open: isWide ? open : null,
       onOpen: (group) => setState(() => _open = group),
-      onBack: Navigator.of(context).pop,
+      onBack: Navigator.of(context).maybePop,
     );
     final page = open == null
         ? null
-        : _GroupPage(open, [
-            for (final row in rows)
-              if (row.group == open) row,
-          ], hasBack: !isWide);
-    if (isWide) {
-      final isLtr = Directionality.of(context) == TextDirection.ltr;
-      return Row(
-        children: [
-          SizedBox(
-            width: _listWidth * scale,
-            child: MediaQuery.removePadding(
-              context: context,
-              removeRight: isLtr,
-              removeLeft: !isLtr,
-              child: list,
-            ),
-          ),
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeLeft: isLtr,
-              removeRight: !isLtr,
-              child: page!,
-            ),
-          ),
-        ],
-      );
-    }
-    return NavigatorPopHandler(
-      enabled: page != null,
-      onPopWithResult: (_) => _navigator.currentState!.pop(),
-      child: Navigator(
-        key: _navigator,
-        pages: [
-          MaterialPage<void>(child: list),
-          if (page != null)
-            MaterialPage<void>(key: ValueKey(open), child: page),
-        ],
-        onDidRemovePage: (removed) {
-          if (removed.key == ValueKey(_open)) setState(() => _open = null);
-        },
-      ),
+        : _GroupPage(
+            open,
+            [
+              for (final row in rows)
+                if (row.group == open) row,
+            ],
+            key: _pageKeys[open],
+            hasBack: !isWide,
+          );
+    final asks = _hasTyped && (isWide || page == null);
+    return PopScope(
+      canPop: !asks,
+      onPopInvokedWithResult: (hasLeft, _) {
+        if (!hasLeft && asks) unawaited(_askToLeave(Navigator.of(context)));
+      },
+      child: isWide ? _besides(list, page!) : _onTop(list, page),
     );
   }
+
+  Widget _besides(Widget list, Widget page) {
+    final isLtr = Directionality.of(context) == TextDirection.ltr;
+    return Row(
+      children: [
+        SizedBox(
+          width: _listWidth * textScaleOf(MediaQuery.of(context)),
+          child: MediaQuery.removePadding(
+            context: context,
+            removeRight: isLtr,
+            removeLeft: !isLtr,
+            child: list,
+          ),
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeLeft: isLtr,
+            removeRight: !isLtr,
+            child: page,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _onTop(Widget list, Widget? page) => NavigatorPopHandler(
+    enabled: page != null,
+    onPopWithResult: (_) => _navigator.currentState!.maybePop(),
+    child: Navigator(
+      key: _navigator,
+      pages: [
+        MaterialPage<void>(child: list),
+        if (page != null)
+          MaterialPage<void>(
+            key: ValueKey(_open),
+            canPop: !_hasTyped,
+            onPopInvoked: (hasLeft, _) {
+              if (!hasLeft) unawaited(_askToLeave(_navigator.currentState!));
+            },
+            child: page,
+          ),
+      ],
+      onDidRemovePage: (removed) {
+        if (removed.key == ValueKey(_open)) setState(() => _open = null);
+      },
+    ),
+  );
 }
 
 class _GroupList extends StatelessWidget {
@@ -102,6 +160,7 @@ class _GroupList extends StatelessWidget {
     required this.open,
     required this.onOpen,
     required this.onBack,
+    super.key,
   });
 
   final List<SettingRow> rows;
@@ -206,7 +265,7 @@ class _GroupList extends StatelessWidget {
 }
 
 class _GroupPage extends StatelessWidget {
-  const new(this.group, this.rows, {required this.hasBack});
+  const new(this.group, this.rows, {required this.hasBack, super.key});
 
   final SettingGroup group;
   final List<SettingRow> rows;
@@ -225,10 +284,9 @@ class _GroupPage extends StatelessWidget {
         alignment: AlignmentDirectional.topStart,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            key: PageStorageKey(group),
+          child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: rows,
+            child: Column(children: rows),
           ),
         ),
       ),

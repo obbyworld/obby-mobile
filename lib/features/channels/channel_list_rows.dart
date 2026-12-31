@@ -92,11 +92,8 @@ final class ChannelListRows {
   OrderFolder? folder(String id) =>
       order.folders.where((folder) => folder.id == id).firstOrNull;
 
-  Unread unreadOf(CaseFolded id) {
-    final target = channels[id] ?? directs[id]!;
-    return model.unread[id] ??
-        (unread: target.unread, mentions: target.mentions);
-  }
+  Unread unreadOf(CaseFolded id) =>
+      model.unread[id] ?? (unread: 0, mentions: 0);
 
   Person? personOf(CaseFolded nick) => _people[nick];
 

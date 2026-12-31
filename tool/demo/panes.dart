@@ -25,9 +25,10 @@ class PanesDemo extends StatefulWidget {
 
 class PanesDemoState extends State<PanesDemo>
     with SingleTickerProviderStateMixin {
-  late final ShellState shell = ShellState(vsync: this)
-    ..openChat(server: 'Libera', chat: '#general', side: SidePane.members)
-    ..panes.show(Pane.list);
+  late final ShellState shell =
+      ShellState(vsync: this, hasMembers: (_, _) => false)
+        ..openChat(server: 'Libera', chat: '#general', side: SidePane.members)
+        ..panes.show(Pane.list);
   late final GoRouter router = obbyRouter(
     shell: AppShell(
       state: shell,

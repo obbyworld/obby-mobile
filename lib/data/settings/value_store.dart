@@ -87,7 +87,18 @@ final class ValueStore {
       return;
     }
     chats[to] = chats.remove(from);
-    _reload((owner) => owner.server == server);
+    _reload((_, owner) => owner.server == server);
+    unawaited(file.save());
+  }
+
+  /// Removes all we know about a chat. That the reader closed it still holds
+  /// until the app ends.
+  void forgetChat(String server, CaseFolded chat) {
+    _follow(['servers', server, 'chats'])?.remove(chat);
+    _reload(
+      (setting, owner) =>
+          owner == (server: server, chat: chat) && setting != .closedAtMs,
+    );
     unawaited(file.save());
   }
 
@@ -99,14 +110,15 @@ final class ValueStore {
     ];
     if (of(Setting.openServer).value == id) of(Setting.openServer).value = '';
     _follow(['servers'])?.remove(id);
-    _reload((owner) => owner.server == id);
+    _reload((_, owner) => owner.server == id);
     await file.save();
     await file.deleteDamaged();
   }
 
-  void _reload(bool Function(_Owner owner) isChanged) {
-    for (final MapEntry(key: (_, owner), :value) in _values.entries.toList()) {
-      if (isChanged(owner)) value.reload();
+  void _reload(bool Function(Setting<Object> setting, _Owner owner) isChanged) {
+    for (final MapEntry(key: (setting, owner), :value)
+        in _values.entries.toList()) {
+      if (isChanged(setting, owner)) value.reload();
     }
   }
 

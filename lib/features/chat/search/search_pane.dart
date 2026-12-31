@@ -80,6 +80,7 @@ class _SearchPaneState extends State<SearchPane> {
   void initState() {
     super.initState();
     _query.addListener(_onTyped);
+    _session.clearings.addListener(_start);
     // The keyboard comes once the pane is in place.
     WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
   }
@@ -87,6 +88,7 @@ class _SearchPaneState extends State<SearchPane> {
   @override
   void dispose() {
     _typing?.cancel();
+    _session.clearings.removeListener(_start);
     _query.dispose();
     _focus.dispose();
     super.dispose();

@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS chats (
   UNIQUE (network, target)
 ) AS ChatRow;
 
--- unread_weight is 0 for a row that never counts as unread, 1 for a message and 2 for a mention.
+-- unread_weight is 0 for a row that never counts as unread, 1 for a message, 2 for one with our nick
+-- or a word of ours, and 3 for a reply to us.
 CREATE TABLE IF NOT EXISTS messages (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   chat INTEGER NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
@@ -110,14 +111,18 @@ chatIdsOf: SELECT id FROM chats WHERE network = :network;
 
 markRead: UPDATE chats SET read_ms = max(coalesce(read_ms, 0), :time_ms) WHERE id = :chat;
 
--- unread and mentions are 0 as long as read_ms is NULL.
+-- mentions includes the replies.
 chatSummaries AS ChatSummary: SELECT chats.target, chats.read_ms,
     (SELECT max(time_ms) FROM messages WHERE messages.chat = chats.id) AS newest_ms,
     (SELECT count(*) FROM messages
-      WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms) AS unread,
+      WHERE messages.chat = chats.id AND unread_weight > 0
+        AND time_ms > coalesce(chats.read_ms, 0)) AS unread,
     (SELECT count(*) FROM messages
-      WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms
-        AND unread_weight = 2) AS mentions
+      WHERE messages.chat = chats.id AND unread_weight > 0
+        AND time_ms > coalesce(chats.read_ms, 0) AND unread_weight > 1) AS mentions,
+    (SELECT count(*) FROM messages
+      WHERE messages.chat = chats.id AND unread_weight > 0
+        AND time_ms > coalesce(chats.read_ms, 0) AND unread_weight = 3) AS replies
   FROM chats WHERE network = :network;
 
 messagesWithIds: SELECT * FROM messages

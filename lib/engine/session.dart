@@ -99,10 +99,15 @@ final class Session {
     (channel) => _read(_membersOf(channel)),
     areLarge: true,
   );
-  late final LiveValues<Person?> _people = LiveValues(
-    null,
-    (nick) => _read(_personOf(nick)),
-  );
+  late final LiveValues<Person?> _people = LiveValues(null, (nick) async {
+    final person = await _read(_personOf(nick));
+    if (person?.host case final host?) _hosts[nick] = host;
+    return person;
+  });
+
+  /// Where whoever used a nick last came from. It stays when they leave, since
+  /// their reactions do too.
+  final Map<CaseFolded, String> _hosts = {};
   final _events = StreamController<List<ObbyEvent>>.broadcast();
   final _changes = StreamController<ChatChanges>.broadcast();
 
@@ -360,7 +365,15 @@ final class Session {
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
 
-  /// Whom the reader wants to hear nothing of.
+  /// Whether the reader wants to hear nothing of [nick], with what we know of
+  /// them now. [hostsOf] tells when we know more.
+  bool ignores(String nick) => ignored.hides(nick, host: _hosts[fold(nick)]);
+
+  Listenable hostsOf(Iterable<String> nicks) => Listenable.merge([
+    if (ignored.asksForHost)
+      for (final nick in nicks) personOf(nick),
+  ]);
+
   IgnoreList get ignored =>
       IgnoreList(_values.of(Setting.ignoreList).value, fold: fold);
 
@@ -378,6 +391,20 @@ final class Session {
   Future<bool> isKept(String target) async =>
       _values.of(Setting.keepHistory).value &&
       (await _read(_mayKeep(target)) ?? false);
+
+  /// Leaves nothing on the disk of a private chat that the reader closed,
+  /// unless something of it is saved. Returns whether that worked.
+  Future<bool> forgetClosedChat(CaseFolded chat) async =>
+      await ifReadable(
+        forgetChat(
+          server,
+          keyOf(chat),
+          disk: _disk,
+          drafts: _drafts,
+          values: _values,
+        ),
+      ) ??
+      false;
 
   /// What was said in a chat. It costs nothing until something is read.
   ChatTimeline timelineOf(String chat) => ChatTimeline(
@@ -686,24 +713,29 @@ final class Session {
 
   void _onChange(ModelChange change) {
     switch (change) {
-      case ModelChangeMessageAdded() ||
-          ModelChangeChannelTopicChanged() ||
+      case ModelChangeMessageAdded(:final message):
+        _learnHost(message);
+        _targets.markStale();
+      case ModelChangeChannelTopicChanged() ||
           ModelChangeChannelModesChanged() ||
           ModelChangeReadMarkerMoved():
         _targets.markStale();
       case ModelChangeChannelJoined(:final channel):
         _onJoined(channel);
+        _members.markStale(fold(channel));
         _targets.markStale();
       case ModelChangeChannelParted(:final channel, :final why):
         // A refused channel may let us in again, so it stays on the list.
         if (why is! PartedRefused) _onLeft(channel);
+        _members.markStale(fold(channel));
         _targets.markStale();
       case ModelChangeMemberChanged(:final channel, :final member):
         _members.markStale(fold(channel));
         _people.markStale(fold(member.person.nick));
         _targets.markStale();
-      case ModelChangeMemberLeft(:final channel):
+      case ModelChangeMemberLeft(:final channel, :final nick):
         _members.markStale(fold(channel));
+        _people.markStale(fold(nick));
         _targets.markStale();
       case ModelChangeMembersReset(:final channel):
         _members.markStale(fold(channel));
@@ -727,8 +759,24 @@ final class Session {
     }
   }
 
+  void _learnHost(ChatMessage message) {
+    final ChatMessage(:sender, :host, :kind, :historical) = message;
+    if (host == null) return;
+    for (final nick in [
+      sender,
+      if (kind case MessageKindNick(:final newNick)) newNick,
+    ]) {
+      historical
+          ? _hosts.putIfAbsent(fold(nick), () => host)
+          : _hosts[fold(nick)] = host;
+    }
+  }
+
   void _onTargets() {
     final targets = _targetsByKey();
+    for (final MapEntry(key: name, value: target) in targets.entries) {
+      if (target.person?.host case final host?) _hosts[name] = host;
+    }
     for (final MapEntry(key: name, value: target) in _targetByName.entries) {
       target.value = targets[fold(name)];
     }

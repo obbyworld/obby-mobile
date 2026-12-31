@@ -3,7 +3,11 @@ import 'package:obby_client/types.dart';
 /// Whom the reader ignores, by the names of one server.
 final class IgnoreList {
   new(Iterable<String> patterns, {required this._fold})
-    : _masks = [for (final pattern in patterns) _maskOf(_fold(pattern))];
+    : _masks = [for (final pattern in patterns) _maskOf(_fold(pattern))],
+      asksForHost = patterns.any((pattern) => !pattern.endsWith('@*'));
+
+  /// Whether a nick alone is not enough to decide.
+  final bool asksForHost;
 
   final List<RegExp> _masks;
   final String Function(String text) _fold;

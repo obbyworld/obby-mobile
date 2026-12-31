@@ -205,7 +205,7 @@ class _PanePagerState extends State<PanePager>
         ? -1.0
         : 1.0;
     return PopScope(
-      canPop: _layout.behind(_controller.pane) == null,
+      canPop: !_controller.canGoBack,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _controller.back();
       },

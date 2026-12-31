@@ -11,14 +11,16 @@ enum SidePane { members, profile, bot, search }
 /// The selected chat and the visible pane are separate: a chat stays selected
 /// while the list is on screen. [panes] knows which pane that is.
 class ShellState extends ChangeNotifier {
-  new({required TickerProvider vsync, this._hasMembers = _never})
-    : panes = PaneController(vsync: vsync);
+  new({required this._vsync, required this._hasMembers});
 
-  final PaneController panes;
+  final TickerProvider _vsync;
+  late final panes = PaneController(
+    vsync: _vsync,
+    backInSide: () => behind == null ? null : _leavePerson,
+  );
 
   /// Whether a chat has a member list, which is then at its side.
   final bool Function(String server, String chat) _hasMembers;
-  static bool _never(String server, String chat) => false;
 
   /// Null while Home is open.
   String? get server => _server;
@@ -36,7 +38,13 @@ class ShellState extends ChangeNotifier {
   String? get person => _person;
   String? _person;
 
+  /// Another one for each time that the reader asks for a person, since two of
+  /// them can have the same nick, one after the other.
+  int get visit => _visit;
+  int _visit = 0;
+
   /// What the profile took the place of, to go back to.
+  SidePane? get behind => _side == .profile ? _behindPerson : null;
   SidePane? _behindPerson;
 
   /// Whether the reader wants the members beside a channel.
@@ -97,18 +105,23 @@ class ShellState extends ChangeNotifier {
   }
 
   void openPerson(String nick) {
-    if (_side != .profile) {
-      _behindPerson = panes.pane == Pane.side ? _side : null;
+    if (!panes.showsSide) {
+      _behindPerson = null;
+    } else if (_side != .profile) {
+      _behindPerson = _side;
     }
     _person = nick;
+    _visit++;
     openSide(.profile);
   }
 
+  void _leavePerson() {
+    _side = behind;
+    notifyListeners();
+  }
+
   void closeSide() {
-    if ((_side, _behindPerson) case (.profile, final behind?)) {
-      _side = behind;
-      return notifyListeners();
-    }
+    if (behind != null) return _leavePerson();
     if (_side == .members) _showsMembers = false;
     _side = _usualSide;
     notifyListeners();
