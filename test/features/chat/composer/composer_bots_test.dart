@@ -203,6 +203,57 @@ void main() {
     expect(it.runs.single['name'], 'tell');
   });
 
+  testWidgets('says that a bot command cannot be encrypted', (tester) async {
+    final it = await _start(tester, chat: 'dice');
+    await it.know(
+      bots: [
+        _bot('dice', [
+          _command('stats', pm: true),
+          _command('tell', pm: true, options: [_option('text')]),
+        ]),
+      ],
+      targets: [
+        targetOf(
+          'Dice',
+          encryption: const EncryptionStateEstablished(
+            verified: true,
+            peerClosed: false,
+          ),
+        ),
+      ],
+    );
+    await it.says('/stats');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(find.text('Bot commands cannot be encrypted'), findsOne);
+    expect(it.text, '/stats');
+    await it.says('/tell ');
+    await tester.enterText(_fields, 'secret');
+    await tester.pump();
+    expect(find.text('Bot commands cannot be encrypted'), findsNothing);
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(find.text('Bot commands cannot be encrypted'), findsOne);
+    expect(find.text('secret'), findsOne);
+    expect(it.runs, isEmpty);
+
+    await it.know(targets: [targetOf('Dice')]);
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(it.runs, hasLength(1));
+    expect(_fields, findsNothing);
+    await it.tell(
+      const ObbyEventMessageWithheld(
+        nick: 'dice',
+        text: '',
+        reason: WithheldReason.notEncryptable,
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Bot commands cannot be encrypted'), findsOne);
+    expect(find.text('secret'), findsOne);
+  });
+
   testWidgets('keeps a password from a bot whose chat gets encrypted', (
     tester,
   ) async {

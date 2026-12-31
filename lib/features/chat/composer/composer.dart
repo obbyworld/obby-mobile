@@ -331,6 +331,8 @@ class _ComposerState extends State<Composer> {
         case ObbyEventCommandRefused(command: 'run_bot_command', :final reason)
         when _ranCall != null) {
       _onCallRefused(reason);
+    } else if (event is ObbyEventMessageWithheld && _ranCall != null) {
+      _onCallRefused(null);
     } else if (_ran case final line?) {
       switch (refusalOf(event, line, L10n.of(context))) {
         case (:final reason, namesCommand: true):
@@ -342,7 +344,8 @@ class _ComposerState extends State<Composer> {
     }
   }
 
-  void _onCallRefused(Refusal reason) {
+  /// Without a [reason] its chat was encrypted before we heard of that.
+  void _onCallRefused(Refusal? reason) {
     final call = _ranCall!;
     final comesBack = _call == null && _text.text.isEmpty;
     if (comesBack) _ranCall = null;
@@ -353,7 +356,10 @@ class _ComposerState extends State<Composer> {
           when comesBack && call.fields.containsKey(option)) {
         call.problems[option] = problem;
       } else {
-        _notice = reasonOf(reason, L10n.of(context));
+        final texts = L10n.of(context);
+        _notice = reason == null
+            ? texts.composerBotNotEncryptable
+            : reasonOf(reason, texts);
       }
     });
     _keepDraft();
@@ -908,8 +914,8 @@ class _ComposerState extends State<Composer> {
     setState(call.check);
     if (call.problems.isNotEmpty) return call.focus();
     final command = call.toCommand(_chat);
-    if (_waitsForEncryption(readersIn(command))) {
-      setState(() => _notice = L10n.of(context).composerNotEncrypted);
+    if (_againstEncryption([command]) case final reason?) {
+      setState(() => _notice = reason);
       return;
     }
     _forgetCommand();
@@ -958,6 +964,24 @@ class _ComposerState extends State<Composer> {
       .map(_session.fold)
       .any(_session.encryptionRequests.value.containsKey);
 
+  /// Why [commands] would say in the open what the reader wants encrypted.
+  String? _againstEncryption(List<Command> commands) {
+    final texts = L10n.of(context);
+    if (_waitsForEncryption(commands.expand(readersIn))) {
+      return texts.composerNotEncrypted;
+    }
+    final unencrypted = commands
+        .map((it) => unencryptedIn(it, showsEncrypted: _session.showsEncrypted))
+        .nonNulls
+        .firstOrNull;
+    return switch (unencrypted) {
+      null => null,
+      .botCommand => texts.composerBotNotEncryptable,
+      .notice => texts.composerNoticeNotEncryptable,
+      .other => texts.composerCommandNotEncryptable,
+    };
+  }
+
   void _send() {
     final text = _raw;
     if (!_canSend(_text.text)) return;
@@ -995,10 +1019,8 @@ class _ComposerState extends State<Composer> {
       return;
     }
     _isHeld = false;
-    if (_waitsForEncryption([
-      for (final it in commands) ...command?.readersOf(it) ?? readersIn(it),
-    ])) {
-      setState(() => _notice = L10n.of(context).composerNotEncrypted);
+    if (_againstEncryption(commands) case final reason?) {
+      setState(() => _notice = reason);
       return;
     }
     if (!saysHere) _awaitAnswer(text, commands);

@@ -70,6 +70,7 @@ String withheldReason(WithheldReason reason, L10n texts) => switch (reason) {
   .notEncrypted => texts.composerWithheldNotEncrypted,
   .keyChanged => texts.composerWithheldKeyChanged,
   .keysUnavailable => texts.composerWithheldKeysUnavailable,
-  .tooLong || .notEncryptable => texts.composerWithheldNotEncryptable,
+  .tooLong => texts.composerWithheldNotEncryptable,
+  .notEncryptable => texts.composerCommandNotEncryptable,
   .unconfirmed => texts.chatNotConfirmed,
 };

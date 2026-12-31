@@ -90,6 +90,7 @@ void main() {
         ('Iris', '/me waves'),
         ('#garden', '/msg iris hello'),
         ('#garden', '/msg tom,iris hello'),
+        ('#garden', '/privmsg iris :hello'),
         ('#garden', '/whisper iris hello'),
         ('#garden', 'hello'),
         ('#garden', '/msg tom hello'),
@@ -107,7 +108,7 @@ void main() {
       final isOpen = const {'none', 'offered'}.contains(name);
       final toIris = isOpen ? null : true;
       expect(await sendsTo(state), [
-        ...List.filled(5, toIris),
+        ...List.filled(6, toIris),
         null,
         null,
       ], reason: name);

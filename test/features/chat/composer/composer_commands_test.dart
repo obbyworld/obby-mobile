@@ -57,6 +57,12 @@ void main() {
       ],
     ),
     (
+      '/privmsg bob :hi  there\nyou',
+      [
+        {'type': 'send', 'target': 'bob', 'text': 'hi  there\nyou'},
+      ],
+    ),
+    (
       ' /MSG bob hi  there\nyou',
       [
         {'type': 'send', 'target': 'bob', 'text': 'hi  there\nyou'},
@@ -385,6 +391,8 @@ void main() {
       '/raw /oper ada x',
       '/quote quote oper ada x',
       '/oper@bot ada x',
+      '/quote o\u00adper ada x',
+      '/o\u200bper ada x',
     ]) {
       expect(await it.run(tester, line), isEmpty, reason: line);
       expect(
@@ -433,13 +441,70 @@ void main() {
     ]);
   });
 
+  testWidgets('no line of our own takes a text to an encrypted chat', (
+    tester,
+  ) async {
+    final it = await _start(tester);
+    Future<void> know(EncryptionState encryption) => it.know(
+      targets: [
+        targetOf('#garden'),
+        targetOf('Bob', encryption: encryption),
+      ],
+    );
+    await know(
+      const EncryptionStateEstablished(verified: false, peerClosed: false),
+    );
+    const notice = 'Notices cannot be encrypted';
+    const command = 'This command cannot be encrypted';
+    for (final (line, text) in [
+      ('/notice bob secret', notice),
+      ('/notice tom,@bob secret', notice),
+      ('/cnotice bob #garden secret', notice),
+      ('/quote @a=b :me NOTICE bob :secret', notice),
+      ('/quote PRIVMSG bob :secret', command),
+      ('/quote privmsg tom,bob!u@h :secret', command),
+      ('/cprivmsg bob #garden :secret', command),
+      ('/mgs bob secret', command),
+      ('/ms send bob secret', command),
+      ('/quote REDACT bob id secret', command),
+      ('/quote quote PRIVMSG bob secret', command),
+    ]) {
+      expect(await it.run(tester, line), isEmpty, reason: line);
+      expect(find.text(text), findsOneWidget, reason: line);
+      expect(it.text, line);
+    }
+    for (final line in [
+      '/notice #garden bob is here',
+      '/quote PRIVMSG #garden :bob is here',
+      '/kick #garden bob spam',
+      '/invite bob #garden',
+      '/mode #garden +o bob',
+      '/userip bob',
+    ]) {
+      expect(await it.run(tester, line), hasLength(1), reason: line);
+    }
+    await know(const EncryptionStateNone());
+    expect(await it.run(tester, '/notice bob hello'), hasLength(1));
+    expect(await it.run(tester, '/quote PRIVMSG bob :hello'), hasLength(1));
+  });
+
   testWidgets('a channel or a word with oper in it is no login', (
     tester,
   ) async {
     final it = await _start(tester);
     await it.set(Setting.isSecure, false, server: server);
     await it.know();
-    for (final line in ['/mode #oper +o bob', '/quote PING operations']) {
+    for (final line in [
+      '/mode #oper +o bob',
+      '/quote PING operations',
+      '/topic #musik Oper am Samstag',
+      '/kick bob oper abuse',
+      '/mode #x +b *!oper@*',
+      '/whowas oper',
+      '/list *oper*',
+      '/quote :me TOPIC #musik :Die Oper',
+      '/notice #garden the oper is here',
+    ]) {
       expect(await it.run(tester, line), hasLength(1), reason: line);
     }
   });
@@ -486,6 +551,7 @@ void main() {
       '/me passes the salt',
       '/me operates the mill',
       '/msg bob ask an oper',
+      '/privmsg bob :hello',
       '/topic #garden new beans',
       '/part #garden see you',
       '/nick ada',
