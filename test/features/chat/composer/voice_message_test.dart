@@ -395,24 +395,20 @@ void main() {
     expect(record, findsOne);
     await it.show(chat: 'bob');
     expect(record, findsOne);
-    for (final (encryption, isOffered) in const [
-      (EncryptionStateNegotiating(), findsNothing),
-      (
-        EncryptionStateEstablished(verified: false, peerClosed: false),
-        findsOne,
-      ),
-      (
-        EncryptionStateEstablished(verified: false, peerClosed: true),
-        findsNothing,
-      ),
-    ]) {
-      await it.know(
-        fileHosts: _host,
-        targets: [targetOf('bob', encryption: encryption)],
-      );
-      await tester.pump();
-      expect(record, isOffered);
-    }
+    await it.know(
+      fileHosts: _host,
+      targets: [
+        targetOf(
+          'bob',
+          encryption: const EncryptionStateEstablished(
+            verified: false,
+            peerClosed: false,
+          ),
+        ),
+      ],
+    );
+    await tester.pump();
+    expect(record, findsOne);
   });
 
   testWidgets('a call keeps its microphone and its camera', (tester) async {

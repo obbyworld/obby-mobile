@@ -10,41 +10,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 
+import '../../../../tool/demo/fake_file_picker.dart';
 import '../../../data/net/sample_files.dart';
 import 'composer_fixture.dart';
 
 const _host = ['https://files.example.test/put'];
-
-final class _FilePickers extends FilePickerPlatform {
-  List<String> chosen = const [];
-
-  @override
-  Future<List<PlatformFile>> pickFiles({
-    String? dialogTitle,
-    String? initialDirectory,
-    FileType type = FileType.any,
-    List<String>? allowedExtensions,
-    dynamic Function(FilePickerStatus)? onFileLoading,
-    int compressionQuality = 0,
-    AndroidOptions androidOptions = const AndroidOptions(),
-    DarwinOptions darwinOptions = const DarwinOptions(),
-    WindowsOptions windowsOptions = const WindowsOptions(),
-    LinuxOptions linuxOptions = const LinuxOptions(),
-    WebOptions webOptions = const WebOptions(),
-  }) async => [for (final path in chosen) _PathFile(path)];
-}
-
-final class _PathFile extends PlatformFile {
-  new(this._path);
-
-  final String _path;
-
-  @override
-  Uri get uri => Uri.file(_path);
-
-  @override
-  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _Cameras extends ImagePickerPlatform {
   /// An error only reaches the zone of the test when it starts there.
@@ -80,11 +50,11 @@ class _Cameras extends ImagePickerPlatform {
 }
 
 void main() {
-  late _FilePickers files;
+  late FakeFilePicker files;
   late _Cameras cameras;
   late Directory folder;
   setUp(() {
-    FilePickerPlatform.instance = files = _FilePickers();
+    FilePickerPlatform.instance = files = FakeFilePicker();
     ImagePickerPlatform.instance = cameras = _Cameras();
     folder = Directory.systemTemp.createTempSync('phone');
   });

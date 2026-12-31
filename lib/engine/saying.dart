@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -24,11 +25,39 @@ final _service = RegExp(
 bool isService(String nick) => _service.hasMatch(nick);
 
 extension Saying on Session {
+  EncryptionState encryptionWith(String nick) =>
+      targets.value
+          .firstWhereOrNull((it) => fold(it.name) == fold(nick))
+          ?.encryption ??
+      const EncryptionStateNone();
+
+  /// Why nothing private goes to [nick] before the reader decides something, or
+  /// null when their lock can close without the reader.
+  WithheldReason? undecidedWith(String nick) {
+    if (keys.value.isBlocking) return .keysUnavailable;
+    if (encryptionRequests.value[fold(nick)]?.isRefused ?? false) {
+      return .notReady;
+    }
+    return switch (encryptionWith(nick)) {
+      EncryptionStateKeyChanged() => .keyChanged,
+      EncryptionStateStopped(:final reason) => switch (reason) {
+        .sessionLost || .noResponse => null,
+        .rejected ||
+        .unsupportedVersion ||
+        .unsupportedServer ||
+        .notSeeded ||
+        .keysUnavailable => .notReady,
+      },
+      EncryptionStateNone() ||
+      EncryptionStateOfferReceived() ||
+      EncryptionStateNegotiating() ||
+      EncryptionStateEstablished() => null,
+    };
+  }
+
   /// Whether the reader sees that we encrypt what [nick] gets. That can end
   /// before a text is out, so such a text goes with `encryptedOnly`.
-  bool showsEncrypted(String nick) => targets.value.any(
-    (it) => fold(it.name) == fold(nick) && it.encryption.isMeantEncrypted,
-  );
+  bool showsEncrypted(String nick) => encryptionWith(nick).isMeantEncrypted;
 
   /// Whether a text to [nick] would leave as plain text now. After trouble with
   /// our keys nothing private does.

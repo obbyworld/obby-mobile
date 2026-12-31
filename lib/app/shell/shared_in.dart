@@ -98,6 +98,7 @@ class _ChatsState extends State<_Chats> {
             session.targets,
             session.state,
             session.keys,
+            session.encryptionRequests,
           ],
         ]),
         builder: (context, _) {
@@ -179,7 +180,7 @@ class _ChatsState extends State<_Chats> {
     List<ReceivedFile>? files,
   ) {
     final sending = session.outbox.sendingTo(chat.name);
-    final takesIt = sending == .offered || (files?.isEmpty ?? false);
+    final takesIt = sending.takesFiles || (files?.isEmpty ?? false);
     return ListTile(
       enabled: takesIt && files != null,
       title: Text(

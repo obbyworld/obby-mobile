@@ -26,6 +26,10 @@ import 'package:path/path.dart' as p;
 enum FileSending {
   offered,
 
+  /// It goes once the chat is encrypted again, for which the reader has nothing
+  /// to do. Nothing is uploaded before that.
+  waitsForLock,
+
   /// The server only takes files from people it knows.
   needsLogin,
 
@@ -37,7 +41,10 @@ enum FileSending {
 
   /// A service has no use for a file that everybody with its address can open.
   notHere,
-  notOffered,
+  notOffered;
+
+  /// Whether a file for the chat can join its draft.
+  bool get takesFiles => this == offered || this == waitsForLock;
 }
 
 /// Why a message with files came back.
@@ -216,24 +223,26 @@ final class Outbox extends ChangeNotifier {
   /// Listen to the state, the targets and the keys of the session for changes.
   /// Before a file leaves, [_askSendingTo] has the last word.
   FileSending sendingTo(String chat) {
+    var ready = FileSending.offered;
     if (!_session.isChannel(chat)) {
       if (isService(chat)) return .notHere;
       if (_session.keys.value.isBlocking) return .keysBlocked;
       if (_session.showsEncrypted(chat) && !_isEncrypted(chat)) {
-        return .notEncrypted;
+        if (_session.undecidedWith(chat) != null) return .notEncrypted;
+        ready = .waitsForLock;
       }
     }
     return switch (_host) {
-      OpenHost() => .offered,
+      OpenHost() => ready,
       // The engine asks for a token only over an encrypted connection.
       TokenHost() when _endpoint.isSecure =>
-        _session.state.value.me.account == null ? .needsLogin : .offered,
+        _session.state.value.me.account == null ? .needsLogin : ready,
       // The button stays where it is while the connection comes back.
       _
           when !_isConnected &&
               _endpoint.isSecure &&
               _values.of(Setting.fileHosts, server: _server).value.isNotEmpty =>
-        .offered,
+        ready,
       _ => .notOffered,
     };
   }
@@ -254,17 +263,9 @@ final class Outbox extends ChangeNotifier {
 
   Endpoint get _endpoint => Endpoint.of(_values, _server, now: DateTime.now());
 
-  EncryptionState _stateOf(String chat) =>
-      _session.targets.value
-          .firstWhereOrNull(
-            (target) => _session.fold(target.name) == _session.fold(chat),
-          )
-          ?.encryption ??
-      const EncryptionStateNone();
-
   /// Whether they can open now what we encrypt.
   bool _isEncrypted(String chat) {
-    final state = _stateOf(chat);
+    final state = _session.encryptionWith(chat);
     return state is EncryptionStateEstablished && !state.peerClosed;
   }
 
@@ -295,7 +296,11 @@ final class Outbox extends ChangeNotifier {
   /// Why these files cannot go out, as far as we and the host can tell before
   /// it gets them.
   Future<FileProblem?> check(String chat, Iterable<String> attachments) async =>
-      _against(await _limits, attachments, isEncrypted: _isEncrypted(chat));
+      _against(
+        await _limits,
+        attachments,
+        isEncrypted: _session.showsEncrypted(chat),
+      );
 
   Future<HostLimits> get _limits async => switch (_host) {
     final host? => await limitsOf(_gate, host, _context),
@@ -308,7 +313,7 @@ final class Outbox extends ChangeNotifier {
     final problem = _againstEnding(
       await _limits,
       ending,
-      isEncrypted: _isEncrypted(chat),
+      isEncrypted: _session.showsEncrypted(chat),
     );
     if (problem != null) _refuse(_uploadedAs(chat, ending));
     return problem;
@@ -327,7 +332,7 @@ final class Outbox extends ChangeNotifier {
       !_refused.contains(_uploadedAs(chat, ending));
 
   String _uploadedAs(String chat, String ending) =>
-      _isEncrypted(chat) ? encryptedEnding : ending;
+      _session.showsEncrypted(chat) ? encryptedEnding : ending;
 
   static String _endingOf(String name) =>
       p.extension(name).toLowerCase().replaceFirst('.', '');
@@ -447,8 +452,10 @@ final class Outbox extends ChangeNotifier {
       final sending = _mayAsk(chat)
           ? await _askSendingTo(chat)
           : sendingTo(chat);
-      problem = sending == .offered
-          ? _against(named, [attachment], isEncrypted: _isEncrypted(chat))
+      problem = sending.takesFiles
+          ? _against(named, [
+              attachment,
+            ], isEncrypted: _session.showsEncrypted(chat))
           : NoFilesHere(sending);
     } on FileSystemException catch (error) {
       problem = error.osError?.errorCode == _diskIsFull
@@ -472,7 +479,8 @@ final class Outbox extends ChangeNotifier {
     _outgoing.add(message);
     notifyListeners();
     switch (sendingTo(message._readers)) {
-      case final sending && (.notEncrypted || .keysBlocked || .notHere):
+      case final sending &&
+          (.waitsForLock || .notEncrypted || .keysBlocked || .notHere):
         message._stop(NoFilesHere(sending));
       case .offered || .needsLogin || .notOffered:
         if (_session.encryptionRequests.value.containsKey(
@@ -702,7 +710,8 @@ final class Outbox extends ChangeNotifier {
       if (isReady.isCompleted) return;
       if (sending == .keysBlocked ||
           sending == .notHere ||
-          sending == .notEncrypted && !message._isEncrypted ||
+          (sending == .notEncrypted || sending == .waitsForLock) &&
+              !message._isEncrypted ||
           _isConnected && sending == .needsLogin) {
         isReady.completeError(_Stopped(NoFilesHere(sending)));
       } else if (_session.showsEncrypted(message._readers) !=

@@ -426,6 +426,13 @@ void main() {
         expect(it.session.outbox.to('bob'), isEmpty);
         await untilAsked(it);
         await lockIs(
+          const EncryptionStateKeyChanged(previousSafetyNumber: oldNumber),
+        );
+        await tester.pump();
+        expect(find.textContaining('the encryption key changed'), findsOne);
+        expect(it.session.outbox.to('bob'), isEmpty);
+        expect(it.drafts.read(server, 'bob').attachments, hasLength(1));
+        await lockIs(
           const EncryptionStateEstablished(verified: false, peerClosed: false),
         );
         expect(it.session.outbox.to('bob'), hasLength(1));
