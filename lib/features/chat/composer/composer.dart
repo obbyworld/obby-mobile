@@ -810,6 +810,7 @@ class _ComposerState extends State<Composer> {
     showAttachSheet(
       context,
       sources: _sources,
+      isEncrypted: _session.showsEncrypted(_readers),
       onPick: _pick,
       onLogin: _outbox.sendingTo(_readers) == .needsLogin
           ? widget.onLogin

@@ -173,7 +173,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.byTooltip('Send message'));
     await tester.untilShown('This server has no message of the day');
-    expect(row(tester).hasAlerts, isFalse);
+    await tester.until(() => !row(tester).hasAlerts);
     await tester.leave();
   });
 

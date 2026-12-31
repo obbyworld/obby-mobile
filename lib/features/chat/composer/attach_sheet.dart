@@ -20,11 +20,13 @@ import 'package:path/path.dart' as p;
 /// Where a reader takes files from.
 enum FileSource { library, camera, videoCamera, files }
 
-/// Asks from which of [sources] the files for the next message come. A guest
-/// gets [onLogin] in place of that.
+/// Asks from which of [sources] the files for the next message come, and warns
+/// that anybody can open them unless it [isEncrypted]. A guest gets [onLogin]
+/// in place of that.
 Future<void> showAttachSheet(
   BuildContext context, {
   required Iterable<FileSource> sources,
+  required bool isEncrypted,
   required ValueChanged<FileSource> onPick,
   required VoidCallback? onLogin,
 }) {
@@ -32,7 +34,7 @@ Future<void> showAttachSheet(
   return showRowSheet(
     context,
     title: texts.fileAttach,
-    subtitle: onLogin == null ? texts.filePublic : '',
+    subtitle: isEncrypted || onLogin != null ? '' : texts.filePublic,
     actions: [
       if (onLogin != null)
         RowAction(

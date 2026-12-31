@@ -225,6 +225,7 @@ void main() {
     act(const EncryptionActionStart());
     expect(await session.say('bob', 'secret'), isA<SendFailureWithheld>());
     final history = await open(null, 'bob');
+    await soon(() => history.sends.isNotEmpty);
     await history.sendAgain(history.sends.single, mayBePlain: false);
     await soon(() => history.sends.singleOrNull?.failure != null);
     final failed = history.sends.single;

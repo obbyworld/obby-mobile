@@ -67,6 +67,34 @@ void main() {
     return it;
   }
 
+  for (final (chat, state, isPublic) in const [
+    ('#garden', EncryptionStateNone(), true),
+    ('bob', EncryptionStateNone(), true),
+    (
+      'bob',
+      EncryptionStateEstablished(verified: false, peerClosed: false),
+      false,
+    ),
+    ('bob', EncryptionStateNegotiating(), false),
+  ]) {
+    testWidgets('warns of public files in $chat with ${state.runtimeType}: '
+        '$isPublic', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.know(
+        fileHosts: _host,
+        targets: [targetOf(chat, encryption: state)],
+      );
+      await it.show(chat: chat);
+      await tester.tap(find.byTooltip('Attach'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose file'), findsOne);
+      expect(
+        find.text('Anyone with the link can open your files'),
+        isPublic ? findsOne : findsNothing,
+      );
+    });
+  }
+
   String fileNamed(String name, List<int> content) =>
       (File('${folder.path}/$name')..writeAsBytesSync(content)).path;
 

@@ -57,6 +57,22 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('Enter in the last field connects as the button does', (
+    tester,
+  ) async {
+    final values = await openForm(tester, newFolders());
+    await tester.enterText(field('Nickname'), 'maya');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.text('Server host is required'), findsOneWidget);
+    await tester.enterText(field('Server Host'), 'irc.example.test');
+    await tester.enterText(field('Nickname'), 'maya');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.until(() => values.of(Setting.servers).value.isNotEmpty);
+    await tester.until(() => find.byType(ServerForm).evaluate().isEmpty);
+    await tester.leave();
+  });
+
   testWidgets('a wrong address says so and nothing is saved', (tester) async {
     final values = await openForm(tester, newFolders());
     await tap(tester, find.text('Connect'));

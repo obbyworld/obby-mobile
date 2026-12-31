@@ -64,6 +64,41 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
   });
 
+  testWidgets('Enter after the password logs in', (tester) async {
+    final (phone, session) = (await tester.runAsync(
+      () => connectedSession(tester),
+    ))!;
+    await show(
+      tester,
+      LoginSheet(
+        session: session,
+        values: phone.values,
+        secrets: phone.secrets,
+        history: phone.disk.read,
+        isSecure: true,
+        onForgotPassword: (_) {},
+        onSignIn: (_) => fail('nobody asked'),
+      ),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Account name'),
+      'maya',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'correct horse',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Log in'))
+          .onPressed,
+      isNull,
+    );
+  });
+
   group('a sign-in with a provider', () {
     Future<(Phone, Session)> open(
       WidgetTester tester, {

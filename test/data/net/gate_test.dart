@@ -884,6 +884,21 @@ void main() {
         expect(canary.requests, hasLength(1));
       });
 
+      test('spares what the chat loads while the rest goes', () async {
+        const key = (server: 'net', chat: '#tea', address: 'x');
+        final cache = MediaCache(folder, mostBytes: 100);
+        Future<File> load() async =>
+            (await cache.keep(await cache.newPart(), key, .png)).file;
+        final old = await load();
+        for (var index = 0; index < 500; index++) {
+          File('${old.parent.path}/$index.png').createSync();
+        }
+        final leaving = cache.forget('net', chat: '#tea');
+        final next = await load();
+        await leaving;
+        expect(files().map((file) => file.path), [next.path]);
+      });
+
       test('is gone at the next start', () async {
         await gate.fetch(trusted('$_files/a'));
         await gate.fetch(trusted('$_files/b', context: secret('#tea')));

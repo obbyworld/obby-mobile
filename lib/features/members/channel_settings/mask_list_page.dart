@@ -181,6 +181,7 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
       padding: const EdgeInsets.only(bottom: 8),
       child: SheetColumn(
         action: words.add,
+        isDanger: _isOfBans,
         isWaiting: isWaiting,
         failure: failure,
         onSubmit: () => unawaited(_add()),

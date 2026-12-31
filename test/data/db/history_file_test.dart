@@ -87,7 +87,9 @@ void main() {
     final other = sqlite3.open(file.path)..execute('BEGIN EXCLUSIVE');
     addTearDown(other.close);
     final opening = openHistory(file);
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    // The profiler of a test on Linux interrupts every sleep of SQLite, so
+    // there it gives up after about 400 ms.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
     other.execute('COMMIT');
     expect((await opening).damaged, isNull);
   });

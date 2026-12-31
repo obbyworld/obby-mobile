@@ -1,4 +1,6 @@
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/ui/sheets/form_fields.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 /// The column of a sheet: its [children], what went wrong and the button that
@@ -29,35 +31,63 @@ class SheetColumn extends StatelessWidget {
   /// Whether it hurts somebody.
   final bool isDanger;
 
+  void _submit(BuildContext context) {
+    if (isWaiting) return;
+    if (Form.of(context).validate()) return onSubmit();
+    _textIn(
+      context as Element,
+      isWrong: false,
+    )?.widget.focusNode.requestFocus();
+  }
+
+  /// The first text on the page that is wrong. The form itself knows its fields
+  /// only in the order in which they came.
+  static EditableTextState? _textIn(Element parent, {required bool isWrong}) {
+    EditableTextState? found;
+    parent.visitChildElements((child) {
+      if (found != null) return;
+      final state = child is StatefulElement ? child.state : null;
+      found = isWrong && state is EditableTextState
+          ? state
+          : _textIn(
+              child,
+              isWrong: isWrong || state is FormFieldState && state.hasError,
+            );
+    });
+    return found;
+  }
+
   @override
   Widget build(BuildContext context) => Form(
-    child: AutofillGroup(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            ...children,
-            if (failure case final failure?) FailureText(failure),
-            Builder(
-              builder: (context) => FilledButton(
-                style: isDanger
-                    ? FilledButton.styleFrom(
-                        backgroundColor: ObbyColors.of(context).danger,
-                        foregroundColor: ObbyColors.of(context).onAccent,
-                      )
-                    : null,
-                onPressed: isWaiting
-                    ? null
-                    : () {
-                        if (Form.of(context).validate()) onSubmit();
-                      },
-                child: Text(action, textAlign: .center),
-              ),
+    child: Builder(
+      builder: (context) => SubmitFromKeyboard(
+        last: isDanger
+            ? null
+            : children.lastWhereOrNull(SubmitFromKeyboard.isTextField),
+        onDone: () => _submit(context),
+        child: AutofillGroup(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                ...children,
+                if (failure case final failure?) FailureText(failure),
+                FilledButton(
+                  style: isDanger
+                      ? FilledButton.styleFrom(
+                          backgroundColor: ObbyColors.of(context).danger,
+                          foregroundColor: ObbyColors.of(context).onAccent,
+                        )
+                      : null,
+                  onPressed: isWaiting ? null : () => _submit(context),
+                  child: Text(action, textAlign: .center),
+                ),
+                ...others,
+              ],
             ),
-            ...others,
-          ],
+          ),
         ),
       ),
     ),

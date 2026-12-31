@@ -33,6 +33,38 @@ InputDecoration _decoration(
 TextAlign technicalAlign(BuildContext context) =>
     Directionality.of(context) == TextDirection.rtl ? .right : .left;
 
+/// Lets the done key of the last text field in a form do what its button does.
+class SubmitFromKeyboard extends InheritedWidget {
+  const new({
+    required this.last,
+    required this.onDone,
+    required super.child,
+    super.key,
+  });
+
+  /// Null where the key submits nothing.
+  final Widget? last;
+  final VoidCallback onDone;
+
+  static bool isTextField(Widget widget) =>
+      widget is LabeledField ||
+      widget is NetworkField ||
+      widget is PasswordField ||
+      widget is CodeField;
+
+  /// What the done key of [field] does, or null when another field comes next.
+  static ValueChanged<String>? from(BuildContext context, Widget field) {
+    final form = context
+        .dependOnInheritedWidgetOfExactType<SubmitFromKeyboard>();
+    if (form == null || !identical(form.last, field)) return null;
+    return (_) => form.onDone();
+  }
+
+  @override
+  bool updateShouldNotify(SubmitFromKeyboard old) =>
+      last != old.last || onDone != old.onDone;
+}
+
 /// A field for words.
 class LabeledField extends StatelessWidget {
   const new(this.controller, {required this.label, super.key});
@@ -41,11 +73,15 @@ class LabeledField extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: controller,
-    textInputAction: TextInputAction.next,
-    decoration: _decoration(context, label: label),
-  );
+  Widget build(BuildContext context) {
+    final onDone = SubmitFromKeyboard.from(context, this);
+    return TextFormField(
+      controller: controller,
+      textInputAction: onDone == null ? .next : .done,
+      onFieldSubmitted: onDone,
+      decoration: _decoration(context, label: label),
+    );
+  }
 }
 
 /// A field for what goes to a server as it is, such as a nick. It has no
@@ -77,27 +113,36 @@ class NetworkField extends StatelessWidget {
   final FormFieldValidator<String>? validator;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: controller,
-    autofocus: autofocus,
-    autocorrect: false,
-    enableSuggestions: false,
-    smartDashesType: SmartDashesType.disabled,
-    smartQuotesType: SmartQuotesType.disabled,
-    keyboardType: keyboardType,
-    textInputAction: TextInputAction.next,
-    autofillHints: [?autofillHint],
-    inputFormatters: [
-      FilteringTextInputFormatter.deny(RegExp(r'[\s\x00-\x1f\x7f]')),
-      ...inputFormatters,
-    ],
-    style: Theme.of(context).textTheme.bodyLarge!.mono,
-    textDirection: TextDirection.ltr,
-    textAlign: technicalAlign(context),
-    onChanged: onChanged,
-    validator: validator,
-    decoration: _decoration(context, label: label, hint: hint, helper: helper),
-  );
+  Widget build(BuildContext context) {
+    final onDone = SubmitFromKeyboard.from(context, this);
+    return TextFormField(
+      controller: controller,
+      autofocus: autofocus,
+      autocorrect: false,
+      enableSuggestions: false,
+      smartDashesType: SmartDashesType.disabled,
+      smartQuotesType: SmartQuotesType.disabled,
+      keyboardType: keyboardType,
+      textInputAction: onDone == null ? .next : .done,
+      onFieldSubmitted: onDone,
+      autofillHints: [?autofillHint],
+      inputFormatters: [
+        FilteringTextInputFormatter.deny(RegExp(r'[\s\x00-\x1f\x7f]')),
+        ...inputFormatters,
+      ],
+      style: Theme.of(context).textTheme.bodyLarge!.mono,
+      textDirection: TextDirection.ltr,
+      textAlign: technicalAlign(context),
+      onChanged: onChanged,
+      validator: validator,
+      decoration: _decoration(
+        context,
+        label: label,
+        hint: hint,
+        helper: helper,
+      ),
+    );
+  }
 }
 
 class PasswordField extends StatefulWidget {
@@ -144,6 +189,7 @@ class _PasswordFieldState extends State<PasswordField> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final onDone = SubmitFromKeyboard.from(context, widget);
     return HiddenFromCapture(
       isSecretShown: !_isHidden,
       child: TextFormField(
@@ -155,7 +201,8 @@ class _PasswordFieldState extends State<PasswordField> {
         smartDashesType: SmartDashesType.disabled,
         smartQuotesType: SmartQuotesType.disabled,
         enableIMEPersonalizedLearning: false,
-        textInputAction: TextInputAction.next,
+        textInputAction: onDone == null ? .next : .done,
+        onFieldSubmitted: onDone,
         autofillHints: widget.isKept
             ? [
                 if (widget.isNew)
@@ -201,6 +248,7 @@ class CodeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final onDone = SubmitFromKeyboard.from(context, this);
     return TextFormField(
       controller: controller,
       autofocus: true,
@@ -211,6 +259,7 @@ class CodeField extends StatelessWidget {
       enableIMEPersonalizedLearning: false,
       keyboardType: TextInputType.visiblePassword,
       textInputAction: TextInputAction.done,
+      onFieldSubmitted: onDone,
       autofillHints: const [AutofillHints.oneTimeCode],
       inputFormatters: [
         FilteringTextInputFormatter.deny(RegExp(r'[\s\x00-\x1f\x7f]')),
