@@ -83,11 +83,11 @@ void main() {
         port: server.port,
         isSecure: isSecure,
         channels: ['#tea'],
-      )
-      ..gate = Gate(
-        cacheDirectory: Directory.systemTemp.createTempSync('gate'),
-        network: canary.network,
       );
+    phone.gate = Gate(
+      cacheDirectory: Directory('${phone.folder.path}/media'),
+      network: canary.network,
+    );
     if (keysAreLost) {
       phone.values.of(Setting.keysMark, server: 'one').value = 'changing';
     }
