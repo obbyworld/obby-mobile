@@ -89,9 +89,19 @@ void main() {
     });
     final files = 'http://127.0.0.1:${host.port}';
     final tea = HistoryServer()..add(1);
+    var isDeleted = false;
     final server = await ScriptedServer.start(
       offers: '${HistoryServer.offers} draft/message-redaction',
       answer: (client, line) {
+        if (isDeleted && line.contains('CHATHISTORY LATEST #tea')) {
+          client
+            ..say(
+              '${line.split(' ').first} :irc.test BATCH +d chathistory #tea',
+            )
+            ..say('@batch=d;msgid=r :bob!u@h REDACT #tea q')
+            ..say(':irc.test BATCH -d');
+          return true;
+        }
         if (line.startsWith('USER')) {
           client.say(':irc.test 005 maya draft/FILEHOST=$files :are supported');
         }
@@ -134,6 +144,18 @@ void main() {
     server.clients.last.say(':bob!u@h REDACT #tea p');
     await tester.until(() => players.alive == 0);
     expect(strip, findsNothing);
+
+    server.clients.last.say(
+      '@msgid=q :bob!u@h PRIVMSG #tea :$files/voice-message-2.webm',
+    );
+    await tester.tapText('tea');
+    await tester.until(() => find.byType(SoundRow).evaluate().isNotEmpty);
+    await tester.tap(find.byTooltip('Play'));
+    await tester.until(() => players.isPlaying);
+    await tester.tapText('cats');
+    isDeleted = true;
+    unawaited(server.clients.last.hangUp());
+    await tester.until(() => players.alive == 0);
     await tester.leave();
     expect(players.alive, 0);
   });

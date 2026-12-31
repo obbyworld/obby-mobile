@@ -127,6 +127,9 @@ final class ServerNews {
 
   void markNoticesSeen() => _unseen.value = (isNew: false, hasProblem: false);
 
+  void _stopDeleted(String chat, String msgid) =>
+      _player.leave(_session.server, chat: _session.fold(chat), msgid: msgid);
+
   void dismiss(ObbyEventInvited invite) => _removeInvites(invite.channel);
 
   void dispose() {
@@ -286,7 +289,11 @@ final class ServerNews {
         edit: MessageEditRedact(),
       ),
     )) {
-      _player.leave(_session.server, chat: _session.fold(target), msgid: msgid);
+      _stopDeleted(target, msgid);
+    } else if (event case ObbyEventHistoryPage(:final target, :final edits)) {
+      for (final HistoryEdit(:msgid, :edit) in edits) {
+        if (edit is MessageEditRedact) _stopDeleted(target, msgid);
+      }
     } else if (event case ObbyEventIsupportToken(
       token: 'NETWORK',
       :final value?,

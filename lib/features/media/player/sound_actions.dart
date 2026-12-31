@@ -35,12 +35,16 @@ List<RowAction> soundActions(
   }
 
   void share() {
-    final screen = context.findRenderObject()! as RenderBox;
+    final page = context.findRenderObject()! as RenderBox;
     // A tablet points at where the menu was.
-    final from = screen.size.bottomCenter(Offset.zero) - const Offset(1, 2);
+    final end = page.localToGlobal(page.size.bottomCenter(Offset.zero));
     unawaited(
       handOver(
-        (file) => shareFile(file, link.fileName, from: from & const Size(2, 2)),
+        (file) => shareFile(
+          file,
+          link.fileName,
+          from: end.translate(-1, -2) & const Size(2, 2),
+        ),
         failed: l10n.mediaFailed,
       ),
     );
