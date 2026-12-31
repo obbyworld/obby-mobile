@@ -203,11 +203,7 @@ class _NoChat extends StatelessWidget {
         final session = startup.connections?[server];
         final news = startup.news[session];
         return ListenableBuilder(
-          listenable: Listenable.merge([
-            session?.state,
-            session?.targets,
-            news?.networks,
-          ]),
+          listenable: Listenable.merge([session?.state, session?.targets]),
           builder: (context, _) => WhileVisible(
             builder: (context) {
               final isBouncer = news?.networks.isBouncer ?? false;

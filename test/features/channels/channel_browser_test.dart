@@ -44,7 +44,7 @@ void main() {
         isupport: {'ELIST': 'UMNCT'},
         onSend: (command) => [
           if (command is CommandListChannels)
-            ObbyEventChannelListed(channels: channels),
+            ObbyEventChannelsListed(channels: channels),
         ],
       );
       return session;

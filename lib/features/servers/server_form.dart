@@ -392,10 +392,7 @@ class _ServerFormState extends State<ServerForm> {
         children: [
           for (final channel in link.channels)
             FilterChip(
-              label: Text(
-                shownName(channel),
-                style: Theme.of(context).textTheme.bodyMedium!.mono,
-              ),
+              label: Text(shownName(channel), style: const TextStyle().mono),
               selected: _channels.contains(channel),
               onSelected: (joins) => setState(
                 () =>

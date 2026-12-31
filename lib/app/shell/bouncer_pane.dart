@@ -29,7 +29,7 @@ class BouncerPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => NetworkList(
-    networks: networks.value.values,
+    networks: networks.all,
     isConnected: session.state.value.phase == ConnectionPhase.registered,
     onOpen: (network) => shell.openServer(networks.open(network)),
     onEdit: (network) => openNetworkForm(context, shell, session, network),

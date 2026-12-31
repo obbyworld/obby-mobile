@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -15,8 +15,8 @@ import 'package:obby_mobile/features/servers/bouncer/network_list.dart';
 ///
 /// Each one we use is a server of its own on the rail, with a connection of its
 /// own. One that the bouncer is connected to comes on the rail by itself.
-final class BouncerNetworks extends ValueNotifier<Map<String, BouncerNetwork>> {
-  new(this._session, this._values, this._connections) : super(const {}) {
+final class BouncerNetworks {
+  new(this._session, this._values, this._connections) {
     // A network has the same capability, and is not a bouncer for others.
     if (_values.of(Setting.bouncer, server: _session.server).value.isNotEmpty) {
       return;
@@ -43,7 +43,9 @@ final class BouncerNetworks extends ValueNotifier<Map<String, BouncerNetwork>> {
 
   bool get isBouncer =>
       _events != null &&
-      (value.isNotEmpty || capabilityOf(_session, capability) != null);
+      (all.isNotEmpty || capabilityOf(_session, capability) != null);
+
+  List<BouncerNetwork> get all => _session.state.value.bouncerNetworks;
 
   Iterable<Session> get _sessions => networksOf(
     _values,
@@ -84,11 +86,9 @@ final class BouncerNetworks extends ValueNotifier<Map<String, BouncerNetwork>> {
 
   void _onEvent(ObbyEvent event) {
     if (event is ObbyEventRegistered) {
-      value = const {};
       _isNewConnection = true;
       unawaited(_session.savedSecrets.then((_) => _connectRefused()));
     } else if (event case ObbyEventBouncerNetworkChanged(:final network)) {
-      value = {...value, network.id: network};
       if (serverOf(network.id) case final server?) {
         _values.of(Setting.serverName, server: server).value = nameOfNetwork(
           network,
@@ -98,10 +98,6 @@ final class BouncerNetworks extends ValueNotifier<Map<String, BouncerNetwork>> {
         open(network);
       }
     } else if (event case ObbyEventBouncerNetworkRemoved(:final id)) {
-      value = {
-        for (final network in value.values)
-          if (network.id != id) network.id: network,
-      };
       // Its saved chats stay until the reader removes it.
       _connections[serverOf(id) ?? '']?.disconnect();
     }
@@ -139,11 +135,9 @@ final class BouncerNetworks extends ValueNotifier<Map<String, BouncerNetwork>> {
     }),
   );
 
-  @override
   void dispose() {
     unawaited(_events?.cancel());
     _session.state.removeListener(_ask);
     _account.removeListener(_onAccount);
-    super.dispose();
   }
 }

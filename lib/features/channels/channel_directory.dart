@@ -102,7 +102,7 @@ final class ChannelDirectory extends ChangeNotifier {
   }
 
   void _onEvent(ObbyEvent event) {
-    if (event case ObbyEventChannelListed(:final channels)) {
+    if (event case ObbyEventChannelsListed(:final channels)) {
       final isTyped = !isLoading;
       _stopWaiting();
       _network = _session.keyOf('').network;

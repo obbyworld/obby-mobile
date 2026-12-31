@@ -335,9 +335,9 @@ class _ServerChatsState extends State<ServerChats> {
     final bouncer = _of(Setting.bouncer).value;
     final isBouncer = _news?.networks.isBouncer ?? false;
     final control = _startup.connections?[bouncer];
-    final network =
-        _startup.news[control]?.networks.value[_of(Setting.bouncerNetwork)
-            .value];
+    final network = _startup.news[control]?.networks.all
+        .where((it) => it.id == _of(Setting.bouncerNetwork).value)
+        .firstOrNull;
     final together = sessionsWith(_startup, widget.server);
     unawaited(
       showRowSheet(

@@ -32,6 +32,8 @@ Future<(Phone, Session)> connectedSession(
       if (sasl != null) Capability(name: 'sasl', value: sasl),
     ],
     isupport: isupport,
+    bouncerNetworks: const [],
+    offeredModes: const [],
     commands: const [],
     bots: const [],
     watched: const [],
@@ -56,6 +58,7 @@ Future<(Phone, Session)> connectedSession(
     },
     values: phone.values,
     secrets: phone.secrets,
+    drafts: phone.openDrafts(),
     disk: phone.disk,
     memory: phone.memory,
   );
