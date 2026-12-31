@@ -274,6 +274,36 @@ void main() {
     },
   );
 
+  test('a file that waits goes out when they encrypt again', () async {
+    final answer = canary.answer;
+    final isFree = Completer<void>();
+    canary.answer = (request) => isFree.future.then((_) => answer(request));
+    ada.outbox
+      ..send(
+        'carol',
+        Draft(attachments: [await attach('open.png')]),
+        isKept: false,
+      )
+      ..send(
+        'bob',
+        Draft(text: 'our secret', attachments: [await attach('my cat.png')]),
+        isKept: false,
+      );
+    await soon(() => canary.requests.isNotEmpty);
+    bob.send(
+      const CommandEncryption(nick: 'ada', action: EncryptionActionEnd()),
+    );
+    await soon(() => ada.outbox.sendingTo('bob') == FileSending.notEncrypted);
+    bob.send(
+      const CommandEncryption(nick: 'ada', action: EncryptionActionStart()),
+    );
+    await soon(() => ada.outbox.sendingTo('bob') == FileSending.offered);
+    isFree.complete();
+    final [(text, file)] = await received(1);
+    expect((text, file.name), ('our secret', 'my cat.png'));
+    expect(uploaded['/1.obb']!.bytes, isNot(onePixelPng));
+  });
+
   test('an encrypted file goes on after the connection was lost', () async {
     final answer = canary.answer;
     final isBack = Completer<void>();
