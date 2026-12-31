@@ -168,61 +168,107 @@ final class HistoryWriter {
     await _giveSpaceBack();
   }
 
-  /// Marks again who is ignored and what mentions us in all that waits for the
-  /// reader on a network. [mark] does so for one message.
-  Future<List<ChatChanges>> markUnread(
+  /// Begins to mark by new rules what waits for the reader on a network, unless
+  /// it is marked by them already. Until [markPage] is at the end, the history
+  /// knows that it is not. The words are all that something can be marked for.
+  Future<({bool isDone, Set<String> words})> beginMarking(
     NetworkKey network,
-    ChatMessage Function(ChatMessage message, {required bool repliesToMe}) mark,
-  ) async {
+    MarkingRules rules, {
+    required Set<String> usedWords,
+  }) => _db.transaction(() async {
     final id = await _db.networkIdOf(network);
-    if (id == null) return const [];
-    return [
-      for (final chat in await _db.chatsOf(id).get())
-        if (await _markUnreadIn(chat, mark) case final edited
-            when edited.isNotEmpty)
+    if (id == null) return (isDone: true, words: usedWords);
+    final before = await _db.markedByRules(id).getSingleOrNull();
+    if (before?.ignored == jsonEncode(rules.ignored) &&
+        before?.words == jsonEncode(rules.words)) {
+      return (isDone: true, words: usedWords);
+    }
+    final words = {
+      ...usedWords,
+      if (before != null) ...(jsonDecode(before.words) as List).cast<String>(),
+    };
+    await _db.saveMarkedBy(id, null, jsonEncode([...words]));
+    return (isDone: false, words: words);
+  });
+
+  /// Marks one page again and tells where the next one starts, or null at the
+  /// end.
+  Future<({List<ChatChanges> changes, MarkingPlace? next})> markPage(
+    NetworkKey network,
+    MarkingPlace place,
+    MarkingRules rules,
+    Mark mark,
+  ) => _db.transaction(() async {
+    const nothing = <ChatChanges>[];
+    final id = await _db.networkIdOf(network);
+    if (id == null) return (changes: nothing, next: null);
+    final chat = await _db.chatFrom(id, place.chat).getSingleOrNull();
+    if (chat == null) {
+      await _db.saveMarkedBy(
+        id,
+        jsonEncode(rules.ignored),
+        jsonEncode(rules.words),
+      );
+      return (changes: nothing, next: null);
+    }
+    final after = chat.id == place.chat ? place.after : null;
+    final page = await _db
+        .saidAfter(
+          chat.id,
+          after?.timeMs ?? chat.readMs ?? 0,
+          after?.id ?? 0x7fffffffffffffff,
+          _mostMarked,
+        )
+        .get();
+    final edited = await _mark(page, mark);
+    return (
+      changes: [
+        if (edited.isNotEmpty)
           (
             chat: (network: network, target: chat.target),
-            added: const [],
+            added: const <SavedMessage>[],
             edited: edited,
           ),
-    ];
-  }
-
-  Future<List<SavedMessage>> _markUnreadIn(
-    ChatRow chat,
-    ChatMessage Function(ChatMessage message, {required bool repliesToMe}) mark,
-  ) async {
-    final edited = <SavedMessage>[];
-    var place = (timeMs: chat.readMs ?? 0, id: 0x7fffffffffffffff);
-    while (true) {
-      final page = await _db
-          .saidAfter(chat.id, place.timeMs, place.id, _mostMarked)
-          .get();
-      if (page.isEmpty) return edited;
-      place = (timeMs: page.last.timeMs, id: page.last.id);
-      await _db.batch((batch) {
-        for (final SaidMessage(:id, :message, :unreadWeight, :marks) in page) {
-          if (message == null) continue;
-          final repliesToMe = repliesToMeBy(marks);
-          final marked = mark(message, repliesToMe: repliesToMe);
-          final weight = _weightOf(marked, repliesToMe: repliesToMe);
-          if (weight == unreadWeight &&
-              marked.ignored == message.ignored &&
-              marked.mentionsMe == message.mentionsMe) {
-            continue;
-          }
-          edited.add(SavedMessage(id: id, message: marked));
-          batch.update(
-            _db.messages,
-            MessagesCompanion(
-              message: Value(marked),
-              unreadWeight: Value(weight),
+      ],
+      next: page.length < _mostMarked
+          ? (chat: chat.id + 1, after: null)
+          : (
+              chat: chat.id,
+              after: (timeMs: page.last.timeMs, id: page.last.id),
             ),
-            where: (table) => table.id.equals(id),
-          );
-        }
-      });
-    }
+    );
+  });
+
+  Future<List<SavedMessage>> _mark(List<SaidMessage> page, Mark mark) async {
+    final edited = <SavedMessage>[];
+    await _db.batch((batch) {
+      for (final SaidMessage(:id, :message, :unreadWeight, :marks) in page) {
+        if (message == null || message.own) continue;
+        final repliesToMe = repliesToMeBy(marks);
+        final (:ignored, :mentionsMe) = mark(message, repliesToMe: repliesToMe);
+        final isSame =
+            ignored == message.ignored && mentionsMe == message.mentionsMe;
+        final marked = isSame
+            ? message
+            : ChatMessage.fromJson({
+                ...message.toJson(),
+                'ignored': ignored,
+                'mentions_me': mentionsMe,
+              });
+        final weight = _weightOf(marked, repliesToMe: repliesToMe);
+        if (isSame && weight == unreadWeight) continue;
+        edited.add(SavedMessage(id: id, message: marked));
+        batch.update(
+          _db.messages,
+          MessagesCompanion(
+            message: Value(marked),
+            unreadWeight: Value(weight),
+          ),
+          where: (table) => table.id.equals(id),
+        );
+      }
+    });
+    return edited;
   }
 
   static const _mostMarked = 500;

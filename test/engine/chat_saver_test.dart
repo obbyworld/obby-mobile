@@ -25,13 +25,14 @@ void main() {
     bool keepsHistory = true,
     Set<String> secrets = const {},
     NetworkKey? missedOwner,
+    SavingRules? rules,
   }) => ChatSaver(
     disk: disk,
     memory: memory,
     network: network,
     inMemory: {},
     casemapping: 'ascii',
-    rules: rulesWith(keepsHistory: keepsHistory),
+    rules: rules ?? rulesWith(keepsHistory: keepsHistory),
     mayKeep: (target) => !secrets.contains(target),
     onSaved: (changes, diskResult) {
       saved.add(changes);
@@ -179,6 +180,117 @@ void main() {
       await saver.close();
     });
   }
+
+  Future<(int, int)> waiting() async {
+    final summary = (await disk.read.summaries(network)).single;
+    return (summary.unread, summary.mentions);
+  }
+
+  /// Has two messages of bob about tea and one of eve, marked by [rules].
+  Future<ChatSaver> withTea(SavingRules rules) async {
+    final saver = newSaver(rules: rules)
+      ..markUnread(nick: 'maya')
+      ..markRead('#general', const ReadMarkerAt(timeMs: 1))
+      ..addMessage('#general', said('tea', at: 2, mentionsMe: true))
+      ..addMessage('#general', said('more tea', at: 3, mentionsMe: true))
+      ..addMessage('#general', said('hello', at: 4, by: 'eve'));
+    await saver.idle;
+    expect(await waiting(), (3, 2));
+    return saver;
+  }
+
+  test(
+    'the next start ends a count that the end of the app cut short',
+    () async {
+      final first = await withTea(rulesWith(mentionWords: ['tea']));
+      final rules = rulesWith(ignored: ['eve!*@*']);
+      first
+        ..rules = rules
+        ..markUnread(nick: 'maya');
+      await first.close();
+      expect(await waiting(), (3, 2));
+
+      final second = newSaver(rules: rules)..markUnread(nick: 'maya');
+      await second.close();
+      expect(await waiting(), (3, 2), reason: 'it was cut short again');
+
+      final third = newSaver(rules: rules)..markUnread(nick: 'maya');
+      await third.idle;
+      expect(await waiting(), (2, 0));
+
+      saved.clear();
+      third.markUnread(nick: 'maya');
+      await third.idle;
+      expect(saved, hasLength(1), reason: 'all of it is counted');
+    },
+  );
+
+  test('the next start ends a count that the disk refused', () async {
+    final file = newHistoryFile();
+    disk = await openHistory(file);
+    final first = await withTea(rulesWith());
+    final other = sqlite3.open(file.path)
+      ..execute('''
+        CREATE TRIGGER refuse BEFORE UPDATE ON messages
+        BEGIN SELECT RAISE(ABORT, 'no'); END''');
+    addTearDown(other.close);
+    final rules = rulesWith(ignored: ['bob!*@*']);
+    first
+      ..rules = rules
+      ..markUnread(nick: 'maya');
+    await first.close();
+    expect(await waiting(), (3, 2));
+
+    other.execute('DROP TRIGGER refuse');
+    final second = newSaver(rules: rules)..markUnread(nick: 'maya');
+    await second.idle;
+    expect(await waiting(), (1, 0));
+  });
+
+  test('rules that come back count what others marked meanwhile', () async {
+    final rules = rulesWith(mentionWords: ['tea']);
+    final saver = await withTea(rules);
+    saver
+      ..markUnread(nick: 'maya')
+      ..rules = rulesWith(mentionWords: ['hello'])
+      ..markUnread(nick: 'maya')
+      ..addMessage('#general', said('hello', at: 5, mentionsMe: true))
+      ..rules = rules
+      ..markUnread(nick: 'maya');
+    await saver.idle;
+    expect(await waiting(), (4, 2));
+  });
+
+  test('a message for a nick we had stays marked', () async {
+    final saver = await withTea(rulesWith(mentionWords: ['tea']));
+    saver
+      ..addMessage('#general', said('ada: hello', at: 5, mentionsMe: true))
+      ..rules = rulesWith()
+      ..markUnread(nick: 'maya');
+    await saver.idle;
+    expect(await waiting(), (4, 1));
+  });
+
+  test('new messages are saved while many are counted again', () async {
+    final saver = newSaver();
+    for (var i = 1; i <= 1200; i++) {
+      saver.addMessage('#general', said('tea', at: i));
+    }
+    await saver.idle;
+    saved.clear();
+    saver
+      ..rules = rulesWith(mentionWords: ['tea'])
+      ..markUnread(nick: 'maya');
+    await soon(() => saved.any((it) => it.any((all) => all.edited.isNotEmpty)));
+    saver.addMessage('#general', said('new', at: 2000));
+    await saver.idle;
+    final order = [
+      for (final change in saved.expand((it) => it))
+        if (change.added.isEmpty) 'marked' else 'new',
+    ];
+    expect(order, containsAllInOrder(['marked', 'new', 'marked']));
+    expect(await waiting(), (1201, 1200));
+  });
 
   for (final keepsHistory in [true, false]) {
     test('a hole at the end is told, '

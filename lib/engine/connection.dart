@@ -49,6 +49,7 @@ final class Connection {
     for (final chat in chats) {
       client.restore([chat]);
     }
+    _markUnread();
   }
 
   final int engine;
@@ -107,8 +108,10 @@ final class Connection {
       return;
     }
     _tellRules(rules);
-    saver.markUnread(nick: client.state().me.nick);
+    _markUnread();
   }
+
+  void _markUnread() => saver.markUnread(nick: client.state().me.nick);
 
   void _tellRules(SavingRules rules) => _driver
     ..send(CommandSetIgnored(masks: rules.ignored))
@@ -277,7 +280,10 @@ final class Connection {
         _retry = Timer(Duration(milliseconds: afterMs), _dial);
       case ObbyEventRegistered():
         _readProfiles();
-        if (_historyFrom case final from?) saver.takeHistory(from);
+        if (_historyFrom case final from?) {
+          saver.takeHistory(from);
+          _markUnread();
+        }
         _historyFrom = null;
       case ObbyEventStsPolicy(:final port):
         if (port != null) _endpoint = _endpoint.encryptedAt(port);

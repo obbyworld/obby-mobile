@@ -89,6 +89,12 @@ final class ChatSaver {
   final Map<CaseFolded, ChatWrites> _missed = {};
   bool _isClosed = false;
 
+  /// All words that a message can be marked for since the start.
+  final Set<String> _usedWords = {};
+
+  /// The marking that counts. An older one ends at its next page.
+  Object? _marking;
+
   /// Completes when there is room for more, after about as long as one write.
   Future<void> hasRoom() async {
     while (_waiting > _mostWaiting) {
@@ -187,38 +193,93 @@ final class ChatSaver {
     });
   }
 
-  /// Marks again what waits for the reader, after a change of the [rules].
-  void markUnread({required String nick}) => _change(() async {
+  /// Marks again what waits for the reader, unless it is marked by the [rules]
+  /// already. Each page is a step of its own, so what comes meanwhile is saved.
+  void markUnread({required String nick}) {
     final (keepsHistory: _, :ignored, :mentionWords) = rules;
-    ChatMessage mark(ChatMessage message, {required bool repliesToMe}) =>
-        message.own
-        ? message
-        : ChatMessage.fromJson({
-            ...message.toJson(),
-            'ignored': ignored.any(
-              (mask) => ObbyClient.matchesMask(
-                mask,
-                message.sender,
-                username: message.username,
-                host: message.host,
-                casemapping: casemapping,
-              ),
-            ),
-            'mentions_me':
-                repliesToMe ||
-                [nick, ...mentionWords].any(
-                  (word) => ObbyClient.mentions(
-                    message.text,
-                    word,
-                    casemapping: casemapping,
-                  ),
-                ),
-          });
-    return [
-      ...await _memory.write.markUnread(_network, mark),
-      ...?await _onDisk(() => _disk.write.markUnread(_network, mark)),
-    ];
-  });
+    final marking = (ignored: ignored, words: mentionWords);
+    _usedWords.addAll(mentionWords);
+    final newest = _marking = Object();
+    // Also when newer rules came, since something can be marked by these.
+    _change(() async {
+      final left = <_Marking>[];
+      for (final store in [_disk, _memory]) {
+        final begun = await _in(
+          store,
+          () => store.write.beginMarking(
+            _network,
+            marking,
+            usedWords: {..._usedWords},
+          ),
+        );
+        if (begun == null || begun.isDone) continue;
+        left.add((
+          store: store,
+          rules: marking,
+          mark: _markBy(marking, nick: nick, oldWords: begun.words),
+        ));
+      }
+      _markPage(newest, left, _firstPage);
+      return const [];
+    });
+  }
+
+  static const MarkingPlace _firstPage = (chat: 0, after: null);
+
+  void _markPage(Object marking, List<_Marking> left, MarkingPlace place) {
+    if (left.isEmpty) return;
+    _change(() async {
+      if (_isClosed || !identical(marking, _marking)) return const [];
+      final (:store, :rules, :mark) = left.first;
+      final page = await _in(
+        store,
+        () => store.write.markPage(_network, place, rules, mark),
+      );
+      final next = page?.next;
+      _markPage(
+        marking,
+        next == null ? left.sublist(1) : left,
+        next ?? _firstPage,
+      );
+      return page?.changes ?? const [];
+    });
+  }
+
+  Future<T?> _in<T extends Object>(
+    HistoryStore store,
+    Future<T> Function() write,
+  ) => identical(store, _disk) ? _onDisk(write, provesDisk: false) : write();
+
+  /// A message that nobody can have marked for one of [oldWords] was marked for
+  /// a nick that we had, and stays so.
+  Mark _markBy(
+    MarkingRules rules, {
+    required String nick,
+    required Set<String> oldWords,
+  }) {
+    final isIgnored = <(String, String?, String?), bool>{};
+    bool mentions(String text, Iterable<String> words) => words.any(
+      (word) => ObbyClient.mentions(text, word, casemapping: casemapping),
+    );
+    return (message, {required repliesToMe}) {
+      final ChatMessage(:sender, :username, :host, :text) = message;
+      return (
+        ignored: isIgnored[(sender, username, host)] ??= rules.ignored.any(
+          (mask) => ObbyClient.matchesMask(
+            mask,
+            sender,
+            username: username,
+            host: host,
+            casemapping: casemapping,
+          ),
+        ),
+        mentionsMe:
+            repliesToMe ||
+            mentions(text, [nick, ...rules.words]) ||
+            message.mentionsMe && !mentions(text, oldWords),
+      );
+    };
+  }
 
   /// Two chats that become one by name keep their own histories.
   Future<bool> _isFree(ChatKey chat) async =>
@@ -551,6 +612,8 @@ final class ChatSaver {
     );
   }
 }
+
+typedef _Marking = ({HistoryStore store, MarkingRules rules, Mark mark});
 
 sealed class _Step;
 
