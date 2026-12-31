@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-124 -124 760 760">
+  <defs></defs>
+  <g fill="#fff" stroke="#000" stroke-width="12" stroke-linejoin="round">
+  <polygon points="256,31 151,177 174,193 239,133"/>
+  <polygon points="256,31 239,133 289,203 348,156"/>
+  <polygon points="239,133 174,193 213,356 289,203"/>
+  <polygon points="151,177 106,294 136,268 174,193"/>
+  <polygon points="174,193 136,268 213,356"/>
+  <polygon points="136,268 106,294 157,403 213,356"/>
+  <polygon points="289,203 213,356 267,416 357,293"/>
+  <polygon points="289,203 357,293 348,156"/>
+  <polygon points="348,156 357,293 407,297"/>
+  <polygon points="357,293 267,416 360,403 407,297"/>
+  <polygon points="157,403 267,416 213,356"/>
+  <polygon points="157,403 256,481 267,416"/>
+  <polygon points="267,416 256,481 360,403"/></g>
+</svg>
