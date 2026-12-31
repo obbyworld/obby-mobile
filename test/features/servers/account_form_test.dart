@@ -156,7 +156,8 @@ void main() {
       expect(session.usesToken, isTrue);
       expect(
         phone.values.of(Setting.tokenClientId, server: 'one').value,
-        'obby',
+        isEmpty,
+        reason: 'the server did not take the token yet',
       );
       expect(phone.values.of(Setting.usesToken, server: 'one').value, isFalse);
       // The session still saves and connects, and does so in this zone.

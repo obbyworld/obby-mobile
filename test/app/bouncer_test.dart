@@ -17,10 +17,13 @@ import 'live_app.dart';
 
 /// Plays a bouncer that is in #tea on every network.
 final class _Bouncer {
-  new({this.announces = true, this.wantsLogin = false});
+  new({this.announces = true, this.wantsLogin = false, this.refusal});
 
   final bool announces;
   final bool wantsLogin;
+
+  /// Why it deletes no network.
+  final String? refusal;
   final networks = <String, String>{
     '7': 'name=Fernwood;host=irc.fernwood.example;port=6697;state=connected',
     '9': 'name=Birch;host=irc.birch.example;state=disconnected',
@@ -66,6 +69,11 @@ final class _Bouncer {
         );
       case ['BOUNCER', 'BIND', final id]:
         _bound[client] = id;
+        if (!networks.containsKey(id)) {
+          client.say(
+            ':irc.test FAIL BOUNCER INVALID_NETID BIND $id :No such network',
+          );
+        }
       case ['BOUNCER', 'LISTNETWORKS']:
         networks.keys.forEach(tell);
       case ['BOUNCER', 'ADDNETWORK', final attributes]
@@ -81,6 +89,12 @@ final class _Bouncer {
       case ['BOUNCER', 'CHANGENETWORK', final id, final attributes]:
         client.say(':irc.test BOUNCER NETWORK $id $attributes');
         client.say(':irc.test BOUNCER CHANGENETWORK $id');
+      case ['BOUNCER', 'DELNETWORK', final id] when !networks.containsKey(id):
+        client.say(
+          ':irc.test FAIL BOUNCER INVALID_NETID DELNETWORK $id :No such one',
+        );
+      case ['BOUNCER', 'DELNETWORK', _] when refusal != null:
+        client.say(':irc.test FAIL BOUNCER UNKNOWN_ERROR DELNETWORK :$refusal');
       case ['BOUNCER', 'DELNETWORK', final id]:
         networks.remove(id);
         tell(id);
@@ -124,6 +138,16 @@ void main() {
   Future<void> edit(WidgetTester tester, String button) async {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.byTooltip(button));
+  }
+
+  /// Somebody says something on the network 7, and it is saved.
+  Future<void> hear(WidgetTester tester, _Bouncer bouncer) async {
+    bouncer.on('7').single.say(':bob!u@h PRIVMSG #tea :hello');
+    await tester.until(
+      () =>
+          startupOf(tester).news.values
+              .any((news) => news.unread.value.isNotEmpty),
+    );
   }
 
   testWidgets('a network of the bouncer comes on the rail and connects', (
@@ -219,6 +243,94 @@ void main() {
     final isEnabled = values.of(Setting.isEnabled, server: network);
     await tester.until(() => !isEnabled.value);
     expect(networksOf(values, 'one'), [network]);
+    await tester.leave();
+  });
+
+  testWidgets('a network the bouncer does not have goes off and says why', (
+    tester,
+  ) async {
+    final bouncer = _Bouncer();
+    final values = await open(
+      tester,
+      bouncer,
+      change: (values) {
+        values.of(Setting.bouncer, server: 'two').value = 'one';
+        values.of(Setting.nick, server: 'two').value = 'maya';
+        values.of(Setting.bouncerNetwork, server: 'two').value = '13';
+        values.of(Setting.servers).value = ['one', 'two'];
+        values.of(Setting.openServer).value = 'two';
+      },
+    );
+    await tester.untilShown('Your bouncer does not have this network any more');
+    expect(values.of(Setting.isEnabled, server: 'two').value, isFalse);
+    expect(find.text('Connecting'), findsNothing);
+    await tester.tapText('Remove network');
+    await tester.tapText('Remove network', of: FilledButton);
+    await tester.until(() => !values.of(Setting.servers).value.contains('two'));
+    await tester.leave();
+  });
+
+  testWidgets('a network and its chats stay while the bouncer keeps it', (
+    tester,
+  ) async {
+    final bouncer = _Bouncer(refusal: 'Not today');
+    final values = await open(tester, bouncer);
+    await tester.until(() => bouncer.on('7').isNotEmpty);
+    final network = networksOf(values, 'one').single;
+    await hear(tester, bouncer);
+    await edit(tester, 'Edit Fernwood');
+    await tester.tapText('Remove network');
+    await tester.untilShown('Remove Fernwood?');
+    await tester.tapText('Remove network', of: FilledButton);
+    await tester.untilShown('The server refused: Not today');
+    expect(networksOf(values, 'one'), [network]);
+    expect(
+      await hasHistory(networkOf(values, network), startupOf(tester).history!),
+      isTrue,
+    );
+    await tester.leave();
+  });
+
+  testWidgets('the chats of every network go with their bouncer', (
+    tester,
+  ) async {
+    final bouncer = _Bouncer(wantsLogin: true);
+    final values = await open(tester, bouncer);
+    await tester.until(() => bouncer.on('7').isNotEmpty);
+    final network = networksOf(values, 'one').single;
+    await hear(tester, bouncer);
+    Future<bool> hasChats() =>
+        hasHistory(networkOf(values, network), startupOf(tester).history!);
+
+    final other = _Bouncer(wantsLogin: true);
+    await other.start();
+    await openMenu(tester, 'Edit connection');
+    await tester.until(() => field('Port').evaluate().isNotEmpty);
+    await tester.enterText(field('Port'), '${other.server.port}');
+    await tester.tapText('Save');
+    await tester.untilShown('Move your saved chats?');
+    await tester.tapText('Move');
+    await tester.until(() => other.on('7').isNotEmpty);
+    expect(await hasChats(), isTrue);
+
+    // Then to an account, and from there to another one.
+    for (final account in ['maya', 'mia']) {
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(find.text('maya').last);
+      await tester.tapText(
+        account == 'maya' ? 'Log in' : 'Log in to another account',
+      );
+      await tester.until(() => field('Password').evaluate().isNotEmpty);
+      await tester.enterText(field('Account name'), account);
+      await tester.enterText(field('Password'), 'hunter2');
+      await tester.tapText('Log in', of: FilledButton);
+      await tester.tapText('Send unencrypted');
+      if (account == 'mia') await tester.tapText('Move');
+      final connections = other.on('7').length;
+      await tester.until(() => networkOf(values, network).login == account);
+      await tester.until(() => other.on('7').length > connections);
+      expect(await hasChats(), isTrue);
+    }
     await tester.leave();
   });
 

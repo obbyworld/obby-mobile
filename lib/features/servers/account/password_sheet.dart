@@ -7,6 +7,7 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
 /// Gives an account another password. With an [account] the reader forgot the
 /// old one, and first proves that the account is theirs.
@@ -25,7 +26,8 @@ class PasswordSheet extends StatefulWidget {
 
 enum _Step { account, code, password }
 
-class _PasswordSheetState extends State<PasswordSheet> with AccountRequests {
+class _PasswordSheetState extends State<PasswordSheet>
+    with SheetForm, AccountRequests {
   late final _account = TextEditingController(text: widget.account);
   final _code = TextEditingController();
   final _password = TextEditingController();
@@ -58,7 +60,7 @@ class _PasswordSheetState extends State<PasswordSheet> with AccountRequests {
   void _onProblem() {
     if (!isWaiting || session.problem.value is! UntrustedCertificate) return;
     _isDone = true;
-    Navigator.pop(context);
+    closeSheet();
   }
 
   @override
@@ -95,7 +97,7 @@ class _PasswordSheetState extends State<PasswordSheet> with AccountRequests {
         setState(() => _step = .password);
       case .password:
         _isDone = true;
-        Navigator.pop(context);
+        closeSheet();
         if (widget.account != null) {
           widget.onReset?.call(_account.text, _password.text);
         }

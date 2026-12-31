@@ -9,6 +9,7 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
 /// Makes our nick an account, with a code from an email where the server
 /// wants one.
@@ -22,7 +23,8 @@ class RegisterSheet extends StatefulWidget {
   State<RegisterSheet> createState() => _RegisterSheetState();
 }
 
-class _RegisterSheetState extends State<RegisterSheet> with AccountRequests {
+class _RegisterSheetState extends State<RegisterSheet>
+    with SheetForm, AccountRequests {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _code = TextEditingController();
@@ -72,7 +74,7 @@ class _RegisterSheetState extends State<RegisterSheet> with AccountRequests {
     );
     if (!mounted) return;
     if (answer case ObbyEventAccount(update: AccountUpdateRegistered())) {
-      Navigator.pop(context);
+      closeSheet();
     } else if (answer != null) {
       setState(() => _isChanging = false);
     }
@@ -89,7 +91,7 @@ class _RegisterSheetState extends State<RegisterSheet> with AccountRequests {
       (event) =>
           event is ObbyEventAccount && event.update is AccountUpdateVerified,
     );
-    if (answer != null && mounted) Navigator.pop(context);
+    if (answer != null && mounted) closeSheet();
   }
 
   @override

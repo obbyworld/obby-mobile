@@ -116,9 +116,12 @@ final class Session {
   /// store has its password.
   ({String account, Secret password, bool takesHistory})? _newLogin;
 
-  /// A token the server has not taken yet. Only the server knows its account,
-  /// so we first come without our channels.
-  Secret? _newToken;
+  /// The same for a token. Only the server knows its account, so we first come
+  /// without our channels.
+  ProviderToken? _newToken;
+
+  /// The server took the new login, and the key store does not have it yet.
+  bool _isTaken = false;
 
   /// We are only here to set a new password, as a guest in no channel.
   bool _isRecovering = false;
@@ -154,6 +157,10 @@ final class Session {
   /// when the disk does not let us encrypt.
   void send(Command command) {
     if (command case CommandJoin(:final channel, :final key)) {
+      if (key != null && !maySendSecrets(_values, server)) {
+        // The server then asks for the key, and the form for it asks first.
+        return send(CommandJoin(channel: channel));
+      }
       _channelKeys.remove(fold(channel));
       if (key != null) _channelKeys[fold(channel)] = Secret(key);
     } else if (command
@@ -201,42 +208,55 @@ final class Session {
   void connect() => _connect();
 
   /// Takes the settings that the reader changed. They count from now on, and
-  /// [takesHistory] moves the saved chats to another address or account.
-  void useSettings({required bool takesHistory}) {
-    _newLogin = null;
-    _newToken = null;
+  /// the saved chats move here from [historyFrom].
+  void useSettings({NetworkKey? historyFrom}) {
+    // What the reader gave us for another address stays there.
+    final hasMoved = _network?.address != networkOf(_values, server).address;
+    if (hasMoved) {
+      _newPassword = _unverifiedPassword = null;
+      _channelKeys.clear();
+    }
+    if (hasMoved || !_isTaken) _dropNewLogin();
     _isRecovering = false;
     _of(Setting.isEnabled).value
-        ? _connect(takesHistory: takesHistory)
-        : setUp(takesHistory: takesHistory);
+        ? _connect(historyFrom: historyFrom)
+        : setUp(historyFrom: historyFrom);
   }
 
-  void _connect({bool takesHistory = false}) {
+  void _dropNewLogin() {
+    _newLogin = null;
+    _newToken = null;
+    _isTaken = _isPasswordUnsaved.value = false;
+  }
+
+  void _connect({NetworkKey? historyFrom}) {
     _of(Setting.isEnabled).value = true;
-    setUp(takesHistory: takesHistory);
+    setUp(historyFrom: historyFrom);
     _inOrder(() {
       if (_problem.value is! PasswordMissing) _call(Connect(server));
     });
   }
 
-  /// Whose password we use now, or an empty name for a guest.
   /// Ends once every secret that changed until now is in the key store, or was
   /// refused.
   Future<void> get savedSecrets => _savingSecrets;
 
-  String get _linkOwner => _values.linkOwner(server);
-
   /// Whether we log in with the token of a provider.
   bool get usesToken => _newToken != null || _of(Setting.usesToken).value;
 
+  /// Whose password we use now, or an empty name for a guest.
   String get account => _newLogin?.account ?? _of(Setting.account).value;
 
-  /// Whether the server took a password that the key store refused. We have it
+  /// Whether a new login takes the saved chats along.
+  bool get takesHistory => _newLogin?.takesHistory ?? false;
+
+  /// Whether the server took a login that the key store refused. We have it
   /// until the app ends.
   ValueListenable<bool> get isPasswordUnsaved => _isPasswordUnsaved;
   final ValueNotifier<bool> _isPasswordUnsaved = ValueNotifier(false);
 
   void savePasswordAgain() {
+    if (_newToken case final token?) return _saveToken(token);
     if (_newLogin case final login?) _savePassword(login.password);
   }
 
@@ -247,23 +267,21 @@ final class Session {
     required String password,
     bool takesHistory = false,
   }) {
+    _dropNewLogin();
     _newLogin = (
       account: account,
       password: Secret(password),
       takesHistory: takesHistory,
     );
-    _newToken = null;
-    _isPasswordUnsaved.value = false;
     _isRecovering = false;
     _connectAnew();
   }
 
-  /// Connects with a token of the provider in the settings. The saved login
-  /// stays until the server took it.
-  void signIn(Secret token) {
+  /// Connects with a token of a provider. The saved login stays until the
+  /// server took it.
+  void signIn(ProviderToken token) {
+    _dropNewLogin();
     _newToken = token;
-    _newLogin = null;
-    _isPasswordUnsaved.value = false;
     _isRecovering = false;
     _connectAnew();
   }
@@ -271,9 +289,7 @@ final class Session {
   void goOnAsGuest() {
     _of(Setting.account).value = '';
     _of(Setting.usesToken).value = false;
-    _newLogin = null;
-    _newToken = null;
-    _isPasswordUnsaved.value = false;
+    _dropNewLogin();
     _isRecovering = false;
     _connectAnew();
   }
@@ -288,13 +304,13 @@ final class Session {
 
   /// Goes back to the saved login after a new one or [recover] was given up. A
   /// guest whose login failed stays away, since only the reader can choose to
-  /// be seen as a guest.
+  /// be seen as a guest. A login that the server took is not new any more.
   void giveUpLogin() {
     final hasSaved = _of(Setting.account).value.isNotEmpty;
-    final hasNew = _newLogin != null || _newToken != null;
+    final hasNew = !_isTaken && (_newLogin != null || _newToken != null);
     if (!_isRecovering && (!hasNew || !hasSaved)) return;
     _isRecovering = false;
-    if (hasSaved) _newLogin = _newToken = null;
+    if (hasNew && hasSaved) _dropNewLogin();
     _connectAnew();
   }
 
@@ -413,6 +429,7 @@ final class Session {
               LoginStepNeeded() => null,
               // The end of the link does not solve these.
               final PasswordMissing unsolved => unsolved,
+              final NetworkGone unsolved => unsolved,
               final LoginFailed unsolved => unsolved,
             };
         _markAllStale();
@@ -476,13 +493,15 @@ final class Session {
 
   void _post(WorkerCall call) => _inOrder(() => _call(call));
 
-  /// Takes the settings as they are now, for the next connection. After another
-  /// address or account, [takesHistory] moves the saved chats there.
-  void setUp({bool takesHistory = false}) => _inOrder(() async {
+  /// Takes the settings as they are now, for the next connection. The saved
+  /// chats of [historyFrom] move there.
+  void setUp({NetworkKey? historyFrom}) => _inOrder(() async {
     await _savingSecrets;
     final newLogin = _isRecovering ? null : _newLogin;
     final newToken = _isRecovering ? null : _newToken;
-    final account = _isRecovering || newToken != null ? '' : newLogin?.account;
+    final account = _isRecovering || newToken != null && !_isTaken
+        ? ''
+        : newLogin?.account;
     final (:config, :problem) = await loginOf(
       server,
       _values,
@@ -504,9 +523,6 @@ final class Session {
       bouncerNetwork: saved.bouncerNetwork,
     );
     final isLoginKnown = network == saved;
-    final historyFrom = isLoginKnown
-        ? (takesHistory ? _network : guestBefore(_values, server))
-        : (newLogin?.takesHistory ?? false ? saved : null);
     if (network != _network) {
       _network = network;
       _engines.add(newId());
@@ -520,7 +536,11 @@ final class Session {
         engine: _engines.last,
         network: network,
         isLoginKnown: isLoginKnown,
-        historyFrom: historyFrom,
+        historyFrom: isLoginKnown
+            ? historyFrom ?? guestBefore(_values, server)
+            : takesHistory
+            ? saved
+            : null,
         endpoint: _endpoint,
         config: config,
         channels: channels,
@@ -545,7 +565,7 @@ final class Session {
       case ObbyEventLoggedIn(:final account):
         _problem.value = null;
         _state.markStale();
-        if (_newToken case final token? when !_isRecovering) {
+        if (_newToken case final token? when !_isTaken && !_isRecovering) {
           _onToken(account, token);
         }
       case ObbyEventLoginStep(:final step):
@@ -588,6 +608,10 @@ final class Session {
           ObbyEventBouncerNetworkChanged() ||
           ObbyEventPersistenceChanged():
         _state.markStale();
+      case ObbyEventServerReply(command: 'BOUNCER', code: 'INVALID_NETID')
+          when _of(Setting.bouncerNetwork).value.isNotEmpty:
+        disconnect();
+        _problem.value = const NetworkGone();
       case ObbyEventServerReply(:final severity, :final command):
         if (severity == .fail && _setsPassword.contains(command)) {
           _newPassword = null;
@@ -705,23 +729,25 @@ final class Session {
     _of(Setting.stsUntilMs).value = until.millisecondsSinceEpoch;
   }
 
-  void _onToken(String account, Secret token) {
-    _newToken = null;
+  void _onToken(String account, ProviderToken token) {
+    _of(Setting.tokenIssuer).value = token.issuer;
+    _of(Setting.tokenClientId).value = token.clientId;
+    _of(Setting.tokenScopes).value = token.scopes;
+    _of(Setting.tokenProvider).value = token.provider;
     _of(Setting.account).value = account;
     _changeLoginKind(usesToken: true);
-    _saveSecret(SecretId(_linkOwner, .oauthToken), token);
+    _saveToken(token);
     connect();
   }
+
+  void _saveToken(ProviderToken token) => _saveLogin(.oauthToken, token.secret);
 
   /// Keeps no secret that we no longer log in with.
   void _changeLoginKind({required bool usesToken}) {
     final setting = _of(Setting.usesToken);
     if (setting.value == usesToken) return;
     setting.value = usesToken;
-    final unused = SecretId(
-      _linkOwner,
-      usesToken ? .accountPassword : .oauthToken,
-    );
+    final unused = _secret(usesToken ? .accountPassword : .oauthToken);
     _changeSecrets(() => _secrets.delete(unused));
   }
 
@@ -774,29 +800,40 @@ final class Session {
   }
 
   void _savePassword(Secret password) {
-    final login = _newLogin = (
+    _newLogin = (
       account: _of(Setting.account).value,
       password: password,
       takesHistory: false,
     );
-    _changeSecrets(
-      () => _secrets.save(
-        SecretId(_linkOwner, .accountPassword),
-        password,
-        replaceLost: true,
-      ),
+    _saveLogin(.accountPassword, password);
+  }
+
+  /// Until it is saved, we log in with the one we hold.
+  void _saveLogin(SecretKind kind, Secret secret) {
+    _isTaken = true;
+    _saveSecret(
+      _secret(kind),
+      secret,
       onEnd: ({required isDone}) {
-        if (_isClosed || !identical(_newLogin?.password, login.password)) {
-          return;
-        }
-        if (isDone) _newLogin = null;
+        final held = _newLogin?.password ?? _newToken?.secret;
+        if (_isClosed || !_isTaken || !identical(held, secret)) return;
+        if (isDone) _dropNewLogin();
         _isPasswordUnsaved.value = !isDone;
       },
     );
   }
 
-  void _saveSecret(SecretId id, Secret secret) =>
-      _changeSecrets(() => _secrets.save(id, secret, replaceLost: true));
+  SecretId _secret(SecretKind kind, {String? chat}) =>
+      secretOf(_values, server, kind, chat: chat);
+
+  void _saveSecret(
+    SecretId id,
+    Secret secret, {
+    void Function({required bool isDone})? onEnd,
+  }) => _changeSecrets(
+    () => _secrets.save(id, secret, replaceLost: true),
+    onEnd: onEnd,
+  );
 
   void _changeSecrets(
     Future<void> Function() change, {
@@ -815,20 +852,20 @@ final class Session {
     addChannel(_values, server, channel, fold: fold);
     final key = fold(channel);
     if (_channelKeys.remove(key) case final secret?) {
-      _saveSecret(SecretId(server, .channelKey, key), secret);
+      _saveSecret(_secret(.channelKey, chat: key), secret);
     }
   }
 
   void _moveChannelKey(CaseFolded from, CaseFolded to) {
     if (from == to) return;
-    final before = SecretId(server, .channelKey, from);
-    final after = SecretId(server, .channelKey, to);
+    final before = _secret(.channelKey, chat: from);
+    final after = _secret(.channelKey, chat: to);
     _changeSecrets(() => _secrets.rename(before, after));
   }
 
   void _onLeft(String channel) {
     removeChannel(_values, server, channel, fold: fold);
-    final key = SecretId(server, .channelKey, fold(channel));
+    final key = _secret(.channelKey, chat: fold(channel));
     _changeSecrets(() => _secrets.delete(key));
   }
 

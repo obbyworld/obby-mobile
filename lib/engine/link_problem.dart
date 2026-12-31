@@ -56,6 +56,11 @@ final class LoginStepNeeded extends LinkProblem {
   final LoginStep step;
 }
 
+/// The bouncer does not have this network, so we turned it off.
+final class NetworkGone extends LinkProblem {
+  const new();
+}
+
 /// The server did not let us in. We wait for the reader, except when the server
 /// offered no login at all.
 final class LoginFailed extends LinkProblem {

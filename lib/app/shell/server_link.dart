@@ -33,9 +33,15 @@ void openServerLink(BuildContext context, ShellState shell, ServerLink link) {
   if (session == null) return addServer(context, shell, link: link);
 
   final ServerLink(:channels) = link;
+  final saved = startup.values
+      .of(Setting.joinedChannels, server: server)
+      .value
+      .map(session.fold)
+      .toSet();
   final missing = [
     for (final channel in channels)
-      if (!isJoined(session, channel)) channel,
+      if (!saved.contains(session.fold(channel)) && !isJoined(session, channel))
+        channel,
   ];
   if (channels.isEmpty) {
     shell

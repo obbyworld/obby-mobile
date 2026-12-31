@@ -13,17 +13,18 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:provider/provider.dart';
 
-void openLogin(BuildContext context, Session session) {
+/// Says whether the server let the reader in. The key store and the history are
+/// open once there is a [session].
+Future<bool> openLogin(BuildContext context, Session session) async {
   final Startup(:values, :secrets, :history, :gate) = context.read<Startup>();
-  if (secrets == null || history == null) return;
-  _open(
+  final isLoggedIn = await showObbySheet<bool>(
     context,
-    L10n.of(context).loginLogIn,
-    LoginSheet(
+    title: L10n.of(context).loginLogIn,
+    child: LoginSheet(
       session: session,
       values: values,
-      secrets: secrets,
-      history: history,
+      secrets: secrets!,
+      history: history!,
       isSecure: Endpoint.of(
         values,
         session.server,
@@ -34,6 +35,7 @@ void openLogin(BuildContext context, Session session) {
       onSignIn: (provider) => signInAt(provider, network: gate.network),
     ),
   );
+  return isLoggedIn ?? false;
 }
 
 void openRegistration(BuildContext context, Session session) => _open(

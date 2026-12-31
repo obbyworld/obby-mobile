@@ -14,8 +14,8 @@ import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/features/servers/bouncer/group_colour.dart';
 import 'package:obby_mobile/features/servers/bouncer/network_form.dart';
 import 'package:obby_mobile/features/servers/bouncer/network_list.dart';
+import 'package:obby_mobile/features/servers/remove_server.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
-import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:provider/provider.dart';
 
@@ -83,17 +83,18 @@ Future<void> _removeNetwork(
     return await removeServer(context, shell, session);
   }
   final l10n = L10n.of(context);
-  final isSure = await confirmDestructive(
+  await showObbySheet<void>(
     context,
     title: l10n.serverAskRemove(shownName(nameOfNetwork(network))),
-    message: l10n.bouncerRemoves,
-    action: l10n.bouncerRemove,
+    child: RemoveServer(
+      hasHistory: false,
+      note: l10n.bouncerRemoves,
+      network: (bouncer: bouncer, id: network.id),
+      action: l10n.bouncerRemove,
+      onRemove: ({required keepsHistory}) async => true,
+    ),
   );
-  if (isSure) deleteFromBouncer(bouncer, network.id);
 }
-
-void deleteFromBouncer(Session bouncer, String id) =>
-    bouncer.send(CommandManageBouncer(request: BouncerRequestDelete(id: id)));
 
 void openGroupColour(BuildContext context, ValueStore values, String bouncer) =>
     unawaited(

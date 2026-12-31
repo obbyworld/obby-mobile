@@ -20,15 +20,18 @@ enum SecretKind {
 
 @immutable
 final class SecretId {
-  const new(this.server, this.kind, [this.owner]);
+  const new(this.server, this.kind, {this.address, this.chat});
 
   final String server;
   final SecretKind kind;
 
-  /// The channel or the account it belongs to, when a server has several.
-  final String? owner;
+  /// The only address that may hear it.
+  final String? address;
 
-  String get _name => jsonEncode([server, kind.name, ?owner]);
+  /// The channel it opens.
+  final String? chat;
+
+  String get _name => jsonEncode([server, kind.name, ?address, ?chat]);
 }
 
 enum SecretProblem {
@@ -94,8 +97,10 @@ final class SecretStore {
   Future<Secret?> read(SecretId id) async {
     if (!(await _names()).contains(id._name)) return null;
     final value = await _ask(_keyStore.read(key: id._name));
-    if (value == null) throw const SecretException(.lost);
-    return Secret(value);
+    if (value != null) return Secret(value);
+    // It never got there, or is still on its way.
+    if (_unsaved.contains(id._name)) return null;
+    throw const SecretException(.lost);
   }
 
   /// Throws a [SecretException] when there is a secret we cannot read. The
@@ -111,18 +116,14 @@ final class SecretStore {
       if (error.problem != .lost || !replaceLost) rethrow;
     }
     // The name goes first, so the file never lacks one that is in the store.
-    final isKnown = (await _names()).contains(id._name);
-    var isSaved = false;
-    try {
-      await _changeNames((names) => names.add(id._name));
-      await _ask(_keyStore.write(key: id._name, value: secret.reveal()));
-      isSaved = true;
-    } finally {
-      if (!isSaved && !isKnown) {
-        _setNames(_savedNames!..remove(id._name));
-        unawaited(_file.save());
-      }
-    }
+    final names = await _names();
+    final isSaved = names.contains(id._name) && !_unsaved.contains(id._name);
+    if (!isSaved) _unsaved = {..._unsaved, id._name};
+    await _changeNames((names) => names.add(id._name));
+    await _ask(_keyStore.write(key: id._name, value: secret.reveal()));
+    if (isSaved) return;
+    _unsaved = _unsaved.difference({id._name});
+    await _file.save();
   }
 
   /// Does nothing when there is no secret under [from].
@@ -132,6 +133,44 @@ final class SecretStore {
     await save(to, secret, replaceLost: true);
     await delete(from);
   }
+
+  /// Whether [server] has any secret for [address].
+  Future<bool> hasAny(String server, {required String address}) async =>
+      (await _namesAt(server, address)).isNotEmpty;
+
+  /// Gives another address the secrets of [server], which the reader has to
+  /// agree to. Those we lost stay lost.
+  Future<void> move(
+    String server, {
+    required String from,
+    required String to,
+  }) async {
+    for (final (kind, chat) in await _namesAt(server, from)) {
+      SecretId at(String address) =>
+          SecretId(server, kind, address: address, chat: chat);
+      try {
+        await rename(at(from), at(to));
+      } on SecretException catch (error) {
+        if (error.problem != .lost) rethrow;
+      }
+    }
+  }
+
+  Future<List<(SecretKind, String?)>> _namesAt(
+    String server,
+    String address,
+  ) async => [
+    for (final name in await _names())
+      if (jsonDecode(name)
+          case [
+            final String id,
+            final String kind,
+            final String place,
+            ...final rest,
+          ]
+          when id == server && place == address)
+        (SecretKind.values.byName(kind), rest.firstOrNull as String?),
+  ];
 
   Future<void> delete(SecretId id) => _delete((name) => name == id._name);
 
@@ -150,6 +189,13 @@ final class SecretStore {
       await _changeNames((names) => names.remove(name));
     }
   }
+
+  /// The names of those that the key store did not take yet.
+  Set<String> get _unsaved => switch (_file.content['unsaved']) {
+    final List<Object?> names => names.whereType<String>().toSet(),
+    _ => const {},
+  };
+  set _unsaved(Set<String> names) => _file.content['unsaved'] = [...names];
 
   Set<String>? get _savedNames => switch (_file.content['names']) {
     final List<Object?> names => names.whereType<String>().toSet(),

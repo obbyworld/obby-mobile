@@ -2,7 +2,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
-import 'package:obby_mobile/data/secrets/secret_store.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
 
@@ -137,7 +137,7 @@ void main() {
         .startup!
         .secrets!;
     final saved = await secrets.read(
-      const SecretId('one', SecretKind.channelKey, '#coffee'),
+      secretOf(values, 'one', .channelKey, chat: '#coffee'),
     );
     expect(saved?.reveal(), 'beans');
     await tester.leave();

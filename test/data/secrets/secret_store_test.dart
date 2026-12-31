@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,6 +22,9 @@ class _KeyStore extends TestFlutterSecureStoragePlatform {
     if (refusal case final refusal?) throw refusal;
   }
 
+  /// Holds what is written back until it completes.
+  Completer<void>? holding;
+
   @override
   Future<String?> read({
     required String key,
@@ -37,6 +41,7 @@ class _KeyStore extends TestFlutterSecureStoragePlatform {
     required Map<String, String> options,
   }) async {
     _use(options);
+    await holding?.future;
     return await super.write(key: key, value: value, options: options);
   }
 
@@ -82,7 +87,7 @@ void main() {
   );
   const password = SecretId('home', SecretKind.accountPassword);
   const identity = SecretId('home', SecretKind.encryptionKeys);
-  const channelKey = SecretId('home', SecretKind.channelKey, '#staff');
+  const channelKey = SecretId('home', SecretKind.channelKey, chat: '#staff');
   const other = SecretId('home2', SecretKind.accountPassword);
 
   Future<SecretStore> open({bool isFreshInstall = false}) => SecretStore.open(
@@ -166,6 +171,46 @@ void main() {
       },
     );
   }
+
+  test('what one address has goes to another only when it is moved', () async {
+    SecretId at(String address, {String server = 'home', String? chat}) =>
+        SecretId(server, .channelKey, address: address, chat: chat);
+    final store = await open();
+    await store.save(at('a:1', chat: '#staff'), const Secret('letmein'));
+    await store.save(at('a:1', chat: '#lost'), const Secret('gone'));
+    await store.save(at('a:1', server: 'work'), const Secret('other'));
+    await store.save(identity, const Secret('me'));
+    keyStore.data.removeWhere((name, _) => name.contains('#lost'));
+    expect(await store.read(at('b:2', chat: '#staff')), isNull);
+    expect(await store.hasAny('home', address: 'b:2'), isFalse);
+
+    await store.move('home', from: 'a:1', to: 'b:2');
+    expect(await store.read(at('b:2', chat: '#staff')), found('letmein'));
+    expect(await store.read(at('a:1', chat: '#staff')), isNull);
+    expect(await store.read(at('a:1', server: 'work')), found('other'));
+    expect(await store.read(identity), found('me'));
+    expect(await store.hasAny('home', address: 'b:2'), isTrue);
+  });
+
+  test('a secret is not lost before the key store has it', () async {
+    final store = await open();
+    final holding = keyStore.holding = Completer();
+    final saving = store.save(identity, const Secret('new'));
+    final names = File('${folder.path}/names.json');
+    while (!names.existsSync()) {
+      await pumpEventQueue();
+    }
+    expect(await store.read(identity), isNull);
+    // The app ended right then, and the reader enters it again.
+    final after = await open();
+    expect(await after.read(identity), isNull);
+    holding.complete();
+    await saving;
+    await after.save(identity, const Secret('newer'));
+    expect(await (await open()).read(identity), found('newer'));
+    keyStore.data.clear();
+    await expectLater((await open()).read(identity), fails(.lost));
+  });
 
   test('two secrets saved at once are both kept', () async {
     final store = await open();

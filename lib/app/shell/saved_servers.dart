@@ -130,6 +130,7 @@ class SavedServers extends StatelessWidget {
         BadAddress() ||
         UntrustedCertificate() ||
         PasswordMissing() ||
+        NetworkGone() ||
         LoginStepNeeded() ||
         LoginFailed() => true,
         Unreachable() || null => false,

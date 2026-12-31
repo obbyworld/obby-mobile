@@ -64,6 +64,9 @@ final class ChannelDirectory extends ChangeNotifier {
   final Duration _patience;
   late final StreamSubscription<void> _events;
   Timer? _waiting;
+
+  /// How many lists we asked for that can still come, also after we gave up.
+  int _asked = 0;
   NetworkKey? _network;
 
   /// Null until they are here. Another address or account sees others.
@@ -95,6 +98,7 @@ final class ChannelDirectory extends ChangeNotifier {
         ],
       ),
     );
+    _asked++;
     _waiting?.cancel();
     _waiting = Timer(_patience, _fail);
     _hasFailed = false;
@@ -103,7 +107,8 @@ final class ChannelDirectory extends ChangeNotifier {
 
   void _onEvent(ObbyEvent event) {
     if (event case ObbyEventChannelsListed(:final channels)) {
-      final isTyped = !isLoading;
+      final isTyped = _asked == 0;
+      if (!isTyped) _asked--;
       _stopWaiting();
       _network = _session.keyOf('').network;
       _channels = channels.sortedBy<num>((channel) => -channel.users);
@@ -112,12 +117,15 @@ final class ChannelDirectory extends ChangeNotifier {
       if (isTyped) onTyped?.call();
     } else if (event case ObbyEventServerReply(command: 'LIST', severity: .fail)
         when isLoading) {
+      _asked--;
       _fail();
     }
   }
 
   void _onState() {
-    if (isLoading && _session.state.value.phase != ConnectionPhase.registered) {
+    if (_session.state.value.phase == ConnectionPhase.registered) return;
+    _asked = 0;
+    if (isLoading) {
       _stopWaiting();
       notifyListeners();
     }

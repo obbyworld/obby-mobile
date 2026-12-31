@@ -23,6 +23,7 @@ final class BouncerNetworks {
     }
     _events = _session.events.listen((events) => events.forEach(_onEvent));
     _session.state.addListener(_ask);
+    _lastAccount = _account.value;
     _account.addListener(_onAccount);
   }
 
@@ -36,6 +37,7 @@ final class BouncerNetworks {
     Setting.account,
     server: _session.server,
   );
+  late String _lastAccount;
   bool _isNewConnection = false;
 
   /// A server we should not trust that far cannot fill the rail by itself.
@@ -120,20 +122,38 @@ final class BouncerNetworks {
             PasswordMissing() ||
             LoginFailed():
           session.connect();
-        case Unreachable() || LoginStepNeeded() || null:
+        case Unreachable() || LoginStepNeeded() || NetworkGone() || null:
       }
     }
   }
 
-  /// The session of the bouncer saves the password right after the account.
-  void _onAccount() => unawaited(
-    Future(() async {
-      await _session.savedSecrets;
-      for (final session in _sessions) {
-        session.useSettings(takesHistory: false);
-      }
-    }),
-  );
+  /// The session of the bouncer saves the password right after the account. The
+  /// chats of every network go where those of the bouncer go.
+  void _onAccount() {
+    final login = _lastAccount;
+    _lastAccount = _account.value;
+    final takesHistory = _session.takesHistory;
+    unawaited(
+      Future(() async {
+        await _session.savedSecrets;
+        for (final session in _sessions) {
+          final (:address, login: _, :bouncerNetwork) = networkOf(
+            _values,
+            session.server,
+          );
+          session.useSettings(
+            historyFrom: takesHistory
+                ? (
+                    address: address,
+                    login: login,
+                    bouncerNetwork: bouncerNetwork,
+                  )
+                : null,
+          );
+        }
+      }),
+    );
+  }
 
   void dispose() {
     unawaited(_events?.cancel());

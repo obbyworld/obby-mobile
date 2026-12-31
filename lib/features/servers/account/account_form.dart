@@ -5,6 +5,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 const registration = 'draft/account-registration';
@@ -16,12 +17,11 @@ Capability? capabilityOf(Session session, String name) =>
     session.state.value.caps.where((it) => it.name == name).firstOrNull;
 
 /// Sends what the reader typed about their account, and waits for the answer.
-mixin AccountRequests<T extends StatefulWidget> on State<T> {
+mixin AccountRequests<T extends StatefulWidget> on SheetForm<T> {
   static const _patience = Duration(seconds: 30);
 
   Session get session;
 
-  bool isWaiting = false;
   String? failure;
 
   bool get isConnected =>
@@ -50,7 +50,9 @@ mixin AccountRequests<T extends StatefulWidget> on State<T> {
     if (!mounted) return null;
     setState(() {
       isWaiting = false;
-      failure = _failureOf(L10n.of(context), answer);
+      failure = answer != null && isAnswer(answer)
+          ? null
+          : _failureOf(L10n.of(context), answer);
     });
     return failure == null ? answer : null;
   }

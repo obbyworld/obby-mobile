@@ -5,6 +5,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/app/shell/account_sheets.dart';
 import 'package:obby_mobile/app/shell/edit_server.dart';
+import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -21,10 +22,11 @@ import 'package:provider/provider.dart';
 
 /// Says why a server is not connected, with the action that helps.
 class ProblemStrip extends StatelessWidget {
-  const new(this.session, this.news, {super.key});
+  const new(this.session, this.news, this.shell, {super.key});
 
   final Session session;
   final ServerNews news;
+  final ShellState shell;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -88,6 +90,12 @@ class ProblemStrip extends StatelessWidget {
           l10n.problemPasswordLost,
           action: l10n.loginLogIn,
           onAction: () => openLogin(context, session),
+        ),
+        NetworkGone() => ActionStrip(
+          l10n.problemNetworkGone,
+          action: l10n.bouncerRemove,
+          onAction: () => removeServer(context, shell, session),
+          onDismiss: hide,
         ),
         LoginStepNeeded() => ActionStrip(
           l10n.problemCodeNeeded,

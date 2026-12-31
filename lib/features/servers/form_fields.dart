@@ -171,10 +171,9 @@ class _PasswordFieldState extends State<PasswordField> {
 
 /// A code from an email or an authenticator app.
 class CodeField extends StatelessWidget {
-  const new(this.controller, {this.onSubmitted, super.key});
+  const new(this.controller, {super.key});
 
   final TextEditingController controller;
-  final VoidCallback? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +193,6 @@ class CodeField extends StatelessWidget {
         FilteringTextInputFormatter.deny(RegExp(r'[\s\x00-\x1f\x7f]')),
       ],
       style: Theme.of(context).textTheme.bodyLarge!.mono,
-      onFieldSubmitted: (_) => onSubmitted?.call(),
       validator: (code) => code!.isEmpty ? l10n.accountCodeRequired : null,
       decoration: _decoration(context, label: l10n.accountCode),
     );

@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 /// Asks before a server goes away, and what happens to its saved chats.
@@ -11,6 +15,7 @@ class RemoveServer extends StatefulWidget {
     required this.action,
     required this.onRemove,
     this.note,
+    this.network,
     super.key,
   });
 
@@ -20,6 +25,9 @@ class RemoveServer extends StatefulWidget {
   /// What else goes away with it.
   final String? note;
 
+  /// The bouncer that has to delete it first, and what it calls it.
+  final ({Session bouncer, String id})? network;
+
   /// Says whether it worked.
   final Future<bool> Function({required bool keepsHistory}) onRemove;
 
@@ -27,25 +35,38 @@ class RemoveServer extends StatefulWidget {
   State<RemoveServer> createState() => _RemoveServerState();
 }
 
-class _RemoveServerState extends State<RemoveServer> {
+class _RemoveServerState extends State<RemoveServer>
+    with SheetForm, AccountRequests {
   bool _deletesHistory = false;
-  bool _isRemoving = false;
-  bool _hasFailed = false;
+
+  @override
+  Session get session => widget.network!.bouncer;
+
+  Future<bool> _isDeletedBy(String id) async =>
+      await ask(
+        CommandManageBouncer(request: BouncerRequestDelete(id: id)),
+        (event) => switch (event) {
+          ObbyEventBouncerNetworkRemoved(id: final gone) => gone == id,
+          // Somebody else was faster.
+          ObbyEventServerReply(command: 'BOUNCER', code: 'INVALID_NETID') =>
+            true,
+          _ => false,
+        },
+      ) !=
+      null;
 
   Future<void> _remove() async {
-    setState(() {
-      _isRemoving = true;
-      _hasFailed = false;
-    });
+    setState(() => failure = null);
+    if (widget.network case (bouncer: _, :final id)?
+        when !await _isDeletedBy(id)) {
+      return;
+    }
     final isGone = await widget.onRemove(
       keepsHistory: widget.hasHistory && !_deletesHistory,
     );
     if (!mounted) return;
-    if (isGone) return Navigator.pop(context);
-    setState(() {
-      _isRemoving = false;
-      _hasFailed = true;
-    });
+    if (isGone) return closeSheet();
+    setState(() => failure = L10n.of(context).serverNotRemoved);
   }
 
   @override
@@ -71,11 +92,11 @@ class _RemoveServerState extends State<RemoveServer> {
                   setState(() => _deletesHistory = deletes!),
             ),
           ],
-          if (_hasFailed)
+          if (failure case final failure?)
             Semantics(
               liveRegion: true,
               child: Text(
-                l10n.serverNotRemoved,
+                failure,
                 style: text.bodySmall!.copyWith(color: colors.danger),
               ),
             ),
@@ -84,7 +105,7 @@ class _RemoveServerState extends State<RemoveServer> {
               backgroundColor: colors.danger,
               foregroundColor: colors.onAccent,
             ),
-            onPressed: _isRemoving ? null : () => unawaited(_remove()),
+            onPressed: isWaiting ? null : () => unawaited(once(_remove)),
             child: Text(widget.action),
           ),
         ],
