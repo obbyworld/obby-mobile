@@ -827,5 +827,11 @@
   "twoFactorScan": "인증 앱으로 이 QR 코드를 스캔한 다음, 앱에 표시되는 6자리 코드로 확인하세요",
   "twoFactorTitle": "2단계 인증",
   "unreadMentions": "{count, plural, other {멘션 {count}개}}",
-  "unreadMessages": "읽지 않음"
+  "unreadMessages": "읽지 않음",
+  "voiceDiscard": "삭제",
+  "voiceFailed": "녹음할 수 없습니다",
+  "voiceNotAllowed": "소리를 녹음하려면 마이크 접근을 허용하세요",
+  "voiceRecord": "음성 메시지 녹음",
+  "voiceStop": "녹음 중지",
+  "voiceTooLong": "최대 녹음 시간에 도달하여 녹음이 중지되었습니다. 보내거나 삭제하세요"
 }

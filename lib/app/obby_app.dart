@@ -253,6 +253,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
               ChangeNotifierProvider.value(value: startup),
               Provider.value(value: startup.values),
               Provider.value(value: startup.drafts),
+              Provider.value(value: startup.calls),
             ],
             child: ValueListenableBuilder(
               valueListenable: startup.values.of(Setting.theme),

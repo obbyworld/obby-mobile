@@ -827,5 +827,11 @@
   "twoFactorScan": "Bu QR kodunu kimlik doğrulayıcı uygulamanızla tarayın, ardından gösterdiği 6 haneli kodla onaylayın",
   "twoFactorTitle": "İki adımlı doğrulama",
   "unreadMentions": "{count, plural, one {{count} bahsetme} other {{count} bahsetme}}",
-  "unreadMessages": "Okunmadı"
+  "unreadMessages": "Okunmadı",
+  "voiceDiscard": "Sil",
+  "voiceFailed": "Kayıt yapılamadı",
+  "voiceNotAllowed": "Ses kaydetmek için mikrofon erişimine izin verin",
+  "voiceRecord": "Sesli mesaj kaydet",
+  "voiceStop": "Kaydı durdur",
+  "voiceTooLong": "Maksimum kayıt süresine ulaşıldı. Kayıt durduruldu: gönderebilirsin ya da silebilirsin"
 }

@@ -190,6 +190,7 @@ class _Chat extends StatelessWidget {
       avatars: _picture,
       onPerson: (nick) => openPerson(context, shell, session, nick),
       onLogin: () => unawaited(openLogin(context, session)),
+      onSound: context.read<Startup>().player.quiet,
       onIrcLink: (link) => openServerLink(context, shell, link),
       onOpen: _open,
       goal: shell.goal,

@@ -1421,5 +1421,11 @@
       }
     }
   },
-  "unreadMessages": "Unread"
+  "unreadMessages": "Unread",
+  "voiceDiscard": "Discard",
+  "voiceFailed": "The recording could not be made",
+  "voiceNotAllowed": "Allow microphone access to record sound",
+  "voiceRecord": "Record voice message",
+  "voiceStop": "Stop recording",
+  "voiceTooLong": "Reached the maximum recording length. Recording stopped: send it, or discard it"
 }

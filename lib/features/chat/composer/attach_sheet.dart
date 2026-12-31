@@ -11,6 +11,7 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_file.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
+import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
@@ -19,10 +20,11 @@ import 'package:path/path.dart' as p;
 /// Where a reader takes files from.
 enum FileSource { library, camera, videoCamera, files }
 
-/// Asks where the files for the next message come from. A guest gets [onLogin]
-/// in place of that.
+/// Asks from which of [sources] the files for the next message come. A guest
+/// gets [onLogin] in place of that.
 Future<void> showAttachSheet(
   BuildContext context, {
+  required Iterable<FileSource> sources,
   required ValueChanged<FileSource> onPick,
   required VoidCallback? onLogin,
 }) {
@@ -39,7 +41,7 @@ Future<void> showAttachSheet(
           onPressed: onLogin,
         )
       else
-        for (final source in FileSource.values)
+        for (final source in sources)
           RowAction(
             label: switch (source) {
               .library => texts.filePickPhotos,
@@ -97,11 +99,7 @@ List<ReceivedFile> _filesOf(List<PlatformFile> files) => [
 /// The library of a phone names its files after a number, or after a time that
 /// can be years ago.
 List<ReceivedFile> namePictures(List<File> files) {
-  String two(int number) => '$number'.padLeft(2, '0');
-  final DateTime(:year, :month, :day, :hour, :minute, :second) = DateTime.now();
-  final time =
-      '$year-${two(month)}-${two(day)}-'
-      '${two(hour)}${two(minute)}${two(second)}';
+  final time = timeForName();
   return [
     for (final (index, file) in files.indexed)
       (

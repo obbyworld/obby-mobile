@@ -827,5 +827,11 @@
   "twoFactorScan": "Skannaa tämä QR-koodi todennussovelluksellasi ja vahvista sen näyttämällä 6-numeroisella koodilla",
   "twoFactorTitle": "Kaksivaiheinen tunnistus",
   "unreadMentions": "{count, plural, one {{count} maininta} other {{count} mainintaa}}",
-  "unreadMessages": "Lukematta"
+  "unreadMessages": "Lukematta",
+  "voiceDiscard": "Hylkää",
+  "voiceFailed": "Tallennusta ei voitu tehdä",
+  "voiceNotAllowed": "Salli mikrofonin käyttö äänen tallentamiseen",
+  "voiceRecord": "Nauhoita ääniviesti",
+  "voiceStop": "Lopeta nauhoitus",
+  "voiceTooLong": "Nauhoituksen enimmäispituus saavutettiin. Lähetä nauhoitus tai hylkää se"
 }

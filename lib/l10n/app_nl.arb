@@ -827,5 +827,11 @@
   "twoFactorScan": "Scan deze QR-code met je authenticator-app en bevestig met de 6-cijferige code die de app toont",
   "twoFactorTitle": "Tweestapsverificatie",
   "unreadMentions": "{count, plural, one {{count} vermelding} other {{count} vermeldingen}}",
-  "unreadMessages": "Ongelezen"
+  "unreadMessages": "Ongelezen",
+  "voiceDiscard": "Verwerpen",
+  "voiceFailed": "De opname kon niet worden gemaakt",
+  "voiceNotAllowed": "Sta microfoontoegang toe om geluid op te nemen",
+  "voiceRecord": "Spraakbericht opnemen",
+  "voiceStop": "Opname stoppen",
+  "voiceTooLong": "Maximale opnameduur bereikt. Opname gestopt: verzend of verwerp hem"
 }

@@ -827,5 +827,11 @@
   "twoFactorScan": "Scansiona questo codice QR con la tua app di autenticazione, poi conferma con il codice a 6 cifre che mostra",
   "twoFactorTitle": "Autenticazione a due fattori",
   "unreadMentions": "{count, plural, one {{count} menzione} other {{count} menzioni}}",
-  "unreadMessages": "Non letto"
+  "unreadMessages": "Non letto",
+  "voiceDiscard": "Elimina",
+  "voiceFailed": "Non è stato possibile effettuare la registrazione",
+  "voiceNotAllowed": "Consenti l'accesso al microfono per registrare l'audio",
+  "voiceRecord": "Registra messaggio vocale",
+  "voiceStop": "Ferma registrazione",
+  "voiceTooLong": "Raggiunta la durata massima di registrazione. Registrazione interrotta: inviala o eliminala"
 }

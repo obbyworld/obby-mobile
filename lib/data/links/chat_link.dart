@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/links/host_name.dart';
+import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 
 const _longestAddress = 4096;
@@ -215,7 +216,7 @@ final class WebLink extends ExternalLink {
   }
 
   /// Whether the file has the name that our recorders give to a voice message.
-  bool get isVoiceMessage => fileName.toLowerCase().startsWith('voice-message');
+  bool get isVoiceMessage => fileName.toLowerCase().startsWith(voiceMessage);
 }
 
 final class MailLink extends ExternalLink {

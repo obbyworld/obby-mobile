@@ -827,5 +827,11 @@
   "twoFactorScan": "Scanează acest cod QR cu aplicația de autentificare, apoi confirmă cu codul din 6 cifre afișat",
   "twoFactorTitle": "Autentificare în doi pași",
   "unreadMentions": "{count, plural, one {{count} mențiune} few {{count} mențiuni} other {{count} de mențiuni}}",
-  "unreadMessages": "Necitit"
+  "unreadMessages": "Necitit",
+  "voiceDiscard": "Renunță",
+  "voiceFailed": "Înregistrarea nu a putut fi realizată",
+  "voiceNotAllowed": "Permite accesul la microfon pentru a înregistra sunet",
+  "voiceRecord": "Înregistrează mesaj vocal",
+  "voiceStop": "Oprește înregistrarea",
+  "voiceTooLong": "S-a atins durata maximă de înregistrare. Înregistrarea s-a oprit: trimite-o sau renunță la ea"
 }

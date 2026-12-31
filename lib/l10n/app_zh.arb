@@ -827,5 +827,11 @@
   "twoFactorScan": "用验证器应用扫描此二维码，然后输入它显示的 6 位验证码确认",
   "twoFactorTitle": "双重验证",
   "unreadMentions": "{count, plural, other {{count}条提及}}",
-  "unreadMessages": "未读"
+  "unreadMessages": "未读",
+  "voiceDiscard": "丢弃",
+  "voiceFailed": "无法完成录音",
+  "voiceNotAllowed": "允许访问麦克风以录制声音",
+  "voiceRecord": "录制语音消息",
+  "voiceStop": "停止录音",
+  "voiceTooLong": "已达到最长录制时长，录制已停止：发送或丢弃"
 }

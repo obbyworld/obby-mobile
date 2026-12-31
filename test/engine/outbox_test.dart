@@ -320,6 +320,8 @@ void main() {
       await session.outbox.check([film]),
       isA<FileFormatRefused>().having((it) => it.ending, 'ending', 'mov'),
     );
+    expect(await session.outbox.checkEnding('aac'), isA<FileTypeRefused>());
+    expect(await session.outbox.checkEnding('png'), isNull);
   });
 
   test('an address on another host waits for the reader', () async {

@@ -15,6 +15,7 @@ import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -27,12 +28,15 @@ import 'package:obby_mobile/features/chat/composer/enter_key.dart';
 import 'package:obby_mobile/features/chat/composer/field_menu.dart';
 import 'package:obby_mobile/features/chat/composer/file_problem_text.dart';
 import 'package:obby_mobile/features/chat/composer/format_sheet.dart';
+import 'package:obby_mobile/features/chat/composer/recording_row.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
 import 'package:obby_mobile/features/chat/composer/styled_text.dart';
 import 'package:obby_mobile/features/chat/composer/suggestion_list.dart';
 import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/features/chat/composer/typing_notices.dart';
+import 'package:obby_mobile/features/chat/composer/voice_button.dart';
+import 'package:obby_mobile/features/chat/composer/voice_message.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/emoji/emoji_picker.dart';
 import 'package:obby_mobile/ui/message_text/text_direction.dart';
@@ -52,6 +56,7 @@ class Composer extends StatefulWidget {
     required this.onOpen,
     required this.onPerson,
     required this.onLogin,
+    required this.onSound,
     this.onAsk,
     this.lock,
     super.key,
@@ -86,6 +91,9 @@ class Composer extends StatefulWidget {
   /// How the chat is encrypted, for where [HeaderHidden] says that nothing
   /// above the chat shows it.
   final Widget? lock;
+
+  /// We record or play a sound, so nothing else may.
+  final VoidCallback onSound;
 
   @override
   State<Composer> createState() => _ComposerState();
@@ -122,6 +130,7 @@ class _ComposerState extends State<Composer> {
 
   late final ValueStore _values = context.read();
   late final Drafts _drafts = context.read();
+  late final Calls _calls = context.read();
   late final StreamSubscription<ObbyEvent> _events;
   late final AppLifecycleListener _lifecycle;
   StyledText _text = StyledText();
@@ -133,6 +142,14 @@ class _ComposerState extends State<Composer> {
     _text,
     chat: _chat,
     texts: () => L10n.of(context),
+  );
+
+  late final VoiceMessage _voice = VoiceMessage(
+    _outbox,
+    _calls,
+    chat: _chat,
+    onSound: widget.onSound,
+    onProblem: _onVoiceProblem,
   );
 
   /// The part of the width that a reply takes next to the field.
@@ -219,7 +236,11 @@ class _ComposerState extends State<Composer> {
       unawaited(_findAnswered(msgid));
     }
     _events = _session.events.expand((events) => events).listen(_onEvent);
-    _lifecycle = AppLifecycleListener(onInactive: _keepDraft);
+    _voice.addListener(_onVoice);
+    _lifecycle = AppLifecycleListener(
+      onInactive: _keepDraft,
+      onHide: () => unawaited(_voice.finish()),
+    );
     _values.of(Setting.keepHistory).addListener(_onKeepingChanged);
     unawaited(_storeAsAllowed());
     unawaited(_takeLostFiles());
@@ -234,6 +255,9 @@ class _ComposerState extends State<Composer> {
     _call?.dispose();
     _typing.dispose();
     _lifecycle.dispose();
+    _voice
+      ..removeListener(_onVoice)
+      ..dispose();
     _values.of(Setting.keepHistory).removeListener(_onKeepingChanged);
     unawaited(_events.cancel());
     widget.answering.removeListener(_onAnswering);
@@ -353,7 +377,7 @@ class _ComposerState extends State<Composer> {
   /// name, which then comes before our text.
   void _onRenamed(String from, String to) {
     if (_session.fold(from) == _session.fold(_chat)) {
-      _chat = _completion.chat = to;
+      _chat = _completion.chat = _voice.chat = to;
       _target.removeListener(_onState);
       _target = _session.targetOf(to)..addListener(_onState);
       _onState();
@@ -363,6 +387,20 @@ class _ComposerState extends State<Composer> {
   }
 
   void _onOutbox() => setState(() {});
+
+  void _onVoice() => setState(() {});
+
+  void _onVoiceProblem(VoiceProblem problem) {
+    if (!mounted) return;
+    final texts = L10n.of(context);
+    setState(
+      () => _notice = switch (problem) {
+        .notAllowed => texts.voiceNotAllowed,
+        .failed => texts.voiceFailed,
+        .tooLong => texts.voiceTooLong,
+      },
+    );
+  }
 
   /// Files joined it, or came back with their message.
   void _onDraftChanged() {
@@ -614,11 +652,22 @@ class _ComposerState extends State<Composer> {
   void _offerFiles() => unawaited(
     showAttachSheet(
       context,
+      sources: _sources,
       onPick: _pick,
       onLogin: _outbox.sendingTo(_readers) == .needsLogin
           ? widget.onLogin
           : null,
     ),
+  );
+
+  /// The camera of the system takes the camera and the microphone away from a
+  /// call.
+  Iterable<FileSource> get _sources => FileSource.values.where(
+    (source) => switch (source) {
+      .library || .files => true,
+      .camera => _calls.running?.picture.wish != .camera,
+      .videoCamera => _calls.running == null,
+    },
   );
 
   Future<void> _pick(FileSource source) async {
@@ -1055,6 +1104,7 @@ class _ComposerState extends State<Composer> {
                               preparing: _preparing,
                               onRemove: _removeAttachment,
                               onLeave: _focus.requestFocus,
+                              onSound: widget.onSound,
                             ),
                         ],
                       ),
@@ -1080,19 +1130,23 @@ class _ComposerState extends State<Composer> {
                               ),
                             ),
                           ),
-                        if (_call == null) _buildAttachButton(context),
+                        if (_voice.recording != null)
+                          _buildDiscardButton(context)
+                        else if (_call == null)
+                          _buildAttachButton(context),
                         // It stays the same field when a reply comes before it.
                         Expanded(
                           key: const ValueKey('field'),
                           child: switch (_call) {
-                            null => _buildField(context),
+                            null => _buildFieldOrRecording(context),
                             final call when call.canBePrivate => _buildPrivacy(
                               call,
                             ),
                             _ => const SizedBox.shrink(),
                           },
                         ),
-                        if (_call == null) _buildEmojiButton(context),
+                        if (_call == null && _voice.recording == null)
+                          _buildEmojiButton(context),
                         _buildSendButton(context),
                       ],
                     ),
@@ -1164,6 +1218,34 @@ class _ComposerState extends State<Composer> {
   /// password.
   bool get _helps => !_isCommand && !isService(_chat);
 
+  /// The field stays below a recording, so the keyboard stays where it is and
+  /// nothing moves under the finger.
+  Widget _buildFieldOrRecording(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      Visibility(
+        visible: _voice.recording == null,
+        maintainState: true,
+        maintainAnimation: true,
+        maintainSize: true,
+        maintainFocusability: true,
+        child: _buildField(context),
+      ),
+      if (_voice.recording case final recording?)
+        Positioned.fill(child: RecordingRow(recording)),
+    ],
+  );
+
+  Widget _buildDiscardButton(BuildContext context) => SizedBox(
+    height: _lineHeightOf(context),
+    child: IconButton(
+      tooltip: L10n.of(context).voiceDiscard,
+      color: ObbyColors.of(context).muted,
+      icon: const Icon(Icons.delete_outline_rounded),
+      onPressed: () => unawaited(_voice.discard()),
+    ),
+  );
+
   Widget _buildField(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
       _problem,
@@ -1183,6 +1265,10 @@ class _ComposerState extends State<Composer> {
         maxLines: 5,
         textDirection: _direction,
         textCapitalization: .sentences,
+        inputFormatters: [
+          if (_voice.recording != null)
+            TextInputFormatter.withFunction((before, _) => before),
+        ],
         textInputAction: _values.of(Setting.multilineInput).value
             ? .newline
             : .send,
@@ -1288,33 +1374,58 @@ class _ComposerState extends State<Composer> {
     return max(kMinInteractiveDimension, line + 2 * _textPadding);
   }
 
-  Widget _buildSendButton(BuildContext context) {
-    return SizedBox(
-      height: _lineHeightOf(context),
-      child: ValueListenableBuilder(
-        valueListenable: _text,
-        builder: (context, value, _) =>
+  Widget _buildSendButton(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _calls.current,
+    builder: (context, call, _) => ListenableBuilder(
+      listenable: Listenable.merge([
+        _text,
+        _session.state,
+        _session.targets,
+        call?.phase,
+      ]),
+      builder: (context, _) {
+        final texts = L10n.of(context);
+        final isEmpty =
             _call == null &&
-                value.text.isEmpty &&
-                _attachments.isEmpty &&
-                SentTexts.of(_session, _chat).isNotEmpty
-            ? IconButton(
-                tooltip: L10n.of(context).composerSentBefore,
-                color: ObbyColors.of(context).muted,
-                icon: const Icon(Icons.history_rounded),
-                onPressed: _offerSentTexts,
-              )
-            : IconButton(
-                tooltip: L10n.of(context).composerSend,
-                color: ObbyColors.of(context).accent,
-                icon: const Icon(Icons.send_rounded),
-                onPressed: _call != null
-                    ? _runCall
-                    : _canSend(value.text)
-                    ? _send
-                    : null,
-              ),
-      ),
-    );
-  }
+            _text.text.isEmpty &&
+            _attachments.isEmpty &&
+            _preparing == 0;
+        final isRecording = _voice.recording != null;
+        final canRecord =
+            isEmpty &&
+            _calls.running == null &&
+            _outbox.sendingTo(_readers) == .offered;
+        final hasSent = SentTexts.of(_session, _chat).isNotEmpty;
+        return SizedBox(
+          height: _lineHeightOf(context),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isEmpty && hasSent && !isRecording)
+                IconButton(
+                  tooltip: texts.composerSentBefore,
+                  color: ObbyColors.of(context).muted,
+                  icon: const Icon(Icons.history_rounded),
+                  onPressed: _offerSentTexts,
+                ),
+              if (isRecording || canRecord)
+                VoiceButton(_voice, key: const ValueKey('voice'))
+              else if (!isEmpty || !hasSent)
+                IconButton(
+                  tooltip: texts.composerSend,
+                  color: ObbyColors.of(context).accent,
+                  icon: const Icon(Icons.send_rounded),
+                  onPressed: _call != null
+                      ? _runCall
+                      : _canSend(_text.text)
+                      ? _send
+                      : null,
+                ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }

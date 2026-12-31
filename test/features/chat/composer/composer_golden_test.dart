@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +11,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/features/chat/outgoing_strip.dart';
+import 'package:record_platform_interface/record_platform_interface.dart';
 
+import '../../../../tool/demo/fake_recorder.dart';
 import 'composer_fixture.dart';
 
 const _host = ['https://files.example.test/put'];
@@ -394,6 +397,49 @@ void main() {
       await it.finishUploads();
       // The question for the token gives up.
       await tester.pump(const Duration(seconds: 10));
+    });
+  }
+
+  for (final (name, size, brightness, textScale, direction) in const [
+    ('phone_dark', _small, Brightness.dark, 1.0, TextDirection.ltr),
+    ('phone_light', _small, Brightness.light, 1.0, TextDirection.ltr),
+    ('side', _side, Brightness.light, 1.0, TextDirection.ltr),
+    ('tablet', _tablet, Brightness.dark, 1.0, TextDirection.ltr),
+    ('large_text_rtl', Size(320, 640), Brightness.dark, 2.0, TextDirection.rtl),
+  ]) {
+    testWidgets('a voice message, $name', (tester) async {
+      final microphone = RecordPlatform.instance = FakeRecorder();
+      final it = await start(tester);
+      await it.know(fileHosts: _host);
+      await it.show(
+        size: size,
+        brightness: brightness,
+        textScale: textScale,
+        direction: direction,
+        messages: _messages,
+      );
+      await compare(tester, 'voice_offered_$name');
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byTooltip('Record voice message')),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      microphone.hear();
+      await it.hearFromEngine();
+      for (var i = 0; i < 70; i++) {
+        microphone.loudness = -26 + 22 * sin(i / 3) * cos(i / 7);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await compare(tester, 'voice_held_$name');
+      await finger.moveBy(const Offset(0, -80));
+      await finger.up();
+      await tester.pump(const Duration(seconds: 1));
+      await compare(tester, 'voice_locked_$name');
+      await tester.tap(find.byTooltip('Stop recording'));
+      while (it.drafts.read(server, '#garden').attachments.isEmpty) {
+        await it.hearFromEngine();
+      }
+      await it.finishAttaching();
+      await compare(tester, 'voice_preview_$name');
     });
   }
 }

@@ -22,3 +22,14 @@ String safeFileName(String name, MediaFormat? format) {
   };
   return '${short.isEmpty ? format?.kind.name ?? 'file' : short}$ending';
 }
+
+/// How the names of voice messages start, ours and those of other clients.
+const voiceMessage = 'voice-message';
+
+/// The time of now, for the names of files that we make.
+String timeForName() => DateTime.now()
+    .toIso8601String()
+    .split('.')
+    .first
+    .replaceFirst('T', '-')
+    .replaceAll(':', '');

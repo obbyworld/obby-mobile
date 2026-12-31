@@ -827,5 +827,11 @@
   "twoFactorScan": "Skanna den här QR-koden med din autentiseringsapp och bekräfta sedan med den 6-siffriga koden den visar",
   "twoFactorTitle": "Tvåfaktorsautentisering",
   "unreadMentions": "{count, plural, one {{count} omnämnande} other {{count} omnämnanden}}",
-  "unreadMessages": "Oläst"
+  "unreadMessages": "Oläst",
+  "voiceDiscard": "Förkasta",
+  "voiceFailed": "Inspelningen kunde inte göras",
+  "voiceNotAllowed": "Tillåt mikrofonåtkomst för att spela in ljud",
+  "voiceRecord": "Spela in röstmeddelande",
+  "voiceStop": "Stoppa inspelning",
+  "voiceTooLong": "Maximal inspelningslängd har nåtts. Inspelningen stoppades: skicka den eller förkasta den"
 }

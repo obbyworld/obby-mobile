@@ -827,5 +827,11 @@
   "twoFactorScan": "Naskenujte tento QR kód svou autentizační aplikací a potvrďte 6místným kódem, který zobrazí",
   "twoFactorTitle": "Dvoufázové ověření",
   "unreadMentions": "{count, plural, one {{count} zmínka} few {{count} zmínky} other {{count} zmínek}}",
-  "unreadMessages": "Nepřečtené"
+  "unreadMessages": "Nepřečtené",
+  "voiceDiscard": "Zahodit",
+  "voiceFailed": "Nahrávku se nepodařilo pořídit",
+  "voiceNotAllowed": "Povolte přístup k mikrofonu pro nahrávání zvuku",
+  "voiceRecord": "Nahrát hlasovou zprávu",
+  "voiceStop": "Zastavit nahrávání",
+  "voiceTooLong": "Bylo dosaženo maximální délky nahrávky. Nahrávání bylo zastaveno: odešlete ji, nebo ji zahoďte"
 }

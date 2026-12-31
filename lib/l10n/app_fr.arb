@@ -827,5 +827,11 @@
   "twoFactorScan": "Scannez ce code QR avec votre application d'authentification, puis confirmez avec le code à 6 chiffres qu'elle affiche",
   "twoFactorTitle": "Authentification à deux facteurs",
   "unreadMentions": "{count, plural, one {{count} mention} other {{count} mentions}}",
-  "unreadMessages": "Non lu"
+  "unreadMessages": "Non lu",
+  "voiceDiscard": "Supprimer",
+  "voiceFailed": "L'enregistrement n'a pas pu être réalisé",
+  "voiceNotAllowed": "Autorisez l'accès au microphone pour enregistrer du son",
+  "voiceRecord": "Enregistrer un message vocal",
+  "voiceStop": "Arrêter l'enregistrement",
+  "voiceTooLong": "Durée maximale d'enregistrement atteinte. Enregistrement arrêté : envoyez-le ou supprimez-le"
 }

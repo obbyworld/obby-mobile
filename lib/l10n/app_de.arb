@@ -827,5 +827,11 @@
   "twoFactorScan": "Scanne diesen QR-Code mit deiner Authenticator-App und bestätige ihn mit dem angezeigten 6-stelligen Code",
   "twoFactorTitle": "Zwei-Faktor-Authentifizierung",
   "unreadMentions": "{count, plural, one {{count} Erwähnung} other {{count} Erwähnungen}}",
-  "unreadMessages": "Ungelesen"
+  "unreadMessages": "Ungelesen",
+  "voiceDiscard": "Verwerfen",
+  "voiceFailed": "Die Aufnahme konnte nicht erstellt werden",
+  "voiceNotAllowed": "Erlaube den Mikrofonzugriff, um Ton aufzunehmen",
+  "voiceRecord": "Sprachnachricht aufnehmen",
+  "voiceStop": "Aufnahme beenden",
+  "voiceTooLong": "Die maximale Aufnahmelänge wurde erreicht. Sende die Aufnahme oder verwirf sie"
 }

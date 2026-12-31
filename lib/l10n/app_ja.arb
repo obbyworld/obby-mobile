@@ -827,5 +827,11 @@
   "twoFactorScan": "認証アプリでこの QR コードをスキャンし、表示される 6 桁のコードで確認してください",
   "twoFactorTitle": "2 要素認証",
   "unreadMentions": "{count, plural, other {{count}件のメンション}}",
-  "unreadMessages": "未読"
+  "unreadMessages": "未読",
+  "voiceDiscard": "破棄",
+  "voiceFailed": "録音できませんでした",
+  "voiceNotAllowed": "音声を録音するにはマイクへのアクセスを許可してください",
+  "voiceRecord": "音声メッセージを録音",
+  "voiceStop": "録音を停止",
+  "voiceTooLong": "録音の最大時間に達したため停止しました。送信するか、破棄してください"
 }

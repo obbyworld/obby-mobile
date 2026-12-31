@@ -827,5 +827,11 @@
   "twoFactorScan": "用驗證器應用程式掃描此 QR 碼，然後輸入它顯示的 6 位數驗證碼確認",
   "twoFactorTitle": "雙重驗證",
   "unreadMentions": "{count, plural, other {{count} 則提及}}",
-  "unreadMessages": "未讀"
+  "unreadMessages": "未讀",
+  "voiceDiscard": "捨棄",
+  "voiceFailed": "無法完成錄音",
+  "voiceNotAllowed": "允許存取麥克風以錄製聲音",
+  "voiceRecord": "錄製語音訊息",
+  "voiceStop": "停止錄音",
+  "voiceTooLong": "已達到最長錄製時間，錄製已停止：傳送或捨棄"
 }

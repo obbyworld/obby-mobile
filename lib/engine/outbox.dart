@@ -265,20 +265,29 @@ final class Outbox extends ChangeNotifier {
     null => unknownLimits,
   };
 
+  /// What the host has against a file with this [ending], without its dot.
+  Future<FileProblem?> checkEnding(String ending) async =>
+      _againstEnding(await _limits, ending);
+
+  static FileProblem? _againstEnding(HostLimits limits, String ending) {
+    final (mostBytes: _, :endings) = limits;
+    if (endings.isEmpty || endings.contains(ending)) return null;
+    final taken = _kindsOf(endings);
+    return taken.intersection(_kindsOf({ending})).isEmpty
+        ? FileTypeRefused(taken)
+        : FileFormatRefused(ending);
+  }
+
   FileProblem? _against(HostLimits limits, Iterable<String> attachments) {
-    final (:mostBytes, :endings) = limits;
+    final (:mostBytes, endings: _) = limits;
     for (final attachment in attachments) {
       if (!_drafts.isClean(attachment)) return OtherFileProblem.unclean;
       final ending = p
           .extension(attachment)
           .toLowerCase()
           .replaceFirst('.', '');
-      if (endings.isNotEmpty && !endings.contains(ending)) {
-        final taken = _kindsOf(endings);
-        return taken.intersection(_kindsOf({ending})).isEmpty
-            ? FileTypeRefused(taken)
-            : FileFormatRefused(ending);
-      }
+      final problem = _againstEnding(limits, ending);
+      if (problem != null) return problem;
       final file = _drafts.fileOf(attachment);
       if (mostBytes != null &&
           file.existsSync() &&
