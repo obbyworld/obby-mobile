@@ -169,7 +169,9 @@ void main() {
   test('a line changes when its message does, and only then', () {
     final messages = [demoMessage('ada', 'one'), demoMessage('ada', 'two')];
     expect(_lines(messages), _lines(messages));
-    final edited = [messages.first, demoMessage('ada', 'two')];
+    final readAgain = [demoMessage('ada', 'one'), demoMessage('ada', 'two')];
+    expect(_lines(readAgain), _lines(messages));
+    final edited = [messages.first, demoMessage('ada', 'three')];
     expect(_lines(edited).first, _lines(messages).first);
     expect(_lines(edited).last, isNot(_lines(messages).last));
   });
