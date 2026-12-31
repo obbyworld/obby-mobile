@@ -2,8 +2,10 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show Size;
 
@@ -19,7 +21,9 @@ import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
 import 'package:obby_mobile/data/net/webm_sound.dart';
+import 'package:obby_mobile/data/secrets/secret.dart';
 
 part 'decision.dart';
 part 'fetcher.dart';
 part 'transfer.dart';
+part 'upload.dart';

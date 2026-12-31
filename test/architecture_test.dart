@@ -113,7 +113,7 @@ final _guarded = <_Guard>[
   ),
   (
     name: RegExp(r'\.reveal\b'),
-    homes: ['lib/data/secrets/', _transport],
+    homes: ['lib/data/secrets/', _transport, 'lib/data/net/upload.dart'],
     example: 'secret.reveal()',
   ),
   (
