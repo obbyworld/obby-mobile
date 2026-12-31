@@ -77,6 +77,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   /// Null while the system refuses to read the settings.
   Startup? get startup => _startup;
   Startup? _startup;
+  final _notified = ShownNotifications();
 
   late final ShellState _shell = ShellState(
     vsync: this,
@@ -271,6 +272,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     try {
       _startup = Startup(
         widget.folders,
+        notified: _notified,
         networkChanges: widget.networkChanges,
         gateNetwork: widget.gateNetwork,
         isLookingAt: _isLookingAt,

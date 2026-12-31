@@ -37,6 +37,7 @@ final class Startup extends ChangeNotifier {
   /// settings.
   new(
     this._folders, {
+    required this._notified,
     this._networkChanges = const Stream.empty(),
     this._gateNetwork = const GateNetwork(),
     this._isLookingAt = _never,
@@ -93,7 +94,7 @@ final class Startup extends ChangeNotifier {
   Map<Session, ServerNews> get news => _news;
   final Map<Session, ServerNews> _news = {};
   final Map<Session, ChatNotifier> _notifiers = {};
-  final ShownNotifications _notified = ShownNotifications();
+  final ShownNotifications _notified;
 
   ChatNotifier? notifierOf(String server) => _notifiers[connections?[server]];
 
@@ -246,6 +247,8 @@ final class Startup extends ChangeNotifier {
       notifier.dispose(isGone: false);
     }
     _notifiers.clear();
+    // The next run has no more of what was only in the memory.
+    _notified.shown.clear();
     await _connections?.close();
     await _disk?.closeForAll();
     await _memory?.closeForAll();

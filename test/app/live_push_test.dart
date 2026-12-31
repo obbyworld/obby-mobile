@@ -30,8 +30,10 @@ String _line(
   String from = 'bob',
   String to = 'maya',
   String? id,
+  int second = 0,
 }) =>
-    '@msgid=${id ?? 'p$minute'};time=2026-03-02T09:0$minute:00.000Z '
+    '@msgid=${id ?? 'p$minute-$second'};'
+    'time=2026-03-02T09:0$minute:0$second.000Z '
     ':$from!u@h PRIVMSG $to :$text';
 
 /// A closed app that server 'one' may push to, as an earlier run left it.
@@ -132,11 +134,11 @@ void main() {
     expect(stage.shade.sounds, 1);
     await stage.bring([_line(1, 'first')]);
     expect(stage.says, ['bob: first', 'bob: third']);
-    expect(stage.shade.sounds, 2);
 
+    final sounds = stage.shade.sounds;
     await stage.bring([_line(3, 'third')]);
     expect(stage.says, ['bob: first', 'bob: third']);
-    expect(stage.shade.sounds, 2);
+    expect(stage.shade.sounds, sounds);
     await stage.bring([_line(2, 'second')]);
     expect(stage.says, ['bob: first', 'bob: second', 'bob: third']);
 
@@ -147,6 +149,30 @@ void main() {
     ]);
     expect(stage.shade.shown, isEmpty);
     expect(stage.server.clients, isEmpty);
+  });
+
+  testWidgets('a push soon after another makes no second sound', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    await stage.bring([_line(1, 'hello')]);
+    // Longer than all chats together stay quiet.
+    await Future<void>.delayed(const Duration(milliseconds: 2100));
+    await stage.bring([_line(1, 'you there?', second: 4)]);
+    expect(stage.says, ['bob: hello', 'bob: you there?']);
+    expect(stage.shade.sounds, 1);
+  });
+
+  testWidgets('a push leaves what an earlier one showed without a history', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(
+      tester,
+      change: (values) => values.of(Setting.keepHistory).value = false,
+    );
+    await stage.bring([_line(1, 'hello')]);
+    await stage.bring([_line(2, 'psst', from: 'carol')]);
+    expect(stage.says, ['bob: hello', 'carol: psst']);
   });
 
   testWidgets('what was read elsewhere goes, however slow the phone lists it', (

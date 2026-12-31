@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_mobile/app/chat_notifier.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -21,7 +22,7 @@ void main() {
   });
 
   Future<Startup> start(AppFolders folders) async {
-    final startup = Startup(folders);
+    final startup = Startup(folders, notified: ShownNotifications());
     addTearDown(startup.close);
     await startup.run();
     return startup;

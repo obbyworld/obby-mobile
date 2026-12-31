@@ -40,11 +40,14 @@ typedef NotifiedText = ({
   bool isStranger,
 });
 
-/// The notifications of all servers.
+/// The notifications of all servers, for as long as the process lives.
 final class ShownNotifications {
-  /// The one with the oldest news first.
+  /// Those of this run. The one with the oldest news comes first.
   final Map<NotifiedChat, NotifiedText> shown = {};
   DateTime? soundedAt;
+
+  /// The time of the message that made the last sound in a chat.
+  final Map<NotifiedChat, int> soundedMs = {};
 }
 
 /// Shows what waits in each chat of one server as a notification of the phone.
@@ -92,9 +95,6 @@ final class ChatNotifier {
 
   /// The chats to look at again, and what just came there.
   final Map<CaseFolded, Set<int>> _waiting = {};
-
-  /// The time of the message that made the last sound in a chat.
-  final Map<CaseFolded, int> _soundedMs = {};
 
   /// The system can run a press again while the first run still waits.
   final Map<String, Future<void>> _answers = {};
@@ -327,13 +327,14 @@ final class ChatNotifier {
   /// Also takes note of the sound. A message has the time [atMs].
   bool _maySound(CaseFolded chat, int? atMs) {
     final now = _now();
-    final (last, lastHereMs) = (_notified.soundedAt, _soundedMs[chat]);
+    final ShownNotifications(soundedAt: last, :soundedMs) = _notified;
     if (last != null && now.difference(last).abs() < _quietForAll) return false;
     if (atMs != null) {
+      final lastHereMs = soundedMs[_about(chat)];
       if (lastHereMs != null && (atMs - lastHereMs).abs() < _quietMs) {
         return false;
       }
-      _soundedMs[chat] = atMs;
+      soundedMs[_about(chat)] = atMs;
     }
     _notified.soundedAt = now;
     return true;
