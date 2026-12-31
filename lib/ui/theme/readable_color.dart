@@ -12,6 +12,15 @@ double contrastOf(Color a, Color b) {
   return (lights.reduce(max) + 0.05) / (lights.reduce(min) + 0.05);
 }
 
+final _hexColor = RegExp(r'^#?([0-9a-fA-F]{6})$');
+
+/// The colour a person chose, or null when [text] is none.
+Color? chosenColor(String? text) =>
+    switch (_hexColor.firstMatch(text ?? '')?[1]) {
+      final hex? => Color(0xFF000000 | int.parse(hex, radix: 16)),
+      null => null,
+    };
+
 /// [ink] made as much lighter or darker as it takes to read it on [surface].
 Color readableOn(Color ink, Color surface) {
   if (_readable.length >= _mostRemembered) _readable.clear();

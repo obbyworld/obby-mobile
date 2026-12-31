@@ -24,6 +24,7 @@ final class TypedCommand {
     'join',
     'part',
     'nick',
+    'whois',
     'away',
     'back',
     'raw',
@@ -85,6 +86,8 @@ final class TypedCommand {
       'part' => _needs(.channel),
       'nick' when first.isEmpty => _needs(.nick),
       'nick' => _does(CommandSetNick(nick: first)),
+      'whois' when first.isEmpty => _needs(.nick),
+      'whois' => _does(CommandWhois(nick: first)),
       'away' => _does(CommandSetAway(message: _oneLine(rest))),
       'back' => _does(const CommandSetAway()),
       'raw' || 'quote' when rest.isEmpty => _needs(.text),
@@ -112,7 +115,7 @@ final class TypedCommand {
   );
 
   bool get _isHarmless => switch ((name, rest.split(_space))) {
-    ('me' || 'topic' || 'part' || 'away' || 'back', _) => true,
+    ('me' || 'topic' || 'part' || 'away' || 'back' || 'whois', _) => true,
     ('join' || 'nick', final words) => words.length == 1,
     ('msg' || 'whisper', [final targets, ...]) =>
       !targets.split(',').any(isService),

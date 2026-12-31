@@ -12,7 +12,7 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 import 'package:obby_mobile/ui/message_text/one_line.dart';
-import 'package:obby_mobile/ui/panes/pane_scope.dart';
+import 'package:obby_mobile/ui/panes/side_bar.dart';
 
 enum _Scope { chat, server, everywhere }
 
@@ -206,25 +206,14 @@ class _SearchPaneState extends State<SearchPane> {
 
   Widget _buildField(BuildContext context) {
     final l10n = L10n.of(context);
-    final panes = PaneScope.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 16, 8),
-      child: Row(
-        children: [
-          if (panes.sideDocked)
-            CloseButton(onPressed: widget.onClose)
-          else
-            BackButton(onPressed: panes.controller.back),
-          Expanded(
-            child: TextField(
-              controller: _query,
-              focusNode: _focus,
-              autocorrect: false,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(hintText: l10n.searchMessages),
-            ),
-          ),
-        ],
+    return SideBar(
+      onClose: widget.onClose,
+      child: TextField(
+        controller: _query,
+        focusNode: _focus,
+        autocorrect: false,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(hintText: l10n.searchMessages),
       ),
     );
   }

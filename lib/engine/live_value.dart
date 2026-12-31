@@ -20,10 +20,33 @@ final class LiveValue<T> extends ValueNotifier<T> {
   bool _isReading = false;
   bool _isStale = false;
   bool _isDisposed = false;
+  final List<T Function(T before)> _changes = [];
+
+  /// So many changes cost as much as to read everything again.
+  static const _mostChanges = 500;
 
   void markStale() {
     _isStale = true;
     _readIfNeeded();
+  }
+
+  /// Follows a change that is known exactly, without reading everything again.
+  /// All changes until the next frame show together.
+  void change(T Function(T before) change) {
+    if (_isStale || _isReading || !hasListeners) return markStale();
+    if (_changes.length == _mostChanges) {
+      _changes.clear();
+      return markStale();
+    }
+    _changes.add(change);
+    if (_changes.length > 1) return;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      final changes = [..._changes];
+      _changes.clear();
+      // What is being read has them already.
+      if (_isDisposed || _isReading) return;
+      value = changes.fold(value, (before, change) => change(before));
+    });
   }
 
   @override
@@ -96,6 +119,18 @@ final class LiveValues<T> {
   void markStale(CaseFolded name) {
     for (final (name: known, :value) in _all) {
       if (known == name) value.markStale();
+    }
+  }
+
+  void change(CaseFolded name, T Function(T before) change) {
+    for (final (name: known, :value) in _all) {
+      if (known == name) value.change(change);
+    }
+  }
+
+  void changeAll(T Function(T before) change) {
+    for (final (name: _, :value) in _all) {
+      value.change(change);
     }
   }
 

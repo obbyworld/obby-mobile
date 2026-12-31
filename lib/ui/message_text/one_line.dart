@@ -16,10 +16,7 @@ class OneLine extends StatelessWidget {
     softWrap: false,
     overflow: TextOverflow.ellipsis,
     textDirection: directionOfText(text),
-    textAlign: switch (Directionality.of(context)) {
-      TextDirection.ltr => TextAlign.left,
-      TextDirection.rtl => TextAlign.right,
-    },
+    textAlign: sideOf(context),
     style: style,
   );
 }

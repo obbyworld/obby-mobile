@@ -19,6 +19,7 @@ import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/live_target.dart';
 import 'package:obby_mobile/engine/live_value.dart';
+import 'package:obby_mobile/engine/member_changes.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/engine/transport/login.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -633,20 +634,23 @@ final class Session {
         if (why is! PartedRefused) _onLeft(channel);
         _targets.markStale();
       case ModelChangeMemberChanged(:final channel, :final member):
-        _members.markStale(fold(channel));
+        _members.change(fold(channel), (all) => all.withMember(member, fold));
         _people.markStale(fold(member.person.nick));
         _targets.markStale();
-      case ModelChangeMemberLeft(:final channel):
-        _members.markStale(fold(channel));
+      case ModelChangeMemberLeft(:final channel, :final nick):
+        _members.change(fold(channel), (all) => all.without(nick, fold));
         _targets.markStale();
       case ModelChangeMembersReset(:final channel):
         _members.markStale(fold(channel));
         _people.markAllStale();
         _targets.markStale();
-      case ModelChangePersonChanged(person: Person(:final nick)) ||
-          ModelChangeMetadataChanged(target: final nick):
+      case ModelChangePersonChanged(person: Person(:final nick)):
         _onPersonChanged(fold(nick));
+      case ModelChangeMetadataChanged(:final target, :final key, :final value):
+        _members.changeAll((all) => all.withMetadata(target, key, value, fold));
+        _onPersonChanged(fold(target));
       case ModelChangeNickChanged(:final from, :final to):
+        _members.changeAll((all) => all.withNick(from, to, fold));
         renameChat(_values, _drafts, server, from, to, fold: fold);
         _onPersonChanged(fold(from));
         _onPersonChanged(fold(to));
@@ -671,7 +675,6 @@ final class Session {
 
   void _onPersonChanged(CaseFolded nick) {
     _people.markStale(nick);
-    _members.markAllStale();
     _state.markStale();
     _targets.markStale();
   }

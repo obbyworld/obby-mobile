@@ -6,11 +6,13 @@ import 'package:obby_mobile/engine/worker_calls.dart';
 import 'engine_fixture.dart';
 
 /// A session that is connected without a worker. [onSend] says what happens
-/// after a command.
+/// after a command, and [onRead] what the engine knows.
 Future<(Phone, Session)> connectedSession(
   WidgetTester tester, {
   Map<String, String> isupport = const {},
   String? sasl,
+  List<Capability> caps = const [],
+  Object? Function(Read<Object> call)? onRead,
   List<ObbyEvent> Function(Command command)? onSend,
 }) async {
   final phone = await Phone.start()
@@ -30,6 +32,7 @@ Future<(Phone, Session)> connectedSession(
         value: 'email-required',
       ),
       if (sasl != null) Capability(name: 'sasl', value: sasl),
+      ...caps,
     ],
     isupport: isupport,
     bouncerNetworks: const [],
@@ -50,7 +53,7 @@ Future<(Phone, Session)> connectedSession(
         case Read<ClientState>(:final answer):
           answer.send(state);
         case Read(:final answer):
-          answer.send(null);
+          answer.send(onRead?.call(call));
         case Send(:final command):
           session.handle(Happened(engine, onSend?.call(command) ?? const []));
         case Connect() || Ask() || Remove() || CheckLinks() || KeepHistory():

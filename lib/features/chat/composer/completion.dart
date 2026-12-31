@@ -282,6 +282,7 @@ final class Completion extends ChangeNotifier {
       'join': texts.composerCommandJoin,
       'part': texts.composerCommandPart,
       'nick': texts.composerCommandNick,
+      'whois': texts.composerCommandWhois,
       'away': texts.composerCommandAway,
       'back': texts.composerCommandBack,
     };

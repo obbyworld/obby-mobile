@@ -547,6 +547,7 @@ class _ChatViewState extends State<ChatView> {
             answering: _answering,
             quote: _buildAnswered,
             onOpen: widget.onOpen,
+            onPerson: widget.onPerson,
           ),
         ),
       ],

@@ -20,6 +20,29 @@ final class RowAction {
   final bool isChecked;
 }
 
+class ActionTile extends StatelessWidget {
+  const new(this.action, {this.onTap, super.key});
+
+  final RowAction action;
+
+  /// Does something else than the action alone.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = action.isDanger ? Theme.of(context).colorScheme.error : null;
+    return ListTile(
+      iconColor: color,
+      textColor: color,
+      leading: Icon(action.icon),
+      title: Text(action.label),
+      trailing: action.isChecked ? const Icon(Icons.check_rounded) : null,
+      selected: action.isChecked,
+      onTap: onTap ?? action.onPressed,
+    );
+  }
+}
+
 /// The ways to move the row [id] of [list] without dragging it.
 List<RowAction> moveActions(
   BuildContext context,
@@ -80,15 +103,8 @@ Future<void> showRowSheet(
             ),
           ?header,
           for (final action in actions)
-            ListTile(
-              iconColor: action.isDanger ? theme.colorScheme.error : null,
-              textColor: action.isDanger ? theme.colorScheme.error : null,
-              leading: Icon(action.icon),
-              title: Text(action.label),
-              trailing: action.isChecked
-                  ? const Icon(Icons.check_rounded)
-                  : null,
-              selected: action.isChecked,
+            ActionTile(
+              action,
               onTap: () {
                 Navigator.of(context).pop();
                 if (opener.mounted) action.onPressed();

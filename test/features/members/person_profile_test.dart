@@ -1,0 +1,83 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/features/members/whois_facts.dart';
+
+import 'members_fixture.dart';
+import 'people.dart';
+
+void main() {
+  testWidgets('asks the server, and shows what it says', (tester) async {
+    tester.view.physicalSize = const Size(720, 6000);
+    final (channels, links) = (<String>[], <String>[]);
+    final server = await bookworm(tester);
+    await openProfile(
+      tester,
+      server,
+      look: const Look(size: Size(360, 3000)),
+      onChannel: channels.add,
+      onLink: links.add,
+    );
+    for (final text in [
+      'Marie-Theres Freifrau von Hohenstein',
+      'bookworm',
+      'Online',
+      'Reads all day',
+      'irc.example.org · Books and tea',
+      'known-users, webirc',
+      'is identified for this nick',
+      'Session 1',
+      'TLSv1.3-TLS_CHACHA20_POLY1305_SHA256',
+      '5m',
+      'Session 2',
+      '2h',
+    ]) {
+      expect(find.text(text), findsAtLeast(1), reason: text);
+    }
+    await tester.tap(find.text('#library'));
+    expect(channels, ['#library']);
+    await tester.tap(find.text('books.example.org/marie/shelf'));
+    expect(links, ['https://books.example.org/marie/shelf']);
+  });
+
+  testWidgets('stays with somebody who changes their nick', (tester) async {
+    final server = await bookworm(tester);
+    await openProfile(tester, server);
+    server.change(const ModelChangeNickChanged(from: 'BookWorm', to: 'reader'));
+    await settle(tester);
+    expect(find.text('Write to reader'), findsOneWidget);
+    expect(find.text('Reads all day'), findsOneWidget);
+  });
+
+  testWidgets('only an address of the web is a link', (tester) async {
+    for (final homepage in [
+      'javascript:alert(1)',
+      'file:///etc',
+      'irc://x/y',
+    ]) {
+      final server = await serverWith(
+        tester,
+        somePeople,
+        person: person('ada', metadata: {'homepage': homepage}),
+      );
+      await openProfile(tester, server, nick: 'ada');
+      expect(find.byIcon(Icons.link_rounded), findsNothing, reason: homepage);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  test('finds the channel behind the ranks', () {
+    String found(String entry) => channelIn(
+      entry,
+      marks: '(qaohv)~&@%+',
+      isChannel: (name) => '#&'.contains(name[0]),
+    );
+    expect(found('#tea'), '#tea');
+    expect(found('@#tea'), '#tea');
+    expect(found('~&@#tea'), '#tea');
+    expect(found('&#tea'), '#tea');
+    expect(found('@&local'), '&local');
+    expect(found('&local'), '&local');
+    expect(found('?@##tea'), '##tea');
+  });
+}

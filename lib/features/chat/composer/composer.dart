@@ -40,6 +40,7 @@ class Composer extends StatefulWidget {
     required this.answering,
     required this.quote,
     required this.onOpen,
+    required this.onPerson,
     super.key,
   });
 
@@ -56,6 +57,9 @@ class Composer extends StatefulWidget {
 
   /// Opens another chat, which a command led to.
   final ValueChanged<String> onOpen;
+
+  /// Shows who somebody is, by their nick.
+  final ValueChanged<String> onPerson;
 
   @override
   State<Composer> createState() => _ComposerState();
@@ -573,7 +577,12 @@ class _ComposerState extends State<Composer> {
           when !saysHere) {
         _sent[id] = (line: text, opens: context == null ? target : null);
       }
-      _session.send(command);
+      // Their profile asks the server and shows the answer.
+      if (command case CommandWhois(:final nick)) {
+        widget.onPerson(nick);
+      } else {
+        _session.send(command);
+      }
     }
     if (saysHere) {
       _cancelAnswer();

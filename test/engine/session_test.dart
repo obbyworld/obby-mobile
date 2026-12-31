@@ -757,6 +757,82 @@ void main() {
     expect(reads, ['ada']);
   });
 
+  test('follows the people of a channel as the engine does', () async {
+    final server = await ScriptedServer.start(
+      offers:
+          'multi-prefix away-notify account-notify extended-join batch '
+          'draft/metadata-2',
+    );
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port, channels: ['#tea']);
+    final session = (await phone.connect())['one']!;
+    final members = session.membersOf('#tea')..addListener(() {});
+    await members.until((members) => members.length == 2);
+    final say = server.clients.single.say;
+
+    // An emoji comes after a wide letter by code point, and before it by UTF-16
+    // unit.
+    for (final nick in [
+      'Zoe',
+      '\u{ff41}lf',
+      '\u{1f600}joy',
+      'carl',
+      'Bea',
+      'dan',
+    ]) {
+      say(':$nick!u@h JOIN #tea $nick :$nick');
+    }
+    say(':irc.test MODE #tea +ov bob carl');
+    say(':carl!u@h NICK :xerxes');
+    say(':bob!u@h NICK :BOB');
+    say(':Zoe!u@h AWAY :lunch');
+    say(':irc.test METADATA bob display-name * :Bobby');
+    say(':irc.test METADATA stranger display-name * :Nobody');
+    say(':irc.test METADATA Zoe color * :#ff0000');
+    say(':irc.test METADATA Zoe color *');
+    say(':Bea!u@h PART #tea');
+    say(':irc.test KICK #tea dan :bye');
+    say(':last!u@h JOIN #tea * :last');
+
+    List<Map<String, Object?>> json() => [
+      for (final member in members.value) member.toJson(),
+    ];
+    await members.until(
+      (all) => all.any((member) => member.person.nick == 'last'),
+    );
+    final followed = json();
+    expect(
+      [for (final member in members.value) member.person.nick],
+      ['ada', 'BOB', 'last', 'xerxes', 'Zoe', '\u{ff41}lf', '\u{1f600}joy'],
+    );
+
+    var hasRead = false;
+    members.addListener(() => hasRead = true);
+    say(':irc.test 353 ada = #tea :ada');
+    say(':irc.test 366 ada #tea :End');
+    await soon(() => hasRead);
+    expect(json(), followed);
+  });
+
+  test('follows a change without reading all of it again', () async {
+    var reads = 0;
+    final live = LiveValue<int>(0, () async => ++reads * 100);
+    addTearDown(live.dispose);
+    var shown = 0;
+    live
+      ..addListener(() => shown++)
+      ..change((before) => before + 1)
+      ..change((before) => before * 2);
+    await live.until((it) => it == 2);
+    expect((shown, reads), (1, 0));
+
+    for (var i = 0; i < 1000; i++) {
+      live.change((before) => before + 1);
+    }
+    await soon(() => shown == 2);
+    expect(live.value, 100);
+  });
+
   test('drops the values nobody uses, and revives one that is used', () async {
     var version = 1;
     final people = LiveValues<int>(0, (_) async => version);

@@ -24,3 +24,9 @@ TextDirection? directionOfText(String text) {
       ? TextDirection.rtl
       : TextDirection.ltr;
 }
+
+/// Where lines start on this screen, for a text that reads the other way.
+TextAlign sideOf(BuildContext context) => switch (Directionality.of(context)) {
+  TextDirection.ltr => TextAlign.left,
+  TextDirection.rtl => TextAlign.right,
+};
