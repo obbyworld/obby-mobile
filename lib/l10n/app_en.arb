@@ -609,6 +609,14 @@
   "composerPastePicture": "Paste image",
   "composerPickOne": "Pick one from the list",
   "composerSend": "Send message",
+  "composerSendsLater": "{problem}. We will send this as soon as we can",
+  "@composerSendsLater": {
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
   "composerSentBefore": "Write a sent message again",
   "composerStrikethrough": "Strikethrough",
   "composerUnanswered": "The server did not answer",
@@ -1351,6 +1359,7 @@
   "settingsTypingAbout": "Let others know when you are typing",
   "shareIncomplete": "Share fewer or smaller files. We could not take all of these",
   "shareTo": "Choose a chat",
+  "shareUnreadable": "Share it from another app. We could not open a file",
   "signIn": "Sign in",
   "signInCallback": "Allow this callback address at the provider: {address}",
   "@signInCallback": {

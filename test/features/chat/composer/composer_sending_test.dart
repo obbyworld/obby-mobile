@@ -1,11 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
 
 import 'composer_fixture.dart';
 
+const _later = 'Not connected. We will send this as soon as we can';
+
 void main() {
+  testWidgets('a slow tap sends as well', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show();
+    await it.focus();
+    await it.keyboardSays('hello');
+    await tester.longPress(it.sendButton);
+    await tester.pump();
+    expect(it.sent.single.text, 'hello');
+  });
+
   testWidgets('sends a text as it is, for the engine to split', (tester) async {
     final it = await ComposerFixture.start(tester);
     await it.show();
@@ -122,14 +135,96 @@ void main() {
       await tester.pump();
       expect(it.commands, isEmpty);
       expect(it.text, 'hello');
-      expect(find.text('Not connected').hitTestable(), findsOne);
+      expect(find.text(_later), findsOne);
+    });
 
-      await it.know();
-      expect(find.text('Not connected'), findsNothing);
+    testWidgets('gets the text once it takes messages', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      await it.focus();
+      await it.keyboardSays('hello');
+      await it.know(phase: .disconnected, targets: []);
       await tester.tap(it.sendButton);
       await tester.pump();
+      await it.know(targets: []);
+      expect(it.sent, isEmpty);
+      await it.know();
       expect(it.sent.single.text, 'hello');
+      expect(it.text, isEmpty);
+      expect(find.textContaining('We will send this'), findsNothing);
+
+      await it.know(phase: .disconnected, targets: []);
+      await it.know();
+      expect(it.sent, hasLength(1));
     });
+
+    for (final (what, change)
+        in <(String, Future<void> Function(ComposerFixture))>[
+          (
+            'typed since',
+            (it) async {
+              await it.keyboardSays('hello!');
+              await it.keyboardSays('hello');
+            },
+          ),
+          (
+            'left the chat since',
+            (it) async {
+              await it.leave();
+              await it.show();
+            },
+          ),
+          (
+            'answers something since',
+            (it) async => it.answering.value = messageOf('bob', 'hi'),
+          ),
+          (
+            'got more to send since',
+            (it) async => it.drafts.add(
+              server,
+              '#garden',
+              const Draft(text: 'more'),
+              isKept: true,
+            ),
+          ),
+        ]) {
+      testWidgets('gets nothing from a reader who $what', (tester) async {
+        final it = await ComposerFixture.start(tester);
+        await it.show();
+        await it.focus();
+        await it.keyboardSays('hello');
+        await it.know(phase: .disconnected, targets: []);
+        await tester.tap(it.sendButton);
+        await tester.pump();
+        await change(it);
+        await tester.pump();
+        expect(find.textContaining('We will send this'), findsNothing);
+        await it.know();
+        expect(it.sent, isEmpty);
+        expect(it.text, startsWith('hello'));
+      });
+    }
+
+    for (final (chat, text) in [
+      ('#garden', '/me waves'),
+      ('#garden', '/msg bob hi'),
+      ('#garden', 'identify hunter2'),
+      ('NickServ', 'help'),
+    ]) {
+      testWidgets('never gets "$text" later', (tester) async {
+        final it = await ComposerFixture.start(tester);
+        await it.show(chat: chat);
+        await it.focus();
+        await it.keyboardSays(text);
+        await it.know(phase: .disconnected, targets: []);
+        await tester.tap(it.sendButton);
+        await tester.pump();
+        expect(find.text('Not connected').hitTestable(), findsOne);
+        await it.know();
+        expect(it.sent, isEmpty);
+        expect(it.text, text);
+      });
+    }
 
     testWidgets('says that we are not in the channel', (tester) async {
       final it = await ComposerFixture.start(tester);

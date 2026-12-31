@@ -40,7 +40,7 @@ Future<void> takeShared(
   if (to == null) return await deleteShared(shared);
   final (session, chat) = to;
   shell.openChat(server: session.server, chat: chat);
-  final (:files, isComplete: _) = await shared.files;
+  final (:files, missing: _) = await shared.files;
   if (files.isNotEmpty) {
     unawaited(session.outbox.attach(chat, _named(files)));
   }
@@ -108,8 +108,8 @@ class _ChatsState extends State<_Chats> {
           final rows = [
             if (shared == null)
               const LinearProgressIndicator()
-            else if (!shared.isComplete)
-              _buildIncomplete(),
+            else if (shared.missing case final missing?)
+              _buildMissing(missing),
             if (hasAny) ...[
               _buildSearch(),
               for (final session in sessions)
@@ -124,12 +124,12 @@ class _ChatsState extends State<_Chats> {
         },
       );
 
-  Widget _buildIncomplete() => Padding(
+  Widget _buildMissing(MissingFiles missing) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-    child: Text(
-      L10n.of(context).shareIncomplete,
-      style: TextStyle(color: ObbyColors.of(context).danger),
-    ),
+    child: Text(switch (missing) {
+      .tooMuch => L10n.of(context).shareIncomplete,
+      .unreadable => L10n.of(context).shareUnreadable,
+    }, style: TextStyle(color: ObbyColors.of(context).danger)),
   );
 
   Widget _buildSearch() => Padding(

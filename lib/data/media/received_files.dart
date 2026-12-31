@@ -16,9 +16,10 @@ void deleteReceived(List<ReceivedFile> picked) {
   }
 }
 
-/// The files are not complete when one was too large, or when we could not read
-/// one.
-typedef SharedFiles = ({List<ReceivedFile> files, bool isComplete});
+/// Why we do not have all the files that another app shared.
+enum MissingFiles { tooMuch, unreadable }
+
+typedef SharedFiles = ({List<ReceivedFile> files, MissingFiles? missing});
 
 /// What another app shares with us. That app decides how long it takes until we
 /// have copies of its files.
@@ -35,7 +36,8 @@ Stream<Shared> get sharedWithUs => readShared(
   const EventChannel('world.obby.mobile/shared').receiveBroadcastStream(),
 );
 
-/// Files that take a while come in a second event with the same id.
+/// Files that take a while come in a second event with the same id. Another app
+/// can also share nothing at all, which we leave out.
 Stream<Shared> readShared(Stream<Object?> events) {
   final copying = <Object?, Completer<SharedFiles>>{};
   return events.cast<Map<Object?, Object?>>().expand((event) {
@@ -43,15 +45,19 @@ Stream<Shared> readShared(Stream<Object?> events) {
       copying.remove(event['id'])?.complete(_filesOf(event));
       return const [];
     }
+    final text = String.fromCharCodes(
+      (event['text'] as String? ?? '').runes.take(_longestText),
+    );
+    if (!event.containsKey('files')) {
+      final files = copying[event['id']] = Completer();
+      return [(text: text, files: files.future)];
+    }
+    final shared = _filesOf(event);
     return [
-      (
-        text: String.fromCharCodes(
-          (event['text'] as String? ?? '').runes.take(_longestText),
-        ),
-        files: event.containsKey('files')
-            ? SynchronousFuture(_filesOf(event))
-            : (copying[event['id']] = Completer()).future,
-      ),
+      if (text.trim().isNotEmpty ||
+          shared.files.isNotEmpty ||
+          shared.missing != null)
+        (text: text, files: SynchronousFuture(shared)),
     ];
   });
 }
@@ -61,7 +67,10 @@ SharedFiles _filesOf(Map<Object?, Object?> event) => (
     for (final file in (event['files']! as List).cast<Map<Object?, Object?>>())
       (file: File(file['path']! as String), name: file['name'] as String?),
   ],
-  isComplete: event['isComplete']! as bool,
+  missing: switch (event['missing']) {
+    final String missing => MissingFiles.values.byName(missing),
+    _ => null,
+  },
 );
 
 const _copied = OptionalMethodChannel('world.obby.mobile/copied');

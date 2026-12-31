@@ -34,13 +34,15 @@ final class ReceivedFiles: NSObject, FlutterStreamHandler {
 
   func take(_ files: [URL]) {
     if files.isEmpty { return }
+    let isTooMuch = files.contains { size(of: $0) ?? 0 > Self.mostBytes }
     let ours = files.compactMap { file in
       move(file).map { ["path": $0.path, "name": file.lastPathComponent] }
     }
     for replaced in waiting?["files"] as? [[String: String]] ?? [] {
       try? FileManager.default.removeItem(atPath: replaced["path"] ?? "")
     }
-    waiting = ["text": "", "files": ours, "isComplete": ours.count == files.count]
+    waiting = ["text": "", "files": ours]
+    if ours.count < files.count { waiting?["missing"] = isTooMuch ? "tooMuch" : "unreadable" }
     deliver()
   }
 
@@ -49,14 +51,17 @@ final class ReceivedFiles: NSObject, FlutterStreamHandler {
   private func move(_ file: URL) -> URL? {
     let inbox = file.deletingLastPathComponent().lastPathComponent
     guard inbox.hasSuffix("Inbox") else { return nil }
-    let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
-    guard let size, size <= Self.mostBytes, let ours = newFile(),
+    guard let size = size(of: file), size <= Self.mostBytes, let ours = newFile(),
       (try? FileManager.default.moveItem(at: file, to: ours)) != nil
     else {
       try? FileManager.default.removeItem(at: file)
       return nil
     }
     return ours
+  }
+
+  private func size(of file: URL) -> Int? {
+    try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
   }
 
   private func takePicture() -> URL? {

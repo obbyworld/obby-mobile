@@ -10,14 +10,14 @@ import 'package:obby_mobile/ui/message_text/message_parser.dart';
 import 'package:obby_mobile/ui/message_text/piece_spans.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 
-/// Shows [message] with what it links to. [text] is what it says, and [preview]
-/// what the server found at its first link.
+/// Shows [message] with what it links to. [text] shows what it says, and
+/// [preview] is what the server found at its first link.
 typedef MediaBuilder = Widget Function(
   BuildContext context,
   ChatMessage message,
   ParsedMessage parsed,
   ChatScope scope, {
-  required Widget text,
+  required Widget Function(ParsedMessage said) text,
   Widget? preview,
 });
 

@@ -41,13 +41,35 @@ class ParsedMessage {
     return links;
   }
 
-  /// Whether there is nothing to read beside the [links].
-  bool get isOnlyLinks =>
-      !isCut &&
-      blocks.every((block) => block is ProseBlock) &&
-      _pieces.every(
-        (piece) => (piece.target?.isLink ?? false) || piece.text.trim().isEmpty,
-      );
+  /// The message without the links at its end that are [isShown] beside it. It
+  /// stays the same object for the same links.
+  ParsedMessage withoutLastLinks(bool Function(PieceTarget link) isShown) {
+    if (isCut) return this;
+    PieceTarget? first;
+    final kept = [...blocks];
+    while (kept.isNotEmpty) {
+      final block = kept.last;
+      if (block is! ProseBlock) break;
+      final last = block.pieces.lastIndexWhere((piece) {
+        if (piece.text.trim().isEmpty) return false;
+        final target = piece.target;
+        if (target == null || !target.isLink || !isShown(target)) return true;
+        first = target;
+        return false;
+      });
+      kept.removeLast();
+      if (last >= 0) {
+        kept.add(block._until(last));
+        break;
+      }
+    }
+    return switch (first) {
+      final first? => _shortened[first] ??= ParsedMessage(kept, isCut: false),
+      null => this,
+    };
+  }
+
+  final _shortened = <PieceTarget, ParsedMessage>{};
 
   Iterable<Piece> get _pieces => blocks.expand(
     (block) => switch (block) {
@@ -92,6 +114,20 @@ class ProseBlock extends MessageBlock {
 
   /// The bullet or the number of a list item.
   final String? marker;
+
+  ProseBlock _until(int last) {
+    final Piece(:text, :style, :target) = pieces[last];
+    return ProseBlock(
+      [
+        ...pieces.take(last),
+        Piece(text.trimRight(), style: style, target: target),
+      ],
+      heading: heading,
+      quoteDepth: quoteDepth,
+      listDepth: listDepth,
+      marker: marker,
+    );
+  }
 }
 
 class CodeBlock extends MessageBlock {

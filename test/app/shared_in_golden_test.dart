@@ -61,7 +61,7 @@ void main() {
                   files: [
                     (file: File('${folders.settings.path}/a.png'), name: null),
                   ],
-                  isComplete: name != 'light',
+                  missing: name == 'light' ? .tooMuch : null,
                 )),
         )),
         before: () async {

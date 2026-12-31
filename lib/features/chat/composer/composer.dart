@@ -205,7 +205,8 @@ class _ComposerState extends State<Composer> {
   /// Why the last text came back, until the reader goes on.
   String? _notice;
 
-  /// Whether the reader wanted to send while the chat takes no messages.
+  /// Whether the reader wanted to send while the chat takes no messages, and
+  /// changed nothing since.
   bool _isHeld = false;
 
   Session get _session => widget.session;
@@ -386,7 +387,10 @@ class _ComposerState extends State<Composer> {
     if (_session.fold(to) == _session.fold(_chat)) _keepDraft();
   }
 
-  void _onOutbox() => setState(() {});
+  void _onOutbox() {
+    setState(() {});
+    _sendHeld();
+  }
 
   void _onVoice() => setState(() {});
 
@@ -420,6 +424,11 @@ class _ComposerState extends State<Composer> {
   /// before ours.
   void _readDraft() {
     final draft = _drafts.read(_session.server, _session.fold(_chat));
+    if (draft.text != _draft.text ||
+        draft.answered != _answered ||
+        !listEquals(draft.attachments, _attachments)) {
+      _isHeld = false;
+    }
     _later = draft.later;
     if (draft.text != _draft.text) {
       if (_call != null) _cancelCall();
@@ -491,8 +500,9 @@ class _ComposerState extends State<Composer> {
     final msgid = message?.msgid;
     // The draft says who reads the answer, by the nick they have now.
     if (msgid != null && msgid == _answered?.msgid) return;
-    setState(
-      () => _answered = message == null
+    setState(() {
+      _isHeld = false;
+      _answered = message == null
           ? null
           : (
               msgid: msgid,
@@ -500,8 +510,8 @@ class _ComposerState extends State<Composer> {
                   ? message.sender
                   : message.recipient,
               isWhisper: message.context != null,
-            ),
-    );
+            );
+    });
     _holdDraft();
     if (message != null) _focus.requestFocus();
   }
@@ -535,7 +545,10 @@ class _ComposerState extends State<Composer> {
   }
 
   void _cancelAnswer() {
-    setState(() => _answered = null);
+    setState(() {
+      _isHeld = false;
+      _answered = null;
+    });
     widget.answering.value = null;
     _holdDraft();
   }
@@ -609,7 +622,22 @@ class _ComposerState extends State<Composer> {
 
   bool get _isConnected => _session.state.value.phase == .registered;
 
-  void _onState() => _problem.value = _findProblem();
+  void _onState() {
+    _problem.value = _findProblem();
+    _sendHeld();
+  }
+
+  void _sendHeld() {
+    if (_isHeld && _goesOutLater && _problem.value == null) _send();
+  }
+
+  /// Nobody expects a command later, or a password for whoever has the name of
+  /// a service by then.
+  bool get _goesOutLater =>
+      _call == null &&
+      TypedCommand.read(_text.text) == null &&
+      !canHoldSecret(_raw) &&
+      !isService(_readers);
 
   /// Null when the chat takes messages.
   _Problem? _findProblem() {
@@ -626,6 +654,13 @@ class _ComposerState extends State<Composer> {
     .notInChannel => L10n.of(context).composerNotInChannel,
     .notWritable => L10n.of(context).composerNotWritable,
     null => null,
+  };
+
+  String? _sayHeld(BuildContext context) => switch (_sayProblem(context)) {
+    final problem? when _goesOutLater => L10n.of(
+      context,
+    ).composerSendsLater(problem),
+    final problem => problem,
   };
 
   String? _sayFileProblem(BuildContext context) =>
@@ -713,7 +748,10 @@ class _ComposerState extends State<Composer> {
 
   void _removeAttachment(int index) {
     _drafts.delete(_attachments[index]);
-    setState(() => _attachments = [..._attachments]..removeAt(index));
+    setState(() {
+      _isHeld = false;
+      _attachments = [..._attachments]..removeAt(index);
+    });
     _keepDraft();
   }
 
@@ -855,6 +893,7 @@ class _ComposerState extends State<Composer> {
       setState(() => _isHeld = true);
       return;
     }
+    _isHeld = false;
     if (_waitsForEncryption([
       for (final it in commands) ...command?.readersOf(it) ?? readersIn(it),
     ])) {
@@ -1197,7 +1236,7 @@ class _ComposerState extends State<Composer> {
   Widget _buildNotice() => ValueListenableBuilder(
     valueListenable: _problem,
     builder: (context, _, _) => switch (_notice ??
-        (_isHeld ? _sayProblem(context) : null) ??
+        (_isHeld ? _sayHeld(context) : null) ??
         _sayFileProblem(context)) {
       null => const SizedBox.shrink(),
       final notice => Padding(
@@ -1412,15 +1451,19 @@ class _ComposerState extends State<Composer> {
               if (isRecording || canRecord)
                 VoiceButton(_voice, key: const ValueKey('voice'))
               else if (!isEmpty || !hasSent)
-                IconButton(
-                  tooltip: texts.composerSend,
-                  color: ObbyColors.of(context).accent,
-                  icon: const Icon(Icons.send_rounded),
-                  onPressed: _call != null
-                      ? _runCall
-                      : _canSend(_text.text)
-                      ? _send
-                      : null,
+                Tooltip(
+                  message: texts.composerSend,
+                  // A slow tap would show it in place of sending.
+                  triggerMode: TooltipTriggerMode.manual,
+                  child: IconButton(
+                    color: ObbyColors.of(context).accent,
+                    icon: const Icon(Icons.send_rounded),
+                    onPressed: _call != null
+                        ? _runCall
+                        : _canSend(_text.text)
+                        ? _send
+                        : null,
+                  ),
                 ),
             ],
           ),
