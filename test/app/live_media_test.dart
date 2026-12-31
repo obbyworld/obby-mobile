@@ -258,9 +258,13 @@ void main() {
 
     List<File> pictures() {
       final media = Directory('${folders.noBackup.path}/media');
-      return media.existsSync()
-          ? media.listSync(recursive: true).whereType<File>().toList()
-          : const [];
+      if (!media.existsSync()) return const [];
+      try {
+        return media.listSync(recursive: true).whereType<File>().toList();
+      } on PathNotFoundException {
+        // The app deletes while we look, so we have to look again.
+        return pictures();
+      }
     }
 
     Future<Startup> showPicture(

@@ -17,12 +17,14 @@ void main() {
     int port, {
     bool isSecure = false,
     String acceptedCertificate = '',
+    String chat = '',
   }) async {
     final folders = newFolders();
     await saveValues(folders, (values) {
       saveServer(values, 'one', port: port, isSecure: isSecure);
       values.of(Setting.acceptedCertificate, server: 'one').value =
           acceptedCertificate;
+      values.of(Setting.openChat, server: 'one').value = chat;
       values.of(Setting.openServer).value = 'one';
     });
     return folders;
@@ -55,6 +57,30 @@ void main() {
     );
     await tester.leave();
   });
+
+  testWidgets(
+    'a phone says it above the chat, where the list is out of sight',
+    (tester) async {
+      const phone = Size(400, 800);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = phone;
+      await tester.binding.setSurfaceSize(phone);
+      addTearDown(() {
+        tester.view.reset();
+        return tester.binding.setSurfaceSize(null);
+      });
+      final server = await ScriptedServer.start(identity: newIdentity());
+      await tester.open(
+        await phoneOn(server.port, isSecure: true, chat: '#tea'),
+      );
+      final back = find.byType(BackButton).hitTestable();
+      await tester.until(() => back.evaluate().isNotEmpty);
+      final strip = find.text('Check the certificate').hitTestable();
+      await tester.until(() => strip.evaluate().isNotEmpty);
+      await tester.leave();
+    },
+  );
 
   testWidgets('another certificate than the trusted one says so', (
     tester,
