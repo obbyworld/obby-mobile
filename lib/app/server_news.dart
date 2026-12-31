@@ -85,8 +85,7 @@ final class ServerNews {
   final _total = ValueNotifier<Unread>((unread: 0, mentions: 0));
   final Set<ValueNotifier<bool>> _mutes = {};
 
-  /// The invites to us that wait for an answer, one for each channel. Those of
-  /// ignored people are apart, and wait until the reader ignores them no more.
+  /// The invites to us that wait for an answer, one for each channel.
   ValueListenable<List<ObbyEventInvited>> get invites => _invites;
   final _invites = ValueNotifier<List<ObbyEventInvited>>(const []);
   static const _mostInvites = 5;
@@ -299,16 +298,13 @@ final class ServerNews {
     if (event is ObbyEventMessageOfTheDay) _isGreeting = false;
     if (event case ObbyEventInvited(:final channel, :final nick)
         when _session.fold(nick) ==
-            _session.fold(_session.state.value.me.nick)) {
-      final isIgnored = _isIgnored(event);
-      final (alike, others) = (
-        _invites.value.where((it) => _isIgnored(it) == isIgnored),
-        _invites.value.where((it) => _isIgnored(it) != isIgnored),
-      );
+                _session.fold(_session.state.value.me.nick) &&
+            !_isIgnored(event)) {
       _invites.value = [
         event,
-        ...alike.where((it) => !_isTo(it, channel)).take(_mostInvites - 1),
-        ...others,
+        ..._invites.value
+            .where((it) => !_isTo(it, channel))
+            .take(_mostInvites - 1),
       ];
     } else if (event case ObbyEventModelChanged(
       change: ModelChangeChannelJoined(:final channel),
