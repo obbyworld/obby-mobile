@@ -112,7 +112,8 @@ final class MediaCache {
       final [name, ...measured, type] = segments.last.split('.');
       final format = MediaFormat.values.asNameMap()[type];
       if (format == null) {
-        await entry.delete();
+        // The system can clear the folder while we read it.
+        if (entry.existsSync()) entry.deleteSync();
         continue;
       }
       found.add((

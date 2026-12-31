@@ -41,6 +41,19 @@ enum PictureShape {
   return (box: box, picture: isSmall ? natural : box);
 }
 
+/// The picture at [url], as small as a chat shows it.
+GatedImage chatImageOf(
+  TrustedUrl url,
+  Gate gate,
+  PictureShape shape, {
+  required double density,
+}) => GatedImage(
+  url,
+  gate: gate,
+  longestSide: (shape.height * 4 * density).round(),
+  covering: Size(shape.leastWidth, shape.height) * density,
+);
+
 /// One picture in a chat. It loads while it is near the screen.
 class ChatPicture extends StatelessWidget {
   const new({
@@ -71,12 +84,7 @@ class ChatPicture extends StatelessWidget {
     // The builders below run in this order each time the picture changes.
     var isHere = false;
     return Image(
-      image: GatedImage(
-        url,
-        gate: gate,
-        longestSide: (shape.height * 4 * density).round(),
-        covering: Size(shape.leastWidth, shape.height) * density,
-      ),
+      image: chatImageOf(url, gate, shape, density: density),
       fit: BoxFit.cover,
       gaplessPlayback: true,
       excludeFromSemantics: true,
@@ -89,15 +97,15 @@ class ChatPicture extends StatelessWidget {
         shape: shape,
         label: text,
         onTap: onOpen,
-        child: isHere ? picture : _Loading(progress),
+        child: isHere ? picture : LoadingPicture(progress),
       ),
       errorBuilder: (context, error, _) => _Box(
         size: null,
         shape: shape,
-        label: '${_reasonOf(error, L10n.of(context))}, $text',
+        label: '${whyNoPicture(error, L10n.of(context))}, $text',
         onTap: () => onFailed(error is GateException ? error.movedTo : null),
         child: _Failed(
-          _reasonOf(error, L10n.of(context)),
+          whyNoPicture(error, L10n.of(context)),
           text,
           isTile: shape == PictureShape.tile,
         ),
@@ -106,7 +114,8 @@ class ChatPicture extends StatelessWidget {
   }
 }
 
-String _reasonOf(Object error, L10n l10n) => switch (error) {
+/// What to say in place of a picture that failed with [error].
+String whyNoPicture(Object error, L10n l10n) => switch (error) {
   GateException(failure: GateFailure.noFile) => l10n.mediaExpired,
   GateException(failure: GateFailure.tooLarge) => l10n.mediaTooLarge,
   _ => l10n.mediaNotLoaded,
@@ -160,8 +169,9 @@ class _Box extends StatelessWidget {
   }
 }
 
-class _Loading extends StatelessWidget {
-  const new(this.progress);
+/// Tells how much of a picture is here, once that takes a while.
+class LoadingPicture extends StatelessWidget {
+  const new(this.progress, {super.key});
 
   final ImageChunkEvent? progress;
 

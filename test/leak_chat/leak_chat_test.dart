@@ -14,6 +14,7 @@ import 'package:obby_mobile/features/chat/reactions_bar.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
 import 'package:obby_mobile/features/media/message_media.dart';
+import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
@@ -24,6 +25,7 @@ import '../../tool/leak_chat/canary.dart';
 import '../../tool/leak_chat/leak_chat.dart';
 import '../../tool/leak_chat/leak_messages.dart';
 import '../../tool/leak_chat/network_watch.dart';
+import '../data/net/sample_files.dart';
 
 const _fileHost = 'https://files.example.test';
 
@@ -39,7 +41,10 @@ void main() {
   setUp(() async {
     canary = await Canary.start();
     folder = await Directory.systemTemp.createTemp('leak');
-    gate = Gate(cacheDirectory: folder, network: canary.network);
+    gate = Gate(
+      cacheDirectory: Directory('${folder.path}/cache'),
+      network: canary.network,
+    );
     watch = NetworkWatch();
     opened.clear();
     copies = 0;
@@ -92,6 +97,8 @@ void main() {
   Future<void> stopLoading(WidgetTester tester) async {
     gate.close();
     await settle(tester);
+    // The loads and connections that were open hold timers of up to a minute.
+    await tester.pump(const Duration(minutes: 1));
   }
 
   Future<void> show(WidgetTester tester, Widget chat) async {
@@ -151,7 +158,12 @@ void main() {
         final found = find.descendant(of: row, matching: find.byType(part));
         if (found.evaluate().isEmpty) continue;
         await tester.tap(found.first);
-        await tester.pump(const Duration(milliseconds: 300));
+        await settle(tester);
+        if (find.byType(PictureViewer).evaluate().isNotEmpty) {
+          await tester.tap(find.byTooltip('Close viewer'));
+          await settle(tester);
+          continue;
+        }
         if (find.byType(OpenLinkDialog).evaluate().isEmpty) continue;
         await tester.tap(find.text('Cancel'));
         await tester.pump(const Duration(milliseconds: 300));
@@ -238,6 +250,35 @@ void main() {
     expect(canary.lookups.toSet(), {'files.example.test'});
   });
 
+  testWidgets('the viewer leads past what may not load', (tester) async {
+    canary.answer = (request) => request.response.add(onePixelPng);
+    final messages = leakMessages(
+      (path) => path == 'image' || path == 'heading' ? _fileHost : named(path),
+    );
+    await show(
+      tester,
+      LeakChat(
+        messages: messages,
+        gate: gate,
+        values: valuesWith(MediaLevel.trustedSources),
+      ),
+    );
+    await hearSomething(tester);
+    await settle(tester);
+    await tester.tap(find.byType(ChatPicture).first);
+    await settle(tester);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next image'));
+    await settle(tester);
+    expect(find.text('2 / 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open Link'));
+    await settle(tester);
+    expect(find.byType(OpenLinkDialog), findsOneWidget);
+    expect(opened, isEmpty);
+    expect(canary.lookups.toSet(), {'files.example.test'});
+    await stopLoading(tester);
+  });
+
   testWidgets('a list of emoji cannot name a stranger', (tester) async {
     canary.answer = (request) => request.response.write(
       '{"emoji": {"wave": {"url": "https://evil.example.test/a.png"}}}',
@@ -255,9 +296,7 @@ void main() {
     );
     bool hasPack() => folder
         .listSync(recursive: true)
-        .any(
-          (it) => it.path.endsWith('.json') && it.parent.path != folder.path,
-        );
+        .any((it) => it.path.endsWith('.json') && it.path.contains('/cache/'));
     for (var round = 0; !hasPack() && round < 100; round++) {
       await settle(tester);
     }

@@ -15,6 +15,10 @@ const int _mostMovingPixels = 4 * 1000 * 1000;
 /// A picture this large takes 32 MB of memory.
 const int _mostDecodedPixels = 8 * 1000 * 1000;
 
+/// The longest side of a picture that is shown on its own. Some graphics chips
+/// draw nothing larger.
+const mostSideAlone = 8192;
+
 /// Opens [picture] scaled down to [longestSide], and to no more than it takes
 /// to fill [covering].
 ///

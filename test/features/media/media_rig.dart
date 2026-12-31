@@ -31,17 +31,17 @@ void testMedia(
   addTearDown(rig.close);
   await body(tester, rig);
   await tester.pumpWidget(const SizedBox());
-  // The connections that are still open hold timers.
   rig.gate.close();
   await tester.runAsync(() => rig.values.file.save());
-  await tester.pump();
+  // The loads and connections that were open hold timers of up to a minute.
+  await tester.pump(const Duration(minutes: 1));
   PaintingBinding.instance.imageCache.clear();
 });
 
 /// The media of one server, with a file host that serves [answers].
 final class MediaRig {
   new _(this.canary, this._folder) {
-    gate = Gate(cacheDirectory: _folder, network: canary.network);
+    gate = Gate(cacheDirectory: _cache, network: canary.network);
     values = ValueStore.open(File('${_folder.path}/values.json'));
     values.of(Setting.fileHosts, server: 'net').value = [files];
     media = ServerMedia(values, gate, 'net');
@@ -62,6 +62,7 @@ final class MediaRig {
 
   final Canary canary;
   final Directory _folder;
+  late final _cache = Directory('${_folder.path}/cache');
   final answers = <String, Future<void> Function(HttpRequest request)>{};
   late final Gate gate;
   late final ValueStore values;
@@ -81,6 +82,14 @@ final class MediaRig {
     path,
     (await tester.runAsync(() => paintedPicture(size, hue: hue)))!,
   );
+
+  /// Neither the host nor the device has a file any more.
+  void loseFiles() {
+    answers.clear();
+    for (final file in _cache.listSync(recursive: true).whereType<File>()) {
+      file.deleteSync();
+    }
+  }
 
   Iterable<String> get requested => canary.requests.map((it) => it.path);
 

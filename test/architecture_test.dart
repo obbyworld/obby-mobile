@@ -77,6 +77,11 @@ final _guarded = <_Guard>[
     example: 'link.contactUri',
   ),
   (
+    name: RegExp('package:(gal|share_plus|pasteboard)/'),
+    homes: ['lib/data/media/hand_over.dart'],
+    example: "import 'package:gal/gal.dart';",
+  ),
+  (
     name: RegExp(r'package:url_launcher|\blaunchUrl(String)?\b'),
     homes: ['lib/data/links/open_link.dart'],
     example: 'launchUrl(uri)',

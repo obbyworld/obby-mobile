@@ -1,0 +1,308 @@
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/features/chat/chat_row.dart';
+import 'package:obby_mobile/features/media/chat_picture.dart';
+import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
+import 'package:obby_mobile/features/media/viewer/zoomable_picture.dart';
+
+import '../../../tool/demo/messages.dart';
+import 'media_rig.dart';
+
+void main() {
+  final messages = [
+    demoMessage('iris', '$files/a.png'),
+    demoMessage('mallory', '$stranger/cat.png'),
+    demoMessage('theo', 'Two more $files/b.png $files/c.png'),
+  ];
+
+  Future<void> open(
+    WidgetTester tester,
+    MediaRig rig, {
+    int at = 1,
+    TextDirection direction = TextDirection.ltr,
+  }) async {
+    for (final name in ['a', 'b', 'c']) {
+      await rig.paint(tester, '/$name.png', const Size(1200, 900));
+    }
+    await rig.show(tester, messages, direction: direction);
+    await rig.pictures(tester, 3);
+    await tester.tap(find.byType(ChatPicture).at(at));
+    await tester.pumpAndSettle();
+    await _arrived(tester, rig);
+  }
+
+  testMedia('leads through the pictures of the chat', (tester, rig) async {
+    await open(tester, rig);
+    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('theo'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next image'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 3'), findsOneWidget);
+    expect(_buttonOf(tester, 'Next image').onPressed, isNull);
+
+    await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('iris'), findsOneWidget);
+    expect(rig.requested, unorderedEquals(['/a.png', '/b.png', '/c.png']));
+  });
+
+  testMedia('two taps enlarge a picture where they were', (tester, rig) async {
+    await open(tester, rig);
+    const spot = Offset(90, 400);
+    await _doubleTap(tester, spot);
+    final large = _matrixOf(tester);
+    expect(large.getMaxScaleOnAxis(), closeTo(3, 0.01));
+    expect(MatrixUtils.transformPoint(large, spot), spot);
+
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 3'), findsOneWidget);
+    expect(_matrixOf(tester).getTranslation().x, isNot(large.storage[12]));
+
+    await _doubleTap(tester, spot);
+    expect(_matrixOf(tester).getMaxScaleOnAxis(), 1);
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 3'), findsOneWidget);
+  });
+
+  testMedia('two fingers enlarge a picture', (tester, rig) async {
+    await open(tester, rig);
+    final left = await tester.startGesture(const Offset(160, 400));
+    final right = await tester.startGesture(const Offset(200, 400));
+    await tester.pump();
+    for (var step = 0; step < 10; step++) {
+      await left.moveBy(const Offset(-10, 4));
+      await right.moveBy(const Offset(10, 4));
+      await tester.pump();
+    }
+    await left.up();
+    await right.up();
+    await tester.pumpAndSettle();
+    expect(_matrixOf(tester).getMaxScaleOnAxis(), greaterThan(2));
+    expect(find.text('2 / 3'), findsOneWidget);
+  });
+
+  testMedia('a pull closes it and shows the chat behind', (tester, rig) async {
+    await open(tester, rig);
+    expect(find.byType(ChatRow), findsNothing);
+
+    final finger = await tester.startGesture(const Offset(180, 400));
+    await finger.moveBy(const Offset(0, 30));
+    await finger.moveBy(const Offset(0, 40));
+    await tester.pump();
+    expect(find.byType(ChatRow), findsWidgets);
+    await tester.pump(const Duration(seconds: 1));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(PictureViewer), findsOneWidget);
+    expect(find.byType(ChatRow), findsNothing);
+
+    await tester.drag(find.byType(PageView), const Offset(0, 200));
+    await tester.pumpAndSettle();
+    expect(find.byType(PictureViewer), findsNothing);
+  });
+
+  testMedia('a tap hides what is over the picture', (tester, rig) async {
+    await open(tester, rig);
+    await tester.tapAt(const Offset(180, 400));
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Save').hitTestable(), findsNothing);
+    await tester.tapAt(const Offset(180, 400));
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Save').hitTestable(), findsOneWidget);
+  });
+
+  testMedia('a keyboard leads through it', (tester, rig) async {
+    await open(tester, rig, direction: TextDirection.rtl);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 3'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 3'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(PictureViewer), findsNothing);
+  });
+
+  testMedia('its picture leaves the memory with it', (tester, rig) async {
+    await open(tester, rig);
+    final cache = PaintingBinding.instance.imageCache;
+    final most = cache.currentSizeBytes;
+    await tester.tap(find.byTooltip('Close viewer'));
+    await tester.pumpAndSettle();
+    expect(most - cache.currentSizeBytes, 1200 * 900 * 4);
+  });
+
+  testMedia('a deleted message and one without its key show nothing', (
+    tester,
+    rig,
+  ) async {
+    await rig.paint(tester, '/a.png', const Size(1200, 900));
+    await rig.show(tester, [
+      demoMessage('iris', '$files/a.png'),
+      demoMessage(
+        'theo',
+        '$files/b.png',
+        redacted: const Redaction(by: 'theo'),
+      ),
+      demoMessage(
+        'ada',
+        '$files/c.png',
+        encryption: const MessageEncryptionUnreadable(),
+      ),
+    ]);
+    await rig.pictures(tester, 1);
+    await tester.tap(find.byType(ChatPicture));
+    await tester.pumpAndSettle();
+    expect(find.byType(PictureViewer), findsOneWidget);
+    expect(find.byTooltip('Next image'), findsNothing);
+    expect(rig.requested, ['/a.png']);
+  });
+
+  group('gives the picture away:', () {
+    late List<MethodCall> calls;
+    late Map<String, Object?> answers;
+    late List<List<int>> shared;
+
+    setUp(() {
+      calls = [];
+      shared = [];
+      answers = {
+        'requestPermission': true,
+        'shareFiles': 'dev.fluttercommunity.plus/share/unavailable',
+        'share': 'dev.fluttercommunity.plus/share/unavailable',
+      };
+    });
+
+    void listen(WidgetTester tester) {
+      for (final name in [
+        'gal',
+        'dev.fluttercommunity.plus/share',
+        'pasteboard',
+      ]) {
+        final channel = MethodChannel(name);
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            calls.add(call);
+            if (call.arguments case {'path': final String path}) {
+              shared.add(File(path).readAsBytesSync());
+            }
+            if (answers[call.method] case final Exception error) throw error;
+            return answers[call.method];
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          ),
+        );
+      }
+    }
+
+    testMedia('save', (tester, rig) async {
+      listen(tester);
+      await open(tester, rig, at: 0);
+      await tester.tap(find.byTooltip('Save'));
+      await rig.until(tester, () => find.text('Saved').evaluate().isNotEmpty);
+      final path = (calls.last.arguments as Map)['path'] as String;
+      expect(path, endsWith('/a.png'));
+      expect(shared.single, isNotEmpty);
+      expect(File(path).parent.existsSync(), isFalse);
+    });
+
+    testMedia('save without a permission', (tester, rig) async {
+      listen(tester);
+      answers['requestPermission'] = false;
+      await open(tester, rig, at: 0);
+      await tester.tap(find.byTooltip('Save'));
+      await rig.until(
+        tester,
+        () => find.textContaining('Allow access').evaluate().isNotEmpty,
+      );
+      expect(calls.map((it) => it.method), ['requestPermission']);
+    });
+
+    testMedia('save to a full device', (tester, rig) async {
+      listen(tester);
+      answers['putImage'] = PlatformException(code: 'NOT_ENOUGH_SPACE');
+      await open(tester, rig, at: 0);
+      await tester.tap(find.byTooltip('Save'));
+      await rig.until(
+        tester,
+        () => find.text('Could not save this image').evaluate().isNotEmpty,
+      );
+    });
+
+    testMedia('share', (tester, rig) async {
+      listen(tester);
+      await open(tester, rig, at: 0);
+      await tester.tap(find.byTooltip('Share'));
+      await rig.until(tester, () => calls.isNotEmpty);
+      final asked = calls.single.arguments as Map;
+      expect((asked['paths'] as List).single, endsWith('/a.png'));
+      expect(asked['mimeTypes'], ['image/png']);
+      expect(asked['originWidth'], 48);
+    });
+
+    testMedia('copy', (tester, rig) async {
+      listen(tester);
+      await open(tester, rig, at: 0);
+      await tester.tap(find.byTooltip('Copy'));
+      await rig.until(tester, () => find.text('Copied').evaluate().isNotEmpty);
+      final png = calls.single.arguments as Uint8List;
+      expect(png.sublist(1, 4), 'PNG'.codeUnits);
+    });
+
+    testMedia('only once at a time', (tester, rig) async {
+      listen(tester);
+      await open(tester, rig, at: 0);
+      await tester.tap(find.byTooltip('Copy'));
+      await tester.tap(find.byTooltip('Copy'));
+      await rig.until(tester, () => find.text('Copied').evaluate().isNotEmpty);
+      expect(calls, hasLength(1));
+    });
+  });
+}
+
+Future<void> _arrived(WidgetTester tester, MediaRig rig) => rig.until(
+  tester,
+  () => tester
+      .widgetList<RawImage>(
+        find.descendant(
+          of: find.byType(ZoomablePicture),
+          matching: find.byType(RawImage),
+        ),
+      )
+      .any((it) => it.image?.width == 1200),
+);
+
+Future<void> _doubleTap(WidgetTester tester, Offset spot) async {
+  await tester.tapAt(spot);
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.tapAt(spot);
+  await tester.pumpAndSettle();
+}
+
+Matrix4 _matrixOf(WidgetTester tester) => tester
+    .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+    .transformationController!
+    .value;
+
+IconButton _buttonOf(WidgetTester tester, String tooltip) => tester.widget(
+  find.ancestor(of: find.byTooltip(tooltip), matching: find.byType(IconButton)),
+);
