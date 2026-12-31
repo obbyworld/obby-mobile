@@ -335,25 +335,24 @@ class TimelineLayout extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Where the thumb of a scrubber over [range] belongs, from 0 to 1.
-  ///
-  /// It is the height at which the history on screen is the same fraction of
-  /// the range as that height is of the viewport. So it is 0 at the start, 1
-  /// at the end, and moves with every pixel in between.
+  /// Where the thumb of a scrubber over [range] belongs, from 0 to 1: how much
+  /// of the history that is not on screen lies above it.
   double? fractionIn(TimelineRange range) {
-    double? below;
+    double? above;
+    double? shown;
     for (final span in visibleItems) {
       final row = _rows.rowOf(span.key)!;
-      final top = (span.top - _pixels) / _viewport;
-      final height = span.extent / _viewport;
       final from = range.fractionOf(_rows.timeAt(row));
-      final before = from - top;
-      if (before <= 0) return from;
-      below = _fractionBelow(range, row) ?? from;
-      final after = below - top - height;
-      if (after <= 0) return top + height * before / (before - after);
+      final to = _fractionBelow(range, row) ?? from;
+      double at(double pixels) =>
+          from +
+          (to - from) * ((pixels - span.top) / span.extent).clamp(0.0, 1.0);
+      above ??= at(_pixels);
+      shown = at(_pixels + _viewport);
     }
-    return below;
+    if (above == null || shown == null) return null;
+    final hidden = above + 1 - shown;
+    return hidden <= 0 ? 1 : above / hidden;
   }
 
   int get _firstItemRow => _rows.isItem(0) ? 0 : 1;
