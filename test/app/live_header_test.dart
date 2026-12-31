@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/chat/composer/composer.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -49,6 +50,36 @@ void main() {
     await tester.until(() => hasJoined(server, '#tea'));
     return server;
   }
+
+  testWidgets('a phone on its side keeps the text field above the keyboard', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.until(() => find.byType(TextField).evaluate().isNotEmpty);
+    await tester.enterText(find.byType(TextField), 'Yes, this morning');
+    await tester.binding.setSurfaceSize(const Size(914, 411));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(914, 411)
+      ..padding = const FakeViewPadding(top: 24)
+      ..viewPadding = const FakeViewPadding(top: 24)
+      ..viewInsets = const FakeViewPadding(bottom: 255);
+    addTearDown(tester.view.reset);
+    await tester.until(() => find.byType(ChatHeader).evaluate().isEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Yes, this morning'), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(Composer)).bottom,
+      lessThanOrEqualTo(411 - 255),
+    );
+    expect(tester.getSize(find.byType(TextField)).height, greaterThan(40));
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.until(() => find.byType(ChatHeader).evaluate().isNotEmpty);
+    expect(find.text('Yes, this morning'), findsOneWidget);
+    await tester.leave();
+  });
 
   testWidgets('the header says who types and then the topic again', (
     tester,
