@@ -92,11 +92,11 @@ CREATE TABLE IF NOT EXISTS sends (
 
 CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat);
 
--- The rules by which the messages that wait for the reader were last marked, as JSON lists. ignored
--- is NULL while that is not finished, and words then has all that something can be marked for.
+-- The rules by which the messages that wait for the reader were last marked, as JSON lists. A network
+-- has none while that is not finished.
 CREATE TABLE IF NOT EXISTS marked_by (
   network INTEGER NOT NULL PRIMARY KEY REFERENCES networks (id) ON DELETE CASCADE,
-  ignored TEXT,
+  ignored TEXT NOT NULL,
   words TEXT NOT NULL
 ) AS MarkedBy;
 
@@ -104,6 +104,8 @@ markedByRules: SELECT * FROM marked_by WHERE network = :network;
 
 saveMarkedBy: INSERT OR REPLACE INTO marked_by (network, ignored, words)
   VALUES (:network, :ignored, :words);
+
+forgetMarkedBy: DELETE FROM marked_by WHERE network = :network;
 
 addNetworkRow: INSERT OR IGNORE INTO networks (address, login, bouncer_network)
   VALUES (:address, :login, :bouncer_network);

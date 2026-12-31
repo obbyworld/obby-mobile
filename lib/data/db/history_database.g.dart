@@ -2133,10 +2133,10 @@ class MarkedByTable extends Table with TableInfo<MarkedByTable, MarkedBy> {
   late final GeneratedColumn<String> ignored = GeneratedColumn<String>(
     'ignored',
     aliasedName,
-    true,
+    false,
     type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
   );
   static const VerificationMeta _wordsMeta = const VerificationMeta('words');
   late final GeneratedColumn<String> words = GeneratedColumn<String>(
@@ -2172,6 +2172,8 @@ class MarkedByTable extends Table with TableInfo<MarkedByTable, MarkedBy> {
         _ignoredMeta,
         ignored.isAcceptableOrUnknown(data['ignored']!, _ignoredMeta),
       );
+    } else if (isInserting) {
+      context.missing(_ignoredMeta);
     }
     if (data.containsKey('words')) {
       context.handle(
@@ -2197,7 +2199,7 @@ class MarkedByTable extends Table with TableInfo<MarkedByTable, MarkedBy> {
       ignored: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}ignored'],
-      ),
+      )!,
       words: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}words'],
@@ -2216,16 +2218,18 @@ class MarkedByTable extends Table with TableInfo<MarkedByTable, MarkedBy> {
 
 class MarkedBy extends DataClass implements Insertable<MarkedBy> {
   final int network;
-  final String? ignored;
+  final String ignored;
   final String words;
-  const MarkedBy({required this.network, this.ignored, required this.words});
+  const MarkedBy({
+    required this.network,
+    required this.ignored,
+    required this.words,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['network'] = Variable<int>(network);
-    if (!nullToAbsent || ignored != null) {
-      map['ignored'] = Variable<String>(ignored);
-    }
+    map['ignored'] = Variable<String>(ignored);
     map['words'] = Variable<String>(words);
     return map;
   }
@@ -2233,9 +2237,7 @@ class MarkedBy extends DataClass implements Insertable<MarkedBy> {
   MarkedByCompanion toCompanion(bool nullToAbsent) {
     return MarkedByCompanion(
       network: Value(network),
-      ignored: ignored == null && nullToAbsent
-          ? const Value.absent()
-          : Value(ignored),
+      ignored: Value(ignored),
       words: Value(words),
     );
   }
@@ -2247,7 +2249,7 @@ class MarkedBy extends DataClass implements Insertable<MarkedBy> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return MarkedBy(
       network: serializer.fromJson<int>(json['network']),
-      ignored: serializer.fromJson<String?>(json['ignored']),
+      ignored: serializer.fromJson<String>(json['ignored']),
       words: serializer.fromJson<String>(json['words']),
     );
   }
@@ -2256,18 +2258,14 @@ class MarkedBy extends DataClass implements Insertable<MarkedBy> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'network': serializer.toJson<int>(network),
-      'ignored': serializer.toJson<String?>(ignored),
+      'ignored': serializer.toJson<String>(ignored),
       'words': serializer.toJson<String>(words),
     };
   }
 
-  MarkedBy copyWith({
-    int? network,
-    Value<String?> ignored = const Value.absent(),
-    String? words,
-  }) => MarkedBy(
+  MarkedBy copyWith({int? network, String? ignored, String? words}) => MarkedBy(
     network: network ?? this.network,
-    ignored: ignored.present ? ignored.value : this.ignored,
+    ignored: ignored ?? this.ignored,
     words: words ?? this.words,
   );
   MarkedBy copyWithCompanion(MarkedByCompanion data) {
@@ -2301,7 +2299,7 @@ class MarkedBy extends DataClass implements Insertable<MarkedBy> {
 
 class MarkedByCompanion extends UpdateCompanion<MarkedBy> {
   final Value<int> network;
-  final Value<String?> ignored;
+  final Value<String> ignored;
   final Value<String> words;
   const MarkedByCompanion({
     this.network = const Value.absent(),
@@ -2310,9 +2308,10 @@ class MarkedByCompanion extends UpdateCompanion<MarkedBy> {
   });
   MarkedByCompanion.insert({
     this.network = const Value.absent(),
-    this.ignored = const Value.absent(),
+    required String ignored,
     required String words,
-  }) : words = Value(words);
+  }) : ignored = Value(ignored),
+       words = Value(words);
   static Insertable<MarkedBy> custom({
     Expression<int>? network,
     Expression<String>? ignored,
@@ -2327,7 +2326,7 @@ class MarkedByCompanion extends UpdateCompanion<MarkedBy> {
 
   MarkedByCompanion copyWith({
     Value<int>? network,
-    Value<String?>? ignored,
+    Value<String>? ignored,
     Value<String>? words,
   }) {
     return MarkedByCompanion(
@@ -2417,7 +2416,7 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     ).asyncMap(this.markedBy.mapFromRow);
   }
 
-  Future<int> saveMarkedBy(int network, String? ignored, String words) {
+  Future<int> saveMarkedBy(int network, String ignored, String words) {
     return customInsert(
       'INSERT OR REPLACE INTO marked_by (network, ignored, words) VALUES (?1, ?2, ?3)',
       variables: [
@@ -2426,6 +2425,15 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
         Variable<String>(words),
       ],
       updates: {this.markedBy},
+    );
+  }
+
+  Future<int> forgetMarkedBy(int network) {
+    return customUpdate(
+      'DELETE FROM marked_by WHERE network = ?1',
+      variables: [Variable<int>(network)],
+      updates: {this.markedBy},
+      updateKind: UpdateKind.delete,
     );
   }
 

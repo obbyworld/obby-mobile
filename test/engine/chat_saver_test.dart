@@ -261,16 +261,6 @@ void main() {
     expect(await waiting(), (4, 2));
   });
 
-  test('a message for a nick we had stays marked', () async {
-    final saver = await withTea(rulesWith(mentionWords: ['tea']));
-    saver
-      ..addMessage('#general', said('ada: hello', at: 5, mentionsMe: true))
-      ..rules = rulesWith()
-      ..markUnread(nick: 'maya');
-    await saver.idle;
-    expect(await waiting(), (4, 1));
-  });
-
   test('new messages are saved while many are counted again', () async {
     final saver = newSaver();
     for (var i = 1; i <= 1200; i++) {
