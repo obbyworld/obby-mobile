@@ -18,10 +18,12 @@ import android.media.AudioRecord
 import android.media.AudioRecordingConfiguration
 import android.media.ToneGenerator
 import android.media.projection.MediaProjection
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.core.content.ContextCompat
 import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
@@ -73,6 +75,7 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
                 }
                 "awaitCamera" -> return@setMethodCallHandler awaitCamera(result)
                 "prepareMicrophone" -> prepareMicrophone()
+                "openSettings" -> openSettings()
                 "announceScreen" -> announceScreen()
                 "watchScreen" -> watchScreen(call.arguments as String)
                 else -> return@setMethodCallHandler result.notImplemented()
@@ -198,6 +201,11 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
                 result.success(used.isEmpty())
             }
         }
+    }
+
+    private fun openSettings() {
+        val app = Uri.fromParts("package", context.packageName, null)
+        activity?.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
     }
 
     private fun announceScreen() {

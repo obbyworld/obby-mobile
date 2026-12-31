@@ -87,6 +87,32 @@ void main() {
     expect(await ada.newBytes('inbound-rtp', 'audio'), contains(isPositive));
     expect(await bob.newBytes('inbound-rtp', 'video'), contains(isPositive));
   });
+
+  test('a guest keeps the call when their old nick is free again', () async {
+    final channel = _newChannel();
+    final cable = await Cable.to(_port);
+    addTearDown(cable.remove);
+    final ada = await _Caller.enter('ada', channel, port: cable.port);
+    final bob = await _Caller.enter('bob', channel);
+    await ada.join();
+    await bob.join();
+    final nick = ada.nick;
+    final endOldConnection = cable.lose();
+    await ada.call.phase.until((it) => it is CallReturning);
+    await ada.call.phase.until((it) => it is CallRunning);
+    expect(ada.nick, isNot(nick));
+
+    endOldConnection();
+    await ada.call.phase.until((it) => it is CallReturning);
+    await ada._session.state.until((it) => it.me.nick == nick);
+    await ada.call.phase.until((it) => it is CallRunning);
+    await ada.call.sound.now.until((it) => it.state == .on);
+    await Future<void>.delayed(_longEnough);
+    expect(ada.call.phase.value, isA<CallRunning>());
+    expect(await ada.newBytes('inbound-rtp', 'audio'), contains(isPositive));
+    expect(await bob.newBytes('inbound-rtp', 'audio'), contains(isPositive));
+    expect(bob.participants, unorderedEquals([nick, bob.nick]));
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
 
 String _newChannel() => '^call${DateTime.now().millisecondsSinceEpoch}';
@@ -112,6 +138,9 @@ final class _Caller {
   final Calls _calls;
 
   Call get call => _calls.current.value!;
+  String get nick => _session.state.value.me.nick;
+  Iterable<String> get participants =>
+      _session.state.value.call!.participants.values.map((it) => it.nick);
 
   Future<void> join() async {
     _calls.join(_session, _channel);

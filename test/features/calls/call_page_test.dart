@@ -161,15 +161,32 @@ void main() {
     expect(find.byTooltip('Share screen'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('without the permission the page says what to do', (
-    tester,
-  ) async {
+  testWidgets(
+    'without the permission the page says what to do and leads there',
+    (tester) async {
+      final stage = await CallStage.start(tester);
+      stage.webRtc.refusal = 'NotAllowedError';
+      await stage.joinAndConnect();
+      await openCall(tester, stage);
+      expect(
+        find.text('Allow microphone access in settings to talk'),
+        findsOne,
+      );
+      expect(inTile('maya', Icons.mic_off_rounded), findsOne);
+      await tester.tap(find.text('Open settings'));
+      expect(stage.toldPhone.last.method, 'openSettings');
+    },
+  );
+
+  testWidgets('a camera that fails has nothing to set', (tester) async {
     final stage = await CallStage.start(tester);
-    stage.webRtc.refusal = 'NotAllowedError';
     await stage.joinAndConnect();
     await openCall(tester, stage);
-    expect(find.text('Allow microphone access in settings to talk'), findsOne);
-    expect(inTile('maya', Icons.mic_off_rounded), findsOne);
+    stage.webRtc.refusal = 'NotReadableError';
+    stage.call.picture.wish = .camera;
+    await stage.settle();
+    expect(find.byTooltip('Close'), findsOne);
+    expect(find.text('Open settings'), findsNothing);
   });
 
   testWidgets('only pictures on the screen are drawn', (tester) async {

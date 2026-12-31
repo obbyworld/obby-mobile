@@ -52,6 +52,8 @@ final class OngoingCall: NSObject {
       case ("playThrough", let route as String): self?.playThrough(route)
       case ("playReturn", _): self?.playReturn()
       case ("keepScreenOn", let isOn as Bool): UIApplication.shared.isIdleTimerDisabled = isOn
+      case ("openSettings", _):
+        UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
       default: return result(FlutterMethodNotImplemented)
       }
       result(nil)

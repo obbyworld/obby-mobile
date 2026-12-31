@@ -584,7 +584,6 @@ void main() {
     CallEndKicked(by: 'ada', reason: 'enough'),
     CallEndQuit(),
     CallEndChannelRenamed(to: '^other'),
-    CallEndNickChanged(),
     CallEndTakenOver(),
     CallEndRefused(error: 'room_full'),
   ]) {
@@ -672,6 +671,54 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
     expect(stage.phase, isA<CallRunning>());
     stage.calls.leave();
+  });
+
+  testWidgets('a call goes on under a new nick, as it was', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    stage.call.picture.wish = .camera;
+    stage.call.sound.wish = null;
+    await stage.settle();
+    await stage.hearEnd(const CallEndNickChanged());
+    expect(stage.phase, isA<CallReturning>());
+    expect(stage.webRtc.captured, isEmpty);
+    expect(stage.webRtc.closed, hasLength(1));
+    await stage.connect();
+    expect(stage.phase, isA<CallRunning>());
+    expect(stage.webRtc.sent, {'camera'});
+    expect(stage.joins, hasLength(2));
+    expect(stage.returnSounds, 1);
+    stage.calls.leave();
+  });
+
+  testWidgets('a new nick while the call comes back does not end it', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await stage.hearEnd(const CallEndDisconnected());
+    await stage.hearThatWeAreInTheChannel();
+    await stage.hearEnd(const CallEndNickChanged());
+    expect(stage.phase, isA<CallReturning>());
+    await tester.pump(const Duration(seconds: 2));
+    await stage.connect();
+    expect(stage.phase, isA<CallRunning>());
+    expect(stage.webRtc.sent, {'microphone'});
+  });
+
+  testWidgets('a new nick does not keep a lost call for longer', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await stage.hearEnd(const CallEndDisconnected());
+    await tester.pump(const Duration(seconds: 28));
+    await stage.hearThatWeAreInTheChannel();
+    await stage.hearEnd(const CallEndNickChanged());
+    await tester.pump(const Duration(seconds: 3));
+    expect((stage.phase as CallOver).reason, const CallEndDisconnected());
+    expect(stage.webRtc.captured, isEmpty);
+    await stage.settle();
   });
 
   testWidgets('a sound says that the others hear us again', (tester) async {

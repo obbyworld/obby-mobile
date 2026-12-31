@@ -481,14 +481,14 @@ final class Call {
         break;
       case CallEndDisconnected():
         _stop();
-      // The media server drops those whose connection to it breaks.
-      case CallEndRemoved():
+      // The media server drops those whose connection to it breaks. It knows us
+      // only by the nick that we joined with.
+      case CallEndRemoved() || CallEndNickChanged():
         _return();
       case CallEndParted() ||
           CallEndKicked() ||
           CallEndQuit() ||
           CallEndChannelRenamed() ||
-          CallEndNickChanged() ||
           CallEndRefused() ||
           CallEndUnanswered() ||
           CallEndNotInChannel() ||

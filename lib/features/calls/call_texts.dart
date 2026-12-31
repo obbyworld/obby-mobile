@@ -8,9 +8,11 @@ String? whyOver(L10n l10n, CallEnd reason) => switch (reason) {
   CallEndLeft() => null,
   CallEndParted() || CallEndNotInChannel() => l10n.callsParted,
   CallEndKicked() => l10n.callsKicked,
-  CallEndQuit() || CallEndDisconnected() || CallEndRemoved() => l10n.callsLost,
+  CallEndQuit() ||
+  CallEndDisconnected() ||
+  CallEndRemoved() ||
+  CallEndNickChanged() => l10n.callsLost,
   CallEndChannelRenamed(:final to) => l10n.callsRenamed(shownName(to)),
-  CallEndNickChanged() => l10n.callsNickChanged,
   CallEndRefused(error: 'room_full') => l10n.callsFull,
   CallEndRefused() => l10n.callsRefused,
   CallEndUnanswered() => l10n.callsUnanswered,

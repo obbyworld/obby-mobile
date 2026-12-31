@@ -60,6 +60,10 @@ final class CallPhone {
   static Future<void> prepareMicrophone() =>
       _channel.invokeMethod('prepareMicrophone');
 
+  /// Opens what the system lets this app do.
+  static void openSettings() =>
+      unawaited(_channel.invokeMethod('openSettings'));
+
   final Calls _calls;
   Call? _call;
   bool _isMicrophoneTaken = false;

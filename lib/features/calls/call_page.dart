@@ -606,6 +606,8 @@ class _Problem extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: ActionStrip(
                 text,
+                action: now.state == .denied ? l10n.callsOpenSettings : null,
+                onAction: CallPhone.openSettings,
                 onDismiss: now.state == .taken ? null : track.forgetProblem,
               ),
             );
