@@ -248,7 +248,7 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(said('only for bob'), findsOne);
+    await tester.until(() => said('only for bob').evaluate().length == 1);
     expect(
       server.clients.last.heard.where((line) => line.contains('only for bob')),
       isEmpty,
