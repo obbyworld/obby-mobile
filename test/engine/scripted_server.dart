@@ -106,7 +106,15 @@ final class ScriptedServer {
         sockets.listen(welcome, onError: (Object _) {});
       }
     }
-    if (stopsWithTest) addTearDown(server.stop);
+    if (stopsWithTest) {
+      addTearDown(server.stop);
+      addTearDown(
+        () => printOnFailure(
+          'port ${server.port} heard '
+          '${[for (final client in server.clients) client.heard]}',
+        ),
+      );
+    }
     return server;
   }
 
