@@ -41,6 +41,7 @@ class Composer extends StatefulWidget {
     required this.quote,
     required this.onOpen,
     required this.onPerson,
+    this.onAsk,
     super.key,
   });
 
@@ -60,6 +61,9 @@ class Composer extends StatefulWidget {
 
   /// Shows who somebody is, by their nick.
   final ValueChanged<String> onPerson;
+
+  /// The reader sent the server a command that we have no screen for.
+  final VoidCallback? onAsk;
 
   @override
   State<Composer> createState() => _ComposerState();
@@ -577,6 +581,7 @@ class _ComposerState extends State<Composer> {
           when !saysHere) {
         _sent[id] = (line: text, opens: context == null ? target : null);
       }
+      if (command is CommandSendRawLine) widget.onAsk?.call();
       // Their profile asks the server and shows the answer.
       if (command case CommandWhois(:final nick)) {
         widget.onPerson(nick);

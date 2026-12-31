@@ -8,13 +8,14 @@ import 'package:go_router/go_router.dart';
 /// each screen carries the server or channel it was opened for in its path.
 ///
 /// [frame] stands around the shell and those screens, and [aboveFrame] covers
-/// all of it.
+/// all of it. [insideFrame] is the navigator of the shell and those screens.
 ///
 /// Links from outside never reach this router: the platform's own link routing
 /// is off, and the start location ignores the one the platform passes.
 GoRouter obbyRouter({
   required Widget shell,
   required Widget Function(Widget child) frame,
+  GlobalKey<NavigatorState>? insideFrame,
   List<RouteBase> screens = const [],
   List<RouteBase> aboveFrame = const [],
 }) => GoRouter(
@@ -22,7 +23,10 @@ GoRouter obbyRouter({
   overridePlatformDefaultLocation: true,
   routes: [
     ShellRoute(
-      builder: (_, _, child) => frame(child),
+      navigatorKey: insideFrame,
+      // The outer navigator tells the system whether back is for us, and it
+      // knows nothing about the panes without this.
+      builder: (_, _, child) => NavigatorPopHandler(child: frame(child)),
       routes: [GoRoute(path: '/', builder: (_, _) => shell, routes: screens)],
     ),
     ...aboveFrame,

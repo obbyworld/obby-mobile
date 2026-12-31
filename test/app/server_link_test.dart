@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/shell/app_shell.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
-import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/features/servers/server_form.dart';
+import 'package:obby_mobile/features/settings/settings_page.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -69,12 +71,7 @@ void main() {
     await tester.open(newFolders(), links: links.stream);
     tester
         .state<NavigatorState>(find.byType(Navigator).first)
-        .push(
-          MaterialPageRoute<void>(
-            settings: const RouteSettings(name: viewerRoute),
-            builder: (_) => const Text('a picture'),
-          ),
-        );
+        .push(MaterialPageRoute<void>(builder: (_) => const Text('a picture')));
     await tester.until(() => find.text('a picture').evaluate().isNotEmpty);
     links.add('ircs://one.example.org');
     await tester.until(() => find.byType(ServerForm).evaluate().isNotEmpty);
@@ -148,10 +145,13 @@ void main() {
     await tester.until(() => hasJoined(server, '#design'));
     expect(values.of(Setting.openChat, server: 'one').value, '#design');
 
+    unawaited(tester.element(find.byType(AppShell)).push('/settings'));
+    await tester.until(() => find.byType(SettingsPage).evaluate().isNotEmpty);
     links.add('irc://localhost:${server.port}/#tea');
     await tester.until(
       () => values.of(Setting.openChat, server: 'one').value == '#tea',
     );
+    await tester.until(() => find.byType(SettingsPage).evaluate().isEmpty);
     await tester.leave();
   });
 

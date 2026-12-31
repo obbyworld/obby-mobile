@@ -15,12 +15,9 @@ import 'package:obby_mobile/ui/theme/motion.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 /// The name of what shows a picture or a video over the whole screen.
-const viewerRoute = 'viewer';
-
 Future<void> showPictureViewer(BuildContext context, PictureViewer viewer) =>
     Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder<void>(
-        settings: const RouteSettings(name: viewerRoute),
         fullscreenDialog: true,
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),

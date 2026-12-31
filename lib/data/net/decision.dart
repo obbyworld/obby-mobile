@@ -60,7 +60,7 @@ final class GateContext {
     required this.level,
     Iterable<String> trustedOrigins = const [],
     String? typedHost,
-    this.allowsLoopback = kDebugMode,
+    this.allowsLoopback = !kReleaseMode,
   }) : chat = null,
        typedHost = typedHost == null ? null : asciiHost(typedHost),
        _trustedOrigins = {

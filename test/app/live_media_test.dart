@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -227,7 +228,7 @@ void main() {
     expect(players.alive, 0);
   });
 
-  group('no picture stays behind', () {
+  group('a picture', () {
     late HttpServer host;
     late ScriptedServer server;
     late AppFolders folders;
@@ -281,14 +282,26 @@ void main() {
       return tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
     }
 
-    testWidgets('of a server that is deleted', (tester) async {
+    testWidgets('leaves the status bar as it was', (tester) async {
+      await showPicture(tester, keepsHistory: true);
+      Brightness? icons() => SystemChrome.latestStyle?.statusBarIconBrightness;
+      await tester.until(() => find.byType(ChatPicture).evaluate().isNotEmpty);
+      expect(icons(), Brightness.dark);
+      await tester.tap(find.byType(ChatPicture));
+      await tester.until(() => icons() == Brightness.light);
+      await tester.binding.handlePopRoute();
+      await tester.until(() => icons() == Brightness.dark);
+      await tester.leave();
+    });
+
+    testWidgets('goes with its server', (tester) async {
       final startup = await showPicture(tester, keepsHistory: true);
       await tester.runAsync(() => startup.connections!.forget('one'));
       expect(pictures(), isEmpty);
       await tester.leave();
     });
 
-    testWidgets('when everything is cleared', (tester) async {
+    testWidgets('goes when everything is cleared', (tester) async {
       final startup = await showPicture(tester, keepsHistory: true);
       final decoded = PaintingBinding.instance.imageCache;
       await tester.until(() => decoded.currentSize > 0);
@@ -298,7 +311,9 @@ void main() {
       await tester.leave();
     });
 
-    testWidgets('of a chat without a history when it closes', (tester) async {
+    testWidgets('goes with a chat without a history when it closes', (
+      tester,
+    ) async {
       final startup = await showPicture(tester, keepsHistory: false);
       await tester.pumpWidget(const SizedBox());
       await tester.until(() => pictures().isEmpty);

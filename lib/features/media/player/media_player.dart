@@ -145,10 +145,12 @@ final class MediaPlayer extends ChangeNotifier {
         _refuse(file);
       } else if (video.value.isCompleted) {
         stop();
+      } else {
+        _playWhileReading(video);
       }
     });
     _become(ready);
-    await video.play();
+    resume();
   }
 
   VideoPlayerController? _video;
@@ -167,9 +169,27 @@ final class MediaPlayer extends ChangeNotifier {
   /// for the end.
   static const endless = Duration(days: 1);
 
-  void pause() => unawaited(_video?.pause());
+  bool _shouldPlay = false;
+  bool _isReading = false;
 
-  void resume() => unawaited(_video?.play());
+  /// While the player reads more of the file it says that it does not play. It
+  /// goes on by itself, so for the reader it plays.
+  void _playWhileReading(VideoPlayerController video) {
+    final isReading = video.value.isBuffering && _shouldPlay;
+    if (!isReading && !_isReading) return;
+    _isReading = isReading;
+    video.value = video.value.copyWith(isPlaying: isReading);
+  }
+
+  void pause() {
+    _shouldPlay = false;
+    unawaited(_video?.pause());
+  }
+
+  void resume() {
+    _shouldPlay = true;
+    unawaited(_video?.play());
+  }
 
   void seek(Duration position) => unawaited(_video?.seekTo(position));
 

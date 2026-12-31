@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obby_client/types.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -105,7 +105,7 @@ void main() {
     final server = await ScriptedServer.start(
       answer: (client, line) {
         if (line.startsWith('WHO ')) return true;
-        if (line != 'INFO') return false;
+        if (line != 'info') return false;
         client
           ..say(':irc.test 371 maya :|  Made by hand  |')
           ..say(':irc.test 371 maya :|  in Fernwood   |')
@@ -126,7 +126,16 @@ void main() {
         .startup!
         .connections!['one']!;
     await session.untilRegistered();
-    session.send(const CommandSendRawLine(line: 'INFO'));
+    server.clients.last
+      ..say(':irc.test 770 maya :display-name')
+      ..say(':irc.test 799 maya :Nobody asked');
+    await tester.until(() => row(tester).isNew);
+    // What comes within a second is one text.
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(find.text('Show answer'), findsNothing);
+    await tester.enterText(find.byType(TextField), '/info');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('Send message'));
     await tester.until(
       () => find.text('Show answer').hitTestable().evaluate().isNotEmpty,
     );

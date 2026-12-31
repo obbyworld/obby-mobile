@@ -122,6 +122,7 @@ class PlayingNow(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private fun describe(session: MediaSession, call: MethodCall, isPlaying: Boolean) {
+        val isReading = call.argument<Boolean>("isReading")!!
         val length = call.argument<Number>("length")?.toLong()
         session.setMetadata(
             MediaMetadata.Builder()
@@ -140,9 +141,13 @@ class PlayingNow(private val context: Context, messenger: BinaryMessenger) {
                         canSeek
                 )
                 .setState(
-                    if (isPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
+                    when {
+                        !isPlaying -> PlaybackState.STATE_PAUSED
+                        isReading -> PlaybackState.STATE_BUFFERING
+                        else -> PlaybackState.STATE_PLAYING
+                    },
                     call.argument<Number>("position")!!.toLong(),
-                    if (isPlaying) 1f else 0f,
+                    if (isPlaying && !isReading) 1f else 0f,
                 )
                 .build()
         )

@@ -60,6 +60,10 @@ class _Chat extends StatelessWidget {
   final String server;
   final String chat;
 
+  /// A phone on its side with the keyboard open has less, and we need all of it
+  /// for the text field.
+  static const _leastWithHeader = 200.0;
+
   bool get _isNotices => chat == ChannelListModel.noticesId;
 
   @override
@@ -70,26 +74,25 @@ class _Chat extends StatelessWidget {
       listenable: Listenable.merge([connections?.sessions]),
       builder: (context, _) {
         final session = connections?[server];
-        return Column(
-          children: [
-            ListenableBuilder(
-              listenable: Listenable.merge([
-                session?.targetOf(chat),
-                session?.state,
-                session?.problem,
-                startup.values.of(Setting.ignoreList),
-                startup.calls.current,
-              ]),
-              builder: (context, _) => ListenableBuilder(
-                listenable: Listenable.merge([
-                  session?.hostsOf(
-                    session.targetOf(chat).value?.typing ?? const [],
-                  ),
-                ]),
-                builder: (context, _) =>
-                    _buildHeader(context, startup, session),
+        final header = ListenableBuilder(
+          listenable: Listenable.merge([
+            session?.targetOf(chat),
+            session?.state,
+            session?.problem,
+            startup.values.of(Setting.ignoreList),
+            startup.calls.current,
+          ]),
+          builder: (context, _) => ListenableBuilder(
+            listenable: Listenable.merge([
+              session?.hostsOf(
+                session.targetOf(chat).value?.typing ?? const [],
               ),
-            ),
+            ]),
+            builder: (context, _) => _buildHeader(context, startup, session),
+          ),
+        );
+        final below = Column(
+          children: [
             PlayingStrip(shell),
             if ((session, startup.news[session]) case (
               final session?,
@@ -114,6 +117,16 @@ class _Chat extends StatelessWidget {
               },
             ),
           ],
+        );
+        // The keyboard comes and goes in many steps, and we build neither part
+        // again for them.
+        return LayoutBuilder(
+          builder: (context, constraints) => Column(
+            children: [
+              if (constraints.maxHeight >= _leastWithHeader) header,
+              Expanded(child: below),
+            ],
+          ),
         );
       },
     );

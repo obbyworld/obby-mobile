@@ -106,6 +106,7 @@ void main() {
         'kind': 'Audio',
         'isVideo': false,
         'isPlaying': true,
+        'isReading': false,
         'length': 65000,
         'position': 0,
         'play': 'Play',
@@ -180,6 +181,11 @@ void main() {
         });
         final box = find.byType(VideoBox, skipOffstage: false);
         final size = tester.getSize(box);
+
+        rig.players.read(isReading: true);
+        await tester.pump();
+        expect(told, hasLength(1));
+        expect(find.byTooltip('Pause'), findsOne);
 
         await tester.say(_smallWindow, 'changed', true);
         tester.view.physicalSize = const Size(160, 90);

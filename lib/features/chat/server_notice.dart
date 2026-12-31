@@ -54,8 +54,8 @@ final _number = RegExp(r'^[2-7]\d\d$');
 final _welcomeMark = RegExp('^- ?');
 
 /// Ends of lists, and what a server tells without being asked: our modes, the
-/// address and the age of a channel, and our host.
-const _silent = {'221', '328', '329', '369', '374', '376', '396'};
+/// address and the age of a channel, our host, and what we follow of others.
+const _silent = {'221', '328', '329', '369', '374', '376', '396', '770'};
 
 /// What of [event] is for the notices, or null. Until the server is done with
 /// its [isGreeting], it counts its users and refuses commands of ours that it

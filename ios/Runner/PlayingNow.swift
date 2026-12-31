@@ -28,12 +28,13 @@ final class PlayingNow {
     if !isShown { listen() }
     isShown = true
     isPlaying = playing["isPlaying"] as? Bool ?? false
+    let isReading = playing["isReading"] as? Bool ?? false
     let length = playing["length"] as? Int
     commands.changePlaybackPositionCommand.isEnabled = length != nil
     var info: [String: Any] = [
       MPMediaItemPropertyTitle: playing["title"] as? String ?? "",
       MPNowPlayingInfoPropertyElapsedPlaybackTime: seconds(playing["position"] as? Int ?? 0),
-      MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+      MPNowPlayingInfoPropertyPlaybackRate: isPlaying && !isReading ? 1.0 : 0.0,
     ]
     info[MPMediaItemPropertyPlaybackDuration] = length.map(seconds)
     MPNowPlayingInfoCenter.default().nowPlayingInfo = info

@@ -13,7 +13,6 @@ import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
-import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
 import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
@@ -27,10 +26,18 @@ void openServerLink(BuildContext context, ShellState shell, ServerLink link) {
   final server = _savedServerOf(startup.values, link, open: shell.server);
   final session = server == null ? null : startup.connections?[server];
   // The newest link takes the place of the one before, and of what hides the
-  // chat it leads to.
-  Navigator.of(context, rootNavigator: true).popUntil(
-    (route) => !const {linkRoute, viewerRoute}.contains(route.settings.name),
-  );
+  // chat it leads to, unless the reader has typed something there.
+  for (final pages in [
+    Navigator.of(context, rootNavigator: true),
+    Navigator.of(context),
+  ]) {
+    pages.popUntil(
+      (route) =>
+          route.isFirst ||
+          route.popDisposition == RoutePopDisposition.doNotPop ||
+          route is! PageRoute && route.settings.name != linkRoute,
+    );
+  }
   if (session == null) return addServer(context, shell, link: link);
 
   if (link.channels.isEmpty) {

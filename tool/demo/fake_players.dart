@@ -54,6 +54,19 @@ final class FakePlayers extends VideoPlayerPlatform {
     PlatformException(code: 'VideoError', message: 'no'),
   );
 
+  /// The last one that was opened has to read before it goes on, or has read.
+  void read({required bool isReading}) => [
+    VideoEvent(
+      eventType: isReading
+          ? VideoEventType.bufferingStart
+          : VideoEventType.bufferingEnd,
+    ),
+    VideoEvent(
+      eventType: VideoEventType.isPlayingStateUpdate,
+      isPlaying: !isReading && isPlaying,
+    ),
+  ].forEach(_events.values.last.add);
+
   @override
   Stream<VideoEvent> videoEventsFor(int playerId) => _events[playerId]!.stream;
 
