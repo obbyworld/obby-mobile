@@ -12,6 +12,8 @@ Future<(Phone, Session)> connectedSession(
   Map<String, String> isupport = const {},
   String? sasl,
   String? account,
+  String modes = '',
+  bool isSecure = false,
   List<NamedMode> offeredModes = const [],
   List<Capability> caps = const [],
   List<Bot> bots = const [],
@@ -22,7 +24,7 @@ Future<(Phone, Session)> connectedSession(
   VoiceRoom? Function()? onCall,
 }) async {
   final phone = await Phone.start()
-    ..addServer('one', port: 1, nick: 'maya');
+    ..addServer('one', port: 1, isSecure: isSecure, nick: 'maya');
   ClientState state() => ClientState(
     phase: ConnectionPhase.registered,
     can: const Abilities(
@@ -34,7 +36,7 @@ Future<(Phone, Session)> connectedSession(
     me: LocalUser(
       nick: 'maya',
       account: account,
-      modes: '',
+      modes: modes,
       metadata: const {},
     ),
     caps: [

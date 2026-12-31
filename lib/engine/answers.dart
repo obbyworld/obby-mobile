@@ -157,17 +157,48 @@ extension Answers on Session {
           ? _worked
           : _failedBy(refusals.firstOrNull);
     }
+    return await _ended(make);
+  }
+
+  /// The same for a command that the engine always ends by itself. What passes
+  /// [hasWorked] ends it too.
+  Future<Answer> _ended(
+    Command Function(int id) make, {
+    bool Function(ObbyEvent event)? hasWorked,
+  }) async {
     final id = Session.newId();
     final event = await firstEvent(
       (event) => switch (event) {
         ObbyEventSendConfirmed(id: final ended) ||
         ObbyEventSendFailed(id: final ended) => ended == id,
-        _ => false,
+        _ => hasWorked?.call(event) ?? false,
       },
       after: () => send(make(id)),
     );
-    return event is ObbyEventSendConfirmed ? _worked : _failedBy(event);
+    return event == null || event is ObbyEventSendFailed
+        ? _failedBy(event)
+        : _worked;
   }
+
+  /// The reader may let the password of their account go over an open link, and
+  /// never this one.
+  Future<Answer> logInAsOperator(String name, String password) async =>
+      isEncrypted
+      ? await _ended(
+          (id) =>
+              CommandLogInAsOperator(id: id, name: name, password: password),
+        )
+      : (worked: false, failure: const SendFailureInsecureLink());
+
+  /// ObbyIRCd does not end its answer when it takes a running bot away, but it
+  /// always says what became of the bot.
+  Future<Answer> changeBot(String nick, BotChange change) => _ended(
+    (id) => CommandManageBot(id: id, nick: nick, change: change),
+    hasWorked: (event) => switch (event) {
+      ObbyEventBotsChanged(nick: final changed) => fold(changed) == fold(nick),
+      _ => false,
+    },
+  );
 
   /// Sends [commands] to a server that does not say how they ended. It takes
   /// our lines in order, so it is done with them once it tells who we are. Then

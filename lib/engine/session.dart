@@ -338,6 +338,11 @@ final class Session {
   /// refused.
   Future<void> get savedSecrets => _savingSecrets;
 
+  /// Whether nobody on the way can read what we send.
+  bool get isEncrypted => _endpoint.isSecure;
+
+  bool get isOperator => state.value.me.modes.contains('o');
+
   /// Whether we log in with the token of a provider.
   bool get usesToken => _newToken != null || _of(Setting.usesToken).value;
 
@@ -801,6 +806,7 @@ final class Session {
         _problem.value = LoginFailed(reason);
       case ObbyEventStsPolicy(:final port, :final durationS):
         _stsPort = port ?? _stsPort;
+        if (port != null) _endpoint = _endpoint.encryptedAt(port);
         _stsDurationS = durationS ?? _stsDurationS;
         _extendPolicy();
       case ObbyEventIsupportToken(:final token, :final value):

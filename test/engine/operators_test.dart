@@ -1,0 +1,117 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/engine/answers.dart';
+import 'package:obby_mobile/engine/link_problem.dart';
+import 'package:obby_mobile/engine/session.dart';
+
+import 'engine_fixture.dart';
+import 'scripted_server.dart';
+
+bool _answer(ScriptedClient client, String line) {
+  if (!line.startsWith('OPER ')) return false;
+  client.say(
+    line == 'OPER admin right'
+        ? ':irc.test 381 ada :You are now an operator'
+        : ':irc.test 464 ada :Password mismatch',
+  );
+  return true;
+}
+
+Iterable<String> _logins(ScriptedServer server) => server.clients
+    .expand((client) => client.heard)
+    .where((line) => line.contains('OPER'));
+
+Future<Session> _connect(ScriptedServer server, {bool isSecure = false}) async {
+  final phone = await Phone.start()
+    ..addServer('one', port: server.port, isSecure: isSecure);
+  phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
+  return (await phone.connect())['one']!;
+}
+
+Future<void> _trust(Session session) async {
+  final problem = await session.problem.until((problem) => problem != null);
+  session.accept(problem! as UntrustedCertificate);
+  await session.untilRegistered();
+}
+
+void main() {
+  setUpAll(drawFrames);
+
+  test('an operator password never goes over an open link', () async {
+    final server = await ScriptedServer.start(answer: _answer);
+    final session = await _connect(server);
+    await session.untilRegistered();
+    expect(await session.logInAsOperator('admin', 'right'), (
+      worked: false,
+      failure: const SendFailureInsecureLink(),
+    ));
+    await pumpEventQueue();
+    expect(_logins(server), isEmpty);
+  });
+
+  test('an operator logs in over an encrypted link', () async {
+    final server = await ScriptedServer.start(
+      identity: newIdentity(),
+      answer: _answer,
+    );
+    final session = await _connect(server, isSecure: true);
+    await _trust(session);
+    final wrong = await session.logInAsOperator('admin', 'no');
+    expect(
+      wrong.failure,
+      const SendFailureRefused(code: '464', text: 'Password mismatch'),
+    );
+    expect(await session.logInAsOperator('admin', 'right'), (
+      worked: true,
+      failure: null,
+    ));
+    expect(_logins(server), hasLength(2));
+  });
+
+  test('an operator logs in where the server asked for encryption', () async {
+    final safe = await ScriptedServer.start(
+      identity: newIdentity(),
+      offers: 'sts=duration=1000',
+      answer: _answer,
+    );
+    final open = await ScriptedServer.start(offers: 'sts=port=${safe.port}');
+    final session = await _connect(open);
+    await _trust(session);
+    final answer = await session.logInAsOperator('admin', 'right');
+    expect(answer.worked, isTrue);
+    expect(_logins(open), isEmpty);
+  });
+
+  test('a bot is suspended also when the server never ends that', () async {
+    String said(String status) {
+      final bot = {'event': 'update', 'nick': 'helper', 'status': status};
+      final info = base64.encode(utf8.encode(jsonEncode(bot)));
+      return '@obby.world/bot-info=$info :irc.test TAGMSG ada';
+    }
+
+    final server = await ScriptedServer.start(
+      offers: 'message-tags batch labeled-response obby.world/channel-bots',
+      answer: (client, line) {
+        if (!line.contains('PUSHBOT ')) return false;
+        client
+          ..say('${line.split(' ').first} :irc.test BATCH +1 labeled-response')
+          ..say('@batch=1 :irc.test NOTICE ada :Client exiting: helper')
+          ..say(said('suspended'));
+        return true;
+      },
+    );
+    final session = await _connect(server);
+    await session.untilRegistered();
+    server.clients.single
+      ..say(':ada MODE ada :+o')
+      ..say(said('active'));
+    await session.state.until((state) => state.bots.isNotEmpty);
+    expect(await session.changeBot('helper', .suspend), (
+      worked: true,
+      failure: null,
+    ));
+  });
+}

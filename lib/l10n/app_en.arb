@@ -54,9 +54,25 @@
   "accountSetPassword": "Set new password",
   "accountVerify": "Verify",
   "accountWeakPassword": "Choose a longer password",
+  "botsApprove": "Approve",
   "botsCommands": "Slash commands",
+  "botsDelete": "Delete bot",
+  "botsDeleteAbout": "This cannot be undone",
+  "botsDeleteQuestion": "Delete bot {nick}?",
+  "@botsDeleteQuestion": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      }
+    }
+  },
+  "botsFromConfig": "Config-defined bot. Edit obbyircd.conf and REHASH to change state",
   "botsOpenChannel": "Open a channel with this bot to run it",
+  "botsPending": "Waiting for approval",
+  "botsSuspend": "Suspend",
+  "botsSuspended": "Suspended",
   "botsTitle": "Bots",
+  "botsUnsuspend": "Unsuspend",
   "bouncerAdd": "Add network",
   "bouncerColour": "Group colour",
   "bouncerConnected": "Connected",
@@ -1069,6 +1085,10 @@
       }
     }
   },
+  "operatorLogIn": "Log in as operator",
+  "operatorName": "Operator name",
+  "operatorNameRequired": "Enter the operator name",
+  "operatorNeedsEncryption": "Encrypt the connection first, or others on the way could read your password",
   "personAccount": "Account",
   "personCertificate": "TLS certificate fingerprint",
   "personChannels": "Channels",

@@ -28,6 +28,7 @@ import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/name_dialog.dart';
 import 'package:obby_mobile/features/encryption/encryption_actions.dart';
+import 'package:obby_mobile/features/members/operators/operator_sheet.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/while_visible.dart';
@@ -372,7 +373,7 @@ class _ServerChatsState extends State<ServerChats> {
             icon: isBouncer ? Icons.hub_outlined : Icons.travel_explore_rounded,
             onPressed: widget.shell.findChannels,
           ),
-          if (session.state.value.bots.isNotEmpty)
+          if (session.state.value.bots.any((bot) => bot.status != .deleted))
             RowAction(
               label: l10n.botsTitle,
               icon: Icons.smart_toy_outlined,
@@ -463,6 +464,12 @@ class _ServerChatsState extends State<ServerChats> {
           label: isLoggedIn ? l10n.loginOther : l10n.loginLogIn,
           icon: Icons.login_rounded,
           onPressed: () => openLogin(context, session),
+        ),
+      if (isConnected && !session.isOperator)
+        RowAction(
+          label: l10n.operatorLogIn,
+          icon: Icons.admin_panel_settings_outlined,
+          onPressed: () => showOperatorSheet(context, session),
         ),
     ];
   }

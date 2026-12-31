@@ -87,7 +87,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
   };
   late final Map<NamedMode, _Field> _modes = {
     for (final mode in _state.offeredModes)
-      if (isInForm(mode, isStaff: _state.me.modes.contains('o')))
+      if (isInForm(mode, isStaff: widget.session.isOperator))
         mode: _Field(_onEdited),
   };
   late final _reason = _Field(_onEdited);
