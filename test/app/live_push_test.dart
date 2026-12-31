@@ -36,6 +36,10 @@ String _line(
     'time=2026-03-02T09:0$minute:0$second.000Z '
     ':$from!u@h PRIVMSG $to :$text';
 
+/// Another device has read the chat with bob.
+String _readAt(int minute) =>
+    ':irc.test MARKREAD bob timestamp=2026-03-02T09:0$minute:00.000Z';
+
 /// A closed app that server 'one' may push to, as an earlier run left it.
 final class _Stage {
   new _(this.tester, this.server, this.folders);
@@ -93,6 +97,11 @@ final class _Stage {
     expect(app.startup, isNull);
     await tester.pump();
   }
+
+  Iterable<String> get chats => [
+    for (final chat in app.startup!.connections!['one']!.targets.value)
+      chat.name,
+  ];
 
   Iterable<String> get says => shade.shown.values.expand((it) => it.says);
 
@@ -232,6 +241,66 @@ void main() {
     await stage.bring([_line(1, '?obe2ee:')]);
     expect(stage.says, ['bob: New message']);
     expect(stage.isOnDisk('obe2ee'), isFalse);
+  });
+
+  testWidgets('one that we cannot read stays until the chat is read', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    await stage.bring([_line(1, '?obe2ee:')]);
+    await stage.bring([_line(2, 'psst', from: 'carol')]);
+    expect(stage.says, ['bob: New message', 'carol: psst']);
+    await stage.bring([_readAt(2)]);
+    expect(stage.says, ['carol: psst']);
+  });
+
+  testWidgets('a chat without a history that is read elsewhere is over', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(
+      tester,
+      change: (values) => values.of(Setting.keepHistory).value = false,
+    );
+    await stage.bring([_line(3, 'hello')]);
+    await stage.bring([_readAt(2)]);
+    expect(stage.says, ['bob: hello']);
+    await stage.bring([_readAt(3)]);
+    expect(stage.says, isEmpty);
+    expect(stage.isOnDisk('bob'), isFalse);
+  });
+
+  testWidgets('a chat that is read elsewhere does not begin here', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    await stage.bring([_readAt(1), _line(1, 'hello', from: 'carol')]);
+    expect(stage.isOnDisk('carol'), isTrue);
+    expect(stage.isOnDisk('bob'), isFalse);
+    await stage.openWindow();
+    expect(stage.chats, unorderedEquals(['#tea', 'carol']));
+    await tester.leave();
+  });
+
+  testWidgets('a closed chat that is read elsewhere stays closed', (
+    tester,
+  ) async {
+    final closedAt = DateTime.utc(2026, 3, 2, 9, 2);
+    final stage = await _Stage.open(
+      tester,
+      change: (values) =>
+          values.of(Setting.closedAtMs, server: 'one', chat: 'bob').value =
+              closedAt.millisecondsSinceEpoch,
+    );
+    await stage.bring([_line(1, 'hello')]);
+    await stage.bring([_readAt(1)]);
+    expect(stage.shade.shown, isEmpty);
+    await stage.openWindow();
+    await tester.until(() => !stage.chats.contains('bob'));
+    await stage.push.bring('one', _readAt(3));
+    await stage.push.bring('one', _line(4, 'psst', from: 'carol'));
+    await tester.until(() => stage.chats.contains('carol'));
+    expect(stage.chats, unorderedEquals(['#tea', 'carol']));
+    await tester.leave();
   });
 
   testWidgets('an app that is open takes a push into its connection', (

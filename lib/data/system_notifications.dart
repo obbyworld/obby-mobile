@@ -150,12 +150,13 @@ Future<void> removeNotification(NotifiedChat about) =>
 
 /// Those on the screen, which can be from an earlier run of the app, with the
 /// time of the last message in each.
-Future<Map<NotifiedChat, int>> shownNotifications() async => {
+Future<Map<NotifiedChat, ({int shownMs, bool wasEncrypted})>>
+shownNotifications() async => {
   for (final about
       in await _channel.invokeListMethod<String>('shown') ?? const <String>[])
     if (_aboutOf(about)
-        case (:final chat, :final shownMs, wasEncrypted: _, account: _)?)
-      chat: shownMs,
+        case (:final chat, :final shownMs, :final wasEncrypted, account: _)?)
+      chat: (shownMs: shownMs, wasEncrypted: wasEncrypted),
 };
 
 /// The chats whose notification the reader presses, which can start the app.

@@ -260,9 +260,17 @@ final class Connection {
   void _onEvents(List<ObbyEvent> events) {
     if (events.isEmpty) return;
     _report(Happened(engine, events));
+    _held = null;
     events.forEach(_onEvent);
     if (events.any(_bringsChannel)) _startReading();
   }
+
+  /// The names of the chats that the engine holds after this input.
+  Set<String>? _held;
+
+  bool _holds(String target) => (_held ??= {
+    for (final TargetSummary(:name) in client.targets()) name,
+  }).contains(target);
 
   static bool _bringsChannel(ObbyEvent event) => switch (event) {
     ObbyEventModelChanged(
@@ -409,7 +417,8 @@ final class Connection {
       case ModelChangeMessageEdited():
         saver.addEdit(change);
       case ModelChangeReadMarkerMoved(:final target, :final readMarker):
-        saver.markRead(target, readMarker);
+        // Another device can read a chat that never came here.
+        if (_holds(target)) saver.markRead(target, readMarker);
       case ModelChangeChannelRenamed(:final from, :final to) ||
           ModelChangeNickChanged(:final from, :final to):
         saver.renameChat(from, to);

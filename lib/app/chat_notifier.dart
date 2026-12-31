@@ -37,6 +37,9 @@ typedef NotifiedText = ({
 
   /// The time of the last message.
   int shownMs,
+
+  /// Whether it has a message that never reaches the disk.
+  bool wasEncrypted,
   bool isStranger,
 });
 
@@ -122,7 +125,8 @@ final class ChatNotifier {
 
   Future<void> _findShown() async {
     final left = await shownNotifications();
-    for (final MapEntry(key: about, value: shownMs) in left.entries) {
+    for (final MapEntry(key: about, value: (:shownMs, :wasEncrypted))
+        in left.entries) {
       if (about.server != _server || _shown.containsKey(about)) continue;
       final isStranger = await _isStranger(about.chat);
       _shown[about] = (
@@ -130,6 +134,7 @@ final class ChatNotifier {
         answer: null,
         note: null,
         shownMs: shownMs,
+        wasEncrypted: wasEncrypted,
         isStranger: isStranger,
       );
     }
@@ -195,7 +200,7 @@ final class ChatNotifier {
         return true;
       }
     }
-    return unread.isEmpty && await _session.isKept(chat);
+    return unread.isEmpty && !shown.wasEncrypted && await _session.isKept(chat);
   }
 
   Future<void> _remove(NotifiedChat about) async {
@@ -222,6 +227,18 @@ final class ChatNotifier {
           _checks,
           () => _move(_session.fold(from), _session.fold(to)),
         );
+      } else if (event case ObbyEventModelChanged(
+        change: ModelChangeReadMarkerMoved(
+          :final target,
+          readMarker: ReadMarkerAt(:final timeMs),
+        ),
+      )) {
+        final about = _about(_session.fold(target));
+        // A chat that is only on the screen has no history to tell us.
+        _checks = inOrder(_checks, () async {
+          final shown = _shown[about];
+          if (shown != null && timeMs >= shown.shownMs) await _remove(about);
+        });
       }
     }
   }
@@ -276,6 +293,9 @@ final class ChatNotifier {
       answer: press == null ? before?.answer : answer,
       note: press == null ? before?.note : note,
       shownMs: unread.lastOrNull?.place.timeMs ?? press!.shownMs,
+      wasEncrypted:
+          (press?.wasEncrypted ?? false) ||
+          unread.any((saved) => saved.message.encryption != null),
       isStranger: (before?.isStranger ?? true) && await _isStranger(chat),
     );
     if (press == null &&
@@ -311,9 +331,7 @@ final class ChatNotifier {
       canAnswer: !unread.any(_isForFew),
       markRead: l10n.channelsMarkRead,
       shownMs: now.shownMs,
-      isEncrypted:
-          (press?.wasEncrypted ?? false) ||
-          unread.any((saved) => saved.message.encryption != null),
+      isEncrypted: now.wasEncrypted,
       account: isChannel
           ? null
           : unread.isEmpty
@@ -380,6 +398,7 @@ final class ChatNotifier {
         answer: null,
         note: null,
         shownMs: shown.shownMs,
+        wasEncrypted: shown.wasEncrypted,
         isStranger: shown.isStranger,
       );
     }
