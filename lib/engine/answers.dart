@@ -160,18 +160,14 @@ extension Answers on Session {
     return await _ended(make);
   }
 
-  /// The same for a command that the engine always ends by itself. What passes
-  /// [hasWorked] ends it too.
-  Future<Answer> _ended(
-    Command Function(int id) make, {
-    bool Function(ObbyEvent event)? hasWorked,
-  }) async {
+  /// The same for a command that the engine always ends by itself.
+  Future<Answer> _ended(Command Function(int id) make) async {
     final id = Session.newId();
     final event = await firstEvent(
       (event) => switch (event) {
         ObbyEventSendConfirmed(id: final ended) ||
         ObbyEventSendFailed(id: final ended) => ended == id,
-        _ => hasWorked?.call(event) ?? false,
+        _ => false,
       },
       after: () => send(make(id)),
     );
@@ -194,13 +190,38 @@ extension Answers on Session {
 
   /// ObbyIRCd does not end its answer when it takes a running bot away, but it
   /// always says what became of the bot.
-  Future<Answer> changeBot(String nick, BotChange change) => _ended(
-    (id) => CommandManageBot(id: id, nick: nick, change: change),
-    hasWorked: (event) => switch (event) {
-      ObbyEventBotsChanged(nick: final changed) => fold(changed) == fold(nick),
-      _ => false,
-    },
-  );
+  Future<Answer> changeBot(String nick, BotChange change) async {
+    final hasChanged = Completer<Answer>();
+    final listening = events
+        .expand((events) => events)
+        .where(
+          (event) =>
+              event is ObbyEventBotsChanged && fold(event.nick) == fold(nick),
+        )
+        .asyncMap((_) => _isAfter(change, nick))
+        .where((isAfter) => isAfter)
+        .listen((_) {
+          if (!hasChanged.isCompleted) hasChanged.complete(_worked);
+        });
+    final answer = await Future.any([
+      hasChanged.future,
+      _ended((id) => CommandManageBot(id: id, nick: nick, change: change)),
+    ]);
+    unawaited(listening.cancel());
+    return answer;
+  }
+
+  /// Whether the bot is now what [change] makes of it.
+  Future<bool> _isAfter(BotChange change, String nick) async {
+    final bots = await readBots();
+    if (bots == null) return false;
+    final bot = bots.firstWhereOrNull((bot) => fold(bot.nick) == fold(nick));
+    return switch (change) {
+      .approve || .unsuspend => bot?.status == .active,
+      .suspend => bot?.status == .suspended,
+      .delete => bot == null || bot.status == .deleted,
+    };
+  }
 
   /// Sends [commands] to a server that does not say how they ended. It takes
   /// our lines in order, so it is done with them once it tells who we are. Then

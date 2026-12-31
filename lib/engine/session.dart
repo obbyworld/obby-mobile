@@ -475,6 +475,9 @@ final class Session {
     return targets?.where((it) => fold(it.name) == fold(name)).firstOrNull;
   }
 
+  /// The bots that the engine knows right now, or null when nobody can tell.
+  Future<List<Bot>?> readBots() async => (await _read(_stateOf))?.bots;
+
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
 

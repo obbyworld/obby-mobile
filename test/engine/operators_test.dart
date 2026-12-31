@@ -20,6 +20,18 @@ bool _answer(ScriptedClient client, String line) {
   return true;
 }
 
+/// What a server tells an operator about its bot.
+String _aboutBot(String status, {String about = ''}) {
+  final bot = {
+    'event': 'update',
+    'nick': 'helper',
+    'status': status,
+    'realname': about,
+  };
+  final info = base64.encode(utf8.encode(jsonEncode(bot)));
+  return '@obby.world/bot-info=$info :irc.test TAGMSG ada';
+}
+
 Iterable<String> _logins(ScriptedServer server) => server.clients
     .expand((client) => client.heard)
     .where((line) => line.contains('OPER'));
@@ -112,21 +124,17 @@ void main() {
     expect(_logins(open), isEmpty);
   });
 
-  test('a bot is suspended also when the server never ends that', () async {
-    String said(String status) {
-      final bot = {'event': 'update', 'nick': 'helper', 'status': status};
-      final info = base64.encode(utf8.encode(jsonEncode(bot)));
-      return '@obby.world/bot-info=$info :irc.test TAGMSG ada';
-    }
-
+  /// A server with an active bot, that answers a change of it with [onChange].
+  /// The start of a labelled answer never gets its end.
+  Future<Session> connectWithBot(List<String> onChange) async {
     final server = await ScriptedServer.start(
       offers: 'message-tags batch labeled-response obby.world/channel-bots',
       answer: (client, line) {
         if (!line.contains('PUSHBOT ')) return false;
-        client
-          ..say('${line.split(' ').first} :irc.test BATCH +1 labeled-response')
-          ..say('@batch=1 :irc.test NOTICE ada :Client exiting: helper')
-          ..say(said('suspended'));
+        final label = line.split(' ').first;
+        for (final said in onChange) {
+          client.say(said.replaceFirst('@label', label));
+        }
         return true;
       },
     );
@@ -134,11 +142,42 @@ void main() {
     await session.untilRegistered();
     server.clients.single
       ..say(':ada MODE ada :+o')
-      ..say(said('active'));
+      ..say(_aboutBot('active'));
     await session.state.until((state) => state.bots.isNotEmpty);
-    expect(await session.changeBot('helper', .suspend), (
-      worked: true,
-      failure: null,
-    ));
+    return session;
+  }
+
+  const neverEnds = [
+    '@label :irc.test BATCH +1 labeled-response',
+    '@batch=1 :irc.test NOTICE ada :Client exiting: helper',
+  ];
+
+  test('a bot is changed also when the server never ends that', () async {
+    for (final (change, status) in [
+      (BotChange.suspend, 'suspended'),
+      (BotChange.delete, 'deleted'),
+      (BotChange.unsuspend, 'active'),
+    ]) {
+      final session = await connectWithBot([
+        ...neverEnds,
+        _aboutBot('active', about: 'news'),
+        _aboutBot(status),
+      ]);
+      expect(await session.changeBot('Helper', change), (
+        worked: true,
+        failure: null,
+      ), reason: '$change');
+    }
+  });
+
+  test('other news about a bot hides no refusal', () async {
+    final session = await connectWithBot([
+      _aboutBot('active', about: 'news'),
+      '@label :irc.test FAIL PUSHBOT DENIED suspend helper :Not this one',
+    ]);
+    expect(
+      (await session.changeBot('helper', .suspend)).failure,
+      isA<SendFailureRefused>().having((it) => it.text, 'text', 'Not this one'),
+    );
   });
 }
