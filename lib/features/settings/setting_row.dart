@@ -42,6 +42,26 @@ class ToggleRow extends SettingRow {
   final Setting<bool>? needs;
 
   @override
+  Widget build(BuildContext context) => _ValueBuilder(
+    setting,
+    needs: needs,
+    builder: (value, isEnabled) => SwitchListTile(
+      title: Text(title),
+      subtitle: subtitle,
+      value: value.value,
+      onChanged: isEnabled ? (isOn) => value.value = isOn : null,
+    ),
+  );
+}
+
+class _ValueBuilder<T extends Object> extends StatelessWidget {
+  const new(this.setting, {required this.needs, required this.builder});
+
+  final Setting<T> setting;
+  final Setting<bool>? needs;
+  final Widget Function(ValueNotifier<T> value, bool isEnabled) builder;
+
+  @override
   Widget build(BuildContext context) {
     final values = context.read<ValueStore>();
     final value = values.of(setting);
@@ -51,12 +71,7 @@ class ToggleRow extends SettingRow {
     };
     return ListenableBuilder(
       listenable: Listenable.merge([value, needed]),
-      builder: (context, _) => SwitchListTile(
-        title: Text(title),
-        subtitle: subtitle,
-        value: value.value,
-        onChanged: needed?.value ?? true ? (isOn) => value.value = isOn : null,
-      ),
+      builder: (_, _) => builder(value, needed?.value ?? true),
     );
   }
 }
@@ -90,24 +105,17 @@ class ChoiceRow<T extends Object> extends SettingRow {
   ].join(' ');
 
   @override
-  Widget build(BuildContext context) {
-    final values = context.read<ValueStore>();
-    final value = values.of(setting);
-    final needed = switch (needs) {
-      final needs? => values.of(needs),
-      null => null,
-    };
-    return ListenableBuilder(
-      listenable: Listenable.merge([value, needed]),
-      builder: (context, _) => ListTile(
-        title: Text(title),
-        subtitle: Text(describe(value.value).name),
-        trailing: const Icon(Icons.expand_more_rounded),
-        enabled: needed?.value ?? true,
-        onTap: () => unawaited(_choose(context, value)),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _ValueBuilder(
+    setting,
+    needs: needs,
+    builder: (value, isEnabled) => ListTile(
+      title: Text(title),
+      subtitle: Text(describe(value.value).name),
+      trailing: const Icon(Icons.expand_more_rounded),
+      enabled: isEnabled,
+      onTap: () => unawaited(_choose(context, value)),
+    ),
+  );
 
   Future<void> _choose(BuildContext context, ValueNotifier<T> value) async {
     final chosen = await showObbySheet<T>(

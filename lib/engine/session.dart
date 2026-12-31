@@ -72,8 +72,7 @@ final class Session {
   /// only as the answer to [send].
   Stream<List<ObbyEvent>> get events => _events.stream;
 
-  /// How often the reader deleted the whole history. What was read from it
-  /// before is gone.
+  /// How often the reader deleted messages. What was read before may be gone.
   ValueListenable<int> get clearings => _clearings;
   final ValueNotifier<int> _clearings = ValueNotifier(0);
 

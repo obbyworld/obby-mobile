@@ -1,0 +1,3 @@
+# Only the generated texts import it, and git does not track them.
+ignore:
+  - flutter_localizations
