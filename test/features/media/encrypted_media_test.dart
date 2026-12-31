@@ -7,6 +7,7 @@ import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
+import 'package:obby_mobile/features/media/file_row.dart';
 
 import '../../../tool/demo/messages.dart';
 import '../../data/net/sample_files.dart';
@@ -82,15 +83,90 @@ void main() {
     await rig.until(tester, () => shows(_changed));
   });
 
-  testMedia('a file that only says it is a picture is not shown', (
+  /// The types of the files that the reader shares.
+  List<Object?> listen(WidgetTester tester) {
+    final shared = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/share'),
+      (call) async {
+        shared.addAll((call.arguments as Map)['mimeTypes'] as List);
+        return 'ok';
+      },
+    );
+    return shared;
+  }
+
+  testMedia('what says it is a picture and is none can be shared', (
     tester,
     rig,
   ) async {
+    final shared = listen(tester);
     await rig.show(tester, [
-      rig.encrypted('cat.png', utf8.encode('<html/>'), mime: 'image/png'),
+      rig.encrypted(
+        'plan.dwg',
+        utf8.encode('AC1032'),
+        mime: 'image/vnd.dwg',
+        caption: 'the plan',
+      ),
     ]);
-    await rig.until(tester, () => shows('Could not load this image'));
-    expect(rig.kept, isEmpty);
+    await rig.until(
+      tester,
+      () => find.byTooltip('Share').evaluate().isNotEmpty,
+    );
+    expect(find.byType(FileRow), findsOne);
+    expect(find.text('plan.dwg'), findsOne);
+    await tester.tap(find.byTooltip('Share'));
+    await rig.until(tester, () => shared.isNotEmpty);
+    expect(shared, ['image/vnd.dwg']);
+    expect(rig.requested, ['/plan.dwg.obb']);
+  });
+
+  for (final (name, head, mime, isShared) in [
+    ('old.avi', 'RIFF____AVI LIST', 'video/x-msvideo', 'video/x-msvideo'),
+    // The names that we know do not tell what this one is.
+    ('memo.amr', '#!AMR', 'audio/amr', 'application/octet-stream'),
+  ]) {
+    testMedia('$name goes to another app', (tester, rig) async {
+      final shared = listen(tester);
+      await rig.show(tester, [
+        rig.encrypted(name, utf8.encode(head), mime: mime),
+      ]);
+      await tester.tap(find.byTooltip('Play'));
+      await rig.until(tester, () => shows('Open in another app'));
+      await tester.tap(find.text('Open in another app'));
+      await rig.until(tester, () => shared.isNotEmpty);
+      expect(shared, [isShared]);
+      expect(rig.requested, ['/$name.obb']);
+    });
+  }
+
+  testMedia('a file that moved to a stranger asks about the new address', (
+    tester,
+    rig,
+  ) async {
+    final shared = listen(tester);
+    final message = rig.encrypted(
+      'notes.txt',
+      utf8.encode('hello'),
+      mime: 'text/plain',
+    );
+    final answer = rig.answers['/notes.txt.obb']!;
+    rig.answers['/moved'] = answer;
+    rig.answers['/notes.txt.obb'] = (request) async => request.response
+      ..statusCode = 302
+      ..headers.set('location', '$stranger/moved');
+    await rig.show(tester, [message]);
+    await tester.tap(find.byTooltip('Share'));
+    await rig.until(
+      tester,
+      () => find.textContaining('stranger').evaluate().isNotEmpty,
+    );
+    expect(rig.requested, ['/notes.txt.obb']);
+    await tester.tap(find.text('Show in chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Share'));
+    await rig.until(tester, () => shared.isNotEmpty);
+    expect(rig.requested, ['/notes.txt.obb', '/moved']);
   });
 
   testMedia('an encrypted voice message plays', (tester, rig) async {
@@ -117,14 +193,7 @@ void main() {
     tester,
     rig,
   ) async {
-    final shared = <Object?>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('dev.fluttercommunity.plus/share'),
-      (call) async {
-        shared.add((call.arguments as Map)['mimeTypes']);
-        return 'ok';
-      },
-    );
+    final shared = listen(tester);
     await rig.show(tester, [
       rig.encrypted('notes.txt', utf8.encode('hello'), mime: 'text/plain'),
       rig.encrypted('map.svg', utf8.encode('<svg/>'), mime: 'image/svg+xml'),
@@ -133,9 +202,7 @@ void main() {
     expect(rig.canary.heardNothing, isTrue);
     await tester.tap(find.byTooltip('Share').first);
     await rig.until(tester, () => shared.isNotEmpty);
-    expect(shared, [
-      ['text/plain'],
-    ]);
+    expect(shared, ['text/plain']);
     expect(rig.requested, ['/notes.txt.obb']);
   });
 

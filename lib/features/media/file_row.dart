@@ -113,11 +113,20 @@ class FileElsewhere extends StatelessWidget {
 
 /// An encrypted file that we do not show. It loads when the reader hands it on.
 class FileRow extends StatefulWidget {
-  const new(this.file, this.url, {required this.gate, super.key});
+  const new(
+    this.file,
+    this.url, {
+    required this.gate,
+    required this.onMoved,
+    super.key,
+  });
 
   final EncryptedFile file;
   final TrustedUrl url;
   final Gate gate;
+
+  /// Hears where the address leads, when the reader has not agreed to that.
+  final ValueChanged<ChatLink> onMoved;
 
   @override
   State<FileRow> createState() => _FileRowState();
@@ -142,7 +151,7 @@ class _FileRowState extends State<FileRow> {
       _isLoading = true;
       _failure = null;
     });
-    GateFailure? failure;
+    GateException? failure;
     try {
       gate.askAgain(url);
       return await gate.fetch(
@@ -152,14 +161,15 @@ class _FileRowState extends State<FileRow> {
         },
       );
     } on GateException catch (error) {
-      failure = error.failure;
+      failure = error;
       return null;
     } finally {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _failure = failure == .cancelled ? null : failure;
+          _failure = failure?.failure == .cancelled ? null : failure?.failure;
         });
+        if (failure?.movedTo case final movedTo?) widget.onMoved(movedTo);
       }
     }
   }
@@ -170,7 +180,7 @@ class _FileRowState extends State<FileRow> {
     String? done,
   }) async {
     final file = await _load();
-    if (file == null) return;
+    if (file == null || !mounted) return;
     final result = await action(file);
     if (mounted) tellOf(context, result, failed: failed, done: done);
   }

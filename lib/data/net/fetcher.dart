@@ -87,7 +87,9 @@ final class Gate {
     transfer.run((transfer) async {
       try {
         await running?.settled;
-        return await _load(transfer);
+        final file = await _load(transfer);
+        await transfer.goesOn;
+        return file;
       } on GateException catch (failure) {
         _remember(url, failure);
         rethrow;
@@ -155,7 +157,9 @@ final class Gate {
     if (cached != null && !_use._accepts(cached.format)) {
       throw const GateException(GateFailure.wrongType);
     }
-    if (cached != null && _use != MediaUse.emojiPack) return cached;
+    if (cached != null && _use != MediaUse.emojiPack) {
+      return _use == MediaUse.file ? cached : await _measured(cached, _key);
+    }
     final loading = switch (transfer.url) {
       _InlineImage() => _unpack(_key),
       final _RemoteUrl url => _download(transfer, url),
@@ -164,6 +168,16 @@ final class Gate {
     return cached == null
         ? await loading
         : await loading.onError<Exception>((_, _) => cached);
+  }
+
+  /// A file that was only saved so far is a picture without a size.
+  Future<GatedFile> _measured(GatedFile cached, MediaKey key) async {
+    final GatedFile(:file, :format, size: known) = cached;
+    if (known != null || format.kind != MediaKind.image) return cached;
+    final size = await _sizeOf(file, format);
+    if (size == null) return cached;
+    final part = await file.rename((await _cache.newPart()).path);
+    return await _cache.keep(part, key, format, size: size);
   }
 
   Future<GatedFile> _unpack(MediaKey key) async {
@@ -318,28 +332,16 @@ final class Gate {
         mostBytes: mostBytes,
         total: total < 0 ? null : total,
       );
-      final format = seen ?? await _open(part, file!, url._use);
-      if (url._use == MediaUse.file) {
-        return await _cache.keep(part, url._key, format);
+      final format = seen ?? await _open(part, file!);
+      final isAccepted = url._use._accepts(format);
+      if (url._use == MediaUse.file || !isAccepted) {
+        final kept = await _cache.keep(part, url._key, format);
+        // The reader can still hand on what is not what its sender says.
+        return isAccepted
+            ? kept
+            : throw const GateException(GateFailure.wrongType);
       }
-      Size? size;
-      if (format.kind == MediaKind.image || format.kind == MediaKind.data) {
-        final bytes = await part.readAsBytes();
-        final isFine = isWithinLimits(bytes, format);
-        const refused = GateException(GateFailure.tooLarge);
-        size = switch (format) {
-          MediaFormat.json => isFine ? null : throw refused,
-          // One that is too large to show can still be saved.
-          _ when !isFine => claimedSizeOf(bytes) ?? (throw refused),
-          // Android decodes these before it tells us their size.
-          MediaFormat.avif || MediaFormat.heic => await room.run(
-            format,
-            null,
-            () => pictureSizeOf(bytes),
-          ),
-          _ => await pictureSizeOf(bytes),
-        };
-      }
+      final size = await _sizeOf(part, format);
       final isMoved = format == MediaFormat.webm && await _moveSound(part);
       return await _cache.keep(
         part,
@@ -351,6 +353,28 @@ final class Gate {
       unawaited(content.cancel());
       if (part != null && part.existsSync()) await part.delete();
     }
+  }
+
+  /// How large a picture is, for anything that shows it.
+  Future<Size?> _sizeOf(File file, MediaFormat format) async {
+    if (format.kind != MediaKind.image && format.kind != MediaKind.data) {
+      return null;
+    }
+    final bytes = await file.readAsBytes();
+    final isFine = isWithinLimits(bytes, format);
+    const refused = GateException(GateFailure.tooLarge);
+    return switch (format) {
+      MediaFormat.json => isFine ? null : throw refused,
+      // One that is too large to show can still be saved.
+      _ when !isFine => claimedSizeOf(bytes) ?? (throw refused),
+      // Android decodes these before it tells us their size.
+      MediaFormat.avif || MediaFormat.heic => await room.run(
+        format,
+        null,
+        () => pictureSizeOf(bytes),
+      ),
+      _ => await pictureSizeOf(bytes),
+    };
   }
 
   static final MediaFormat _soundFormat = Platform.isIOS || Platform.isMacOS
@@ -403,11 +427,7 @@ final class Gate {
   }
 
   /// Puts the file that [part] holds in its place, and tells what it is.
-  static Future<MediaFormat> _open(
-    File part,
-    EncryptedFile file,
-    MediaUse use,
-  ) async {
+  static Future<MediaFormat> _open(File part, EncryptedFile file) async {
     final EncryptedFile(:key, :nonce) = file;
     final format = await Isolate.run(() {
       installNetworkGuard();
@@ -428,15 +448,9 @@ final class Gate {
         ),
       );
     });
-    if (use == MediaUse.file) {
-      return format == null || format.kind == MediaKind.data
-          ? MediaFormat.other
-          : format;
-    }
-    if (format == null || !use._accepts(format)) {
-      throw const GateException(GateFailure.wrongType);
-    }
-    return format;
+    return format == null || format.kind == MediaKind.data
+        ? MediaFormat.other
+        : format;
   }
 
   Future<void> _write(

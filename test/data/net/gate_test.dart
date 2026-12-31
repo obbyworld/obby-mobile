@@ -978,7 +978,8 @@ void main() {
       test('that says it is a picture and is $what is none', () async {
         final file = serve(latin1.encode(content));
         expect(await failureOf(of(file)), GateFailure.wrongType);
-        final fetched = await gate.fetch(of(file, use: MediaUse.file));
+        final fetched = await gate.fetch(of(file).asFile);
+        expect(canary.requests, hasLength(1));
         expect(await fetched.readBytes(), latin1.encode(content));
         expect(fetched.format.kind, MediaKind.document);
       });
@@ -990,6 +991,33 @@ void main() {
       );
       expect(await fetched.readBytes(), webmSound());
       expect(fetched.format, MediaFormat.webm);
+    });
+
+    test('is measured when it becomes a picture after it was saved', () async {
+      final file = serve(onePixelPng);
+      await gate.fetch(of(file).asFile);
+      expect(gate.sizeOf(of(file)), isNull);
+      final shown = await gate.fetch(of(file));
+      expect(shown.size, const Size(1, 1));
+      expect(gate.sizeOf(of(file)), const Size(1, 1));
+      final large = serve(avif(16000, 16000));
+      await gate.fetch(of(large).asFile);
+      final tooLarge = await gate.fetch(of(large));
+      expect(tooLarge.size, const Size(16000, 16000));
+      expect(canary.requests, hasLength(2));
+    });
+
+    test('that the reader stops while it opens goes nowhere', () async {
+      final file = of(serve(Uint8List(mostEncryptedBytes))).asFile;
+      final failure = failureOf(file);
+      await Future.doWhile(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+        final part = File('${folder.path}/0.part');
+        return !part.existsSync() ||
+            part.lengthSync() < mostEncryptedBytes + encryptionLength;
+      });
+      gate.cancel(file);
+      expect(await failure, GateFailure.cancelled);
     });
 
     for (final tellsLength in [true, false]) {

@@ -125,6 +125,9 @@ sealed class TrustedUrl {
   String get _address;
   bool get isGranted;
 
+  /// The same file for another app, which the reader taps a button for.
+  TrustedUrl get asFile;
+
   MediaKey get _key =>
       (server: _context.server, chat: _context.chat, address: _address);
 
@@ -161,6 +164,10 @@ final class _RemoteUrl extends TrustedUrl {
   final bool isGranted;
 
   @override
+  TrustedUrl get asFile =>
+      _RemoteUrl(uri, MediaUse.file, _context, file: file, isGranted: true);
+
+  @override
   String get _address => switch (file) {
     EncryptedFile(:final key, :final nonce) => '$uri $key $nonce',
     null => '$uri',
@@ -177,6 +184,9 @@ final class _InlineImage extends TrustedUrl {
 
   @override
   bool get isGranted => false;
+
+  @override
+  TrustedUrl get asFile => this;
 }
 
 enum LinkReason {

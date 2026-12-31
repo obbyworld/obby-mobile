@@ -190,14 +190,24 @@ class MessageMedia extends StatelessWidget {
     return switch (found.kind) {
       .image => _build(context, found, PictureShape.large),
       .audio || .video => _buildPlayer(context, found),
-      .document || .data => FileRow(
-        file,
-        found.allowed.url,
-        // Another file does not take over what this one is doing.
-        key: ValueKey(found.allowed.url),
-        gate: media.gate,
-      ),
+      .document || .data => _buildRow(file, found),
     };
+  }
+
+  Widget _buildRow(EncryptedFile file, LinkedMedia it) {
+    final LinkedMedia(:link, :text, :allowed) = it;
+    return FileRow(
+      file,
+      allowed.url.asFile,
+      // Another file does not take over what this one is doing.
+      key: ValueKey(allowed.url),
+      gate: media.gate,
+      onMoved: (movedTo) => onLink(
+        movedTo,
+        text,
+        media.loaderOf(chat, link, file: file, movedTo: movedTo),
+      ),
+    );
   }
 
   String? get _previewed => switch (parsed.firstLink) {
@@ -318,6 +328,7 @@ class MessageMedia extends StatelessWidget {
       shape: shape,
       text: calledIn(picture) ?? L10n.of(context).mediaImage,
       name: picture.fileName,
+      asFile: file == null ? null : _buildRow(file, picture),
       onOpen: () => onOpen(picture),
       onFailed: (movedTo) {
         final load = media.loaderOf(chat, link, file: file, movedTo: movedTo);
