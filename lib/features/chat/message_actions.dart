@@ -13,6 +13,7 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/emoji/emoji_picker.dart';
 import 'package:obby_mobile/ui/emoji/emoji_search.dart';
 import 'package:obby_mobile/ui/message_text/raw_text.dart';
+import 'package:obby_mobile/ui/privacy/privacy_channel.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -123,7 +124,7 @@ Future<void> showMessageSheet(
           RowAction(
             label: l10n.chatCopyLink,
             icon: Icons.link_rounded,
-            onPressed: () => _copy(context, link),
+            onPressed: () => unawaited(_copy(context, link)),
           ),
       RowAction(
         label: l10n.chatViewProfile,
@@ -154,19 +155,21 @@ bool _hasText(ChatMessage message) =>
 /// controls.
 void copyMessage(BuildContext context, ChatMessage message) {
   final ChatMessage(:text) = message;
-  _copy(
-    context,
-    RawText(text, mostCharacters: text.length, mostLines: text.length).text,
+  final raw = RawText(
+    text,
+    mostCharacters: text.length,
+    mostLines: text.length,
   );
+  unawaited(_copy(context, raw.text));
 }
 
-void _copy(BuildContext context, String text) {
-  unawaited(Clipboard.setData(ClipboardData(text: text)));
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(L10n.of(context).messageCopied),
-      duration: const Duration(seconds: 2),
-    ),
+Future<void> _copy(BuildContext context, String text) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final done = L10n.of(context).messageCopied;
+  await Clipboard.setData(ClipboardData(text: text));
+  if (await confirmsCopies() || !messenger.mounted) return;
+  messenger.showSnackBar(
+    SnackBar(content: Text(done), duration: const Duration(seconds: 2)),
   );
 }
 

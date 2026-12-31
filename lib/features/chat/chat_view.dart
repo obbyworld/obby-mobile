@@ -318,7 +318,7 @@ class _ChatViewState extends State<ChatView> {
 
   void _onSetting() => setState(() {
     _refreshScope();
-    _refreshItems();
+    if (_history != null) _refreshItems();
   });
 
   void _refreshItems() {

@@ -5,6 +5,7 @@ import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_failure.dart';
 import 'package:obby_mobile/data/net/gated_image.dart';
+import 'package:obby_mobile/features/media/viewer/media_actions.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/after_wait.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -61,6 +62,7 @@ class ChatPicture extends StatelessWidget {
     required this.gate,
     required this.shape,
     required this.text,
+    required this.name,
     required this.onOpen,
     required this.onFailed,
     super.key,
@@ -72,6 +74,9 @@ class ChatPicture extends StatelessWidget {
 
   /// What the message calls it.
   final String text;
+
+  /// What its address calls the file.
+  final String name;
   final VoidCallback onOpen;
 
   /// A tap on a picture that did not load, with where its address leads when
@@ -98,17 +103,29 @@ class ChatPicture extends StatelessWidget {
         onTap: onOpen,
         child: isHere ? picture : LoadingPicture(progress),
       ),
-      errorBuilder: (context, error, _) => _Box(
-        size: null,
-        shape: shape,
-        label: '${whyNoPicture(error, L10n.of(context))}, $text',
-        onTap: () => onFailed(error is GateException ? error.movedTo : null),
-        child: _Failed(
-          whyNoPicture(error, L10n.of(context)),
-          text,
-          isTile: shape == PictureShape.tile,
-        ),
-      ),
+      errorBuilder: (context, error, _) {
+        // We have the file, and another app may show it.
+        final isTooLarge = gate.sizeOf(url) != null;
+        final reason = whyNoPicture(error, L10n.of(context));
+        final isTile = shape == PictureShape.tile;
+        final box = _Box(
+          size: null,
+          shape: shape,
+          label: '$reason, $text',
+          onTap: isTooLarge
+              ? onOpen
+              : () => onFailed(error is GateException ? error.movedTo : null),
+          child: _Failed(reason, text, isTile: isTile, hasButtons: isTooLarge),
+        );
+        if (!isTooLarge || isTile) return box;
+        return Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            box,
+            MediaActions(url, name: name, gate: gate, isPicture: false),
+          ],
+        );
+      },
     );
   }
 }
@@ -197,11 +214,19 @@ class LoadingPicture extends StatelessWidget {
 }
 
 class _Failed extends StatelessWidget {
-  const new(this.reason, this.text, {required this.isTile});
+  const new(
+    this.reason,
+    this.text, {
+    required this.isTile,
+    required this.hasButtons,
+  });
 
   final String reason;
   final String text;
   final bool isTile;
+
+  /// Whether buttons lie over the lower edge.
+  final bool hasButtons;
 
   @override
   Widget build(BuildContext context) {
@@ -213,25 +238,28 @@ class _Failed extends StatelessWidget {
     if (isTile) return Center(child: icon);
     return ExcludeSemantics(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: hasButtons
+            ? const EdgeInsets.fromLTRB(12, 8, 12, 48)
+            : const EdgeInsets.all(12),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 4,
           children: [
-            icon,
+            if (!hasButtons) icon,
             Text(
               reason,
-              maxLines: 2,
+              maxLines: hasButtons ? 3 : 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: style,
             ),
-            Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style.copyWith(color: ObbyColors.of(context).link),
-            ),
+            if (!hasButtons)
+              Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style.copyWith(color: ObbyColors.of(context).link),
+              ),
           ],
         ),
       ),

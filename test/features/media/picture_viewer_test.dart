@@ -12,6 +12,7 @@ import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/features/media/viewer/zoomable_picture.dart';
 
 import '../../../tool/demo/messages.dart';
+import '../../data/net/sample_files.dart';
 import 'media_rig.dart';
 
 void main() {
@@ -337,7 +338,7 @@ void main() {
       await tester.tap(find.byTooltip('Save'));
       await rig.until(
         tester,
-        () => find.text('Could not save this image').evaluate().isNotEmpty,
+        () => find.text('Could not save this file').evaluate().isNotEmpty,
       );
     });
 
@@ -357,9 +358,58 @@ void main() {
       await open(tester, rig, at: 0);
       await tester.tap(find.byTooltip('Copy'));
       await rig.until(tester, () => find.text('Copied').evaluate().isNotEmpty);
-      expect(calls.single.method, 'copyPicture');
+      expect(calls.last.method, 'copyPicture');
       expect(shared.single.sublist(1, 4), 'PNG'.codeUnits);
       expect(caches.listSync(recursive: true).whereType<File>(), isEmpty);
+    });
+
+    testMedia('a system that says so itself is not repeated', (
+      tester,
+      rig,
+    ) async {
+      listen(tester);
+      answers['confirmsCopies'] = true;
+      await open(tester, rig, at: 0);
+      await tester.tap(find.byTooltip('Copy'));
+      await rig.until(tester, () => shared.isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Copied'), findsNothing);
+    });
+
+    testMedia('and what we say hides no button', (tester, rig) async {
+      listen(tester);
+      await open(tester, rig, at: 0);
+      await tester.tap(find.byTooltip('Save'));
+      await rig.until(tester, () => find.text('Saved').evaluate().isNotEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Save').hitTestable(), findsOne);
+      expect(
+        tester.getRect(find.byType(SnackBar)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byTooltip('Save')).top),
+      );
+    });
+
+    testMedia('one that is too large to show', (tester, rig) async {
+      listen(tester);
+      rig.serve('/a.gif', gif(8000, 5001));
+      await rig.show(tester, [demoMessage('iris', '$files/a.gif')]);
+      const reason = 'This image is too large to show';
+      await rig.until(tester, () => find.text(reason).evaluate().isNotEmpty);
+      await rig.until(
+        tester,
+        () => _buttonOf(tester, 'Save').onPressed != null,
+      );
+      await tester.tap(find.byTooltip('Save'));
+      await rig.until(tester, () => find.text('Saved').evaluate().isNotEmpty);
+      expect(shared, hasLength(1));
+
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(ChatPicture)) + const Offset(9, 9),
+      );
+      await tester.pumpAndSettle();
+      await rig.until(tester, () => find.text(reason).evaluate().isNotEmpty);
+      expect(find.byType(PictureViewer), findsOne);
+      expect(find.text('Try again'), findsNothing);
     });
 
     testMedia('only once at a time', (tester, rig) async {
@@ -368,7 +418,7 @@ void main() {
       await tester.tap(find.byTooltip('Copy'));
       await tester.tap(find.byTooltip('Copy'));
       await rig.until(tester, () => find.text('Copied').evaluate().isNotEmpty);
-      expect(calls, hasLength(1));
+      expect(shared, hasLength(1));
     });
   });
 }

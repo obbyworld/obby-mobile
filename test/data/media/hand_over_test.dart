@@ -11,6 +11,7 @@ void main() {
     ('../../etc/cat.png', MediaFormat.png, '_.._etc_cat.png'),
     ('.hidden', MediaFormat.png, 'image.png'),
     ('', MediaFormat.webp, 'image.webp'),
+    ('', MediaFormat.mp4, 'video.mp4'),
     ('photo\u202egnp.exe', MediaFormat.gif, 'photognp.gif'),
     (r'a\b:c.png', MediaFormat.png, 'a_b_c.png'),
     ('猫' * 200, MediaFormat.png, '${'猫' * 60}.png'),

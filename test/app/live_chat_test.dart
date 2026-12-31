@@ -42,7 +42,7 @@ void main() {
     await tester.until(() => said('fresh').evaluate().isNotEmpty);
 
     var flings = 0;
-    while (find.textContaining('beginning').evaluate().isEmpty) {
+    while (said('beginning').evaluate().isEmpty) {
       expect(flings++, lessThan(60));
       await tester.fling(find.byType(ChatView), const Offset(0, 500), 4000);
       await tester.pump(const Duration(milliseconds: 100));
@@ -52,6 +52,23 @@ void main() {
 
     await tester.open(folders);
     await tester.until(() => said('line 1').evaluate().isNotEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('a setting may change while a chat opens', (tester) async {
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: (HistoryServer()..add(3)).answer,
+    );
+    final values = await tester.open(
+      await phoneOn(server.port, channels: ['#tea', '#cats'], change: openTea),
+    );
+    await tester.until(() => said('line 3').evaluate().isNotEmpty);
+    await tester.tap(find.text('cats').last);
+    await tester.pump();
+    values.of(Setting.renderMarkdown).value = false;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
     await tester.leave();
   });
 

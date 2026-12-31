@@ -32,12 +32,16 @@ enum GateFailure {
 }
 
 final class GateException implements Exception {
-  const new(this.failure, {this.movedTo});
+  const new(this.failure, {this.movedTo, this.bytes});
 
   final GateFailure failure;
 
   /// Where a granted address leads now, for the reader to decide again.
   final ChatLink? movedTo;
+
+  /// How large a file is that we did not load for its size, if the host said
+  /// so.
+  final int? bytes;
 
   @override
   String toString() => 'GateException(${failure.name})';

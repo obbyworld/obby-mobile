@@ -19,12 +19,15 @@ void main() {
     await rig.close();
   });
 
-  Future<void> loaded(String chat, String name) async {
-    for (var i = 0; rig.media.emojiAt(chat, name) == null && i < 200; i++) {
+  Future<void> until(bool Function() isRight) async {
+    for (var i = 0; !isRight() && i < 200; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
-    expect(rig.media.emojiAt(chat, name), isNotNull);
+    expect(isRight(), isTrue);
   }
+
+  Future<void> loaded(String chat, String name) =>
+      until(() => rig.media.emojiAt(chat, name) != null);
 
   test('the emoji of a chat win over the ones of the network', () async {
     rig
@@ -39,6 +42,10 @@ void main() {
     rig.media.usePacks(
       network: '$files/net.json',
       chats: {'#cats': '$files/chat.json'},
+    );
+    // The one of the network counts until the list of the chat is here.
+    await until(
+      () => rig.media.emojiAt('#cats', 'a') != rig.media.emojiAt('#dogs', 'a'),
     );
     for (final (chat, path) in [('#cats', '/c/a.png'), ('#dogs', '/n/a.png')]) {
       await loaded(chat, 'a');
@@ -93,9 +100,9 @@ void main() {
 
   test('a file host that goes away takes its pictures along', () {
     final link = ChatLink.parse('$files/a.png')!;
-    expect(rig.media.pictureAt('#tea', link), isNotNull);
+    expect(rig.media.mediaAt('#tea', link), isNotNull);
     rig.values.of(Setting.fileHosts, server: 'net').value = const [];
-    expect(rig.media.pictureAt('#tea', link), isNull);
+    expect(rig.media.mediaAt('#tea', link), isNull);
     expect(changes, 1);
   });
 
@@ -103,9 +110,9 @@ void main() {
     rig.values.of(Setting.mediaLevel).value = MediaLevel.off;
     final link = ChatLink.parse('$stranger/a.png')!;
     rig.media.loaderOf('#tea', link)!();
-    expect(rig.media.pictureAt('#tea', link)!.tries, 1);
+    expect(rig.media.mediaAt('#tea', link)!.tries, 1);
     expect(
-      rig.media.pictureAt('#tea', ChatLink.parse('$stranger/b.png')!),
+      rig.media.mediaAt('#tea', ChatLink.parse('$stranger/b.png')!),
       isNull,
     );
   });
@@ -116,8 +123,8 @@ void main() {
       ..usePacks(network: '$files/net.json', chats: const {})
       ..encrypted = {'ada'};
     final link = ChatLink.parse('$files/a.png')!;
-    expect(rig.media.pictureAt('#tea', link), isNotNull);
-    expect(rig.media.pictureAt('ada', link), isNull);
+    expect(rig.media.mediaAt('#tea', link), isNotNull);
+    expect(rig.media.mediaAt('ada', link), isNull);
     expect(rig.media.loaderOf('ada', link), isNull);
     expect(rig.media.previewImageAt('ada', link.address), isNull);
     expect(rig.media.emojiAt('ada', 'a'), isNull);
@@ -126,7 +133,7 @@ void main() {
   group('a chat without a history', () {
     late ChatLink link;
     Future<void> load(String chat) =>
-        rig.gate.fetch(rig.media.pictureAt(chat, link)!.url);
+        rig.gate.fetch(rig.media.mediaAt(chat, link)!.url);
 
     setUp(() {
       link = ChatLink.parse('$files/a.png')!;
@@ -150,8 +157,8 @@ void main() {
       rig.media.loaderOf('#tea', link)!();
       rig.media.loaderOf('#milk', link)!();
       rig.media.close('#tea');
-      expect(rig.media.pictureAt('#tea', link), isNull);
-      expect(rig.media.pictureAt('#milk', link), isNotNull);
+      expect(rig.media.mediaAt('#tea', link), isNull);
+      expect(rig.media.mediaAt('#milk', link), isNotNull);
     });
 
     test('and one with a history keeps them', () async {

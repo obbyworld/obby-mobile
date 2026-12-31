@@ -82,6 +82,16 @@ final _guarded = <_Guard>[
     example: "import 'package:gal/gal.dart';",
   ),
   (
+    name: RegExp('package:video_player/'),
+    homes: ['lib/features/media/player/'],
+    example: "import 'package:video_player/video_player.dart';",
+  ),
+  (
+    name: RegExp(r'\bVideoPlayerController\.(?!file\()'),
+    homes: [],
+    example: 'VideoPlayerController.networkUrl(uri)',
+  ),
+  (
     name: RegExp(r'\bwrite\s*\.clear(Chat|Everything|Server)\b'),
     homes: ['lib/data/servers.dart', 'lib/engine/connections.dart'],
     example: 'store.write.clearChat(chat)',

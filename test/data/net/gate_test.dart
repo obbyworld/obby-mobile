@@ -12,6 +12,7 @@ import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
+import 'package:obby_mobile/data/net/webm_sound.dart';
 
 import '../../../tool/leak_chat/canary.dart';
 import 'sample_files.dart';
@@ -362,8 +363,8 @@ void main() {
     );
 
     test(
-      'when an avif header claims too many pixels',
-      () => refuses(GateFailure.tooLarge, (r) => r.add(avif(16000, 16000))),
+      'when an avif header claims a side that no picture has',
+      () => refuses(GateFailure.tooLarge, (r) => r.add(avif(17000, 10))),
     );
 
     test(
@@ -378,6 +379,22 @@ void main() {
         await r.done;
       }, use: MediaUse.avatar),
     );
+
+    test('and a file that is too large tells its size', () async {
+      canary.answer = (request) async {
+        request.response
+          ..bufferOutput = false
+          ..contentLength = 60 << 20
+          ..add(bytesOf([big32(24), 'ftypisom', List.filled(600, 0)]));
+        await request.response.done;
+      };
+      await expectLater(
+        gate.fetch(trusted('$_files/a.mp4')),
+        throwsA(
+          isA<GateException>().having((it) => it.bytes, 'bytes', 60 << 20),
+        ),
+      );
+    });
 
     test(
       'when it is larger than allowed and says nothing',
@@ -734,6 +751,12 @@ void main() {
     expect(told.last, (1000, 1000));
   });
 
+  test('a picture too large to decode is kept with the size it says', () async {
+    canary.answer = (request) => request.response.add(avif(6000, 4000));
+    final fetched = await gate.fetch(trusted('$_files/a.avif'));
+    expect(fetched.size, const Size(6000, 4000));
+  });
+
   group('a picture is measured when it is here', () {
     for (final (name, bytes, size) in [
       ('as it is', gif(300, 200), const Size(300, 200)),
@@ -767,6 +790,48 @@ void main() {
     canary.answer = (request) => request.response.statusCode = 500;
     expect(await read(), pack);
   });
+
+  group('sound that a browser recorded as WebM', () {
+    test('is kept as a file that every player reads', () async {
+      final format = Platform.isMacOS ? MediaFormat.caf : MediaFormat.ogg;
+      canary.answer = (request) => request.response.add(webmSound());
+      final fetched = await gate.fetch(trusted('$_files/voice.webm'));
+      expect(fetched.format, format);
+      final again = await newGate().fetch(trusted('$_files/voice.webm'));
+      expect(again.format, format);
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('is refused from a host as the file that only we write', () async {
+      canary.answer = (request) =>
+          request.response.add(opusIn(webmSound())!.toCaf());
+      expect(await failureOf(trusted('$_files/a.caf')), GateFailure.wrongType);
+    });
+
+    test('stays as it is when we cannot read it', () async {
+      final video = webmSound(tracks: [webmTrack(codec: 'V_VP8')]);
+      canary.answer = (request) => request.response.add(video);
+      final fetched = await gate.fetch(trusted('$_files/a.webm'));
+      expect(fetched.format, MediaFormat.webm);
+      expect(await fetched.readBytes(), video);
+    });
+  });
+
+  test(
+    'a load that the reader stopped ends, also when they tapped it',
+    () async {
+      final arrived = Completer<void>();
+      canary.answer = (request) async {
+        arrived.complete();
+        await request.response.done;
+      };
+      final url = tapped('https://photos.example.test/a.mp4');
+      final failure = failureOf(url);
+      await arrived.future;
+      gate.cancel(url);
+      expect(await failure, GateFailure.cancelled);
+    },
+  );
 
   group('the cache', () {
     test('drops the file used longest ago when it is full', () async {

@@ -67,3 +67,68 @@ Uint8List avif(int width, int height) => bytesOf([
   big32(32), 'meta', big32(0),
   big32(20), 'ispe', big32(0), big32(width), big32(height), //
 ]);
+
+/// Twenty milliseconds of silence.
+const silence = [0xf8, 0xff, 0xfe];
+
+final Uint8List opusHead = bytesOf([
+  'OpusHead', 1, 1, little16(312), 0x80, 0xbb, 0, 0, 0, 0, 0, //
+]);
+
+/// One element of a WebM file. Without [size] it tells its own.
+Uint8List webmElement(List<int> id, Iterable<Object> parts, {List<int>? size}) {
+  final content = bytesOf(parts);
+  return bytesOf([
+    id,
+    size ?? [0x10, ...big32(content.length).skip(1)],
+    content,
+  ]);
+}
+
+/// Says that nobody knows yet where an element ends, as a browser does while it
+/// records.
+const unknownSize = [0x01, 255, 255, 255, 255, 255, 255, 255];
+
+Uint8List webmTrack({
+  int number = 1,
+  String codec = 'A_OPUS',
+  Uint8List? head,
+  Iterable<Object> more = const [],
+}) => webmElement(
+  [0xae],
+  [
+    webmElement([0xd7], [number]),
+    webmElement([0x86], [codec]),
+    webmElement([0x63, 0xa2], [head ?? opusHead]),
+    ...more,
+  ],
+);
+
+Uint8List webmBlock(List<int> packet, {int track = 1, int flags = 0x80}) =>
+    webmElement([0xa3], [0x80 | track, 0, 0, flags, packet]);
+
+/// What a browser records.
+Uint8List webmSound({Iterable<Object>? tracks, Iterable<Object>? blocks}) =>
+    bytesOf([
+      webmElement(
+        [0x1a, 0x45, 0xdf, 0xa3],
+        [
+          webmElement([0x42, 0x82], ['webm']),
+        ],
+      ),
+      webmElement(
+        [0x18, 0x53, 0x80, 0x67],
+        size: unknownSize,
+        [
+          webmElement([0x16, 0x54, 0xae, 0x6b], tracks ?? [webmTrack()]),
+          webmElement(
+            [0x1f, 0x43, 0xb6, 0x75],
+            size: unknownSize,
+            [
+              webmElement([0xe7], [0]),
+              ...blocks ?? [for (var i = 0; i < 100; i++) webmBlock(silence)],
+            ],
+          ),
+        ],
+      ),
+    ]);

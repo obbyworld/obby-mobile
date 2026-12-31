@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/net/media_format.dart';
 
 ExternalLink _external(String text) => ChatLink.parse(text)! as ExternalLink;
 
@@ -210,6 +211,23 @@ void main() {
       });
     }
   });
+
+  for (final (name, kind) in [
+    ('a.PNG', MediaKind.image),
+    ('a.mp4', MediaKind.video),
+    ('screen-recording-2026.webm', MediaKind.video),
+    ('voice-message-2026.webm', MediaKind.audio),
+    ('voice-message.png', MediaKind.image),
+    ('a.opus', MediaKind.audio),
+    ('a.m3u8', null),
+    ('a.svg', null),
+    ('mp4.txt', null),
+  ]) {
+    test('$name says it is ${kind?.name}', () {
+      final link = ChatLink.parse('https://example.org/$name')! as WebLink;
+      expect(link.namedKind, kind);
+    });
+  }
 
   group('hidden characters', () {
     const characters = [

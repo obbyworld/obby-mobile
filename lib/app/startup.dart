@@ -16,6 +16,7 @@ import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/servers/public_servers.dart';
 import 'package:path/path.dart' as p;
 
@@ -46,6 +47,9 @@ final class Startup extends ChangeNotifier {
     cacheDirectory: Directory(p.join(_folders.noBackup.path, 'media')),
     network: _gateNetwork,
   );
+
+  /// Plays on whichever server and chat are open.
+  final MediaPlayer player = MediaPlayer();
 
   late final PublicServers publicServers = PublicServers(gate);
 
@@ -111,7 +115,10 @@ final class Startup extends ChangeNotifier {
     final sessions = connections.sessions.value;
     _news.removeWhere((session, news) {
       final isGone = !sessions.contains(session);
-      if (isGone) news.dispose();
+      if (isGone) {
+        player.leave(news.media.server);
+        news.dispose();
+      }
       return isGone;
     });
     for (final session in sessions) {
@@ -130,6 +137,7 @@ final class Startup extends ChangeNotifier {
   Future<void>? _closing;
 
   Future<void> _close() async {
+    player.stop();
     gate.close();
     for (final news in _news.values) {
       news.dispose();

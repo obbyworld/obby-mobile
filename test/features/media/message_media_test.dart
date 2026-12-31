@@ -136,7 +136,7 @@ void main() {
       await tester.tapOnText(find.textRange.ofSubstring('.example'));
       await tester.pumpAndSettle();
       expect(rig.canary.heardNothing, isTrue);
-      await tester.tap(find.text('Show image'));
+      await tester.tap(find.text('Show in chat'));
       await tester.pumpAndSettle();
       expect(find.byType(MessageText), findsNothing);
       await rig.pictures(tester, 1);
@@ -166,7 +166,7 @@ void main() {
     expect(find.byType(Image), findsNothing);
     await tester.tapOnText(find.textRange.ofSubstring('.example'));
     await tester.pumpAndSettle();
-    expect(find.text('Show image'), findsOne);
+    expect(find.text('Show in chat'), findsOne);
     expect(rig.canary.heardNothing, isTrue);
   });
 
@@ -185,7 +185,7 @@ void main() {
       await rig.paint(tester, '/a.png', const Size(400, 300));
       await tester.tap(find.byType(ChatPicture));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Show image'));
+      await tester.tap(find.text('Show in chat'));
       await tester.pumpAndSettle();
       await rig.pictures(tester, 1);
       expect(find.text(reason), findsNothing);
@@ -210,7 +210,7 @@ void main() {
       await tester.tap(find.byType(ChatPicture));
       await tester.pumpAndSettle();
       expect(find.text(host), findsOne);
-      await tester.tap(find.text('Show image'));
+      await tester.tap(find.text('Show in chat'));
       await tester.pumpAndSettle();
     }
     await rig.pictures(tester, 1);
@@ -226,7 +226,7 @@ void main() {
       after: Duration(minutes: minutes),
     );
     Future<void> load() async {
-      await tester.tap(find.text('Show image'));
+      await tester.tap(find.text('Show in chat'));
       await tester.pumpAndSettle();
       await rig.until(
         tester,
@@ -272,7 +272,7 @@ void main() {
     await tester.tapOnText(find.textRange.ofSubstring('.example').first);
     await tester.pumpAndSettle();
     expect(find.text('Open Link'), findsOne);
-    expect(find.text('Show image'), findsNothing);
+    expect(find.text('Show in chat'), findsNothing);
     expect(rig.canary.heardNothing, isTrue);
   });
 
@@ -332,6 +332,32 @@ void main() {
       tester.getSize(find.byType(SmallPicture).first).height,
       lessThan(40),
     );
+  });
+
+  testMedia("a shown message takes the chat's own emoji once they are here", (
+    tester,
+    rig,
+  ) async {
+    rig.serve('/n.json', '{"emoji": {"a": {"url": "n.png"}}}'.codeUnits);
+    final chatList = Completer<void>();
+    rig.answers['/c.json'] = (request) async {
+      await chatList.future;
+      request.response.write('{"emoji": {"a": {"url": "c.png"}}}');
+    };
+    await rig.paint(tester, '/n.png', const Size(64, 64));
+    await rig.paint(tester, '/c.png', const Size(32, 32));
+    rig.media.usePacks(
+      network: '$files/n.json',
+      chats: const {'#general': '$files/c.json'},
+    );
+    await rig.show(tester, [demoMessage('iris', 'hi :a:')]);
+    int? shownWidth() => tester
+        .widgetList<RawImage>(find.byType(RawImage))
+        .map((it) => it.image?.width)
+        .firstOrNull;
+    await rig.until(tester, () => shownWidth() == 40);
+    chatList.complete();
+    await rig.until(tester, () => shownWidth() == 32);
   });
 
   test('the box of a picture follows its shape within limits', () {

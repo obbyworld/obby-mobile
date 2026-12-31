@@ -11,28 +11,28 @@ import 'package:obby_mobile/data/settings/media_rules.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 
-/// A picture that may load, and how often the reader asked for it.
-typedef AllowedPicture = ({TrustedUrl url, int tries});
+/// A file that may load, and how often the reader asked for it.
+typedef AllowedMedia = ({TrustedUrl url, int tries});
 
 /// Decides what the chats of one server show, and tells when that changes.
 final class ServerMedia extends ChangeNotifier {
-  new(this._values, this.gate, this._server)
+  new(this._values, this.gate, this.server)
     : _rules = Listenable.merge([
-        gateRulesOf(_values, _server),
+        gateRulesOf(_values, server),
         _values.of(Setting.keepHistory),
       ]),
-      _context = gateContextOf(_values, _server) {
+      _context = gateContextOf(_values, server) {
     _rules.addListener(_onRules);
   }
 
   final ValueStore _values;
   final Gate gate;
-  final String _server;
+  final String server;
   final Listenable _rules;
   GateContext _context;
 
   void _onRules() {
-    _context = gateContextOf(_values, _server);
+    _context = gateContextOf(_values, server);
     notifyListeners();
   }
 
@@ -51,18 +51,18 @@ final class ServerMedia extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get _keepsHistory => _values.of(Setting.keepHistory).value;
+  bool get keepsHistory => _values.of(Setting.keepHistory).value;
 
   GateContext? _contextIn(CaseFolded chat) => _encrypted.contains(chat)
       ? null
-      : _keepsHistory
+      : keepsHistory
       ? _context
       : _context.untilClosed(chat);
 
   /// Deletes what [chat] may not leave behind. The reader closed it.
   void close(CaseFolded chat) {
-    if (!_keepsHistory) _asked.removeWhere((it, _) => it.chat == chat);
-    unawaited(gate.forgetChat(_server, chat));
+    if (!keepsHistory) _asked.removeWhere((it, _) => it.chat == chat);
+    unawaited(gate.forgetChat(server, chat));
   }
 
   /// What the reader asked for, by the address in the message. A redirect can
@@ -70,21 +70,21 @@ final class ServerMedia extends ChangeNotifier {
   final _asked =
       <({CaseFolded chat, String address}), ({ChatLink link, int tries})>{};
 
-  /// The picture at [link] in [chat], or null when it stays a link.
-  AllowedPicture? pictureAt(CaseFolded chat, ChatLink link) {
+  /// What [link] in [chat] shows or plays, or null when it stays a link.
+  AllowedMedia? mediaAt(CaseFolded chat, ChatLink link) {
     final asked = _asked[(chat: chat, address: link.address)];
     final context = _contextIn(chat);
     if (context == null) return null;
     final decision = asked == null
-        ? decide(link, MediaUse.picture, context)
-        : allowOnce(asked.link, MediaUse.picture, context);
+        ? decide(link, _useOf(link), context)
+        : allowOnce(asked.link, _useOf(link), context);
     return switch (decision) {
       LoadIt(:final url) => (url: url, tries: asked?.tries ?? 0),
       ShowLink() => null,
     };
   }
 
-  /// Shows the picture at [link] in [chat] from now on, because the reader
+  /// Shows what is at [link] in [chat] from now on, because the reader
   /// wants that. Null when we never contact this address. [movedTo] is where it
   /// leads.
   VoidCallback? loaderOf(CaseFolded chat, ChatLink link, {ChatLink? movedTo}) {
@@ -92,7 +92,7 @@ final class ServerMedia extends ChangeNotifier {
     if (context == null) return null;
     final target = movedTo ?? link;
     final key = (chat: chat, address: link.address);
-    return switch (allowOnce(target, MediaUse.picture, context)) {
+    return switch (allowOnce(target, _useOf(link), context)) {
       LoadIt(:final url) => () {
         _asked[key] = (link: target, tries: (_asked[key]?.tries ?? 0) + 1);
         gate.askAgain(url);
@@ -101,6 +101,11 @@ final class ServerMedia extends ChangeNotifier {
       ShowLink() => null,
     };
   }
+
+  static MediaUse _useOf(ChatLink link) => switch (link) {
+    WebLink(namedKind: .audio || .video) => MediaUse.media,
+    _ => MediaUse.picture,
+  };
 
   TrustedUrl? previewImageAt(CaseFolded chat, String address) =>
       _allowed(address, MediaUse.previewImage, _contextIn(chat));

@@ -10,14 +10,18 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// What came of giving a picture to the system.
+/// What came of giving a file to the system.
 enum HandOver { done, notAllowed, failed }
 
-/// Puts [picture] into the photos of the device.
-Future<HandOver> savePicture(GatedFile picture, String name) async {
+/// Puts the picture or video in [media] into the photos of the device.
+Future<HandOver> saveToPhotos(GatedFile media, String name) async {
   try {
     if (!await Gal.requestPermission()) return HandOver.notAllowed;
-    await _withNamedCopy(picture, name, Gal.putImage);
+    await _withNamedCopy(
+      media,
+      name,
+      media.format.kind == MediaKind.video ? Gal.putVideo : Gal.putImage,
+    );
     return HandOver.done;
   } on GalException catch (error) {
     return error.type == GalExceptionType.permissionDenied
@@ -30,19 +34,19 @@ Future<HandOver> savePicture(GatedFile picture, String name) async {
   }
 }
 
-/// Lets the reader pick an app for [picture]. A tablet points at [from].
-Future<HandOver> sharePicture(
-  GatedFile picture,
+/// Lets the reader pick an app for [media]. A tablet points at [from].
+Future<HandOver> shareFile(
+  GatedFile media,
   String name, {
   required Rect from,
 }) async {
   try {
     await _withNamedCopy(
-      picture,
+      media,
       name,
       (path) => SharePlus.instance.share(
         ShareParams(
-          files: [XFile(path, mimeType: 'image/${picture.format.name}')],
+          files: [XFile(path, mimeType: media.format.mimeType)],
           sharePositionOrigin: from,
         ),
       ),
@@ -86,14 +90,14 @@ const _copyFolder = 'hand_over';
 
 /// Apps show the name of the file they get, and ours are named by a hash.
 Future<void> _withNamedCopy(
-  GatedFile picture,
+  GatedFile media,
   String name,
   Future<void> Function(String path) use,
 ) async {
   final folder = await Directory.systemTemp.createTemp(_copyFolder);
   try {
-    final copy = await picture.file.copy(
-      '${folder.path}/${safeFileName(name, picture.format)}',
+    final copy = await media.file.copy(
+      '${folder.path}/${safeFileName(name, media.format)}',
     );
     await use(copy.path);
   } finally {
@@ -114,5 +118,5 @@ String safeFileName(String name, MediaFormat format) {
       .trimRight();
   final short = String.fromCharCodes(stem.runes.take(_longestStem));
   final ending = format == MediaFormat.jpeg ? 'jpg' : format.name;
-  return '${short.isEmpty ? 'image' : short}.$ending';
+  return '${short.isEmpty ? format.kind.name : short}.$ending';
 }

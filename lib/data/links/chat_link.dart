@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/links/host_name.dart';
+import 'package:obby_mobile/data/net/media_format.dart';
 
 const _longestAddress = 4096;
 const _mailFields = {'subject', 'body'};
@@ -12,8 +13,27 @@ const _passwordFields = {'password', 'pass', 'key'};
 const _linkWords = {'ischannel', 'needkey', 'needpass'};
 const _longestName = 64;
 const _mostChannels = 10;
-const _pictureTypes = {
-  'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'heic', 'heif', //
+const Map<String, MediaKind> _kinds = {
+  'png': MediaKind.image,
+  'jpg': MediaKind.image,
+  'jpeg': MediaKind.image,
+  'gif': MediaKind.image,
+  'webp': MediaKind.image,
+  'avif': MediaKind.image,
+  'heic': MediaKind.image,
+  'heif': MediaKind.image,
+  'mp3': MediaKind.audio,
+  'm4a': MediaKind.audio,
+  'aac': MediaKind.audio,
+  'ogg': MediaKind.audio,
+  'oga': MediaKind.audio,
+  'opus': MediaKind.audio,
+  'flac': MediaKind.audio,
+  'wav': MediaKind.audio,
+  'mp4': MediaKind.video,
+  'm4v': MediaKind.video,
+  'mov': MediaKind.video,
+  'webm': MediaKind.video,
 };
 
 final _unsafeCharacter = RegExp(r'[\s\\\x00-\x1f\x7f-\x9f]');
@@ -184,10 +204,15 @@ final class WebLink extends ExternalLink {
     return percentDecoded(name) ?? name;
   }
 
-  /// Whether the name says that this is a picture we can show. Only the content
-  /// tells for sure.
-  bool get namesPicture =>
-      _pictureTypes.contains(fileName.split('.').last.toLowerCase());
+  /// What the name says that this is, when we can show or play it. Only the
+  /// content tells for sure.
+  MediaKind? get namedKind {
+    final name = fileName.toLowerCase();
+    // Browsers record sound into the same files as video.
+    return name.startsWith('voice-message') && name.endsWith('.webm')
+        ? MediaKind.audio
+        : _kinds[name.split('.').last];
+  }
 }
 
 final class MailLink extends ExternalLink {

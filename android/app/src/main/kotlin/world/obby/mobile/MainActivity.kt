@@ -62,6 +62,8 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "world.obby.mobile/privacy")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "confirmsCopies" ->
+                        result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
                     "copyPicture" -> {
                         copyPicture(call.arguments as String)
                         result.success(null)

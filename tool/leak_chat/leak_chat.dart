@@ -16,6 +16,7 @@ import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/search/search_result.dart';
 import 'package:obby_mobile/features/chat/server_notice.dart';
+import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
@@ -28,6 +29,7 @@ class LeakChat extends StatelessWidget {
     required this.messages,
     required this.gate,
     required this.values,
+    required this.player,
     super.key,
   });
 
@@ -36,6 +38,7 @@ class LeakChat extends StatelessWidget {
   final List<LeakMessage> messages;
   final Gate gate;
   final ValueStore values;
+  final MediaPlayer player;
   final _parser = MessageParser(linkLabel: ChatLink.labelOf);
 
   /// Each message has an emoji pack of its own.
@@ -44,6 +47,7 @@ class LeakChat extends StatelessWidget {
       message.path: ChatMedia(
         ServerMedia(values, gate, server)
           ..usePacks(network: message.emojiPack, chats: const {}),
+        player,
         '#general',
       ),
   };
