@@ -1,13 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/settings/mention_words.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 final parser = MessageParser(
   linkLabel: ChatLink.labelOf,
-  names: ['bob'],
+  names: mentionPattern(['bob'], (text) => text.toLowerCase()),
   fold: (text) => text.toLowerCase(),
 );
 

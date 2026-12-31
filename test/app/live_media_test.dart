@@ -145,7 +145,7 @@ void main() {
 
     testWidgets('when everything is cleared', (tester) async {
       final startup = await showPicture(tester, keepsHistory: true);
-      await tester.runAsync(startup.connections!.clearEverything);
+      await tester.runAsync(startup.connections!.clearHistory);
       expect(pictures(), isEmpty);
       await tester.leave();
     });

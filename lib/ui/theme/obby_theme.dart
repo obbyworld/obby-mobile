@@ -7,6 +7,12 @@ abstract final class ObbyRadius {
   static const panel = 16.0;
 }
 
+/// For a field with a label, which then stays inside of it.
+final labeledFieldBorder = UnderlineInputBorder(
+  borderRadius: BorderRadius.circular(ObbyRadius.control),
+  borderSide: BorderSide.none,
+);
+
 /// Marks what a reader could type at the server, like nicks and channels.
 extension Monospaced on TextStyle {
   TextStyle get mono =>

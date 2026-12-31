@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/bouncer_networks.dart';
@@ -23,7 +24,7 @@ final class ServerNews {
   new(
     this._session,
     this._values,
-    this._history,
+    this._histories,
     Gate gate, {
     required this.networks,
   }) : media = ServerMedia(_values, gate, _session.server) {
@@ -31,6 +32,7 @@ final class ServerNews {
       ..markStale()
       ..addListener(_count);
     _session.targets.addListener(_count);
+    _ignoreList.addListener(_count);
     _session.state.addListener(_keepPicture);
     _session.problem.addListener(_onProblem);
     _saves = _session.changes.listen((_) => _saved.markStale());
@@ -39,10 +41,13 @@ final class ServerNews {
 
   final Session _session;
   final ValueStore _values;
-  final HistoryReader _history;
+  final List<HistoryReader> _histories;
+  late final ValueNotifier<List<String>> _ignoreList = _values.of(
+    Setting.ignoreList,
+  );
   late final LiveValue<List<ChatSummary>> _saved = LiveValue(const [], () {
     _network = _session.keyOf('').network;
-    return ifReadable(_history.summaries(_network!));
+    return _summariesIn(_histories, _network!);
   });
 
   /// Whose chats we count. Another address or account has others.
@@ -76,7 +81,8 @@ final class ServerNews {
   /// What a bouncer brings us to. Other servers have none.
   final BouncerNetworks networks;
 
-  /// The private chats the reader closed, with nothing new since.
+  /// The private chats the reader closed, with nothing new since, and those
+  /// with ignored people.
   ValueListenable<Set<CaseFolded>> get closed => _closed;
   final _closed = ValueNotifier<Set<CaseFolded>>(const {});
   final Set<ValueNotifier<int>> _closings = {};
@@ -123,6 +129,7 @@ final class ServerNews {
     unawaited(_saves.cancel());
     unawaited(_events.cancel());
     _session.targets.removeListener(_count);
+    _ignoreList.removeListener(_count);
     _session.state.removeListener(_keepPicture);
     _session.problem.removeListener(_onProblem);
     for (final isMuted in _mutes) {
@@ -179,9 +186,13 @@ final class ServerNews {
     final saved = {for (final chat in _saved.value) chat.target: chat};
     final unread = <CaseFolded, Unread>{};
     final closed = <CaseFolded>{};
+    final ignored = _session.ignored;
     for (final target in _session.targets.value) {
       final id = _session.fold(target.name);
-      if (_isClosed(target, id, saved[id])) {
+      final isIgnored =
+          !target.isChannel &&
+          ignored.hides(target.name, host: target.person?.host);
+      if (isIgnored || _isClosed(target, id, saved[id])) {
         closed.add(id);
         continue;
       }
@@ -248,9 +259,10 @@ final class ServerNews {
     )) {
       _isGreeting = false;
     }
-    if (event case ObbyEventInvited(:final channel, :final nick)
+    if (event case ObbyEventInvited(:final channel, :final nick, :final by)
         when _session.fold(nick) ==
-            _session.fold(_session.state.value.me.nick)) {
+                _session.fold(_session.state.value.me.nick) &&
+            !_session.ignored.hides(by)) {
       _removeInvites(channel);
       _invites.value = [event, ..._invites.value.take(_mostInvites - 1)];
     } else if (event case ObbyEventModelChanged(
@@ -360,17 +372,42 @@ final class ServerNews {
   }
 }
 
-/// The engine counts among the messages it holds, and the history among all of
-/// them. A history that is behind with the read position does not count.
+/// A chat that may not reach the disk is in the memory, and what is in both has
+/// its newest messages there.
+Future<List<ChatSummary>?> _summariesIn(
+  List<HistoryReader> histories,
+  NetworkKey network,
+) async {
+  final all = <String, ChatSummary>{};
+  for (final history in histories) {
+    for (final chat
+        in await ifReadable(history.summaries(network)) ??
+            const <ChatSummary>[]) {
+      final ChatSummary(:target, :readMs, :newestMs, :unread, :mentions) = chat;
+      final other = all[target];
+      all[target] = other == null
+          ? chat
+          : ChatSummary(
+              target: target,
+              readMs: [?readMs, ?other.readMs].maxOrNull,
+              newestMs: [?newestMs, ?other.newestMs].maxOrNull,
+              unread: max(unread, other.unread),
+              mentions: max(mentions, other.mentions),
+            );
+    }
+  }
+  return all.values.toList();
+}
+
+/// The engine only counts among the messages it holds, and knows nothing of who
+/// is ignored. It counts as long as the history is behind with the read
+/// position.
 Unread unreadOf(TargetSummary target, ChatSummary? saved) {
   final readMs = switch (target.readMarker) {
     ReadMarkerAt(:final timeMs) => timeMs,
     ReadMarkerNeverRead() || ReadMarkerNotTold() => 0,
   };
-  return saved == null || (saved.readMs ?? 0) < readMs
+  return saved == null || (saved.readMs ?? -1) < readMs
       ? (unread: target.unread, mentions: target.mentions)
-      : (
-          unread: max(target.unread, saved.unread),
-          mentions: max(target.mentions, saved.mentions),
-        );
+      : (unread: saved.unread, mentions: saved.mentions);
 }

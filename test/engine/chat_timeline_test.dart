@@ -8,6 +8,7 @@ import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../data/db/history_fixture.dart';
+import 'engine_fixture.dart';
 
 const _encrypted = MessageEncryptionEncrypted();
 
@@ -31,7 +32,7 @@ void main() {
       network: network,
       inMemory: {},
       casemapping: 'ascii',
-      keepsHistory: true,
+      rules: rulesWith(),
       mayKeep: (_) => true,
       onSaved: (_, _) {},
     );

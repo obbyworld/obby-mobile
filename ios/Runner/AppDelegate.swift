@@ -30,6 +30,13 @@ import UniformTypeIdentifiers
     FlutterEventChannel(name: "world.obby.mobile/links", binaryMessenger: messenger)
       .setStreamHandler(LinkStream.shared)
     FlutterMethodChannel(
+      name: "world.obby.mobile/language", binaryMessenger: messenger
+    ).setMethodCallHandler { call, result in
+      guard call.method == "choose" else { return result(FlutterMethodNotImplemented) }
+      UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
+      result(nil)
+    }
+    FlutterMethodChannel(
       name: "world.obby.mobile/privacy", binaryMessenger: messenger
     ).setMethodCallHandler { call, result in
       switch (call.method, call.arguments) {

@@ -116,11 +116,13 @@ String _senderMark(String nick) => [
     unit.toRadixString(16).padLeft(4, '0'),
 ].join();
 
+String withoutFormatting(String text) => text.replaceAll(_formatting, '');
+
 /// Drops IRC formatting and sets apart the characters of scripts without
 /// spaces, since SQLite would index a whole sentence as one word.
-String _indexedWords(String text) => text
-    .replaceAll(_formatting, '')
-    .replaceAllMapped(_unspacedScript, (match) => ' ${match[0]} ');
+String _indexedWords(String text) =>
+    withoutFormatting(text)
+        .replaceAllMapped(_unspacedScript, (match) => ' ${match[0]} ');
 
 /// Quoted phrases of letters and digits only, so nothing the reader types is
 /// read as a search operator.

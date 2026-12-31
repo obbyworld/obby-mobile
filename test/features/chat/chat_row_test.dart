@@ -42,7 +42,7 @@ Future<void> _show(
             for (final line in linesOf(
               demoSaved(messages),
               fold: shown.fold,
-              shows: (_) => true,
+              hides: (_) => false,
             ))
               ChatRow(line, scope: shown),
           ],

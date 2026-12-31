@@ -515,6 +515,28 @@
   "problemNetworkGone": "Your bouncer does not have this network any more",
   "problemPasswordLost": "Your saved password is gone. Log in again",
   "problemUnreachable": "Connection lost. Reconnect to keep chatting",
+  "profileAvatar": "Avatar",
+  "profileAvatarAbout": "URL to your avatar image",
+  "profileBadAddress": "Enter a web address, such as https://example.com",
+  "profileBadColor": "Enter a color, such as #5865f2",
+  "profileBotAbout": "Tell others that a program writes your messages",
+  "profileColor": "Color",
+  "profileDiscard": "Discard",
+  "profileDiscardTitle": "Discard your changes?",
+  "profileDisplayName": "Display Name",
+  "profileEdit": "Edit profile",
+  "profileHomepage": "Homepage",
+  "profileNickAbout": "Your unique identifier on this server",
+  "profilePronouns": "Pronouns",
+  "profileRealName": "Real Name",
+  "profileRealNameAbout": "Your real or full name",
+  "profileRealNameLater": "Your real or full name. Reconnect to show a new one",
+  "profileRequired": "This field is required",
+  "profileStatus": "Status",
+  "profileStatusHint": "What are you up to?",
+  "profileTooLong": "Use fewer characters, this is too long for the server",
+  "profileUnavailable": "Extended profile unavailable",
+  "profileUnavailableAbout": "Use a server with IRCv3 METADATA to set your avatar, display name, and status.",
   "reorderMoreActions": "More actions",
   "reorderMoveDown": "Move down",
   "reorderMoveToFolder": "Move to folder",
@@ -625,6 +647,116 @@
       }
     }
   },
+  "settingsAdd": "Add",
+  "settingsAppearance": "Appearance",
+  "settingsAwayMessage": "Away Message",
+  "settingsAwayMessageAbout": "Default message when marking yourself as away",
+  "settingsChat": "Chat",
+  "settingsClearHistory": "Clear history",
+  "settingsClearHistoryAbout": "Delete every message of every server on this device, with those not sent yet and the pictures loaded for them. You cannot undo this. A server can send you its own copy again.",
+  "settingsClearHistoryTitle": "Clear all saved history?",
+  "settingsEvents": "Events",
+  "settingsGigabytes": "{size} GB",
+  "@settingsGigabytes": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHighlight": "Enable Highlights",
+  "settingsHighlightAbout": "Highlight messages that mention you",
+  "settingsHistory": "History",
+  "settingsHistoryLimit": "History disk limit",
+  "settingsHistoryLimitAbout": "The oldest messages are deleted first",
+  "settingsHistoryNotCleared": "Not everything is deleted. Try again",
+  "settingsHistoryUsedKb": "{kb} KB used",
+  "@settingsHistoryUsedKb": {
+    "placeholders": {
+      "kb": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHistoryUsedMb": "{mb} MB used",
+  "@settingsHistoryUsedMb": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsIgnoreAbout": "Use * for wildcards. Examples: baduser!*@*, *!*@spammer.com, troll*!*@*",
+  "settingsIgnoreInvalid": "Invalid pattern format. Use nick!*@host format (wildcards * allowed)",
+  "settingsIgnoreList": "Ignore List",
+  "settingsKeepHistory": "Keep chat history on this device",
+  "settingsKeepHistoryAbout": "Save messages on this device so you can scroll back further than the server's history. Turning this off stops saving new messages and keeps the ones already saved. Encrypted private messages are never saved.",
+  "settingsLanguage": "Language",
+  "settingsLanguageAbout": "Choose it in the system settings",
+  "settingsListed": "Already in the list",
+  "settingsLowerLimitAbout": "Your saved history is larger than {limit}. The oldest messages are deleted until it fits. You cannot undo this.",
+  "@settingsLowerLimitAbout": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLowerLimitTitle": "Delete the oldest messages?",
+  "settingsMarkdown": "Enable Markdown",
+  "settingsMarkdownAbout": "Render markdown formatting in messages",
+  "settingsMedia": "Media Previews",
+  "settingsMediaAll": "All Content",
+  "settingsMediaAllAbout": "Preview all external media. Any URL can trigger a request to an unknown server.",
+  "settingsMediaOff": "Off",
+  "settingsMediaOffAbout": "Turn off media previews.",
+  "settingsMediaSafe": "Safe",
+  "settingsMediaSafeAbout": "Preview media from your server's trusted file host only. Make no requests to external services.",
+  "settingsMediaTrusted": "Trusted Sources",
+  "settingsMediaTrustedAbout": "Also preview YouTube, Vimeo, SoundCloud, and similar known services.",
+  "settingsMegabytes": "{size} MB",
+  "@settingsMegabytes": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsMentionWords": "Custom Mentions",
+  "settingsMentionWordsAbout": "Additional words or phrases to highlight",
+  "settingsMentions": "Mentions",
+  "settingsMotd": "Show the message of the day",
+  "settingsMultiline": "Enable Multiline Input",
+  "settingsMultilineAbout": "Allow entering multiple lines of text",
+  "settingsNoneFound": "No results. Try fewer letters",
+  "settingsPrivacy": "Privacy",
+  "settingsQuitMessage": "Quit Message",
+  "settingsQuitMessageAbout": "Message shown when you disconnect from the server",
+  "settingsRemove": "Remove",
+  "settingsSavedHistory": "Saved history",
+  "settingsSearch": "Search settings",
+  "settingsShiftEnter": "Multiline on Shift+Enter",
+  "settingsShiftEnterAbout": "Use Shift+Enter for new lines (Enter sends)",
+  "settingsShowEvents": "Show All Events",
+  "settingsShowEventsAbout": "Display all server events in chat",
+  "settingsShowJoins": "Show Joins/Parts",
+  "settingsShowJoinsAbout": "Display when users join or leave channels",
+  "settingsShowKicks": "Show Kicks",
+  "settingsShowKicksAbout": "Display when users are kicked from channels",
+  "settingsShowNicks": "Show Nick Changes",
+  "settingsShowNicksAbout": "Display when users change their nickname",
+  "settingsShowQuits": "Show Quits",
+  "settingsShowQuitsAbout": "Display when users disconnect from server",
+  "settingsStatusMessages": "Status Messages",
+  "settingsSwipe": "Swipe to reply",
+  "settingsSwipeAbout": "Drag a message to the side to answer it",
+  "settingsTheme": "Theme",
+  "settingsThemeDark": "Dark",
+  "settingsThemeLight": "Light",
+  "settingsThemeSystem": "System default",
+  "settingsTitle": "Settings",
+  "settingsTyping": "Send Typing Notifications",
+  "settingsTypingAbout": "Let others know when you are typing",
   "signIn": "Sign in",
   "signInCallback": "Allow this callback address at the provider: {address}",
   "@signInCallback": {

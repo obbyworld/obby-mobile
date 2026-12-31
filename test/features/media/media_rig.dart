@@ -144,7 +144,7 @@ final class MediaRig {
                 for (final line in linesOf(
                   demoSaved(messages),
                   fold: scope.fold,
-                  shows: (_) => true,
+                  hides: (_) => false,
                 ))
                   ChatRow(line, scope: scope),
               ],

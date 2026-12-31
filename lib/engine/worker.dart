@@ -5,6 +5,7 @@ import 'package:drift/isolate.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
+import 'package:obby_mobile/engine/chat_saver.dart' show SavingRules;
 import 'package:obby_mobile/engine/chat_timeline.dart' show ifReadable;
 import 'package:obby_mobile/engine/connection.dart';
 import 'package:obby_mobile/engine/saved_chats.dart';
@@ -14,7 +15,7 @@ typedef WorkerStart = ({
   SendPort reports,
   HistoryPorts disk,
   HistoryPorts memory,
-  bool keepsHistory,
+  SavingRules rules,
 });
 
 /// Starts the isolate that owns every engine, socket and timer. Its first
@@ -35,7 +36,7 @@ Future<void> _run(WorkerStart start) async {
     start.reports.send,
     disk: await HistoryStore.connect(start.disk),
     memory: await HistoryStore.connect(start.memory),
-    keepsHistory: start.keepsHistory,
+    rules: start.rules,
   );
   calls.listen((call) => worker.handle(call as WorkerCall));
   start.reports.send(calls.sendPort);
@@ -46,13 +47,13 @@ final class _Worker {
     this._report, {
     required this._disk,
     required this._memory,
-    required this._keepsHistory,
+    required this._rules,
   });
 
   final void Function(WorkerReport report) _report;
   final HistoryStore _disk;
   final HistoryStore _memory;
-  bool _keepsHistory;
+  SavingRules _rules;
 
   /// Each one waits for its saved chats, and its calls wait for it. It is null
   /// after something failed that never should.
@@ -82,20 +83,25 @@ final class _Worker {
           if (connection == null) return answer.send(null);
           connection.ask(command, answer);
         }, answer: answer);
-      case Remove(:final server, :final done):
+      case Remove(:final server, :final quit, :final done):
         _with(server, (connection) async {
-          await connection?.close();
+          await connection?.close(quit);
           done.send(null);
         }, answer: done);
         unawaited(_connections.remove(server));
+      case FinishSaving(:final server, :final done):
+        _with(server, (connection) {
+          if (connection == null) return done.send(null);
+          connection.saver.whenSaved(() => done.send(null));
+        }, answer: done);
       case CheckLinks():
         for (final server in _connections.keys) {
           _with(server, (connection) => connection?.checkLink());
         }
-      case KeepHistory(:final isOn):
-        _keepsHistory = isOn;
+      case ChangeRules(:final rules):
+        _rules = rules;
         for (final server in _connections.keys) {
-          _with(server, (connection) => connection?.saver.keepsHistory = isOn);
+          _with(server, (connection) => connection?.saver.rules = rules);
         }
     }
   }
@@ -136,7 +142,7 @@ final class _Worker {
           chat.target,
       },
       missedOwner: missedOwner,
-      keepsHistory: _keepsHistory,
+      rules: _rules,
       // It may have changed them after we were asked for the new one.
       keys: known?.newestKeys ?? setUp.encryptionKeys,
     );

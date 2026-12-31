@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
@@ -10,6 +11,7 @@ import 'package:obby_mobile/app/shell/account_sheets.dart';
 import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/edit_server.dart';
 import 'package:obby_mobile/app/shell/nick_strip.dart';
+import 'package:obby_mobile/app/shell/own_profile.dart';
 import 'package:obby_mobile/app/shell/problem_strip.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
@@ -474,6 +476,12 @@ class _ServerChatsState extends State<ServerChats> {
                 icon: Icons.circle,
                 onPressed: () => session.send(const CommandSetAway()),
               ),
+          if (isConnected)
+            RowAction(
+              label: l10n.profileEdit,
+              icon: Icons.badge_outlined,
+              onPressed: () => editProfile(context, widget.server),
+            ),
           RowAction(
             label: l10n.channelsCopyNickname,
             icon: Icons.copy_rounded,
@@ -481,6 +489,11 @@ class _ServerChatsState extends State<ServerChats> {
           ),
           if (session != null)
             ..._accountActions(session, isConnected: isConnected),
+          RowAction(
+            label: l10n.settingsTitle,
+            icon: Icons.settings_outlined,
+            onPressed: () => context.push('/settings'),
+          ),
         ],
       ),
     );

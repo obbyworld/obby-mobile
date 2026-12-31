@@ -90,11 +90,12 @@ final class ChatLine extends ChatItem {
 DateTime timeOf(ChatMessage message) =>
     DateTime.fromMillisecondsSinceEpoch(message.key.timeMs);
 
-/// The rows of a chat, oldest first. Kinds that [shows] refuses are left out.
+/// The rows of a chat, oldest first. Messages that [hides] accepts are left
+/// out.
 List<ChatItem> itemsOf(
   List<HistoryWindow> windows, {
   required CaseFolded Function(String nick) fold,
-  required bool Function(MessageKind kind) shows,
+  required bool Function(ChatMessage message) hides,
   List<PendingSend> sends = const [],
   ChatMessage Function(PendingSend send)? messageOf,
   int? marked,
@@ -102,12 +103,12 @@ List<ChatItem> itemsOf(
   final byMsgid = {
     for (final window in windows)
       for (final SavedMessage(:message) in window.messages)
-        ?message.msgid: message,
+        if (!hides(message)) ?message.msgid: message,
   };
   final items = <ChatItem>[];
   void add(SavedMessage one, {PendingSend? send}) {
     final message = one.message;
-    if (!shows(message.kind)) return;
+    if (hides(message)) return;
     final above = switch (items.lastOrNull) {
       final ChatLine line => line,
       ChatGap() || null => null,

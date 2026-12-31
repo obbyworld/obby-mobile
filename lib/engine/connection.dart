@@ -24,7 +24,7 @@ final class Connection {
     required HistoryStore memory,
     required Set<CaseFolded> inMemory,
     required NetworkKey? missedOwner,
-    required bool keepsHistory,
+    required SavingRules rules,
     required String? keys,
   }) : engine = setUp.engine,
        network = setUp.network,
@@ -38,7 +38,7 @@ final class Connection {
       inMemory: inMemory,
       missedOwner: missedOwner,
       casemapping: setUp.casemapping,
-      keepsHistory: keepsHistory,
+      rules: rules,
       mayKeep: client.mayKeep,
       onSaved: (changes, diskResult) =>
           _report(HistorySaved(engine, changes, diskResult)),
@@ -125,9 +125,9 @@ final class Connection {
   }
 
   /// Ends when everything is saved.
-  Future<void> close() async {
+  Future<void> close([CommandQuit quit = const CommandQuit()]) async {
     _stopTrying();
-    if (_isLinked) _driver.send(const CommandQuit());
+    if (_isLinked) _driver.send(quit);
     // The last events are still on their way to us and can hold new keys.
     await Future<void>.delayed(Duration.zero);
     unawaited(_events.cancel());
@@ -235,6 +235,23 @@ final class Connection {
     }
   }
 
+  static const _profileKeys = [
+    'display-name', 'avatar', 'color', 'status', 'pronouns', 'homepage', //
+  ];
+  bool _isSubscribed = false;
+
+  /// The server tells us about others once we subscribe, and the engine repeats
+  /// that on each connection. It never tells us about ourselves.
+  void _readProfiles() {
+    final ClientState(:caps, :me) = client.state();
+    if (!caps.any((cap) => cap.name == 'draft/metadata-2')) return;
+    if (!_isSubscribed) {
+      _isSubscribed = true;
+      _driver.send(const CommandSubscribeMetadata(keys: _profileKeys));
+    }
+    _driver.send(CommandFetchMetadata(targets: [me.nick]));
+  }
+
   void _onEvent(ObbyEvent event) {
     switch (event) {
       case ObbyEventReconnectAfter(:final afterMs):
@@ -242,6 +259,7 @@ final class Connection {
         _retry?.cancel();
         _retry = Timer(Duration(milliseconds: afterMs), _dial);
       case ObbyEventRegistered():
+        _readProfiles();
         if (_historyFrom case final from?) saver.takeHistory(from);
         _historyFrom = null;
       case ObbyEventStsPolicy(:final port):

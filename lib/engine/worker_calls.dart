@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'package:meta/meta.dart';
 import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/engine/chat_saver.dart' show SavingRules;
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
 
@@ -83,6 +84,15 @@ final class Ask extends WorkerCall {
 
 /// Leaves a server, and answers once all of it is saved.
 final class Remove extends WorkerCall {
+  const new(this.server, this.quit, this.done);
+
+  final String server;
+  final CommandQuit quit;
+  final SendPort done;
+}
+
+/// Answers once all that a server has said until now is saved.
+final class FinishSaving extends WorkerCall {
   const new(this.server, this.done);
 
   final String server;
@@ -94,10 +104,10 @@ final class CheckLinks extends WorkerCall {
   const new();
 }
 
-final class KeepHistory extends WorkerCall {
-  const new({required this.isOn});
+final class ChangeRules extends WorkerCall {
+  const new(this.rules);
 
-  final bool isOn;
+  final SavingRules rules;
 }
 
 /// Answers with what [read] gets from the engine, or with null for an unknown

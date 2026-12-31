@@ -8,13 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 const _unused = {
   'CommandHistory',
   'CommandKick',
-  'CommandSetMode',
   'CommandSetNamedMode',
   'CommandRequestModes',
   'CommandListMasks',
   'CommandInvite',
-  'CommandSetRealname',
-  'CommandSetMetadata',
   'CommandSubscribeMetadata',
   'CommandRenameChannel',
   'CommandCreateInviteLink',

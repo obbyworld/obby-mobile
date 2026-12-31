@@ -11,6 +11,7 @@ import 'package:obby_mobile/app/shell/chat_search.dart';
 import 'package:obby_mobile/app/shell/list_pane.dart';
 import 'package:obby_mobile/app/shell/open_chat.dart';
 import 'package:obby_mobile/app/shell/open_person.dart';
+import 'package:obby_mobile/app/shell/own_profile.dart';
 import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
@@ -19,6 +20,7 @@ import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart' show foldName;
+import 'package:obby_mobile/features/settings/settings_page.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
 import 'package:obby_mobile/ui/strips/action_strip.dart';
@@ -67,6 +69,18 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
         SidePane.bot => const SizedBox.expand(),
       },
     ),
+    screens: [
+      GoRoute(
+        path: 'settings',
+        builder: (_, _) => Consumer<Startup>(
+          builder: (_, startup, _) => SettingsPage(startup.connections),
+        ),
+      ),
+      GoRoute(
+        path: 'profile/:server',
+        builder: (_, state) => OwnProfile(state.pathParameters['server']!),
+      ),
+    ],
   );
 
   late final StreamSubscription<String> _links;
@@ -150,29 +164,51 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final startup = _startup;
-    final app = MaterialApp.router(
+    Widget app(ThemeMode mode) => MaterialApp.router(
       title: 'Obby',
       debugShowCheckedModeBanner: false,
       theme: obbyTheme(Brightness.light),
       darkTheme: obbyTheme(Brightness.dark),
+      themeMode: mode,
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,
+      localeListResolutionCallback: resolveLocale,
       routerConfig: _router,
       builder: (context, shell) =>
           startup == null ? _Unreadable(() => setState(_start)) : shell!,
     );
     return startup == null
-        ? app
+        ? app(.system)
         : MultiProvider(
             providers: [
               ChangeNotifierProvider.value(value: startup),
               Provider.value(value: startup.values),
               Provider.value(value: startup.drafts),
             ],
-            child: app,
+            child: ValueListenableBuilder(
+              valueListenable: startup.values.of(Setting.theme),
+              builder: (_, mode, _) => app(mode),
+            ),
           );
   }
 }
+
+/// Flutter only compares the region, and Hong Kong or a phone set to
+/// traditional characters elsewhere would get the simplified ones.
+@visibleForTesting
+Locale resolveLocale(List<Locale>? wanted, Iterable<Locale> known) =>
+    basicLocaleListResolution([
+      for (final locale in wanted ?? const <Locale>[])
+        switch (locale) {
+          Locale(languageCode: 'zh', scriptCode: 'Hant') ||
+          Locale(
+            languageCode: 'zh',
+            scriptCode: null,
+            countryCode: 'HK' || 'MO',
+          ) => const Locale('zh', 'TW'),
+          _ => locale,
+        },
+    ], known);
 
 class _Unreadable extends StatelessWidget {
   const new(this.onTryAgain);

@@ -11,6 +11,7 @@ import 'package:obby_mobile/data/db/history_database.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
+import 'package:obby_mobile/data/settings/ignore_list.dart';
 
 /// Changes the saved history.
 final class HistoryWriter {
@@ -24,10 +25,12 @@ final class HistoryWriter {
   /// has to wait for running reads.
   bool _isJournalStale = true;
 
-  /// Saves what happened since the last call, all of it or nothing.
+  /// Saves what happened since the last call, all of it or nothing. What
+  /// [ignored] people say never counts as unread.
   Future<List<ChatChanges>> apply(
     List<ChatWrites> writes, {
     required ApplyEdit applyEdit,
+    IgnoreList? ignored,
   }) async {
     if (!writes.any(_mayChangeAnything)) return const [];
     final confirmed = [for (final chat in writes) ...chat.confirmed];
@@ -35,7 +38,8 @@ final class HistoryWriter {
       if (confirmed.isNotEmpty) await _db.removeSends(jsonEncode(confirmed));
       return [
         for (final chat in writes)
-          if (_mayChangeAnything(chat)) ?await _applyTo(chat, applyEdit),
+          if (_mayChangeAnything(chat))
+            ?await _applyTo(chat, applyEdit, ignored),
       ];
     });
     await _emptyJournal();
@@ -156,7 +160,11 @@ final class HistoryWriter {
       if (isRedaction(change.edit)) change,
   ];
 
-  Future<ChatChanges?> _applyTo(ChatWrites writes, ApplyEdit applyEdit) async {
+  Future<ChatChanges?> _applyTo(
+    ChatWrites writes,
+    ApplyEdit applyEdit,
+    IgnoreList? ignored,
+  ) async {
     final keeps = writes.isKept;
     final chat = keeps
         ? await _addChat(writes.chat)
@@ -189,7 +197,7 @@ final class HistoryWriter {
       applyEdit,
       isPage: writes.page != null,
     );
-    await _saveMerge(chat, merge, savesWaiting: keeps);
+    await _saveMerge(chat, merge, ignored, savesWaiting: keeps);
     await changeGaps();
     if (merge.removesText) _isJournalStale = true;
 
@@ -254,7 +262,8 @@ final class HistoryWriter {
 
   Future<void> _saveMerge(
     ChatRow chat,
-    ChatMerge merge, {
+    ChatMerge merge,
+    IgnoreList? ignored, {
     required bool savesWaiting,
   }) async {
     final redacted = merge.redactedWhileWaiting;
@@ -264,7 +273,13 @@ final class HistoryWriter {
     await _db.batch((batch) {
       batch.insertAll(_db.messages, [
         for (final (:message, :id) in merge.added)
-          _rowOf(message, chat, merge, id: id),
+          _rowOf(
+            message,
+            chat,
+            merge,
+            id: id,
+            isIgnored: ignored?.hidesMessage(message) ?? false,
+          ),
       ]);
       for (final SavedMessage(:id, :message) in merge.edited) {
         batch.update(
@@ -313,6 +328,7 @@ final class HistoryWriter {
     ChatRow chat,
     ChatMerge merge, {
     required int? id,
+    required bool isIgnored,
   }) {
     final repliesToMe = !message.own && merge.isOwn(message.replyTo);
     final (:words, :marks) = indexedTextOf(
@@ -322,7 +338,10 @@ final class HistoryWriter {
       repliesToMe: repliesToMe,
     );
     final counts =
-        isSpoken(message.kind) && !message.own && message.redacted == null;
+        isSpoken(message.kind) &&
+        !message.own &&
+        !isIgnored &&
+        message.redacted == null;
     return MessagesCompanion.insert(
       id: Value.absentIfNull(id),
       chat: chat.id,

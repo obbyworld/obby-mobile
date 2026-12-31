@@ -13,6 +13,7 @@ import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_browser.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
@@ -72,6 +73,7 @@ class _Chat extends StatelessWidget {
                 session?.targetOf(chat),
                 session?.state,
                 session?.problem,
+                startup.values.of(Setting.ignoreList),
               ]),
               builder: (context, _) => _buildHeader(context, startup, session),
             ),
@@ -88,11 +90,12 @@ class _Chat extends StatelessWidget {
                   onSeen: news.markNoticesSeen,
                   onIrcLink: (link) => openServerLink(context, shell, link),
                 ),
-                (final session?, final news) when !_isNotices => _buildChat(
-                  context,
-                  session,
-                  news,
-                ),
+                (final session?, final news) when !_isNotices =>
+                  ValueListenableBuilder(
+                    valueListenable: session.clearings,
+                    builder: (context, clearings, _) =>
+                        _buildChat(context, session, news, clearings),
+                  ),
                 _ => const SizedBox.expand(),
               },
             ),
@@ -102,11 +105,16 @@ class _Chat extends StatelessWidget {
     );
   }
 
-  Widget _buildChat(BuildContext context, Session session, ServerNews? news) {
+  Widget _buildChat(
+    BuildContext context,
+    Session session,
+    ServerNews? news,
+    int clearings,
+  ) {
     final id = session.fold(chat);
     final media = news == null ? null : ChatMedia(news.media, id);
     return ChatView(
-      key: ValueKey((session, id)),
+      key: ValueKey((session, id, clearings)),
       session: session,
       chat: chat,
       unread: news?.unread,
@@ -147,6 +155,7 @@ class _Chat extends StatelessWidget {
       onMembers: session != null && target.isChannel
           ? () => shell.openSide(SidePane.members)
           : null,
+      ignored: session?.ignored,
       pictures: _picture,
       onTap: session == null
           ? null

@@ -6,11 +6,11 @@ import '../../../tool/demo/messages.dart';
 
 List<ChatLine> _lines(
   List<ChatMessage> messages, {
-  bool Function(MessageKind)? shows,
+  bool Function(ChatMessage)? hides,
 }) => linesOf(
   demoSaved(messages),
   fold: (nick) => nick.toLowerCase(),
-  shows: shows ?? (_) => true,
+  hides: hides ?? (_) => false,
 );
 
 List<bool> _starts(List<ChatMessage> messages) => [
@@ -146,12 +146,12 @@ void main() {
     });
   });
 
-  test('a hidden kind leaves no trace', () {
+  test('a hidden message leaves no trace', () {
     final lines = _lines([
       demoMessage('ada', 'one'),
       _event('iris', _join),
       demoMessage('ada', 'two'),
-    ], shows: (kind) => kind is! MessageKindJoin);
+    ], hides: (message) => message.kind is MessageKindJoin);
     expect([for (final line in lines) line.startsGroup], [true, false]);
   });
 

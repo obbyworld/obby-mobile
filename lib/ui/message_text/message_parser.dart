@@ -27,10 +27,10 @@ class MessageParser {
     required this.linkLabel,
     this.readsMarkdown = true,
     this.fold = _sameText,
-    Iterable<String> names = const [],
+    this.names,
     this.mostCharacters = 4000,
     this.mostLines = 200,
-  }) : _names = _patternFor(names, fold);
+  });
 
   /// The short form of an address, or null when it has to stay plain text.
   final String? Function(String address) linkLabel;
@@ -38,27 +38,15 @@ class MessageParser {
 
   /// How the server compares names.
   final String Function(String text) fold;
+
+  /// Finds our nick and the reader's own words in a text that is folded.
+  final RegExp? names;
   final int mostCharacters;
   final int mostLines;
 
-  final RegExp? _names;
   final _cache = <String, ParsedMessage>{};
 
   static String _sameText(String text) => text;
-
-  /// Matches our nick and the reader's own words where they stand alone.
-  static RegExp? _patternFor(
-    Iterable<String> names,
-    String Function(String) fold,
-  ) {
-    final folded = [
-      for (final name in names)
-        if (name.trim().isNotEmpty) RegExp.escape(fold(name.trim())),
-    ]..sort((a, b) => b.length.compareTo(a.length));
-    if (folded.isEmpty) return null;
-    const nick = r'[\p{L}\p{N}_\[\]\\`^{}|-]';
-    return RegExp('(?<!$nick)(?:${folded.join('|')})(?!$nick)', unicode: true);
-  }
 
   ParsedMessage parse(String text) {
     final known = _cache.remove(text);
@@ -85,13 +73,13 @@ class MessageParser {
       mostCharacters: mostCharacters,
       mostLines: mostLines,
     );
-    final folded = _names == null ? '' : fold(raw.text);
+    final folded = names == null ? '' : fold(raw.text);
     final inline = InlineParser(
       raw,
       readsMarkdown: readsMarkdown,
       linkLabel: linkLabel,
       names: folded.length == raw.text.length
-          ? (_names?.allMatches(folded).toList() ?? const [])
+          ? (names?.allMatches(folded).toList() ?? const [])
           : const [],
     );
     final blocks = _BlockReader(

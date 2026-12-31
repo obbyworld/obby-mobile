@@ -91,7 +91,7 @@ final class Startup extends ChangeNotifier {
         gate: gate,
         networkChanges: _networkChanges,
       );
-      void follow() => _followSessions(connections, disk);
+      void follow() => _followSessions(connections, [disk.read, memory.read]);
       connections.sessions.addListener(follow);
       follow();
       _connections = connections;
@@ -107,7 +107,7 @@ final class Startup extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _followSessions(Connections connections, HistoryStore disk) {
+  void _followSessions(Connections connections, List<HistoryReader> histories) {
     final sessions = connections.sessions.value;
     _news.removeWhere((session, news) {
       final isGone = !sessions.contains(session);
@@ -118,7 +118,7 @@ final class Startup extends ChangeNotifier {
       _news[session] ??= ServerNews(
         session,
         values,
-        disk.read,
+        histories,
         gate,
         networks: BouncerNetworks(session, values, connections),
       );

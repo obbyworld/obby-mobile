@@ -5,8 +5,11 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.provider.Settings
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -45,7 +48,18 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "world.obby.mobile/privacy")
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, "world.obby.mobile/language")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "choose" -> {
+                        startActivity(languageSettings())
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(messenger, "world.obby.mobile/privacy")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "copyPicture" -> {
@@ -65,6 +79,14 @@ class MainActivity : FlutterActivity() {
                 }
             }
     }
+
+    // Before Android 13 there is one language for all apps.
+    private fun languageSettings() =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", packageName, null))
+        } else {
+            Intent(Settings.ACTION_LOCALE_SETTINGS)
+        }
 
     private fun applyHiding() {
         window.setFlags(if (isHidden) FLAG_SECURE else 0, FLAG_SECURE)
