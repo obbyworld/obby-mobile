@@ -5,8 +5,9 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
-import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/form_fields.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
 /// Gives an account another password. With an [account] the reader forgot the
@@ -111,7 +112,7 @@ class _PasswordSheetState extends State<PasswordSheet>
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final hint = Theme.of(context).textTheme.bodySmall;
-    return AccountForm(
+    return SheetColumn(
       key: ValueKey(_step),
       action: switch (_step) {
         .account => l10n.accountSendCode,

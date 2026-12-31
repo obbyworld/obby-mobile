@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/engine/answers.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/refusal_text.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
-import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 const registration = 'draft/account-registration';
 const recovery = 'draft/account-recovery';
@@ -18,8 +19,6 @@ Capability? capabilityOf(Session session, String name) =>
 
 /// Sends what the reader typed about their account, and waits for the answer.
 mixin AccountRequests<T extends StatefulWidget> on SheetForm<T> {
-  static const _patience = Duration(seconds: 30);
-
   Session get session;
 
   String? failure;
@@ -41,7 +40,7 @@ mixin AccountRequests<T extends StatefulWidget> on SheetForm<T> {
     ObbyEvent? answer;
     if (await _isConnected()) {
       session.awaitsAnswer = true;
-      answer = await _first(
+      answer = await session.firstEvent(
         (event) => isAnswer(event) || _isRefusal(event),
         after: () => session.send(command),
       );
@@ -61,28 +60,11 @@ mixin AccountRequests<T extends StatefulWidget> on SheetForm<T> {
   /// connection also brings no late answer.
   Future<bool> _isConnected() async =>
       isConnected && !session.awaitsAnswer ||
-      await _first((event) => event is ObbyEventRegistered, after: connect) !=
+      await session.firstEvent(
+            (event) => event is ObbyEventRegistered,
+            after: connect,
+          ) !=
           null;
-
-  Future<ObbyEvent?> _first(
-    bool Function(ObbyEvent event) test, {
-    required VoidCallback after,
-  }) async {
-    final answer = Completer<ObbyEvent?>();
-    void end([ObbyEvent? event]) {
-      if (!answer.isCompleted) answer.complete(event);
-    }
-
-    final listening = session.events.expand((events) => events).listen((event) {
-      if (test(event)) end(event);
-    }, onDone: end);
-    final patience = Timer(_patience, end);
-    after();
-    final event = await answer.future;
-    patience.cancel();
-    unawaited(listening.cancel());
-    return event;
-  }
 }
 
 bool _isRefusal(ObbyEvent event) => switch (event) {
@@ -122,76 +104,6 @@ String? _failureOf(L10n l10n, ObbyEvent? answer) => switch (answer) {
     'CODE_EXPIRED' => l10n.accountCodeExpired,
     _ => l10n.accountRefused(shownName(text)),
   },
-  ObbyEventCommandRefused(:final reason) => switch (reason) {
-    RefusalInsecureLink() => l10n.accountNotEncrypted,
-    RefusalNotOffered() => l10n.accountNotOffered,
-    RefusalDisconnected() => l10n.channelsNotConnected,
-    RefusalInvalid() ||
-    RefusalTooLong() ||
-    RefusalUnknownBotCommand() ||
-    RefusalBotOption() ||
-    RefusalKeysUnavailable() => l10n.accountInvalid,
-  },
+  ObbyEventCommandRefused(:final reason) => refusalText(reason, l10n),
   _ => null,
 };
-
-/// The column of a sheet about the account: its [children], what went wrong
-/// and the button that sends it.
-class AccountForm extends StatelessWidget {
-  const new({
-    required this.children,
-    required this.action,
-    required this.isWaiting,
-    required this.failure,
-    required this.onSubmit,
-    this.others = const [],
-    super.key,
-  });
-
-  final List<Widget> children;
-  final String action;
-  final bool isWaiting;
-  final String? failure;
-
-  /// Runs once every field is right.
-  final VoidCallback onSubmit;
-
-  /// More buttons, below the main one.
-  final List<Widget> others;
-
-  @override
-  Widget build(BuildContext context) => Form(
-    child: AutofillGroup(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            ...children,
-            if (failure case final failure?)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  failure,
-                  style: Theme.of(context).textTheme.bodySmall!
-                      .copyWith(color: ObbyColors.of(context).danger),
-                ),
-              ),
-            Builder(
-              builder: (context) => FilledButton(
-                onPressed: isWaiting
-                    ? null
-                    : () {
-                        if (Form.of(context).validate()) onSubmit();
-                      },
-                child: Text(action, textAlign: .center),
-              ),
-            ),
-            ...others,
-          ],
-        ),
-      ),
-    ),
-  );
-}

@@ -25,7 +25,7 @@ void main() {
   final list = find.byType(MemberList).hitTestable();
   bool isShown(Finder finder) => finder.evaluate().isNotEmpty;
 
-  Future<void> open(WidgetTester tester, Size size) async {
+  Future<ScriptedServer> open(WidgetTester tester, Size size) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = size;
@@ -34,6 +34,12 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final server = await ScriptedServer.start(
       answer: (client, line) {
+        if (line == 'MODE #tea b' || line == 'MODE #tea +b') {
+          client
+            ..say(':irc.test 367 maya #tea bob!*@*')
+            ..say(':irc.test 368 maya #tea :End');
+          return true;
+        }
         if (line != 'WHOIS bob') return false;
         client
           ..say(':irc.test 311 maya bob u h * :Likes tea')
@@ -50,6 +56,7 @@ void main() {
       ),
     );
     await tester.until(() => hasJoined(server, '#coffee'));
+    return server;
   }
 
   testWidgets('the header of a channel leads to its members', (tester) async {
@@ -118,6 +125,44 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.byType(BackButton).hitTestable());
     await tester.until(() => isShown(bob));
+    await tester.leave();
+  });
+
+  testWidgets('offers to kick somebody as soon as we may', (tester) async {
+    final server = await open(tester, const Size(1280, 800));
+    await tester.until(() => isShown(bob));
+    await tester.longPress(bob);
+    await tester.untilShown('Ignore user');
+    expect(find.text('Kick user'), findsNothing);
+    server.clients.single.say(':irc.test MODE #tea +o maya');
+    await tester.tapText('Kick user');
+    await tester.untilShown('Kick bob from #tea');
+    await tester.tap(find.widgetWithText(FilledButton, 'Kick user'));
+    await tester.untilShown('The server refused: Unknown command');
+    expect(server.clients.single.heard, contains('KICK #tea bob'));
+    await tester.leave();
+  });
+
+  testWidgets('a turn of the phone keeps what the reader asks for', (
+    tester,
+  ) async {
+    final server = await open(tester, const Size(1280, 800));
+    server.clients.single.say(':irc.test MODE #tea +o maya');
+    // Our row goes above theirs.
+    await tester.untilShown('Op  1');
+    await tester.longPress(bob);
+    await tester.untilShown('Ban user');
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tapText('Ban user');
+    await tester.untilShown('Ban bob from #tea');
+    await tester.tap(find.byType(Switch));
+    tester.view.physicalSize = const Size(1280, 800);
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.widgetWithText(FilledButton, 'Ban user'));
+    await tester.untilShown('bob is banned from #tea');
     await tester.leave();
   });
 }

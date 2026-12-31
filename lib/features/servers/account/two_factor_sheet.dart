@@ -6,11 +6,12 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
-import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/privacy/hidden_from_capture.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
+import 'package:obby_mobile/ui/sheets/form_fields.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
@@ -152,7 +153,7 @@ class _TwoFactorSheetState extends State<TwoFactorSheet>
     ];
     if (_enrolment case (:final secret, :final address)?) {
       return HiddenFromCapture(
-        child: AccountForm(
+        child: SheetColumn(
           key: const ValueKey('add'),
           action: l10n.accountVerify,
           isWaiting: isWaiting,
@@ -208,7 +209,7 @@ class _TwoFactorSheetState extends State<TwoFactorSheet>
       );
     }
     if (_isDisabling) {
-      return AccountForm(
+      return SheetColumn(
         key: const ValueKey('disable'),
         action: l10n.twoFactorDisable,
         isWaiting: isWaiting,
@@ -222,7 +223,7 @@ class _TwoFactorSheetState extends State<TwoFactorSheet>
     }
     final isEnabled = _isEnabled;
     final isLast = _credentials.length == 1 && isEnabled != false;
-    return AccountForm(
+    return SheetColumn(
       key: const ValueKey('list'),
       action: l10n.twoFactorAdd,
       isWaiting: isWaiting,

@@ -384,6 +384,38 @@
       }
     }
   },
+  "inviteLinkCreate": "Create invite link",
+  "inviteLinkDelete": "Delete invite link",
+  "inviteLinkDeleteQuestion": "Nobody can join {channel} with this link any more.",
+  "@inviteLinkDeleteQuestion": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteLinks": "Invite links",
+  "inviteSend": "Send invite",
+  "inviteSent": "{nick} is invited to {channel}",
+  "@inviteSent": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteTitle": "Invite to {channel}",
+  "@inviteTitle": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteUser": "Invite user",
   "joinBanned": "You are banned from this channel",
   "joinEnterKey": "Enter the channel key",
   "joinFull": "This channel is full",
@@ -491,6 +523,138 @@
   "membersVoice": "Voice",
   "messageCopied": "Copied",
   "messageCopy": "Copy",
+  "moderationAccount": "Whoever uses this account",
+  "moderationAddress": "Everyone with this address",
+  "moderationAlsoHits": "Also hits {names}",
+  "@moderationAlsoHits": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "moderationAlsoHitsMore": "Also hits {names} and {count} more",
+  "@moderationAlsoHitsMore": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moderationBan": "Ban user",
+  "moderationBanTitle": "Ban {nick} from {channel}",
+  "@moderationBanTitle": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "moderationBanned": "{nick} is banned from {channel}",
+  "@moderationBanned": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "moderationDays": "{count, plural, one {{count} day} other {{count} days}}",
+  "@moderationDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moderationForever": "Until lifted",
+  "moderationHours": "{count, plural, one {{count} hour} other {{count} hours}}",
+  "@moderationHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moderationKick": "Kick user",
+  "moderationKickNow": "Kick now as well",
+  "moderationKickTitle": "Kick {nick} from {channel}",
+  "@moderationKickTitle": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "moderationMayHitMore": "May hit others here too",
+  "moderationMinutes": "{count, plural, one {{count} minute} other {{count} minutes}}",
+  "@moderationMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moderationMute": "Mute user",
+  "moderationMuteTitle": "Mute {nick} in {channel}",
+  "@moderationMuteTitle": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "moderationMuted": "{nick} can no longer write in {channel}",
+  "@moderationMuted": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "moderationNick": "Whoever uses this nickname",
+  "moderationNotKicked": "{nick} is banned but still here. {reason}",
+  "@moderationNotKicked": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "moderationRanks": "Change rank",
+  "moderationRanksTitle": "Rank of {nick} in {channel}",
+  "@moderationRanksTitle": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      },
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "moderationReason": "Reason (optional)",
+  "moderationUnchanged": "The server did not change its list",
   "nickLoggedOut": "You are not logged in",
   "nickNotRegistered": "{nick} is not registered. Register it to keep it",
   "@nickNotRegistered": {

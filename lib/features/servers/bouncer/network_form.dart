@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
-import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/form_fields.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
 /// Adds a network to the bouncer of [session], or changes [network].
@@ -97,7 +98,7 @@ class _NetworkFormState extends State<NetworkForm>
     final l10n = L10n.of(context);
     NetworkField field(String name, String label) =>
         NetworkField(_fields[name]!, label: label);
-    return AccountForm(
+    return SheetColumn(
       action: widget.network == null ? l10n.bouncerAdd : l10n.channelsSave,
       isWaiting: isWaiting,
       failure: failure,

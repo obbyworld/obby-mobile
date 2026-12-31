@@ -48,6 +48,14 @@ final class LiveValue<T> extends ValueNotifier<T> {
     _readIfNeeded();
   }
 
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (hasListeners || _onListen == null) return;
+    _nextRead?.cancel();
+    _nextRead = null;
+  }
+
   void _readIfNeeded() {
     if (_isDisposed || _isReading || !_isStale || _nextRead != null) return;
     if (!hasListeners && _onListen != null) return;
