@@ -410,9 +410,20 @@ final class Session {
   List<String> get _ignored => _values.of(Setting.ignoreList).value;
 
   /// Whether the reader wants to hear nothing of whoever this is.
-  bool isIgnored(String nick, {String? username, String? host}) => _ignored.any(
-    (mask) => matches(mask, nick, username: username, host: host),
-  );
+  bool isIgnored(String nick, {String? username, String? host}) {
+    final by = (_ignored, _of(Setting.casemapping).value);
+    if (by != _knownBy || _known.length > _mostKnown) _known.clear();
+    _knownBy = by;
+    return _known[(nick, username, host)] ??= _ignored.any(
+      (mask) => matches(mask, nick, username: username, host: host),
+    );
+  }
+
+  /// A chat asks for each of its messages whenever something in it changes, and
+  /// the answer stays the same until the list does.
+  final Map<(String, String?, String?), bool> _known = {};
+  (List<String>, String)? _knownBy;
+  static const _mostKnown = 10000;
 
   /// The same with the address that [nick] has now, as far as we know it.
   /// [hostsOf] tells when we know more.
