@@ -11,18 +11,19 @@ import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/system_log.dart';
-import 'package:obby_mobile/features/media/viewer/copy_picture.dart';
 import 'package:obby_mobile/data/system_notifications.dart';
+import 'package:obby_mobile/features/media/viewer/copy_picture.dart';
 
 Future<void> main(List<String> arguments) async {
   installNetworkGuard();
   if (Platform.isAndroid && !kDebugMode) logOnlyErrors();
   WidgetsFlutterBinding.ensureInitialized();
+  final hasWindow = !arguments.contains('no-window');
   final isPhone = Platform.isAndroid || Platform.isIOS;
   runApp(
     ObbyApp(
       await AppFolders.find(),
-      hasWindow: !arguments.contains('no-window'),
+      hasWindow: hasWindow,
       networkChanges: Connectivity().onConnectivityChanged,
       links: isPhone
           ? const EventChannel('world.obby.mobile/links')
@@ -35,5 +36,5 @@ Future<void> main(List<String> arguments) async {
   );
   unawaited(findDownloads());
   unawaited(deleteHandedOver());
-  watchCopiedPicture();
+  watchCopiedPicture(hasWindow: hasWindow);
 }

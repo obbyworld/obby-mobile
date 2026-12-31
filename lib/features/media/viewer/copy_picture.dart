@@ -20,9 +20,9 @@ Future<File> _copyOnDisk() async => File(
 );
 
 /// Deletes the file of [copyPicture] now and each time the reader comes back,
-/// unless the clipboard still names it.
-AppLifecycleListener watchCopiedPicture() {
-  unawaited(_deleteCopiedPicture());
+/// unless the clipboard still names it. Only a window can ask the clipboard.
+AppLifecycleListener watchCopiedPicture({required bool hasWindow}) {
+  if (hasWindow) unawaited(_deleteCopiedPicture());
   return AppLifecycleListener(onResume: _deleteCopiedPicture);
 }
 

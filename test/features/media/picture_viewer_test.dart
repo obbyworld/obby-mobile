@@ -386,7 +386,7 @@ void main() {
       await tester.tap(find.byTooltip('Copy'));
       await rig.until(tester, () => find.text('Copied').evaluate().isNotEmpty);
       calls.clear();
-      final watch = watchCopiedPicture();
+      final watch = watchCopiedPicture(hasWindow: true);
       addTearDown(watch.dispose);
       await tester.pump();
       comeBack();
