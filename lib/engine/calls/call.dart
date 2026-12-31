@@ -510,9 +510,10 @@ final class Call {
 
   /// Captures and sends nothing from now on, until the call is back.
   void _stop() {
-    _hangUp();
     _startWaiting();
-    if (!_isTooLate()) _phase.value = const CallReturning();
+    if (_isTooLate()) return;
+    _phase.value = const CallReturning();
+    _hangUp();
   }
 
   void _end(CallEnd reason) {
