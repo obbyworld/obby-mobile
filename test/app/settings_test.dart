@@ -326,12 +326,12 @@ void main() {
     expect(find.text('Already in the list'), findsOne);
     await add('eve@example.org');
     expect(find.textContaining('Enter a pattern like'), findsOne);
-    await add('*!*@example.org');
-    expect(list.value, ['HistServ!*@*', 'eve!*@*', '*!*@example.org']);
+    await add('*!troll@example.org');
+    expect(list.value, ['HistServ!*@*', 'eve!*@*', '*!troll@example.org']);
 
     await tester.tap(find.byTooltip('Remove').first);
     await tester.pumpAndSettle();
-    expect(list.value, ['eve!*@*', '*!*@example.org']);
+    expect(list.value, ['eve!*@*', '*!troll@example.org']);
   });
 
   testWidgets('keeps what the reader types for others', (tester) async {

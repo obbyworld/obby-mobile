@@ -279,6 +279,8 @@ final class Call {
             ObbyEventHistoryGap() ||
             ObbyEventMasksListed() ||
             ObbyEventChannelsListed() ||
+            ObbyEventChannelListFailed() ||
+            ObbyEventMessageOfTheDay() ||
             ObbyEventInviteLinks() ||
             ObbyEventNamedModesOffered() ||
             ObbyEventInvited() ||

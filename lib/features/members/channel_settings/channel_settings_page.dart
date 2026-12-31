@@ -13,7 +13,6 @@ import 'package:obby_mobile/features/members/asks.dart';
 import 'package:obby_mobile/features/members/channel_settings/channel_fact.dart';
 import 'package:obby_mobile/features/members/channel_settings/mask_list_page.dart';
 import 'package:obby_mobile/features/members/channel_settings/mode_words.dart';
-import 'package:obby_mobile/features/members/rights.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/one_line.dart';
@@ -79,12 +78,8 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
   late final ValueListenable<TargetSummary?> _channel = widget.session.targetOf(
     widget.channel,
   );
-  late final ValueListenable<List<Member>> _members = widget.session.membersOf(
-    widget.channel,
-  );
   late final Listenable _changes = Listenable.merge([
     _channel,
-    _members,
     widget.session.state,
   ]);
   late final Map<ChannelFact, _Field> _facts = {
@@ -101,17 +96,6 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
 
   ClientState get _state => widget.session.state.value;
   Iterable<_Field> get _fields => _facts.values.followedBy(_modes.values);
-
-  bool get _isConnected => _state.phase == ConnectionPhase.registered;
-
-  bool get _mayChange =>
-      _isConnected &&
-      runsChannel(
-        _members.value,
-        _state.me.nick,
-        isupport: _state.isupport,
-        fold: widget.session.fold,
-      );
 
   @override
   void initState() {
@@ -222,14 +206,13 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final channel = _channel.value;
-    final mayChange = channel != null && _mayChange;
-    // Everybody may change a topic that is not protected.
-    final mayChangeTopic =
-        mayChange ||
-        channel != null && _isConnected && !channel.modes.containsKey('t');
+    final isConnected = _state.phase == .registered;
+    final mayChange = isConnected && channel?.mayChangeModes != .no;
+    final mayChangeTopic = isConnected && channel?.maySetTopic != .no;
     return EditPage(
       title: l10n.channelSettings,
-      isEdited: mayChangeTopic && _fields.any((it) => it.isEdited),
+      isEdited:
+          (mayChange || mayChangeTopic) && _fields.any((it) => it.isEdited),
       isSaving: _isSaving,
       onSave: () => unawaited(_save()),
       children: channel == null
@@ -237,7 +220,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
           : [
               _header(channel),
               for (final fact in ChannelFact.values)
-                if (mayChange || mayChangeTopic && fact == .topic)
+                if (fact == .topic ? mayChangeTopic : mayChange)
                   if (fact.isOfferedIn(_state)) _factField(fact, l10n),
               if (mayChange) ...[
                 if (_facts[ChannelFact.name]!.isEdited)

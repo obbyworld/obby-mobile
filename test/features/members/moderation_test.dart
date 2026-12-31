@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/engine/answers.dart';
 import 'package:obby_mobile/features/members/ban_sheet.dart';
+import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
 import 'package:obby_mobile/features/members/invite_links.dart';
 import 'package:obby_mobile/features/members/invite_sheet.dart';
 import 'package:obby_mobile/features/members/kick_sheet.dart';
 import 'package:obby_mobile/features/members/rank_sheet.dart';
-import 'package:obby_mobile/features/members/rights.dart';
 
 import 'members_fixture.dart';
 import 'moderation_fixture.dart';
@@ -22,17 +25,11 @@ void main() {
 
   Finder button(String text) => find.widgetWithText(FilledButton, text);
 
-  final hasLeft = changed(
-    const ModelChangeMemberLeft(channel: '#Tea', nick: 'Ada'),
-  );
-
   testWidgets('kicks with a reason, and shows why it was refused', (
     tester,
   ) async {
     final server = await Moderated.start(tester);
     server.answers = (_) => [
-      // About somebody else, so it says nothing of this kick.
-      refused('401', ['maya', 'carl', 'No such nick']),
       refused('972', ['maya', 'KICK', 'ada is a channel admin']),
     ];
     await openSheet(
@@ -48,30 +45,16 @@ void main() {
       findsOneWidget,
     );
     expect(server.takeSent(), [
-      const CommandKick(
-        channel: '#tea',
-        nick: 'ada',
-        reason: 'enough',
-      ).toJson(),
+      sentAs(const CommandKick(channel: '#tea', nick: 'ada', reason: 'enough')),
     ]);
 
-    server.answers = (_) => [hasLeft];
+    server.answers = (_) => const [];
     await press(tester, button('Kick user'));
     expect(find.text('Kick ada from #tea'), findsNothing);
   });
 
   testWidgets('bans whom it says, and takes it back', (tester) async {
     final server = await Moderated.start(tester);
-    var list = <String>[];
-    server.answers = (command) => switch (command) {
-      CommandSetMode(:final modes, :final args) => () {
-        list = modes == '+b' ? args : [];
-        return const <ObbyEvent>[];
-      }(),
-      CommandListMasks() => [banned(list)],
-      CommandKick() => [hasLeft],
-      _ => const [],
-    };
     await openSheet(
       tester,
       (context) => showBanSheet(
@@ -90,25 +73,28 @@ void main() {
     // The account hits nobody else, so it was chosen.
     await press(tester, button('Ban user'));
     expect(server.takeSent(), [
-      const CommandSetMode(
-        target: '#tea',
-        modes: '+b',
-        args: ['~time:60:~account:ada_l'],
-      ).toJson(),
-      const CommandListMasks(channel: '#tea', mode: 'b').toJson(),
-      const CommandKick(channel: '#tea', nick: 'ada').toJson(),
+      sentAs(
+        const CommandSetMode(
+          target: '#tea',
+          modes: '+b',
+          args: ['~time:60:~account:ada_l'],
+        ),
+      ),
+      sentAs(const CommandKick(channel: '#tea', nick: 'ada')),
     ]);
     expect(find.text('ada is banned from #tea'), findsOneWidget);
     await press(tester, find.text('Undo'));
     expect(
-      server.takeSent().first,
-      const CommandSetMode(
-        target: '#tea',
-        modes: '-b',
-        args: ['~time:60:~account:ada_l'],
-      ).toJson(),
+      server.takeSent().single,
+      sentAs(
+        const CommandSetMode(
+          target: '#tea',
+          modes: '-b',
+          args: ['~time:60:~account:ada_l'],
+        ),
+      ),
     );
-    expect(list, isEmpty);
+    expect(server.bans, isEmpty);
   });
 
   testWidgets('says that a ban did not come about, or a kick after it', (
@@ -116,7 +102,8 @@ void main() {
   ) async {
     final server = await Moderated.start(tester);
     server.answers = (command) => [
-      if (command is CommandListMasks) banned(const []),
+      if (command is CommandSetMode)
+        refused('478', ['maya', '#tea', '~account:ada_l', 'List is full']),
     ];
     await openSheet(
       tester,
@@ -129,16 +116,10 @@ void main() {
       ),
     );
     await press(tester, button('Ban user'));
-    expect(find.text('The server did not change its list'), findsOneWidget);
+    expect(find.text('The server refused: List is full'), findsOneWidget);
     expect(server.sent.whereType<CommandKick>(), isEmpty);
 
     server.answers = (command) => switch (command) {
-      CommandSetMode() => [
-        refused('697', ['maya', '#tea', '~account:ada_l', 'b', 'On the list']),
-      ],
-      CommandListMasks() => [
-        banned(const ['~account:ADA_L']),
-      ],
       CommandKick() => [
         refused('482', ['maya', '#tea', 'Not an operator']),
       ],
@@ -155,6 +136,32 @@ void main() {
     await tester.binding.handlePopRoute();
     await settle(tester);
     expect(find.text('Undo'), findsOneWidget);
+  });
+
+  testWidgets('says that the server left its list as it is', (tester) async {
+    final server = await Moderated.start(tester);
+    server.dropsBans = true;
+    await openSheet(
+      tester,
+      (context) => showBanSheet(
+        context,
+        server.session,
+        '#tea',
+        'ada',
+        isSilence: false,
+      ),
+    );
+    await press(tester, button('Ban user'));
+    expect(find.text('The server did not change its list'), findsOneWidget);
+    expect(server.sent.whereType<CommandKick>(), isEmpty);
+  });
+
+  testWidgets('nobody waits for what the engine dropped', (tester) async {
+    final server = await Moderated.start(tester);
+    server.answers = (_) => const [ObbyEventEventsLost(count: 1)];
+    final answer = server.session.listMasks('#tea', 'b');
+    await settle(tester);
+    expect((await answer).worked, isFalse);
   });
 
   testWidgets('asks for an address, and warns of those it does not know', (
@@ -202,15 +209,34 @@ void main() {
     );
   });
 
+  testWidgets('two quick taps open one sheet, which follows who is here', (
+    tester,
+  ) async {
+    final people = [...teaRoom];
+    final server = await Moderated.start(tester, people: people);
+    Future<void> open(BuildContext context) =>
+        showBanSheet(context, server.session, '#tea', 'ada', isSilence: false);
+    await openSheet(tester, (context) {
+      unawaited(open(context));
+      expect(ModalRoute.of(context)!.isCurrent, isFalse);
+    });
+    expect(find.text('Ban ada from #tea'), findsOneWidget);
+    expect(find.text('Also hits bob'), findsOneWidget);
+    people.removeWhere((it) => it.person.nick == 'bob');
+    server.answers = (_) => [
+      changed(const ModelChangeMemberLeft(channel: '#tea', nick: 'bob')),
+    ];
+    server.session.send(const CommandRequestModes(channel: '#tea'));
+    await settle(tester);
+    expect(find.text('Also hits bob'), findsNothing);
+  });
+
   testWidgets('mutes without a kick, also when what opened it is gone', (
     tester,
   ) async {
     final hasOpener = ValueNotifier(true);
     addTearDown(hasOpener.dispose);
     final server = await Moderated.start(tester);
-    server.answers = (command) => [
-      if (command is CommandListMasks) banned(const ['~quiet:~account:ada_l']),
-    ];
     await openSheet(
       tester,
       (context) =>
@@ -241,14 +267,7 @@ void main() {
     ];
     await press(tester, find.text('Voice'));
     expect(find.text('The server refused: Not an operator'), findsOneWidget);
-    server.answers = (_) => [
-      changed(
-        ModelChangeMemberChanged(
-          channel: '#tea',
-          member: member(person('bob'), '@+'),
-        ),
-      ),
-    ];
+    server.answers = (_) => const [];
     await press(tester, find.text('Op'));
     expect(find.textContaining('refused'), findsNothing);
     expect(
@@ -288,11 +307,34 @@ void main() {
       find.text('The server refused: is already on channel'),
       findsOneWidget,
     );
-    server.answers = (_) => const [
-      ObbyEventInvited(channel: '#tea', nick: 'Adam', by: 'maya'),
-    ];
+    server.answers = (_) => const [];
     await press(tester, button('Send invite'));
     expect(find.text('Adam is invited to #tea'), findsOneWidget);
+  });
+
+  testWidgets('who may not invite still finds the address', (tester) async {
+    final server = await Moderated.start(
+      tester,
+      targets: [
+        TargetSummary.fromJson({
+          ...savedTarget('#tea').toJson(),
+          'may_invite': 'no',
+        }),
+      ],
+    );
+    server.session.targets.addListener(() {});
+    await settle(tester);
+    await openSheet(
+      tester,
+      (context) => showInviteSheet(
+        context,
+        server.session,
+        '#tea',
+        address: .to('#tea', host: 'irc.example', port: 6697, isSecure: true),
+      ),
+    );
+    expect(button('Send invite'), findsNothing);
+    expect(find.text('ircs://irc.example:6697/%23tea'), findsOneWidget);
   });
 
   testWidgets('a code that nothing opens is not copied', (tester) async {

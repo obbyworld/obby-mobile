@@ -19,7 +19,6 @@ import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/servers.dart';
-import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_browser.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
@@ -27,6 +26,7 @@ import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/outgoing_strip.dart';
 import 'package:obby_mobile/features/chat/topic_sheet.dart';
+import 'package:obby_mobile/features/members/asks.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_scope.dart';
 import 'package:obby_mobile/ui/panes/while_visible.dart';
@@ -83,17 +83,9 @@ class _Chat extends StatelessWidget {
             session?.targetOf(chat),
             session?.state,
             session?.problem,
-            startup.values.of(Setting.ignoreList),
             startup.calls.current,
           ]),
-          builder: (context, _) => ListenableBuilder(
-            listenable: Listenable.merge([
-              session?.hostsOf(
-                session.targetOf(chat).value?.typing ?? const [],
-              ),
-            ]),
-            builder: (context, _) => _buildHeader(context, startup, session),
-          ),
+          builder: (context, _) => _buildHeader(context, startup, session),
         );
         final below = Column(
           children: [
@@ -106,7 +98,7 @@ class _Chat extends StatelessWidget {
               // The list says it too, where it stays beside the chat.
               if (!PaneScope.of(context).listDocked)
                 ProblemStrip(session, news, shell),
-              RefusedStrip(session, news, channel: chat),
+              RefusedStrip(session, news, channel: chat, onOpen: _open),
             ],
             Expanded(
               child: switch ((session, startup.news[session])) {
@@ -203,7 +195,6 @@ class _Chat extends StatelessWidget {
               unawaited(context.push('/call'));
             }
           : null,
-      ignores: session?.ignores ?? (_) => false,
       pictures: _picture,
       onTap: session == null
           ? null
@@ -277,6 +268,7 @@ class _NoChat extends StatelessWidget {
                         isJoined: (channel) => isJoined(session, channel),
                         onOpen: (channel) =>
                             openChannel(shell, session, channel),
+                        failureText: failureText,
                         header: greeting,
                       ),
                       _ => greeting,

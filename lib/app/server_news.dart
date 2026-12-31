@@ -93,7 +93,8 @@ final class ServerNews {
   final _total = ValueNotifier<Unread>((unread: 0, mentions: 0));
   final Set<ValueNotifier<bool>> _mutes = {};
 
-  /// The invites to us that wait for an answer, one for each channel.
+  /// The invites to us that wait for an answer, one for each channel. Those of
+  /// ignored people are apart, and wait until the reader ignores them no more.
   ValueListenable<List<ObbyEventInvited>> get invites => _invites;
   final _invites = ValueNotifier<List<ObbyEventInvited>>(const []);
   static const _mostInvites = 5;
@@ -275,7 +276,7 @@ final class ServerNews {
   static int _newestMs(TargetSummary target, ChatSummary? saved) =>
       max(target.newest?.timeMs ?? 0, saved?.newestMs ?? 0);
 
-  /// The history counts, since the engine knows nothing of who is ignored.
+  /// The history counts, since the engine holds only the newest messages.
   Unread _unreadIn(TargetSummary target, ChatSummary? saved) {
     final isRead = switch (target.readMarker) {
       ReadMarkerAt(:final timeMs) => (saved?.newestMs ?? 0) <= timeMs,
@@ -313,16 +314,20 @@ final class ServerNews {
     if (noticeOf(event, isGreeting: _isGreeting) case final notice?) {
       _addNotice(notice);
     }
-    if (event case ObbyEventRawLine(
-      message: RawMessage(command: '376' || '422'),
-    )) {
-      _isGreeting = false;
-    }
+    if (event is ObbyEventMessageOfTheDay) _isGreeting = false;
     if (event case ObbyEventInvited(:final channel, :final nick)
         when _session.fold(nick) ==
             _session.fold(_session.state.value.me.nick)) {
-      _removeInvites(channel);
-      _invites.value = [event, ..._invites.value.take(_mostInvites - 1)];
+      final isIgnored = _isIgnored(event);
+      final (alike, others) = (
+        _invites.value.where((it) => _isIgnored(it) == isIgnored),
+        _invites.value.where((it) => _isIgnored(it) != isIgnored),
+      );
+      _invites.value = [
+        event,
+        ...alike.where((it) => !_isTo(it, channel)).take(_mostInvites - 1),
+        ...others,
+      ];
     } else if (event case ObbyEventModelChanged(
       change: ModelChangeChannelJoined(:final channel),
     )) {
@@ -379,9 +384,15 @@ final class ServerNews {
     }
   }
 
+  bool _isIgnored(ObbyEventInvited invite) => _session.isIgnored(
+    invite.by,
+    username: invite.username,
+    host: invite.host,
+  );
+
   void _addNotice(NoticeText notice) {
     final (:kind, :text) = notice;
-    if (kind.isWelcome && !_values.of(Setting.showMotd).value) return;
+    if (kind == .welcome && !_values.of(Setting.showMotd).value) return;
     final isEnabled = _values.of(Setting.isEnabled, server: _session.server);
     // A server also ends the connection with an error when we ask it to.
     if (kind == .problem && !isEnabled.value) return;
@@ -389,8 +400,6 @@ final class ServerNews {
     final known = _notices.value;
     final now = DateTime.now();
     final goesOn = switch (known.lastOrNull) {
-      ServerNotice(kind: final before) when kind == .welcomeLine =>
-        before.isWelcome,
       // Nothing tells where a long text ends, so what comes at once is one.
       ServerNotice(kind: final before, :final time)
           when kind == before && kind != .problem =>
@@ -414,7 +423,7 @@ final class ServerNews {
     }
     final kept = [
       for (final notice in known)
-        if (!kind.isWelcome || !notice.kind.isWelcome) notice,
+        if (kind != .welcome || notice.kind != .welcome) notice,
     ];
     _notices.value = [
       ...kept.skip(max(0, kept.length + 1 - _mostNotices)),
@@ -432,12 +441,14 @@ final class ServerNews {
     };
   }
 
+  bool _isTo(ObbyEventInvited invite, String channel) =>
+      _session.fold(invite.channel) == _session.fold(channel);
+
   void _removeInvites(String channel) {
-    final id = _session.fold(channel);
-    if (!_invites.value.any((it) => _session.fold(it.channel) == id)) return;
+    if (!_invites.value.any((it) => _isTo(it, channel))) return;
     _invites.value = [
       for (final invite in _invites.value)
-        if (_session.fold(invite.channel) != id) invite,
+        if (!_isTo(invite, channel)) invite,
     ];
   }
 }

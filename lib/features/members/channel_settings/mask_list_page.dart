@@ -8,7 +8,6 @@ import 'package:obby_mobile/engine/answers.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/members/asks.dart';
 import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
-import 'package:obby_mobile/features/members/rights.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/undo_bar.dart';
 import 'package:obby_mobile/ui/sheets/form_fields.dart';
@@ -70,12 +69,7 @@ class MaskListPage extends StatefulWidget {
 
 class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
   final _typed = TextEditingController();
-  late final ValueListenable<List<Member>> _members = widget.session.membersOf(
-    widget.channel,
-  );
-  late final Map<String, String?> _isupport =
-      widget.session.state.value.isupport;
-  late final BanKinds _kinds = .of(_isupport);
+  late final ExtendedBans _bans = widget.session.state.value.extendedBans;
 
   /// Null until the server told them.
   List<ListedMask>? _masks;
@@ -85,9 +79,7 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
   @override
   void initState() {
     super.initState();
-    unawaited(
-      _run(() => widget.session.listMasks(widget.channel, widget.list.letter!)),
-    );
+    unawaited(attempt(_read));
   }
 
   @override
@@ -96,48 +88,31 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
     super.dispose();
   }
 
-  /// Whether it worked. Every answer brings the whole list.
-  Future<bool> _run(Future<Answer> Function() ask) async {
-    late Answer answer;
-    final isDone = await attempt(() async => answer = await ask());
-    if (!mounted) return answer.worked;
-    if (answer.event case ObbyEventMasksListed(:final masks)) {
-      setState(() => _masks = masks);
-    }
-    return isDone;
-  }
+  Future<Answer> _read() async =>
+      _show(await widget.session.listMasks(widget.channel, _letter));
 
-  Future<bool> _change(String mask, {required bool set}) => _run(
-    () => widget.session.changeMask(
-      widget.channel,
-      widget.list.letter!,
-      mask,
-      set: set,
-    ),
+  Future<Answer> _change(String mask, {required bool set}) async => _show(
+    await widget.session.changeMask(widget.channel, _letter, mask, set: set),
   );
 
+  String get _letter => widget.list.letter!;
+
+  Answer _show(Answer answer) {
+    if (answer.event case ObbyEventMasksListed(:final masks) when mounted) {
+      setState(() => _masks = masks);
+    }
+    return answer;
+  }
+
   Future<void> _add() async {
-    final before = {for (final it in _masks ?? <ListedMask>[]) it.mask};
-    final isDone = await _run(() async {
-      final answer = await widget.session.changeMask(
-        widget.channel,
-        widget.list.letter!,
-        wholeMask(_typed.text),
-        set: true,
-      );
-      return switch (answer.event) {
-        // A server can spell a mask in another way.
-        ObbyEventMasksListed(:final masks)
-            when masks.any((it) => !before.contains(it.mask)) =>
-          (worked: true, event: answer.event),
-        _ => answer,
-      };
-    });
-    if (isDone && mounted) _typed.clear();
+    final mask = wholeMask(_typed.text);
+    if (await attempt(() => _change(mask, set: true)) && mounted) {
+      _typed.clear();
+    }
   }
 
   Future<void> _remove(String mask) async {
-    if (!await _change(mask, set: false) || !mounted) return;
+    if (!await attempt(() => _change(mask, set: false)) || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     showUndoBar(
       context,
@@ -152,15 +127,10 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
   /// bar as well.
   Future<void> _putBack(String mask, ScaffoldMessengerState messenger) async {
     if (mounted) {
-      await _change(mask, set: true);
+      await attempt(() => _change(mask, set: true));
       return;
     }
-    final (:worked, :event) = await widget.session.changeMask(
-      widget.channel,
-      widget.list.letter!,
-      mask,
-      set: true,
-    );
+    final (:worked, :event) = await _change(mask, set: true);
     if (worked || !messenger.mounted) return;
     messenger.showSnackBar(
       SnackBar(content: Text(failureText(event, L10n.of(messenger.context)))),
@@ -218,12 +188,7 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
                 (mask ?? '').isEmpty ? l10n.profileRequired : null,
           ),
           if (_isOfBans)
-            ListenableBuilder(
-              listenable: Listenable.merge([_typed, _members]),
-              builder: (context, _) => _typed.text.isEmpty
-                  ? const SizedBox.shrink()
-                  : _Reach(reachOf(wholeMask(_typed.text), _members.value)),
-            ),
+            MaskReachView(widget.session, widget.channel, typed: _typed),
           if (_masks?.isEmpty ?? false) Text(words.empty),
         ],
       ),
@@ -242,7 +207,7 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
 
   /// What an entry means, or null when only the mask can say it.
   String? _meaningOf(String mask, L10n l10n, {required bool isSilence}) {
-    final who = switch (readMask(mask, _isupport)) {
+    final who = switch (readMask(mask, _bans)) {
       (reach: .nick, :final who) => shownName(who),
       (reach: .address, :final who) => l10n.channelMaskAddress(shownName(who)),
       (reach: .account, :final who) => l10n.channelMaskAccount(shownName(who)),
@@ -262,7 +227,7 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
   Widget _row(ListedMask listed, L10n l10n) {
     final ListedMask(mask: spelled, :by, :setMs) = listed;
     final (:mask, :isSilence, :minutes) = _isOfBans
-        ? _kinds.read(spelled)
+        ? readBan(spelled, _bans)
         : (mask: spelled, isSilence: false, minutes: null);
     final meaning = _meaningOf(mask, l10n, isSilence: isSilence);
     final TextTheme(:bodyLarge, :bodySmall) = Theme.of(context).textTheme;
@@ -316,13 +281,56 @@ String _durationOf(int minutes, L10n l10n) => switch (minutes) {
 };
 
 /// Whom a ban would keep out of those who are here.
-class _Reach extends StatelessWidget {
-  const new(this.reach);
+class MaskReachView extends StatefulWidget {
+  const new(this.session, this.channel, {required this.typed, super.key});
 
-  final MaskReach? reach;
+  final Session session;
+  final String channel;
+  final TextEditingController typed;
+
+  /// How long nobody types before we go through all the members.
+  static const wait = Duration(milliseconds: 200);
+
+  @override
+  State<MaskReachView> createState() => _MaskReachViewState();
+}
+
+class _MaskReachViewState extends State<MaskReachView> {
+  late final ValueListenable<List<Member>> _members = widget.session.membersOf(
+    widget.channel,
+  );
+  late final _sources = Listenable.merge([widget.typed, _members]);
+  Timer? _waiting;
+  ({MaskReach? reach})? _found;
+
+  @override
+  void initState() {
+    super.initState();
+    _sources.addListener(_onChange);
+  }
+
+  @override
+  void dispose() {
+    _waiting?.cancel();
+    _sources.removeListener(_onChange);
+    super.dispose();
+  }
+
+  void _onChange() {
+    _waiting?.cancel();
+    if (widget.typed.text.isEmpty) return setState(() => _found = null);
+    _waiting = Timer(MaskReachView.wait, () {
+      final mask = wholeMask(widget.typed.text);
+      final reach = reachOf(mask, _members.value, widget.session.matches);
+      setState(() => _found = (reach: reach));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final found = _found;
+    if (found == null) return const SizedBox.shrink();
+    final (:reach) = found;
     final hits = reach?.hits ?? const [];
     final l10n = L10n.of(context);
     final ThemeData(:textTheme, :colorScheme) = Theme.of(context);

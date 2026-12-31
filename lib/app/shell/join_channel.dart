@@ -69,11 +69,20 @@ String _textOf(L10n l10n, PartedRefused refusal) => switch (refusal.code) {
 
 /// Above a chat that the server did not let us into.
 class RefusedStrip extends StatelessWidget {
-  const new(this.session, this.news, {required this.channel, super.key});
+  const new(
+    this.session,
+    this.news, {
+    required this.channel,
+    required this.onOpen,
+    super.key,
+  });
 
   final Session session;
   final ServerNews news;
   final String channel;
+
+  /// Shows the channel that the server put us in for this one.
+  final ValueChanged<String> onOpen;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -82,6 +91,13 @@ class RefusedStrip extends StatelessWidget {
       final refusal = news.refusals.value[session.fold(channel)];
       if (refusal == null) return const SizedBox.shrink();
       final l10n = L10n.of(context);
+      if (refusal.forwardedTo case final other?) {
+        return ActionStrip(
+          l10n.joinForwarded(shownName(other)),
+          action: l10n.joinOpenForwarded,
+          onAction: () => onOpen(other),
+        );
+      }
       final needsLogin =
           refusal.code == _needsAccount &&
           session.state.value.me.account == null;

@@ -253,6 +253,15 @@ class _ComposerState extends State<Composer> {
       _joining = null;
       _open(channel);
     } else if (event
+        case ObbyEventModelChanged(
+          change: ModelChangeChannelParted(
+            :final channel,
+            why: PartedRefused(:final forwardedTo?),
+          ),
+        )
+        when _session.fold(channel) == _joining) {
+      _joining = _session.fold(forwardedTo);
+    } else if (event
         case ObbyEventCommandRefused(command: 'run_bot_command', :final reason)
         when _ranCall != null) {
       _onCallRefused(reason);
@@ -291,6 +300,7 @@ class _ComposerState extends State<Composer> {
       SendFailureRefused(:final text) => shownName(text),
       SendFailureMissingCapability() => texts.composerNotOffered,
       SendFailureInvalid() => texts.composerInvalid,
+      SendFailureTooLong() => texts.profileTooLong,
       SendFailureUnanswered() => texts.composerUnanswered,
       SendFailureDisconnected() => texts.composerNotConnected,
     });

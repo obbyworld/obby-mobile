@@ -14,10 +14,10 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/chat_links.dart';
 import 'package:obby_mobile/features/members/ban_sheet.dart';
+import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
 import 'package:obby_mobile/features/members/kick_sheet.dart';
 import 'package:obby_mobile/features/members/person_profile.dart';
 import 'package:obby_mobile/features/members/rank_sheet.dart';
-import 'package:obby_mobile/features/members/rights.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
 import 'package:obby_mobile/ui/panes/side_bar.dart';
@@ -39,10 +39,12 @@ void showPersonMenu(
       app,
       title: shownName(nick),
       child: Builder(
-        builder: (sheet) => _WithRights(
-          session,
-          channel,
-          builder: (_) => Column(
+        builder: (sheet) => ListenableBuilder(
+          listenable: Listenable.merge([
+            session.state,
+            if (channel != null) session.detailsOf(channel, nick),
+          ]),
+          builder: (_, _) => Column(
             children: [
               for (final action in [
                 RowAction(
@@ -78,25 +80,6 @@ String? _channelOf(ShellState shell, Session session) => switch (shell.chat) {
     chat,
   _ => null,
 };
-
-/// Builds again when the ranks in [channel] change. They are only read while
-/// somebody listens.
-class _WithRights extends StatelessWidget {
-  const new(this.session, this.channel, {required this.builder});
-
-  final Session session;
-  final String? channel;
-  final WidgetBuilder builder;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      session.state,
-      if (channel case final channel?) session.membersOf(channel),
-    ]),
-    builder: (context, _) => builder(context),
-  );
-}
 
 /// Shows who somebody is: beside the chat, or in a sheet over it where there is
 /// no room.
@@ -164,56 +147,47 @@ Widget _profile(
   VoidCallback? leave,
 }) {
   final channel = _channelOf(shell, session);
-  return _WithRights(
-    session,
-    channel,
-    builder: (_) => PersonProfile(
-      key: ValueKey((session, shell.visit)),
-      session: session,
-      nick: nick,
-      pictures: (_, metadata, fallback) => GatedPicture(
-        server: session.server,
-        address: metadata['avatar'],
-        fallback: fallback,
-      ),
-      actionsFor: (nick) => [
-        for (final action in _actionsFor(
-          context,
-          shell,
-          session,
-          channel,
-          nick,
-        ))
-          RowAction(
-            label: action.label,
-            icon: action.icon,
-            isDanger: action.isDanger,
-            onPressed: () {
-              leave?.call();
-              if (context.mounted) action.onPressed();
-            },
-          ),
-      ],
-      onChannel: (channel) {
-        leave?.call();
-        openOrAskToJoin(context, shell, session, [channel]);
-      },
-      onLink: (address) =>
-          unawaited(openChatLink(context, (_) {}, address, address)),
-      runnerOf: (nick, command) {
-        final chat = _chatFor(session, channel, nick, command);
-        return chat == null
-            ? null
-            : () {
-                leave?.call();
-                shell.openChat(
-                  server: session.server,
-                  chat: chat,
-                  line: '/${command.name}@$nick ',
-                );
-              };
-      },
+  return PersonProfile(
+    key: ValueKey((session, shell.visit)),
+    session: session,
+    nick: nick,
+    channel: channel,
+    pictures: (_, metadata, fallback) => GatedPicture(
+      server: session.server,
+      address: metadata['avatar'],
+      fallback: fallback,
     ),
+    actionsFor: (nick) => [
+      for (final action in _actionsFor(context, shell, session, channel, nick))
+        RowAction(
+          label: action.label,
+          icon: action.icon,
+          isDanger: action.isDanger,
+          onPressed: () {
+            leave?.call();
+            if (context.mounted) action.onPressed();
+          },
+        ),
+    ],
+    onChannel: (channel) {
+      leave?.call();
+      openOrAskToJoin(context, shell, session, [channel]);
+    },
+    onLink: (address) =>
+        unawaited(openChatLink(context, (_) {}, address, address)),
+    runnerOf: (nick, command) {
+      final chat = _chatFor(session, channel, nick, command);
+      return chat == null
+          ? null
+          : () {
+              leave?.call();
+              shell.openChat(
+                server: session.server,
+                chat: chat,
+                line: '/${command.name}@$nick ',
+              );
+            };
+    },
   );
 }
 
@@ -227,7 +201,7 @@ String? _chatFor(
 ) {
   if (channel != null &&
       (command.public || command.private) &&
-      memberIn(session.membersOf(channel).value, nick, session.fold) != null) {
+      session.detailsOf(channel, nick).value != null) {
     return channel;
   }
   return command.pm ? nick : null;
@@ -304,24 +278,21 @@ List<RowAction> _moderationFor(
   String channel,
   String nick,
 ) {
-  final ClientState(:phase, :me, :isupport) = session.state.value;
-  if (phase != .registered) return const [];
+  final ClientState(:phase, :extendedBans) = session.state.value;
+  final details = session.detailsOf(channel, nick).value;
+  // A name with a star in it would hit others.
+  if (phase != .registered || details == null || !isExact(nick)) {
+    return const [];
+  }
   final l10n = L10n.of(context);
-  final rights = Rights.of(
-    session.membersOf(channel).value,
-    me: me.nick,
-    nick: nick,
-    isupport: isupport,
-    fold: session.fold,
-  );
   return [
-    if (rights.ranks.isNotEmpty)
+    if (details.ranks.any((it) => it.mayChange != .no))
       RowAction(
         label: l10n.moderationRanks,
         icon: Icons.shield_outlined,
         onPressed: () => showRankSheet(context, session, channel, nick),
       ),
-    if (rights.canSilence)
+    if (details.mayBan != .no && extendedBans.mute != null)
       RowAction(
         label: l10n.moderationMute,
         icon: Icons.voice_over_off_outlined,
@@ -330,14 +301,14 @@ List<RowAction> _moderationFor(
           showBanSheet(context, session, channel, nick, isSilence: true),
         ),
       ),
-    if (rights.canKick)
+    if (details.mayKick != .no)
       RowAction(
         label: l10n.moderationKick,
         icon: Icons.logout_rounded,
         isDanger: true,
         onPressed: () => showKickSheet(context, session, channel, nick),
       ),
-    if (rights.canBan)
+    if (details.mayBan != .no)
       RowAction(
         label: l10n.moderationBan,
         icon: Icons.block_rounded,

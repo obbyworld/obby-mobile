@@ -11,7 +11,6 @@ import 'package:obby_mobile/data/db/history_database.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
-import 'package:obby_mobile/data/settings/ignore_list.dart';
 
 /// Changes the saved history.
 final class HistoryWriter {
@@ -25,12 +24,10 @@ final class HistoryWriter {
   /// has to wait for running reads.
   bool _isJournalStale = true;
 
-  /// Saves what happened since the last call, all of it or nothing. What
-  /// [ignored] people say never counts as unread.
+  /// Saves what happened since the last call, all of it or nothing.
   Future<List<ChatChanges>> apply(
     List<ChatWrites> writes, {
     required ApplyEdit applyEdit,
-    IgnoreList? ignored,
   }) async {
     if (!writes.any(_mayChangeAnything)) return const [];
     final confirmed = [for (final chat in writes) ...chat.confirmed];
@@ -38,8 +35,7 @@ final class HistoryWriter {
       if (confirmed.isNotEmpty) await _db.removeSends(jsonEncode(confirmed));
       return [
         for (final chat in writes)
-          if (_mayChangeAnything(chat))
-            ?await _applyTo(chat, applyEdit, ignored),
+          if (_mayChangeAnything(chat)) ?await _applyTo(chat, applyEdit),
       ];
     });
     await _emptyJournal();
@@ -128,8 +124,8 @@ final class HistoryWriter {
   Future<void> clearServer(NetworkKey network) async {
     final id = await _db.networkIdOf(network);
     if (id == null) return await _deleteDamaged();
-    for (final chat in await _db.chatIdsOf(id).get()) {
-      await _clear(chat);
+    for (final chat in await _db.chatsOf(id).get()) {
+      await _clear(chat.id);
     }
     await _db.dropNetworkRow(id);
     await _giveSpaceBack();
@@ -172,6 +168,110 @@ final class HistoryWriter {
     await _giveSpaceBack();
   }
 
+  /// Begins to mark by new rules what waits for the reader on a network, unless
+  /// it is marked by them already. Until [markPage] is at the end, the history
+  /// knows that it is not. The words are all that something can be marked for.
+  Future<({bool isDone, Set<String> words})> beginMarking(
+    NetworkKey network,
+    MarkingRules rules, {
+    required Set<String> usedWords,
+  }) => _db.transaction(() async {
+    final id = await _db.networkIdOf(network);
+    if (id == null) return (isDone: true, words: usedWords);
+    final before = await _db.markedByRules(id).getSingleOrNull();
+    if (before?.ignored == jsonEncode(rules.ignored) &&
+        before?.words == jsonEncode(rules.words)) {
+      return (isDone: true, words: usedWords);
+    }
+    final words = {
+      ...usedWords,
+      if (before != null) ...(jsonDecode(before.words) as List).cast<String>(),
+    };
+    await _db.saveMarkedBy(id, null, jsonEncode([...words]));
+    return (isDone: false, words: words);
+  });
+
+  /// Marks one page again and tells where the next one starts, or null at the
+  /// end.
+  Future<({List<ChatChanges> changes, MarkingPlace? next})> markPage(
+    NetworkKey network,
+    MarkingPlace place,
+    MarkingRules rules,
+    Mark mark,
+  ) => _db.transaction(() async {
+    const nothing = <ChatChanges>[];
+    final id = await _db.networkIdOf(network);
+    if (id == null) return (changes: nothing, next: null);
+    final chat = await _db.chatFrom(id, place.chat).getSingleOrNull();
+    if (chat == null) {
+      await _db.saveMarkedBy(
+        id,
+        jsonEncode(rules.ignored),
+        jsonEncode(rules.words),
+      );
+      return (changes: nothing, next: null);
+    }
+    final after = chat.id == place.chat ? place.after : null;
+    final page = await _db
+        .saidAfter(
+          chat.id,
+          after?.timeMs ?? chat.readMs ?? 0,
+          after?.id ?? 0x7fffffffffffffff,
+          _mostMarked,
+        )
+        .get();
+    final edited = await _mark(page, mark);
+    return (
+      changes: [
+        if (edited.isNotEmpty)
+          (
+            chat: (network: network, target: chat.target),
+            added: const <SavedMessage>[],
+            edited: edited,
+          ),
+      ],
+      next: page.length < _mostMarked
+          ? (chat: chat.id + 1, after: null)
+          : (
+              chat: chat.id,
+              after: (timeMs: page.last.timeMs, id: page.last.id),
+            ),
+    );
+  });
+
+  Future<List<SavedMessage>> _mark(List<SaidMessage> page, Mark mark) async {
+    final edited = <SavedMessage>[];
+    await _db.batch((batch) {
+      for (final SaidMessage(:id, :message, :unreadWeight, :marks) in page) {
+        if (message == null || message.own) continue;
+        final repliesToMe = repliesToMeBy(marks);
+        final (:ignored, :mentionsMe) = mark(message, repliesToMe: repliesToMe);
+        final isSame =
+            ignored == message.ignored && mentionsMe == message.mentionsMe;
+        final marked = isSame
+            ? message
+            : ChatMessage.fromJson({
+                ...message.toJson(),
+                'ignored': ignored,
+                'mentions_me': mentionsMe,
+              });
+        final weight = _weightOf(marked, repliesToMe: repliesToMe);
+        if (isSame && weight == unreadWeight) continue;
+        edited.add(SavedMessage(id: id, message: marked));
+        batch.update(
+          _db.messages,
+          MessagesCompanion(
+            message: Value(marked),
+            unreadWeight: Value(weight),
+          ),
+          where: (table) => table.id.equals(id),
+        );
+      }
+    });
+    return edited;
+  }
+
+  static const _mostMarked = 500;
   static const _mostWaitingEdits = 1000;
 
   static bool _mayChangeAnything(ChatWrites writes) =>
@@ -187,11 +287,7 @@ final class HistoryWriter {
       if (isRedaction(change.edit)) change,
   ];
 
-  Future<ChatChanges?> _applyTo(
-    ChatWrites writes,
-    ApplyEdit applyEdit,
-    IgnoreList? ignored,
-  ) async {
+  Future<ChatChanges?> _applyTo(ChatWrites writes, ApplyEdit applyEdit) async {
     final keeps = writes.isKept;
     final chat = keeps
         ? await _addChat(writes.chat)
@@ -224,7 +320,7 @@ final class HistoryWriter {
       applyEdit,
       isPage: writes.page != null,
     );
-    await _saveMerge(chat, merge, ignored, savesWaiting: keeps);
+    await _saveMerge(chat, merge, savesWaiting: keeps);
     await changeGaps();
     if (merge.removesText) _isJournalStale = true;
 
@@ -289,8 +385,7 @@ final class HistoryWriter {
 
   Future<void> _saveMerge(
     ChatRow chat,
-    ChatMerge merge,
-    IgnoreList? ignored, {
+    ChatMerge merge, {
     required bool savesWaiting,
   }) async {
     final redacted = merge.redactedWhileWaiting;
@@ -300,13 +395,7 @@ final class HistoryWriter {
     await _db.batch((batch) {
       batch.insertAll(_db.messages, [
         for (final (:message, :id) in merge.added)
-          _rowOf(
-            message,
-            chat,
-            merge,
-            id: id,
-            isIgnored: ignored?.hidesMessage(message) ?? false,
-          ),
+          _rowOf(message, chat, merge, id: id),
       ]);
       for (final SavedMessage(:id, :message) in merge.edited) {
         batch.update(
@@ -355,7 +444,6 @@ final class HistoryWriter {
     ChatRow chat,
     ChatMerge merge, {
     required int? id,
-    required bool isIgnored,
   }) {
     final repliesToMe = !message.own && merge.isOwn(message.replyTo);
     final (:words, :marks) = indexedTextOf(
@@ -364,26 +452,27 @@ final class HistoryWriter {
       network: chat.network,
       repliesToMe: repliesToMe,
     );
-    final counts =
-        isSpoken(message.kind) &&
-        !message.own &&
-        !isIgnored &&
-        message.redacted == null;
     return MessagesCompanion.insert(
       id: Value.absentIfNull(id),
       chat: chat.id,
       timeMs: message.key.timeMs,
       msgid: Value(message.msgid),
       message: message,
-      unreadWeight: switch (counts) {
-        false => 0,
-        true when repliesToMe => 3,
-        true => message.mentionsMe ? 2 : 1,
-      },
+      unreadWeight: _weightOf(message, repliesToMe: repliesToMe),
       words: words,
       marks: marks,
     );
   }
+
+  static int _weightOf(ChatMessage message, {required bool repliesToMe}) =>
+      switch (message) {
+        ChatMessage(own: true) ||
+        ChatMessage(ignored: true) ||
+        ChatMessage(redacted: _?) => 0,
+        _ when !isSpoken(message.kind) => 0,
+        _ when repliesToMe => 3,
+        _ => message.mentionsMe ? 2 : 1,
+      };
 
   static HistoryGaps _gapsAfter(
     ChatWrites writes,

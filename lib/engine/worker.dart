@@ -101,7 +101,7 @@ final class _Worker {
       case ChangeRules(:final rules):
         _rules = rules;
         for (final server in _connections.keys) {
-          _with(server, (connection) => connection?.saver.rules = rules);
+          _with(server, (connection) => connection?.changeRules(rules));
         }
     }
   }

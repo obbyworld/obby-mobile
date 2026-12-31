@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart'
     show TextEditingController, ThemeMode;
 import 'package:obby_mobile/data/net/gate.dart' show MediaLevel;
-import 'package:obby_mobile/data/settings/ignore_list.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/features/settings/history_row.dart';
@@ -166,7 +165,7 @@ SettingRow? _rowOf(
     typed: typedIn(setting),
     about: l10n.settingsIgnoreAbout,
     words: 'block mute hide filter person',
-    read: ignorePatternOf,
+    read: _ignoreMaskOf,
     invalid: l10n.settingsIgnoreInvalid,
   ),
   .mediaLevel => ChoiceRow(
@@ -294,3 +293,11 @@ SettingRow? _rowOf(
 String _sizeText(int megabytes, L10n l10n) => megabytes < 1000
     ? l10n.settingsMegabytes(megabytes)
     : l10n.settingsGigabytes(megabytes ~/ 1000);
+
+/// The mask for what the reader typed, or null when it would never match. A
+/// nick alone stands for everybody who uses it.
+String? _ignoreMaskOf(String typed) {
+  final mask = typed.trim();
+  if (RegExp(r'^[^\s!@]+$').hasMatch(mask)) return '$mask!*@*';
+  return RegExp(r'^[^\s!@]+![^\s!@]+@[^\s!@]+$').hasMatch(mask) ? mask : null;
+}

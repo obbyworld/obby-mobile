@@ -17,6 +17,18 @@ typedef ChatKey = ({NetworkKey network, CaseFolded target});
 /// are in order of time, then of id.
 typedef MessagePlace = ({int timeMs, int id});
 
+/// By what a message that waits for the reader is marked.
+typedef MarkingRules = ({List<String> ignored, List<String> words});
+
+/// Whether a message is of somebody we ignore, and whether it is about us.
+typedef Mark = ({bool ignored, bool mentionsMe}) Function(
+  ChatMessage message, {
+  required bool repliesToMe,
+});
+
+/// The next chat to mark, and after what in it.
+typedef MarkingPlace = ({int chat, MessagePlace? after});
+
 @immutable
 final class SavedMessage {
   const new({required this.id, required this.message});
@@ -35,6 +47,7 @@ final class SavedMessage {
              kind: const MessageKindNotice(),
              text: '',
              mentionsMe: false,
+             ignored: false,
              tags: const {},
              historical: true,
              own: false,

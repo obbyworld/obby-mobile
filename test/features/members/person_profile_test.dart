@@ -30,6 +30,7 @@ void main() {
       'TLSv1.3-TLS_CHACHA20_POLY1305_SHA256',
       '5m',
       'Session 2',
+      'Not encrypted',
       '2h',
     ]) {
       expect(find.text(text), findsAtLeast(1), reason: text);
@@ -38,6 +39,57 @@ void main() {
     expect(channels, ['#library']);
     await tester.tap(find.text('books.example.org/marie/shelf'));
     expect(links, ['https://books.example.org/marie/shelf']);
+  });
+
+  testWidgets('tells how many connections there are that we may not see', (
+    tester,
+  ) async {
+    for (final (count, isShown) in [(null, false), (1, false), (3, true)]) {
+      final server = await serverWith(
+        tester,
+        somePeople,
+        person: somePeople[1].person,
+        onSend: (command) => [
+          if (command is CommandWhois)
+            whoisEvent(
+              Whois(
+                nick: 'bookworm',
+                channels: const [],
+                securityGroups: const [],
+                notes: const [],
+                sessions: const [
+                  WhoisSession(encryption: LinkEncryptionUnknown(), idleS: 60),
+                ],
+                sessionCount: count,
+                complete: true,
+              ),
+            ),
+        ],
+      );
+      await openProfile(tester, server);
+      expect(
+        find.text('Sessions'),
+        isShown ? findsOneWidget : findsNothing,
+        reason: '$count',
+      );
+      expect(find.text('Secure connection'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('somebody who is not there is offline', (tester) async {
+    final server = await serverWith(
+      tester,
+      const [],
+      onSend: (command) => [
+        if (command is CommandWhois)
+          const ObbyEventModelChanged(
+            change: ModelChangeWhoisReceived(nick: 'bookworm'),
+          ),
+      ],
+    );
+    await openProfile(tester, server);
+    expect(find.text('Offline'), findsOneWidget);
   });
 
   testWidgets('stays with somebody who changes their nick', (tester) async {

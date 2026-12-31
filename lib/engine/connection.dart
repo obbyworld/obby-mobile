@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:obby_client/obby_client_async.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
@@ -44,10 +44,12 @@ final class Connection {
           _report(HistorySaved(engine, changes, diskResult)),
     );
     _events = _driver.events.listen(_onEvents);
+    _tellRules(rules);
     _loadKeys(keys);
     for (final chat in chats) {
       client.restore([chat]);
     }
+    _markUnread();
   }
 
   final int engine;
@@ -97,6 +99,23 @@ final class Connection {
     _onEvents(client.pollEvents());
     _report(KeysLoaded(engine));
   }
+
+  void changeRules(SavingRules rules) {
+    final SavingRules(:ignored, :mentionWords) = saver.rules;
+    saver.rules = rules;
+    if (listEquals(rules.ignored, ignored) &&
+        listEquals(rules.mentionWords, mentionWords)) {
+      return;
+    }
+    _tellRules(rules);
+    _markUnread();
+  }
+
+  void _markUnread() => saver.markUnread(nick: client.state().me.nick);
+
+  void _tellRules(SavingRules rules) => _driver
+    ..send(CommandSetIgnored(masks: rules.ignored))
+    ..send(CommandSetHighlights(words: rules.mentionWords));
 
   void connect() {
     client.reconnectNow();
@@ -261,7 +280,10 @@ final class Connection {
         _retry = Timer(Duration(milliseconds: afterMs), _dial);
       case ObbyEventRegistered():
         _readProfiles();
-        if (_historyFrom case final from?) saver.takeHistory(from);
+        if (_historyFrom case final from?) {
+          saver.takeHistory(from);
+          _markUnread();
+        }
         _historyFrom = null;
       case ObbyEventStsPolicy(:final port):
         if (port != null) _endpoint = _endpoint.encryptedAt(port);
@@ -289,7 +311,44 @@ final class Connection {
         saver.confirmSend(id);
       case ObbyEventSendFailed(:final id, :final reason):
         saver.failSend(id, reason);
-      default:
+      case ObbyEventCapabilitiesAcknowledged() ||
+          ObbyEventIsupportToken() ||
+          ObbyEventLoggedIn() ||
+          ObbyEventLoggedOut() ||
+          ObbyEventLoginStep() ||
+          ObbyEventSaslFailed() ||
+          ObbyEventAccount() ||
+          ObbyEventTwoFactor() ||
+          ObbyEventPersistenceChanged() ||
+          ObbyEventBouncerNetworkChanged() ||
+          ObbyEventBouncerNetworkRemoved() ||
+          ObbyEventNickInUse() ||
+          ObbyEventLinkDead() ||
+          ObbyEventAllowedCommandsChanged() ||
+          ObbyEventBotsChanged() ||
+          ObbyEventAuthToken() ||
+          ObbyEventServicesChanged() ||
+          ObbyEventPushRegistered() ||
+          ObbyEventPushUnregistered() ||
+          ObbyEventVoice() ||
+          ObbyEventCallOfferNeeded() ||
+          ObbyEventCallEnded() ||
+          ObbyEventEncryptionChanged() ||
+          ObbyEventMessageWithheld() ||
+          ObbyEventTypingChanged() ||
+          ObbyEventPresenceChanged() ||
+          ObbyEventServerReply() ||
+          ObbyEventMasksListed() ||
+          ObbyEventChannelsListed() ||
+          ObbyEventChannelListFailed() ||
+          ObbyEventMessageOfTheDay() ||
+          ObbyEventInviteLinks() ||
+          ObbyEventNamedModesOffered() ||
+          ObbyEventInvited() ||
+          ObbyEventCommandRefused() ||
+          ObbyEventLineRefused() ||
+          ObbyEventRawLine() ||
+          ObbyEventTagMessage():
     }
   }
 
@@ -314,6 +373,7 @@ final class Connection {
           ModelChangeChannelTopicChanged() ||
           ModelChangeChannelModesChanged() ||
           ModelChangeMetadataChanged() ||
+          ModelChangeOurModesChanged() ||
           ModelChangeWhoisReceived():
     }
   }

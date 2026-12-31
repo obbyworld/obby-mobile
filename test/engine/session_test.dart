@@ -108,6 +108,29 @@ void main() {
     expect(later.state.value.phase, isNot(ConnectionPhase.registered));
   });
 
+  test('counts at the start by the rules it has now', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    server.clients.single.say(':eve!u@h PRIVMSG ada :psst');
+    await session.untilSaved('eve', (texts) => texts.isNotEmpty);
+    final network = session.keyOf('').network;
+    Future<int> unread() async =>
+        (await phone.disk.read.summaries(network)).single.unread;
+    expect(await unread(), 1);
+
+    await phone.disconnect();
+    phone.values.of(Setting.ignoreList).value = ['eve!*@*'];
+    await phone.restart();
+    var count = 1;
+    while (count > 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      count = await unread();
+    }
+  });
+
   test('stops at an unknown certificate until the reader accepts it', () async {
     final server = await ScriptedServer.start(identity: newIdentity());
     final phone = await Phone.start()

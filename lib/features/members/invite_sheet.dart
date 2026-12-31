@@ -15,6 +15,35 @@ import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
+bool _mayInvite(Session session, String channel) =>
+    session.targetOf(channel).value?.mayInvite != .no;
+
+bool _hasLinks(Session session, ServerLink? address) =>
+    address != null || offersInviteLinks(session.state.value);
+
+/// Opens the sheet, and is only there when that has something to offer.
+class InviteButton extends StatelessWidget {
+  const new(this.session, this.channel, {required this.address, super.key});
+
+  final Session session;
+  final String channel;
+  final ValueGetter<ServerLink?> address;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([session.state, session.targetOf(channel)]),
+    builder: (context, _) =>
+        _mayInvite(session, channel) || _hasLinks(session, address())
+        ? IconButton(
+            tooltip: L10n.of(context).inviteUser,
+            onPressed: () =>
+                showInviteSheet(context, session, channel, address: address()),
+            icon: const Icon(Icons.person_add_alt_rounded),
+          )
+        : const SizedBox.shrink(),
+  );
+}
+
 /// Asks whom to invite to [channel], which others can reach at [address].
 void showInviteSheet(
   BuildContext context,
@@ -28,8 +57,8 @@ void showInviteSheet(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _InviteForm(session, channel),
-        if (address != null || offersInviteLinks(session.state.value))
+        if (_mayInvite(session, channel)) _InviteForm(session, channel),
+        if (_hasLinks(session, address))
           InviteLinks(session, channel, address: address),
       ],
     ),
@@ -95,17 +124,7 @@ class _InviteFormState extends State<_InviteForm> with SheetForm, Asks {
     final nick = _nick.text;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = L10n.of(context);
-    final isInvited = await attempt(
-      () => session.ask(
-        CommandInvite(nick: nick, channel: channel),
-        isDone: (event) => switch (event) {
-          ObbyEventInvited(channel: final where, nick: final who) =>
-            _isHere(where) && session.fold(who) == session.fold(nick),
-          _ => false,
-        },
-        about: [channel, nick, 'INVITE'],
-      ),
-    );
+    final isInvited = await attempt(() => session.invite(channel, nick));
     if (!isInvited || !mounted) return;
     closeSheet();
     messenger.showSnackBar(

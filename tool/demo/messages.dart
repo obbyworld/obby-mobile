@@ -1,11 +1,10 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_client/types.dart';
+import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
-import 'package:obby_mobile/data/settings/mention_words.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
@@ -43,6 +42,7 @@ ChatMessage demoMessage(
   context: context,
   recipient: recipient,
   mentionsMe: mentionsMe,
+  ignored: false,
   tags: tags,
   historical: historical,
   own: own,
@@ -127,7 +127,8 @@ ChatScope demoScope({
   parser: MessageParser(
     linkLabel: ChatLink.labelOf,
     fold: (text) => text.toLowerCase(),
-    names: mentionPattern(['maya'], (text) => text.toLowerCase()),
+    names: const ['maya'],
+    mentions: ObbyClient.mentions,
   ),
   ignores: (_) => false,
   hostsOf: (_) => ValueNotifier(null),

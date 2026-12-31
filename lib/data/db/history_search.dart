@@ -76,6 +76,9 @@ bool isSpoken(MessageKind kind) => switch (kind) {
   );
 }
 
+/// Whether a message with these marks answers one of ours.
+bool repliesToMeBy(String marks) => marks.split(' ').contains(_replyMark);
+
 /// The condition for SQLite's full text index. It is empty when [search] only
 /// limits the dates, and null when nothing can match.
 String? indexConditionOf(HistorySearch search, {int? chat, int? network}) {

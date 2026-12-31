@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/channels/chat_rows.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
 
 import '../engine/engine_fixture.dart';
@@ -13,7 +15,7 @@ import '../engine/scripted_server.dart';
 import 'live_app.dart';
 
 /// Has the channels #tea, #coffee, which is private to those who know that the
-/// key is `beans`, and #club for the invited.
+/// key is `beans`, #club for the invited, and #lounge, which leads to #tea.
 bool _answer(ScriptedClient client, String line) {
   void say(String reply) => client.say(':irc.test $reply');
   switch (line.split(' ')) {
@@ -26,10 +28,15 @@ bool _answer(ScriptedClient client, String line) {
       say('322 ${client.nick} #tea 7 :[+nt] Green or black');
       say('322 ${client.nick} #coffee 42 :Beans');
       say('322 ${client.nick} #club 3 :');
+      say('322 ${client.nick} #lounge 2 :');
       say('323 ${client.nick} :End');
       return true;
     case ['JOIN', '#coffee', ...final key] when key.firstOrNull != 'beans':
       say('475 ${client.nick} #coffee :Cannot join channel (+k)');
+      return true;
+    case ['JOIN', '#lounge', ...]:
+      say('470 ${client.nick} #lounge #tea :Forwarding to another channel');
+      client.answer('JOIN #tea');
       return true;
     case ['JOIN', '#club', ...]:
       say('473 ${client.nick} #club :Cannot join channel (+i)');
@@ -114,6 +121,27 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('a refused list is no problem of the server', (tester) async {
+    final server = await ScriptedServer.start(
+      answer: (client, line) => line.startsWith('WHO '),
+    );
+    await tester.open(await phoneOn(server.port));
+    await tester.until(() => hasJoined(server, '#tea'));
+    await findChannels(tester);
+    await tester.until(
+      () => find
+          .textContaining('The server refused: Unknown command')
+          .evaluate()
+          .isNotEmpty,
+    );
+    server.clients.last.say(':irc.test NOTICE maya :Restart at noon');
+    NoticesRow row() =>
+        tester.widget(find.byType(NoticesRow, skipOffstage: false));
+    await tester.until(() => row().isNew);
+    expect(row().hasAlerts, isFalse);
+    await tester.leave();
+  });
+
   testWidgets('the filters are those that the server offers', (tester) async {
     final server = await ScriptedServer.start(answer: _answer);
     await tester.open(await phoneOn(server.port, channels: const []));
@@ -186,6 +214,21 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('a channel that sends us on names the other one', (tester) async {
+    final server = await ScriptedServer.start(answer: _answer);
+    await tester.open(await phoneOn(server.port, channels: const []));
+    await tester.until(() => server.clients.isNotEmpty);
+    await findChannels(tester);
+    await tester.tapText('#lounge');
+    await tester.untilShown('The server put you in #tea');
+    await tester.tapText('Open channel');
+    await tester.until(
+      () => find.widgetWithText(ChatHeader, 'tea').evaluate().isNotEmpty,
+    );
+    expect(isShown('The server put you in #tea'), isFalse);
+    await tester.leave();
+  });
+
   testWidgets('a typed /list opens the channels', (tester) async {
     final server = await ScriptedServer.start(answer: _answer);
     await tester.open(await phoneOn(server.port));
@@ -198,4 +241,31 @@ void main() {
     await tester.untilShown('#coffee');
     await tester.leave();
   });
+
+  for (final refusal in [
+    '263 maya LIST :Wait a while',
+    '421 maya LIST :Wait a while',
+    '481 maya :Wait a while',
+    'FAIL LIST NOT_NOW :Wait a while',
+  ]) {
+    testWidgets('a typed /list says why it failed: $refusal', (tester) async {
+      final server = await ScriptedServer.start(
+        answer: (client, line) {
+          if (!line.toUpperCase().startsWith('LIST')) return false;
+          client.say(':irc.test $refusal');
+          return true;
+        },
+      );
+      await tester.open(await phoneOn(server.port));
+      await tester.until(() => hasJoined(server, '#tea'));
+      await tester.tapText('tea');
+      await tester.enterText(find.byType(EditableText).last, '/list');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byTooltip('Send message'));
+      await tester.until(
+        () => find.textContaining('Wait a while').evaluate().isNotEmpty,
+      );
+      await tester.leave();
+    });
+  }
 }

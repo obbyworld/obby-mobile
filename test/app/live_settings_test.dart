@@ -179,6 +179,13 @@ void main() {
     await tester.until(() => unreadIn('tea') == (unread: 2, mentions: 0));
     values.of(Setting.highlightMentions).value = true;
     await tester.until(() => unreadIn('tea') == (unread: 2, mentions: 2));
+
+    values.of(Setting.mentionWords).value = [];
+    await tester.until(() => unreadIn('tea') == (unread: 2, mentions: 1));
+    values.of(Setting.ignoreList).value = ['bob!*@h'];
+    await tester.until(() => unreadIn('tea') == (unread: 0, mentions: 0));
+    values.of(Setting.ignoreList).value = [];
+    await tester.until(() => unreadIn('tea') == (unread: 2, mentions: 1));
     await tester.leave();
   });
 

@@ -15,7 +15,6 @@ import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
-import 'package:obby_mobile/data/settings/ignore_list.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
@@ -116,15 +115,21 @@ final class Session {
     (channel) => _read(_membersOf(channel)),
     areLarge: true,
   );
+
+  /// By the channel and the nick, with a space between them.
+  late final LiveValues<MemberDetails?> _details = LiveValues(null, (both) {
+    final [channel, ...nick] = both.split(' ');
+    return _read(_detailsOf(channel, nick.join(' ')));
+  });
   late final LiveValues<Person?> _people = LiveValues(null, (nick) async {
     final person = await _read(_personOf(nick));
-    if (person?.host case final host?) _hosts[nick] = host;
+    _learnAddress(nick, person?.username, person?.host);
     return person;
   });
 
   /// Where whoever used a nick last came from. It stays when they leave, since
   /// their reactions do too.
-  final Map<CaseFolded, String> _hosts = {};
+  final Map<CaseFolded, ({String? username, String host})> _addresses = {};
   final _events = StreamController<List<ObbyEvent>>.broadcast();
   final _changes = StreamController<ChatChanges>.broadcast();
 
@@ -176,6 +181,8 @@ final class Session {
     can: Abilities(reply: false, react: false, unreact: false, delete: false),
     me: LocalUser(nick: '', modes: '', metadata: {}),
     caps: [],
+    confirmsCommands: false,
+    extendedBans: ExtendedBans(),
     isupport: {},
     bouncerNetworks: [],
     offeredModes: [],
@@ -382,22 +389,73 @@ final class Session {
   ValueListenable<List<Member>> membersOf(String channel) =>
       _members[fold(channel)];
 
+  /// Somebody in a channel and what we may do with them there, or null.
+  ValueListenable<MemberDetails?> detailsOf(String channel, String nick) =>
+      _details[fold('$channel $nick')];
+
+  /// Everyone in a channel right now.
+  Future<List<Member>> readMembers(String channel) async =>
+      await _read(_membersOf(channel)) ?? const [];
+
+  /// What the engine knows of a channel right now. [targetOf] follows with the
+  /// next frame.
+  Future<TargetSummary?> readTarget(String name) async {
+    final targets = await _read(_targetsOf);
+    return targets?.where((it) => fold(it.name) == fold(name)).firstOrNull;
+  }
+
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
 
-  /// Whether the reader wants to hear nothing of [nick], with what we know of
-  /// them now. [hostsOf] tells when we know more.
-  bool ignores(String nick) => ignored.hides(nick, host: _hosts[fold(nick)]);
+  List<String> get _ignored => _values.of(Setting.ignoreList).value;
+
+  /// Whether the reader wants to hear nothing of whoever this is.
+  bool isIgnored(String nick, {String? username, String? host}) {
+    final by = (_ignored, _of(Setting.casemapping).value);
+    if (by != _knownBy || _known.length > _mostKnown) _known.clear();
+    _knownBy = by;
+    return _known[(nick, username, host)] ??= _ignored.any(
+      (mask) => matches(mask, nick, username: username, host: host),
+    );
+  }
+
+  /// A chat asks for each of its messages whenever something in it changes, and
+  /// the answer stays the same until the list does.
+  final Map<(String, String?, String?), bool> _known = {};
+  (List<String>, String)? _knownBy;
+  static const _mostKnown = 10000;
+
+  /// The same with the address that [nick] has now, as far as we know it.
+  /// [hostsOf] tells when we know more.
+  bool ignores(String nick) {
+    final known = _addresses[fold(nick)];
+    return isIgnored(nick, username: known?.username, host: known?.host);
+  }
 
   Listenable hostsOf(Iterable<String> nicks) => Listenable.merge([
-    if (ignored.asksForHost)
+    if (_ignored.any((mask) => !mask.endsWith('!*@*')))
       for (final nick in nicks) personOf(nick),
   ]);
 
-  IgnoreList get ignored =>
-      IgnoreList(_values.of(Setting.ignoreList).value, fold: fold);
-
   CaseFolded fold(String name) => foldName(_values, server, name);
+
+  /// Whether [mask] is about this person. An address that we do not know only
+  /// matches a mask for all of them.
+  bool matches(String mask, String nick, {String? username, String? host}) =>
+      ObbyClient.matchesMask(
+        mask,
+        nick,
+        username: username,
+        host: host,
+        casemapping: _of(Setting.casemapping).value,
+      );
+
+  /// Whether [word] stands alone in [text].
+  bool mentions(String text, String word) => ObbyClient.mentions(
+    text,
+    word,
+    casemapping: _of(Setting.casemapping).value,
+  );
 
   bool isChannel(String name) =>
       name.isNotEmpty && _of(Setting.channelPrefixes).value.contains(name[0]);
@@ -434,7 +492,6 @@ final class Session {
     memory: _memory,
     key: () => keyOf(chat),
     casemapping: () => _of(Setting.casemapping).value,
-    ignored: () => ignored,
     changes: _changes.stream,
     ask: (range, limit) => _ask(chat, range, limit),
   );
@@ -476,11 +533,17 @@ final class Session {
       from: from,
       limit: limit,
     );
-    final ignored = this.ignored;
     return (
       hits: [
         for (final hit in hits)
-          if (!ignored.hidesMessage(hit.message.message)) hit,
+          if (hit.message.message case final message
+              when message.own ||
+                  !isIgnored(
+                    message.sender,
+                    username: message.username,
+                    host: message.host,
+                  ))
+            hit,
       ],
       next: next,
     );
@@ -572,6 +635,7 @@ final class Session {
     _clearings.dispose();
     _departures.dispose();
     _members.dispose();
+    _details.dispose();
     _people.dispose();
     unawaited(_events.close());
     unawaited(_changes.close());
@@ -673,6 +737,7 @@ final class Session {
         _extendPolicy();
       case ObbyEventIsupportToken(:final token, :final value):
         _keepNameRule(token, value);
+        _details.markAllStale();
         _state.markStale();
         _targets.markStale();
       case ObbyEventAccount(:final update):
@@ -700,9 +765,7 @@ final class Session {
           ObbyEventNamedModesOffered() ||
           ObbyEventBouncerNetworkRemoved() ||
           ObbyEventBouncerNetworkChanged() ||
-          ObbyEventPersistenceChanged() ||
-          // A mode of our own changes with no other event.
-          ObbyEventRawLine():
+          ObbyEventPersistenceChanged():
         _state.markStale();
       case ObbyEventServerReply(command: 'BOUNCER', code: 'INVALID_NETID')
           when _of(Setting.bouncerNetwork).value.isNotEmpty:
@@ -729,11 +792,14 @@ final class Session {
           ObbyEventHistoryGap() ||
           ObbyEventMasksListed() ||
           ObbyEventChannelsListed() ||
+          ObbyEventChannelListFailed() ||
+          ObbyEventMessageOfTheDay() ||
           ObbyEventInviteLinks() ||
           ObbyEventInvited() ||
           ObbyEventLineRefused() ||
           ObbyEventKeysChanged() ||
           ObbyEventMessageWithheld() ||
+          ObbyEventRawLine() ||
           ObbyEventTagMessage():
     }
   }
@@ -741,7 +807,7 @@ final class Session {
   void _onChange(ModelChange change) {
     switch (change) {
       case ModelChangeMessageAdded(:final message):
-        _learnHost(message);
+        _learnAddressOf(message);
         _targets.markStale();
       case ModelChangeChannelTopicChanged() ||
           ModelChangeChannelModesChanged() ||
@@ -749,22 +815,27 @@ final class Session {
         _targets.markStale();
       case ModelChangeChannelJoined(:final channel):
         _onJoined(channel);
+        _details.markAllStale();
         _members.markStale(fold(channel));
         _targets.markStale();
       case ModelChangeChannelParted(:final channel, :final why):
         // A refused channel may let us in again, so it stays on the list.
         if (why is! PartedRefused) _onLeft(channel);
+        _details.markAllStale();
         _members.markStale(fold(channel));
         _targets.markStale();
       case ModelChangeMemberChanged(:final channel, :final member):
+        _details.markAllStale();
         _members.markStale(fold(channel));
         _people.markStale(fold(member.person.nick));
         _targets.markStale();
       case ModelChangeMemberLeft(:final channel, :final nick):
+        _details.markAllStale();
         _members.markStale(fold(channel));
         _people.markStale(fold(nick));
         _targets.markStale();
       case ModelChangeMembersReset(:final channel):
+        _details.markAllStale();
         _members.markStale(fold(channel));
         _people.markAllStale();
         _targets.markStale();
@@ -774,6 +845,7 @@ final class Session {
         _members.markAllStale();
         _onPersonChanged(fold(target));
       case ModelChangeNickChanged(:final from, :final to):
+        _details.markAllStale();
         _members.markAllStale();
         renameChat(_values, _drafts, server, from, to, fold: fold);
         _onPersonChanged(fold(from));
@@ -782,27 +854,42 @@ final class Session {
         renameChannel(_values, _drafts, server, from, to, fold: fold);
         _moveChannelKey(fold(from), fold(to));
         _targets.markStale();
+      case ModelChangeOurModesChanged():
+        _details.markAllStale();
+        _state.markStale();
+        _targets.markStale();
+      case ModelChangeMessageEdited(
+        edit: MessageEditReact(:final by, :final username, :final host),
+      ):
+        _learnAddress(by, username, host);
       case ModelChangeMessageEdited() || ModelChangeWhoisReceived():
     }
   }
 
-  void _learnHost(ChatMessage message) {
-    final ChatMessage(:sender, :host, :kind, :historical) = message;
-    if (host == null) return;
+  void _learnAddress(
+    String nick,
+    String? username,
+    String? host, {
+    bool isOld = false,
+  }) {
+    if (host == null || isOld && _addresses.containsKey(fold(nick))) return;
+    _addresses[fold(nick)] = (username: username, host: host);
+  }
+
+  void _learnAddressOf(ChatMessage message) {
+    final ChatMessage(:sender, :username, :host, :kind, :historical) = message;
     for (final nick in [
       sender,
       if (kind case MessageKindNick(:final newNick)) newNick,
     ]) {
-      historical
-          ? _hosts.putIfAbsent(fold(nick), () => host)
-          : _hosts[fold(nick)] = host;
+      _learnAddress(nick, username, host, isOld: historical);
     }
   }
 
   void _onTargets() {
     final targets = _targetsByKey();
     for (final MapEntry(key: name, value: target) in targets.entries) {
-      if (target.person?.host case final host?) _hosts[name] = host;
+      _learnAddress(name, target.person?.username, target.person?.host);
     }
     for (final MapEntry(key: name, value: target) in _targetByName.entries) {
       target.value = targets[fold(name)];
@@ -822,6 +909,7 @@ final class Session {
   void _markAllStale() {
     _people.markAllStale();
     _members.markAllStale();
+    _details.markAllStale();
     _state.markStale();
     _targets.markStale();
   }
@@ -1021,6 +1109,11 @@ final class Session {
   static String? _safetyNumberOf(ObbyClient client) => client.safetyNumber;
   static List<Member> Function(ObbyClient) _membersOf(String channel) =>
       (client) => client.members(channel);
+  static MemberDetails? Function(ObbyClient) _detailsOf(
+    String channel,
+    String nick,
+  ) =>
+      (client) => client.member(channel, nick);
   static Person? Function(ObbyClient) _personOf(String nick) =>
       (client) => client.person(nick);
 }

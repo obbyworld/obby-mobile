@@ -25,6 +25,7 @@ class PersonProfile extends StatefulWidget {
   const new({
     required this.session,
     required this.nick,
+    required this.channel,
     required this.pictures,
     required this.actionsFor,
     required this.onChannel,
@@ -35,6 +36,9 @@ class PersonProfile extends StatefulWidget {
 
   final Session session;
   final String nick;
+
+  /// Where [actionsFor] and [runnerOf] act, or null.
+  final String? channel;
   final AvatarBuilder pictures;
   final List<RowAction> Function(String nick) actionsFor;
   final ValueChanged<String> onChannel;
@@ -108,14 +112,6 @@ class _PersonProfileState extends State<PersonProfile> {
     switch (event) {
       case ObbyEventRegistered():
         _forget();
-      case ObbyEventRawLine(
-            message: RawMessage(command: '401', params: [_, final nick, ...]),
-          )
-          when _isSame(nick):
-        setState(() {
-          _whois = null;
-          _isGone = true;
-        });
       case ObbyEventEventsLost():
         _startOver();
       case ObbyEventPresenceChanged(:final nick, :final online)
@@ -129,10 +125,12 @@ class _PersonProfileState extends State<PersonProfile> {
 
   void _onChange(ModelChange change) {
     switch (change) {
-      // The engine tells once more what it knew of somebody who is gone.
       case ModelChangeWhoisReceived(:final nick, :final whois)
-          when _isSame(nick) && !_isGone:
-        setState(() => _whois = whois);
+          when _isSame(nick):
+        setState(() {
+          _whois = whois;
+          _isGone = whois == null;
+        });
       case ModelChangeNickChanged(:final from, :final to) when _isSame(from):
         setState(() {
           _nick = to;
@@ -161,7 +159,13 @@ class _PersonProfileState extends State<PersonProfile> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_person, _session.state, _session.targets]),
+    listenable: Listenable.merge([
+      _person,
+      _session.state,
+      _session.targets,
+      if (widget.channel case final channel?)
+        _session.detailsOf(channel, _nick),
+    ]),
     builder: (context, _) => _buildAll(context),
   );
 

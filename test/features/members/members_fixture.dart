@@ -29,7 +29,7 @@ Future<void> openMembers(
     onClose: () {},
     onPerson: onPerson ?? (_) {},
     onMore: onMore ?? (_) {},
-    onInvite: () {},
+    address: () => null,
   ),
   isDocked: isDocked,
   look: look,
@@ -50,6 +50,7 @@ Future<void> openProfile(
       child: PersonProfile(
         session: server.session,
         nick: nick,
+        channel: null,
         pictures: (_, _, fallback) => fallback,
         actionsFor: (nick) => [
           RowAction(

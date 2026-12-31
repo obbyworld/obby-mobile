@@ -125,6 +125,7 @@ ChatMessage _message(int index) => ChatMessage(
   ].join(' '),
   account: 'account',
   mentionsMe: index % 500 == 0,
+  ignored: false,
   tags: const {},
   historical: false,
   own: false,

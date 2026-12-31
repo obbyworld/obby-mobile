@@ -52,22 +52,34 @@ void main() {
     isAt('bob', 'h', 'Likes tea');
   });
 
-  Future<ScriptedServer> open(WidgetTester tester, Size size) async {
+  Future<ScriptedServer> open(
+    WidgetTester tester,
+    Size size, {
+    bool speaksWebSocket = false,
+  }) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = size;
     addTearDown(tester.view.reset);
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    final bans = <String>[];
     final server = await ScriptedServer.start(
+      speaksWebSocket: speaksWebSocket,
       answer: (client, line) {
-        if (line == 'MODE #tea b' || line == 'MODE #tea +b') {
-          client
-            ..say(':irc.test 367 maya #tea bob!*@*')
-            ..say(':irc.test 368 maya #tea :End');
+        if (line.startsWith('MODE #tea +b ')) {
+          bans.add(line.split(' ').last);
+          client.say(':maya!u@h $line');
           return true;
         }
-        if (!line.startsWith('WHOIS ')) return false;
+        if (line.startsWith('MODE #tea b')) {
+          for (final ban in bans) {
+            client.say(':irc.test 367 maya #tea $ban');
+          }
+          client.say(':irc.test 368 maya #tea :End');
+          return true;
+        }
+        if (!line.startsWith('WHOIS ') || line == 'WHOIS maya') return false;
         whois[line.substring('WHOIS '.length)]?.forEach(client.say);
         return true;
       },
@@ -76,8 +88,11 @@ void main() {
       await phoneOn(
         server.port,
         channels: ['#tea', '#coffee'],
-        change: (values) =>
-            values.of(Setting.openChat, server: 'one').value = '#tea',
+        change: (values) => values
+          ..of(Setting.openChat, server: 'one').value = '#tea'
+          ..of(Setting.webSocketPath, server: 'one').value = speaksWebSocket
+              ? '/'
+              : '',
       ),
     );
     await tester.until(() => hasJoined(server, '#coffee'));
@@ -334,6 +349,50 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Kick user'));
     await tester.untilShown('The server refused: Unknown command');
     expect(server.clients.single.heard, contains('KICK #tea bob'));
+    await tester.leave();
+  });
+
+  testWidgets('offers no invite where there is no way to bring somebody', (
+    tester,
+  ) async {
+    final server = await open(
+      tester,
+      const Size(1280, 800),
+      speaksWebSocket: true,
+    );
+    final invite = find.byTooltip('Invite user');
+    await tester.until(() => isShown(invite));
+    server.clients.single.say(':irc.test MODE #tea +i');
+    await tester.until(() => !isShown(invite));
+    server.clients.single.say(':irc.test MODE #tea +o maya');
+    await tester.until(() => isShown(invite));
+    await tester.leave();
+  });
+
+  testWidgets('offers nothing against others after we were kicked', (
+    tester,
+  ) async {
+    final server = await openBob(tester);
+    server.clients.single.say(':irc.test MODE #tea +o maya');
+    await tester.untilShown('Kick user');
+    server.clients.single.say(':eve!u@h KICK #tea maya :bye');
+    await tester.until(() => !isShown(find.text('Kick user')));
+    expect(find.text('Ban user'), findsNothing);
+    expect(find.text('Change rank'), findsNothing);
+    await tester.leave();
+  });
+
+  testWidgets('offers what the server may refuse to one of its operators', (
+    tester,
+  ) async {
+    final server = await open(tester, const Size(1280, 800));
+    await tester.until(() => isShown(bob));
+    server.clients.single.say(':maya MODE maya :+o');
+    await tester.longPress(bob);
+    await tester.tapText('Kick user');
+    await tester.untilShown('Kick bob from #tea');
+    await tester.tap(find.widgetWithText(FilledButton, 'Kick user'));
+    await tester.untilShown('The server refused: Unknown command');
     await tester.leave();
   });
 

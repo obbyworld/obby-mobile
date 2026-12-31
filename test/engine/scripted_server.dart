@@ -171,6 +171,10 @@ final class ScriptedClient {
         say(':$nick!u@h JOIN ${params.first}');
         say(':irc.test 353 $nick = ${params.first} :$nick bob');
         say(':irc.test 366 $nick ${params.first} :End');
+      case 'MODE' when params.length == 1:
+        say(':irc.test 324 $nick ${params.first} +nt');
+      case 'WHOIS' when params.first == nick:
+        say(':irc.test 318 $nick $nick :End');
       case 'PING':
         say(':irc.test PONG irc.test $line'.replaceFirst('PING ', ''));
       case 'QUIT':

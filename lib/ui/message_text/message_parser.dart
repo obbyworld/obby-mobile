@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart' show TextDirection;
 import 'package:obby_mobile/ui/message_text/inline_parser.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
@@ -27,7 +30,8 @@ class MessageParser {
     required this.linkLabel,
     this.readsMarkdown = true,
     this.fold = _sameText,
-    this.names,
+    this.names = const [],
+    this.mentions = _anywhere,
     this.mostCharacters = 4000,
     this.mostLines = 200,
   });
@@ -39,14 +43,18 @@ class MessageParser {
   /// How the server compares names.
   final String Function(String text) fold;
 
-  /// Finds our nick and the reader's own words in a text that is folded.
-  final RegExp? names;
+  /// Our nick and the reader's own words.
+  final List<String> names;
+
+  /// Whether a word stands alone in a text.
+  final bool Function(String text, String word) mentions;
   final int mostCharacters;
   final int mostLines;
 
   final _cache = <String, ParsedMessage>{};
 
   static String _sameText(String text) => text;
+  static bool _anywhere(String text, String word) => true;
 
   ParsedMessage parse(String text) {
     final known = _cache.remove(text);
@@ -73,14 +81,11 @@ class MessageParser {
       mostCharacters: mostCharacters,
       mostLines: mostLines,
     );
-    final folded = names == null ? '' : fold(raw.text);
     final inline = InlineParser(
       raw,
       readsMarkdown: readsMarkdown,
       linkLabel: linkLabel,
-      names: folded.length == raw.text.length
-          ? (names?.allMatches(folded).toList() ?? const [])
-          : const [],
+      names: _namesIn(raw.text),
     );
     final blocks = _BlockReader(
       raw.text,
@@ -94,6 +99,34 @@ class MessageParser {
       blocks.addProse(0, raw.text.length);
     }
     return ParsedMessage(blocks.blocks, isCut: raw.isCut || blocks.isCut);
+  }
+
+  /// The longest come first, since the first to take a place keeps it.
+  List<Match> _namesIn(String text) {
+    String foldAll(String text) => fold(text).toLowerCase();
+    final folded = foldAll(text);
+    if (folded.length != text.length) return const [];
+    return [
+      for (final name
+          in names
+              .map((it) => foldAll(it.trim()))
+              .toSet()
+              .sortedBy((it) => -it.length))
+        if (name.isNotEmpty)
+          for (final match in name.allMatches(folded))
+            if (mentions(_withNeighbours(text, match), name)) match,
+    ];
+  }
+
+  /// What is found with as much around it as tells whether it stands alone.
+  static String _withNeighbours(String text, Match match) {
+    final Match(:start, :end) = match;
+    final before = text.startsWith('||', max(0, start - 2)) ? 2 : 1;
+    final after = text.startsWith('||', end) ? 2 : 1;
+    return text.substring(
+      max(0, start - before),
+      min(text.length, end + after),
+    );
   }
 }
 

@@ -24,6 +24,7 @@ class ChannelBrowser extends StatefulWidget {
     required this.state,
     required this.isJoined,
     required this.onOpen,
+    required this.failureText,
     this.header,
     super.key,
   });
@@ -34,6 +35,9 @@ class ChannelBrowser extends StatefulWidget {
 
   /// Opens a channel, and joins one that [isJoined] does not know.
   final ValueChanged<String> onOpen;
+
+  /// Says why there is no list.
+  final String Function(ObbyEvent? event, L10n l10n) failureText;
 
   /// Scrolls away with the list.
   final Widget? header;
@@ -248,7 +252,8 @@ class _ChannelBrowserState extends State<ChannelBrowser> {
     if (_directory.hasFailed) {
       return SliverToBoxAdapter(
         child: ActionStrip(
-          l10n.browseFailed,
+          '${l10n.browseFailed}\n'
+          '${widget.failureText(_directory.failure, l10n)}',
           action: l10n.startTryAgain,
           onAction: _directory.load,
         ),

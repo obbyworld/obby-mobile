@@ -825,10 +825,10 @@ packages:
     dependency: "direct main"
     description:
       name: obby_client
-      sha256: a401b6cc3452d8b9f9f6aa4fae581e3ec6acd5f22865abca728713d75d53c53f
+      sha256: b6e10f3f05b7101dd4ce8447bd4dc29eeb34a936dc73e841369a0cf2080505a0
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.1"
+    version: "0.6.0"
   objective_c:
     dependency: transitive
     description:

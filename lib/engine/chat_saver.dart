@@ -8,11 +8,8 @@ import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/data/db/chat_merge.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
-import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/db/history_writer.dart';
-import 'package:obby_mobile/data/settings/ignore_list.dart';
-import 'package:obby_mobile/data/settings/mention_words.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:sqlite3/common.dart';
 
@@ -23,7 +20,8 @@ int sqliteCodeOf(DriftRemoteException error) => switch (error.remoteCause) {
   _ => SqlError.SQLITE_ERROR,
 };
 
-/// What of the chats to save, and which of it waits for the reader.
+/// Whether to save the chats, whom the reader ignores, and which words beside
+/// their nick they want to hear of.
 typedef SavingRules = ({
   bool keepsHistory,
   List<String> ignored,
@@ -90,6 +88,12 @@ final class ChatSaver {
   final List<({ChatKey chat, CaseFolded target})> _missedNames = [];
   final Map<CaseFolded, ChatWrites> _missed = {};
   bool _isClosed = false;
+
+  /// All words that a message can be marked for since the start.
+  final Set<String> _usedWords = {};
+
+  /// The marking that counts. An older one ends at its next page.
+  Object? _marking;
 
   /// Completes when there is room for more, after about as long as one write.
   Future<void> hasRoom() async {
@@ -187,6 +191,94 @@ final class ChatSaver {
       if (await _isFree(renamed)) await _moveChat(chat, renamed);
       return [_touched(chat), _touched(renamed)];
     });
+  }
+
+  /// Marks again what waits for the reader, unless it is marked by the [rules]
+  /// already. Each page is a step of its own, so what comes meanwhile is saved.
+  void markUnread({required String nick}) {
+    final (keepsHistory: _, :ignored, :mentionWords) = rules;
+    final marking = (ignored: ignored, words: mentionWords);
+    _usedWords.addAll(mentionWords);
+    final newest = _marking = Object();
+    // Also when newer rules came, since something can be marked by these.
+    _change(() async {
+      final left = <_Marking>[];
+      for (final store in [_disk, _memory]) {
+        final begun = await _in(
+          store,
+          () => store.write.beginMarking(
+            _network,
+            marking,
+            usedWords: {..._usedWords},
+          ),
+        );
+        if (begun == null || begun.isDone) continue;
+        left.add((
+          store: store,
+          rules: marking,
+          mark: _markBy(marking, nick: nick, oldWords: begun.words),
+        ));
+      }
+      _markPage(newest, left, _firstPage);
+      return const [];
+    });
+  }
+
+  static const MarkingPlace _firstPage = (chat: 0, after: null);
+
+  void _markPage(Object marking, List<_Marking> left, MarkingPlace place) {
+    if (left.isEmpty) return;
+    _change(() async {
+      if (_isClosed || !identical(marking, _marking)) return const [];
+      final (:store, :rules, :mark) = left.first;
+      final page = await _in(
+        store,
+        () => store.write.markPage(_network, place, rules, mark),
+      );
+      final next = page?.next;
+      _markPage(
+        marking,
+        next == null ? left.sublist(1) : left,
+        next ?? _firstPage,
+      );
+      return page?.changes ?? const [];
+    });
+  }
+
+  Future<T?> _in<T extends Object>(
+    HistoryStore store,
+    Future<T> Function() write,
+  ) => identical(store, _disk) ? _onDisk(write, provesDisk: false) : write();
+
+  /// A message that nobody can have marked for one of [oldWords] was marked for
+  /// a nick that we had, and stays so.
+  Mark _markBy(
+    MarkingRules rules, {
+    required String nick,
+    required Set<String> oldWords,
+  }) {
+    final isIgnored = <(String, String?, String?), bool>{};
+    bool mentions(String text, Iterable<String> words) => words.any(
+      (word) => ObbyClient.mentions(text, word, casemapping: casemapping),
+    );
+    return (message, {required repliesToMe}) {
+      final ChatMessage(:sender, :username, :host, :text) = message;
+      return (
+        ignored: isIgnored[(sender, username, host)] ??= rules.ignored.any(
+          (mask) => ObbyClient.matchesMask(
+            mask,
+            sender,
+            username: username,
+            host: host,
+            casemapping: casemapping,
+          ),
+        ),
+        mentionsMe:
+            repliesToMe ||
+            mentions(text, [nick, ...rules.words]) ||
+            message.mentionsMe && !mentions(text, oldWords),
+      );
+    };
   }
 
   /// Two chats that become one by name keep their own histories.
@@ -326,7 +418,6 @@ final class ChatSaver {
   /// The memory comes first, so what a reader copies from the disk meanwhile is
   /// known there.
   Future<List<ChatChanges>> _saveParts(List<_Part> parts) async {
-    _markMentions(parts);
     for (final part in parts) {
       if (part.needsMemory) await _bringToMemory(part.chat);
     }
@@ -337,8 +428,7 @@ final class ChatSaver {
     final changes = await _remember(inMemory);
     final forDisk = [for (final part in parts) part.forDisk];
     final onDisk = await _onDisk(
-      () =>
-          _disk.write.apply(forDisk, applyEdit: _applyEdit, ignored: _ignored),
+      () => _disk.write.apply(forDisk, applyEdit: _applyEdit),
       provesDisk: forDisk.any((writes) => writes.isKept),
     );
     if (onDisk == null) {
@@ -363,31 +453,9 @@ final class ChatSaver {
     ];
   }
 
-  IgnoreList get _ignored => IgnoreList(rules.ignored, fold: _fold);
-
-  /// The engine only knows the nick of the reader.
-  void _markMentions(List<_Part> parts) {
-    final words = mentionPattern(rules.mentionWords, _fold);
-    if (words == null) return;
-    for (final _Part(:messages) in parts) {
-      for (final (at, message) in messages.indexed) {
-        if (isSpoken(message.kind) &&
-            !message.own &&
-            !message.mentionsMe &&
-            words.hasMatch(_fold(withoutFormatting(message.text)))) {
-          messages[at] = ChatMessage.fromJson({
-            ...message.toJson(),
-            'mentions_me': true,
-          });
-        }
-      }
-    }
-  }
-
   Future<List<ChatChanges>> _remember(List<_Part> parts) => _memory.write.apply(
     [for (final part in parts) part.forMemory],
     applyEdit: _applyEdit,
-    ignored: _ignored,
   );
 
   /// Copies the newest messages. A reader copies older ones when it gets there.
@@ -396,27 +464,23 @@ final class ChatSaver {
     final about = await ifReadable(_disk.read.about(chat));
     final HistoryWindow(:messages) =
         await ifReadable(_disk.read.window(chat)) ?? HistoryWindow.nothing;
-    await _memory.write.apply(
-      [
-        for (final HistoryGap(:afterMs, :beforeMs, :isLost)
-            in about?.gaps ?? const <HistoryGap>[]) ...[
-          ChatWrites(chat, gap: (fromMs: afterMs, toMs: beforeMs)),
-          if (isLost)
-            ChatWrites(
-              chat,
-              page: (covered: (fromMs: afterMs, toMs: beforeMs), isEmpty: true),
-            ),
-        ],
-        ChatWrites(
-          chat,
-          messages: [for (final row in messages) row.message],
-          ids: [for (final row in messages) row.id],
-          readMs: about?.readMs,
-        ),
+    await _memory.write.apply([
+      for (final HistoryGap(:afterMs, :beforeMs, :isLost)
+          in about?.gaps ?? const <HistoryGap>[]) ...[
+        ChatWrites(chat, gap: (fromMs: afterMs, toMs: beforeMs)),
+        if (isLost)
+          ChatWrites(
+            chat,
+            page: (covered: (fromMs: afterMs, toMs: beforeMs), isEmpty: true),
+          ),
       ],
-      applyEdit: _applyEdit,
-      ignored: _ignored,
-    );
+      ChatWrites(
+        chat,
+        messages: [for (final row in messages) row.message],
+        ids: [for (final row in messages) row.id],
+        readMs: about?.readMs,
+      ),
+    ], applyEdit: _applyEdit);
     for (final PendingSend(:id, :timeMs, :command, :failure)
         in await ifReadable(_disk.read.sends(chat)) ?? const <PendingSend>[]) {
       await _memory.write.addSend(
@@ -436,7 +500,6 @@ final class ChatSaver {
       memory: _memory,
       chat: chat,
       casemapping: casemapping,
-      ignored: _ignored,
     );
     var edge = (await timeline.newest(limit: _mostCopied)).older;
     while (edge is MissingHere) {
@@ -549,6 +612,8 @@ final class ChatSaver {
     );
   }
 }
+
+typedef _Marking = ({HistoryStore store, MarkingRules rules, Mark mark});
 
 sealed class _Step;
 

@@ -63,41 +63,30 @@ enum ChannelFact {
     String text, {
     String reason = '',
   }) {
+    if (this == topic) return session.setTopic(channel, text);
     bool isHere(String name) => session.fold(name) == session.fold(channel);
     return session.ask(
-      switch (this) {
-        topic => CommandSetTopic(channel: channel, topic: text),
-        displayName || avatar || emoji => CommandSetMetadata(
-          target: channel,
-          key: key!,
-          value: text.isEmpty ? null : text,
-        ),
-        name => CommandRenameChannel(
-          channel: channel,
-          newName: text,
-          reason: reason.isEmpty ? null : reason,
-        ),
-      },
+      this == name
+          ? CommandRenameChannel(
+              channel: channel,
+              newName: text,
+              reason: reason.isEmpty ? null : reason,
+            )
+          : CommandSetMetadata(
+              target: channel,
+              key: key!,
+              value: text.isEmpty ? null : text,
+            ),
       isDone: (event) => switch (event) {
-        ObbyEventModelChanged(:final change) => switch (change) {
-          ModelChangeChannelTopicChanged(channel: final name) =>
-            this == topic && isHere(name),
-          ModelChangeMetadataChanged(:final target, key: final changed) =>
-            key != null && changed == key && isHere(target),
-          ModelChangeChannelRenamed(:final from) =>
-            this == name && isHere(from),
-          _ => false,
-        },
+        ObbyEventModelChanged(
+          change: ModelChangeMetadataChanged(:final target, key: final changed),
+        ) =>
+          changed == key && isHere(target),
+        ObbyEventModelChanged(change: ModelChangeChannelRenamed(:final from)) =>
+          this == name && isHere(from),
         _ => false,
       },
-      about: [
-        channel,
-        switch (this) {
-          topic => 'TOPIC',
-          displayName || avatar || emoji => 'METADATA',
-          name => 'RENAME',
-        },
-      ],
+      about: [channel, if (this == name) 'RENAME' else 'METADATA'],
     );
   }
 }

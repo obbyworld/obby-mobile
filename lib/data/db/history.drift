@@ -90,6 +90,19 @@ CREATE TABLE IF NOT EXISTS sends (
 
 CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat);
 
+-- The rules by which the messages that wait for the reader were last marked, as JSON lists. ignored
+-- is NULL while that is not finished, and words then has all that something can be marked for.
+CREATE TABLE IF NOT EXISTS marked_by (
+  network INTEGER NOT NULL PRIMARY KEY REFERENCES networks (id) ON DELETE CASCADE,
+  ignored TEXT,
+  words TEXT NOT NULL
+) AS MarkedBy;
+
+markedByRules: SELECT * FROM marked_by WHERE network = :network;
+
+saveMarkedBy: INSERT OR REPLACE INTO marked_by (network, ignored, words)
+  VALUES (:network, :ignored, :words);
+
 addNetworkRow: INSERT OR IGNORE INTO networks (address, login, bouncer_network)
   VALUES (:address, :login, :bouncer_network);
 
@@ -107,7 +120,9 @@ addChat: INSERT OR IGNORE INTO chats (network, target) VALUES (:network, :target
 
 chatRow: SELECT * FROM chats WHERE network = :network AND target = :target;
 
-chatIdsOf: SELECT id FROM chats WHERE network = :network;
+chatsOf: SELECT * FROM chats WHERE network = :network;
+
+chatFrom: SELECT * FROM chats WHERE network = :network AND id >= :id ORDER BY id LIMIT 1;
 
 markRead: UPDATE chats SET read_ms = max(coalesce(read_ms, 0), :time_ms) WHERE id = :chat;
 
@@ -150,6 +165,11 @@ olderMessages: SELECT * FROM messages
 newerMessages: SELECT * FROM messages
   WHERE chat = :chat AND time_ms >= :time_ms AND time_ms <= :ceiling_ms
     AND (time_ms > :time_ms OR id >= :id)
+  ORDER BY time_ms, id LIMIT :limit;
+
+-- Only what somebody said has marks.
+saidAfter AS SaidMessage: SELECT id, time_ms, message, unread_weight, marks FROM messages
+  WHERE chat = :chat AND marks <> '' AND time_ms >= :time_ms AND (time_ms > :time_ms OR id > :id)
   ORDER BY time_ms, id LIMIT :limit;
 
 newestMessage: SELECT * FROM messages
