@@ -33,10 +33,10 @@ class ObbyColors extends ThemeExtension<ObbyColors> {
   );
 
   static const light = ObbyColors(
-    rail: Color(0xFFDDDFEE),
-    pane: Color(0xFFECEDF7),
-    chat: Color(0xFFFBFBFF),
-    raised: Color(0xFFC9CDE6),
+    rail: Color(0xFFE5E7F2),
+    pane: Color(0xFFF1F2FA),
+    chat: Color(0xFFFCFCFF),
+    raised: Color(0xFFD3D7EB),
     text: Color(0xFF1B1D29),
     muted: Color(0xFF53566C),
     accent: Color(0xFF3D48C5),
