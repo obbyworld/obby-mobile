@@ -27,12 +27,17 @@ void openServerLink(BuildContext context, ShellState shell, ServerLink link) {
   final session = server == null ? null : startup.connections?[server];
   // The newest link takes the place of the one before, and of what hides the
   // chat it leads to, unless the reader has typed something there.
-  Navigator.of(context, rootNavigator: true).popUntil(
-    (route) =>
-        route.isFirst ||
-        route.popDisposition == RoutePopDisposition.doNotPop ||
-        route is! PageRoute && route.settings.name != linkRoute,
-  );
+  for (final pages in [
+    Navigator.of(context, rootNavigator: true),
+    Navigator.of(context),
+  ]) {
+    pages.popUntil(
+      (route) =>
+          route.isFirst ||
+          route.popDisposition == RoutePopDisposition.doNotPop ||
+          route is! PageRoute && route.settings.name != linkRoute,
+    );
+  }
   if (session == null) return addServer(context, shell, link: link);
 
   if (link.channels.isEmpty) {

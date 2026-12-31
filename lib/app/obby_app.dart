@@ -63,6 +63,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     hasMembers: (server, chat) =>
         savedTarget(_startup!.values, server, chat).isChannel,
   );
+  final _insideFrame = GlobalKey<NavigatorState>();
   late final GoRouter _router = obbyRouter(
     shell: AppShell(
       state: _shell,
@@ -75,6 +76,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
         SidePane.bot => const SizedBox.expand(),
       },
     ),
+    insideFrame: _insideFrame,
     frame: (child) => Consumer<Startup>(
       builder: (_, startup, _) => CallFrame(
         startup.calls,
@@ -139,7 +141,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
 
   /// A link can start the app, and then it waits for the servers.
   void _openLink() {
-    final context = _router.routerDelegate.navigatorKey.currentContext;
+    final context = _insideFrame.currentContext;
     if (_link case final link?
         when context != null && _startup?.connections != null) {
       _link = null;
