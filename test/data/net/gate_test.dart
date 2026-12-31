@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
@@ -596,6 +598,101 @@ void main() {
     hold.complete();
     await Future.wait(all);
     expect(canary.requests, hasLength(12));
+  });
+
+  group('a load that is left', () {
+    late Completer<void> hold;
+    setUp(() {
+      hold = Completer();
+      canary.answer = (request) async {
+        await hold.future;
+        request.response.add(onePixelPng);
+      };
+    });
+
+    Future<void> untilAsked(int times) async {
+      while (canary.requests.length < times) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    test('gives its turn to the next one', () async {
+      final [first, second, third] = [
+        for (var i = 0; i < 3; i++) trusted('$_files/$i'),
+      ];
+      final left = failureOf(first);
+      final shown = failureOf(second);
+      final next = failureOf(third);
+      await untilAsked(2);
+      gate.leave(first);
+      expect(await left, GateFailure.cancelled);
+      await untilAsked(3);
+      hold.complete();
+      expect(await Future.wait([shown, next]), [null, null]);
+      expect(await failureOf(first), isNull);
+    });
+
+    test('goes on while somebody else waits for it', () async {
+      final url = trusted('$_files/a');
+      final all = [failureOf(url), failureOf(url)];
+      await untilAsked(1);
+      gate.leave(url);
+      hold.complete();
+      expect(await Future.wait(all), [null, null]);
+      expect(canary.requests, hasLength(1));
+    });
+  });
+
+  test('a load tells how far it is', () async {
+    canary.answer = (request) async {
+      final response = request.response
+        ..bufferOutput = false
+        ..contentLength = 1000
+        ..add(bytesOf([onePixelPng, List.filled(600 - onePixelPng.length, 0)]));
+      await response.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      response.add(List.filled(400, 0));
+    };
+    final told = <(int, int?)>[];
+    await gate.fetch(
+      trusted('$_files/a'),
+      onProgress: (received, total) => told.add((received, total)),
+    );
+    expect(told.last, (1000, 1000));
+  });
+
+  group('a picture is measured when it is here', () {
+    for (final (name, bytes, size) in [
+      ('as it is', gif(300, 200), const Size(300, 200)),
+      ('the way up it was taken', turnedJpeg, const Size(4, 8)),
+      ('unless this device cannot open it', png(3, 2), null),
+    ]) {
+      test(name, () async {
+        canary.answer = (request) => request.response.add(bytes);
+        final url = trusted('$_files/a');
+        expect(gate.sizeOf(url), isNull);
+        await gate.fetch(url);
+        expect(gate.sizeOf(url), size);
+        gate.close();
+        gate = newGate();
+        await gate.fetch(url);
+        expect(gate.sizeOf(url), size);
+        expect(canary.requests, hasLength(1));
+      });
+    }
+  });
+
+  test('an emoji pack is asked for again, and the old one helps out', () async {
+    final url = trusted('$_files/pack.json', use: MediaUse.emojiPack);
+    Future<String> read() async =>
+        utf8.decode(await (await gate.fetch(url)).readBytes());
+    var pack = '{"emoji":1}';
+    canary.answer = (request) => request.response.write(pack);
+    expect(await read(), pack);
+    pack = '{"emoji":2}';
+    expect(await read(), pack);
+    canary.answer = (request) => request.response.statusCode = 500;
+    expect(await read(), pack);
   });
 
   group('the cache', () {

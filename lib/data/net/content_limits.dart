@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' show ImageDescriptor, ImmutableBuffer, Size;
 
 import 'package:obby_mobile/data/net/media_format.dart';
 
@@ -15,6 +16,22 @@ bool isWithinLimits(Uint8List bytes, MediaFormat format) => switch (format) {
   MediaFormat.avif || MediaFormat.heic => _isSmallIsoImage(bytes),
   _ => true,
 };
+
+/// How large a picture is shown at its full size, or null when this device
+/// cannot open it.
+Future<Size?> pictureSizeOf(Uint8List bytes) async {
+  final buffer = await ImmutableBuffer.fromUint8List(bytes);
+  try {
+    final picture = await ImageDescriptor.encoded(buffer);
+    final size = Size(picture.width.toDouble(), picture.height.toDouble());
+    picture.dispose();
+    return size.isEmpty ? null : size;
+  } on Exception {
+    return null;
+  } finally {
+    buffer.dispose();
+  }
+}
 
 /// AVIF and HEIC list the size of each part in an `ispe` box.
 bool _isSmallIsoImage(Uint8List bytes) {

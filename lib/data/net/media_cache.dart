@@ -2,16 +2,20 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Size;
 
 import 'package:crypto/crypto.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 
 /// Media that is on this device. It has no address.
 final class GatedFile {
-  const new(this.file, this.format);
+  const new(this.file, this.format, {this.size});
 
   final File file;
   final MediaFormat format;
+
+  /// Of a picture we could measure, in its own pixels.
+  final Size? size;
 
   Future<Uint8List> readBytes() => file.readAsBytes();
 }
@@ -25,26 +29,24 @@ final class MediaCache {
   final int mostBytes;
 
   // Insertion order is the order of use, oldest first.
-  final _sizes = <String, int>{};
+  final _kept = <String, ({GatedFile media, int bytes})>{};
   late final Future<void> _ready = _readFolder();
   var _nextPart = 0;
 
   Future<GatedFile?> find(String server, String address) async {
     await _ready;
     final name = _nameOf(server, address);
-    for (final format in MediaFormat.values) {
-      final path = '$name.${format.name}';
-      final size = _sizes.remove(path);
-      if (size == null) continue;
-      final file = File('${directory.path}/$path');
-      // The system clears cache folders on its own when space runs out.
-      if (!file.existsSync()) return null;
-      _sizes[path] = size;
-      await file.setLastModified(DateTime.now());
-      return GatedFile(file, format);
-    }
-    return null;
+    final kept = _kept.remove(name);
+    // The system clears cache folders on its own when space runs out.
+    if (kept == null || !kept.media.file.existsSync()) return null;
+    _kept[name] = kept;
+    await kept.media.file.setLastModified(DateTime.now());
+    return kept.media;
   }
+
+  /// The size of a picture we have, without a look at the disk.
+  Size? sizeOf(String server, String address) =>
+      _kept[_nameOf(server, address)]?.media.size;
 
   /// A new file for a download that is not complete yet.
   Future<File> newPart() async {
@@ -57,57 +59,79 @@ final class MediaCache {
     File part,
     String server,
     String address,
-    MediaFormat format,
-  ) async {
-    final path = '${_nameOf(server, address)}.${format.name}';
-    final file = File('${directory.path}/$path');
+    MediaFormat format, {
+    Size? size,
+  }) async {
+    final name = _nameOf(server, address);
+    final measured = size == null
+        ? ''
+        : '.${size.width.round()}x${size.height.round()}';
+    final file = File('${directory.path}/$name$measured.${format.name}');
     await file.parent.create(recursive: true);
-    _sizes.remove(path);
-    _sizes[path] = await part.length();
+    await _delete(name);
+    final bytes = await part.length();
     await part.rename(file.path);
-    await _makeRoom(keeping: path);
-    return GatedFile(file, format);
+    final media = GatedFile(file, format, size: size);
+    _kept[name] = (media: media, bytes: bytes);
+    await _makeRoom(keeping: name);
+    return media;
   }
 
   /// Deletes what [server] made us load.
   Future<void> forget(String server) async {
     await _ready;
     final folder = _hash(server);
-    _sizes.removeWhere((path, _) => path.startsWith('$folder/'));
+    _kept.removeWhere((name, _) => name.startsWith('$folder/'));
     final files = Directory('${directory.path}/$folder');
     if (files.existsSync()) await files.delete(recursive: true);
   }
 
   Future<void> _makeRoom({required String keeping}) async {
-    var total = _sizes.values.fold(0, (sum, size) => sum + size);
-    final oldest = Queue.of(_sizes.keys);
+    var total = _kept.values.fold(0, (sum, kept) => sum + kept.bytes);
+    final oldest = Queue.of(_kept.keys);
     while (total > mostBytes && oldest.isNotEmpty) {
-      final path = oldest.removeFirst();
-      if (path == keeping) continue;
-      total -= _sizes.remove(path) ?? 0;
-      final file = File('${directory.path}/$path');
-      if (file.existsSync()) await file.delete();
+      final name = oldest.removeFirst();
+      if (name != keeping) total -= await _delete(name);
     }
+  }
+
+  /// Returns how many bytes that frees.
+  Future<int> _delete(String name) async {
+    final kept = _kept.remove(name);
+    if (kept == null) return 0;
+    if (kept.media.file.existsSync()) await kept.media.file.delete();
+    return kept.bytes;
   }
 
   Future<void> _readFolder() async {
     if (!directory.existsSync()) return;
-    final found = <({String path, FileStat stat})>[];
+    final found = <({String name, GatedFile media, FileStat stat})>[];
     await for (final entry in directory.list(recursive: true)) {
       if (entry is! File) continue;
-      if (entry.path.endsWith('.part')) {
+      final segments = entry.uri.pathSegments;
+      final [name, ...measured, type] = segments.last.split('.');
+      final format = MediaFormat.values.asNameMap()[type];
+      if (format == null) {
         await entry.delete();
         continue;
       }
-      final segments = entry.uri.pathSegments;
-      final path = segments.skip(segments.length - 2).join('/');
-      found.add((path: path, stat: entry.statSync()));
+      found.add((
+        name: '${segments[segments.length - 2]}/$name',
+        media: GatedFile(entry, format, size: _sizeIn(measured)),
+        stat: entry.statSync(),
+      ));
     }
     found.sort((a, b) => a.stat.modified.compareTo(b.stat.modified));
-    for (final (:path, :stat) in found) {
-      _sizes[path] = stat.size;
+    for (final (:name, :media, :stat) in found) {
+      _kept[name] = (media: media, bytes: stat.size);
     }
   }
+
+  static Size? _sizeIn(List<String> measured) =>
+      switch (measured.firstOrNull?.split('x').map(double.tryParse).toList()) {
+        [final width?, final height?] => Size(width, height),
+        _ => null,
+      };
 
   String _nameOf(String server, String address) =>
       '${_hash(server)}/${_hash(address)}';

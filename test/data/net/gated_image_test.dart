@@ -31,7 +31,8 @@ void main() {
     await folder.delete(recursive: true);
   });
 
-  GatedImage image({int longestSide = 50}) => GatedImage(
+  GatedImage image({int longestSide = 50, Size? covering}) => GatedImage(
+    covering: covering,
     (allowOnce(
       ChatLink.parse('https://files.example.test/a.png')!,
       MediaUse.media,
@@ -65,7 +66,50 @@ void main() {
     expect((shown.width, shown.height), (50, 25));
     final small = await load(image(longestSide: 1000));
     expect((small.width, small.height), (400, 200));
+    final filling = await load(
+      image(longestSide: 1000, covering: const Size(10, 100)),
+    );
+    expect((filling.width, filling.height), (200, 100));
     expect(canary.requests, hasLength(1));
+  });
+
+  testWidgets('a picture that left the screen is no longer loaded', (
+    tester,
+  ) async {
+    final hold = Completer<void>();
+    canary.answer = (_) => hold.future;
+    Future<void> until(bool Function() isRight) async {
+      for (var round = 0; !isRight() && round < 200; round++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump(const Duration(milliseconds: 5));
+      }
+      expect(isRight(), isTrue);
+    }
+
+    final cache = PaintingBinding.instance.imageCache;
+    Widget show(int copies) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Column(
+        children: [
+          for (var i = 0; i < copies; i++)
+            Image(image: image(), errorBuilder: (_, _, _) => const Text('no')),
+        ],
+      ),
+    );
+    await tester.pumpWidget(show(2));
+    await until(() => canary.requests.isNotEmpty);
+    await tester.pumpWidget(show(1));
+    expect(cache.containsKey(image()), isTrue);
+    await tester.pumpWidget(show(0));
+    expect(cache.containsKey(image()), isFalse);
+
+    // Asking again takes a new request, so the first one was given up.
+    await tester.pumpWidget(show(1));
+    await until(() => canary.requests.length == 2);
+    hold.complete();
+    expect(tester.takeException(), isNull);
   });
 
   group('a picture is refused before it fills the memory:', () {

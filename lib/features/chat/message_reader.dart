@@ -57,7 +57,6 @@ Future<void> showMessageReader(
                           final open => () => leaveFor(open),
                         },
                     emoji: scope.emoji,
-                    pictures: scope.pictures,
                   ),
                 ),
               ],

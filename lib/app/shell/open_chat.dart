@@ -6,6 +6,7 @@ import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
+import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
@@ -93,6 +94,12 @@ class _Chat extends StatelessWidget {
                   chat: chat,
                   unread: news?.unread,
                   notices: news?.notices,
+                  mediaChanges: news?.media,
+                  media: news?.media.show,
+                  loaderOf: news?.media.loaderAt,
+                  previewImages: news?.media.previewImage,
+                  emoji: (_, name) =>
+                      news?.media.emoji(session.fold(chat), name),
                   avatars: _picture,
                   onPerson: (nick) => _showPerson(context, nick),
                   onIrcLink: (link) => openServerLink(context, shell, link),

@@ -6,6 +6,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/bouncer_networks.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
+import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart' show ifReadable;
@@ -15,10 +16,17 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_directory.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/server_notice.dart';
+import 'package:obby_mobile/features/media/server_media.dart';
 
 /// What waits for the reader on one server.
 final class ServerNews {
-  new(this._session, this._values, this._history, {required this.networks}) {
+  new(
+    this._session,
+    this._values,
+    this._history,
+    Gate gate, {
+    required this.networks,
+  }) : media = ServerMedia(_values, gate, _session.server) {
     _saved
       ..markStale()
       ..addListener(_count);
@@ -41,6 +49,9 @@ final class ServerNews {
   NetworkKey? _network;
   late final StreamSubscription<void> _saves;
   late final StreamSubscription<void> _events;
+
+  /// What its chats may load.
+  final ServerMedia media;
 
   /// Every chat with something unread.
   ValueListenable<Map<CaseFolded, Unread>> get unread => _unread;
@@ -120,6 +131,7 @@ final class ServerNews {
     for (final closing in _closings) {
       closing.removeListener(_count);
     }
+    media.dispose();
     _saved.dispose();
     _total.dispose();
     _unread.dispose();
@@ -144,10 +156,21 @@ final class ServerNews {
       ?services.fileHost,
       ...services.openFileHosts,
     ];
+    _findEmoji();
   }
+
+  void _findEmoji() => media.usePacks(
+    network: _session.state.value.isupport['draft/EMOJI'],
+    chats: {
+      for (final TargetSummary(:name, :channelMetadata)
+          in _session.targets.value)
+        _session.fold(name): ?channelMetadata['draft/emoji'],
+    },
+  );
 
   void _count() {
     if (_network != _session.keyOf('').network) _saved.markStale();
+    _findEmoji();
     final saved = {for (final chat in _saved.value) chat.target: chat};
     final unread = <CaseFolded, Unread>{};
     final closed = <CaseFolded>{};

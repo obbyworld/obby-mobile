@@ -383,6 +383,7 @@
   },
   "joinWrongKey": "Wrong key, try again",
   "linkHasLogin": "Contains a username",
+  "linkLoad": "Show image",
   "linkLookalike": "Lookalike letters",
   "linkNotEncrypted": "Not encrypted",
   "linkOpen": "Open Link",
@@ -407,6 +408,17 @@
   "loginRequired": "This server needs an account. Log in to connect",
   "loginServerNotVerified": "Sign-in stopped, since the server could not prove who it is",
   "loginServerPasswordWrong": "Check the server password and enter it again",
+  "mediaExpired": "This image has expired",
+  "mediaMore": "{count, plural, one {Show 1 more item} other {Show {count} more items}}",
+  "@mediaMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mediaNotLoaded": "Could not load this image",
+  "mediaTooLarge": "This image is too large to show",
   "messageCopied": "Copied",
   "messageCopy": "Copy",
   "nickLoggedOut": "You are not logged in",

@@ -7,6 +7,16 @@ final Uint8List onePixelPng = base64Decode(
   'WjR9awAAAABJRU5ErkJggg==',
 );
 
+/// Stored 8 wide and 4 high, with a note to turn it by a quarter.
+final Uint8List turnedJpeg = base64Decode(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/'
+  '2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62r'
+  'Z4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSk'
+  'pKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAEAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAA'
+  'AAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAX/xAAU'
+  'EQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCEAdYf/9k=',
+);
+
 Uint8List bytesOf(Iterable<Object> parts) {
   final bytes = BytesBuilder();
   for (final part in parts) {

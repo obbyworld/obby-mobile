@@ -6,7 +6,6 @@ typedef LeakMessage = ({
   String? avatar,
   String? previewImage,
   String? emojiPack,
-  String? emojiImage,
 });
 
 /// One message for every way that content can make an app contact a host.
@@ -28,7 +27,6 @@ List<LeakMessage> leakMessages(String Function(String path) originOf) {
       avatar: hasAvatar ? '$origin/avatar.png' : null,
       previewImage: hasPreview ? '$origin/preview.png' : null,
       emojiPack: hasEmoji ? '$origin/pack.json' : null,
-      emojiImage: hasEmoji ? '$origin/emoji.png' : null,
     );
   }
 

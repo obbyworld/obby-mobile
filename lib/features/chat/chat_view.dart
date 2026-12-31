@@ -49,7 +49,9 @@ class ChatView extends StatefulWidget {
     this.notices,
     this.previewImages,
     this.emoji,
-    this.pictures,
+    this.media,
+    this.loaderOf,
+    this.mediaChanges,
     this.channelAction,
     super.key,
   });
@@ -77,7 +79,11 @@ class ChatView extends StatefulWidget {
   final ValueChanged<String> onOpen;
   final PictureBuilder? previewImages;
   final PictureBuilder? emoji;
-  final PictureBuilder? pictures;
+  final MediaBuilder? media;
+  final VoidCallback? Function(String address)? loaderOf;
+
+  /// Tells when any of these builders gives something else.
+  final Listenable? mediaChanges;
   final VoidCallback? Function(String channel)? channelAction;
 
   @override
@@ -102,6 +108,7 @@ class _ChatViewState extends State<ChatView> {
     _values.of(Setting.mentionWords),
     _values.of(Setting.renderMarkdown),
     _values.of(Setting.swipeToReply),
+    ?widget.mediaChanges,
   ]);
   ChatHistory? _history;
   late final ReadState _read = ReadState(
@@ -416,7 +423,9 @@ class _ChatViewState extends State<ChatView> {
       onIrcLink: widget.onIrcLink,
       previewImages: widget.previewImages,
       emoji: widget.emoji,
-      pictures: widget.pictures,
+      media: widget.media,
+      loaderOf: widget.loaderOf,
+      messages: () => _items.whereType<ChatLine>().map((line) => line.message),
       channelAction: widget.channelAction,
       marksMentions: marksMentions,
       swipesToReply: _values.of(Setting.swipeToReply).value,

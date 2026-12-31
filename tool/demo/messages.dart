@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/gap_row.dart';
+import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
 final _start = DateTime(2026, 3, 14, 9, 30);
@@ -108,6 +110,8 @@ ChatScope demoScope({
   ValueChanged<PendingSend>? forgetSend,
   ValueChanged<ChatMessage>? onReply,
   ValueNotifier<List<String>>? recentEmoji,
+  ServerMedia? media,
+  List<ChatMessage> messages = const [],
 }) => ChatScope(
   target: '#general',
   me: 'Maya',
@@ -129,6 +133,11 @@ ChatScope demoScope({
   onReplyTo: onReplyTo ?? (_) {},
   onPerson: onPerson ?? (_) {},
   onIrcLink: onIrcLink ?? (_) {},
+  messages: () => messages,
+  media: media?.show,
+  loaderOf: media?.loaderAt,
+  previewImages: media?.previewImage,
+  emoji: (_, name) => media?.emoji('#general', name),
   channelAction: (channel) => () {},
   marksMentions: marksMentions,
   swipesToReply: swipesToReply,

@@ -14,6 +14,7 @@ import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
+import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
 import 'package:obby_mobile/ui/message_text/short_box.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -202,13 +203,7 @@ class _MessageRow extends StatelessWidget {
             scope,
             onTap: () => scope.onReplyTo(msgid),
           ),
-        _buildBody(context, isAction ? author : null),
-        if (_message.linkPreview case final preview?)
-          PreviewCard(
-            preview,
-            address: scope.parser.parse(_message.text).firstLink,
-            scope: scope,
-          ),
+        ..._buildBody(context, isAction ? author : null),
         if (_message.reactions.isNotEmpty) ReactionsBar(_message, scope),
       ],
     ];
@@ -223,23 +218,50 @@ class _MessageRow extends StatelessWidget {
     );
   }
 
-  Widget _buildBody(BuildContext context, MessageAuthor? actor) =>
+  List<Widget> _buildBody(BuildContext context, MessageAuthor? actor) =>
       switch (_message.encryption) {
-        MessageEncryptionUnreadable() => _Note(
-          Icons.lock_rounded,
-          L10n.of(context).chatEncryptedMessage,
-        ),
-        MessageEncryptionFile(:final file) => _Note(
-          Icons.lock_rounded,
-          shownName(file.name),
-        ),
+        MessageEncryptionUnreadable() => [
+          _Note(Icons.lock_rounded, L10n.of(context).chatEncryptedMessage),
+        ],
+        MessageEncryptionFile(:final file) => [
+          _Note(Icons.lock_rounded, shownName(file.name)),
+        ],
         null ||
         MessageEncryptionEncrypted() ||
-        MessageEncryptionUnprotected() => _buildText(context, actor),
+        MessageEncryptionUnprotected() => _buildSaid(context, actor),
       };
 
-  Widget _buildText(BuildContext context, MessageAuthor? actor) {
-    final text = scope.parser.parse(_message.text);
+  List<Widget> _buildSaid(BuildContext context, MessageAuthor? actor) {
+    final parsed = scope.parser.parse(_message.text);
+    final text = _buildText(context, parsed, actor);
+    final preview = switch (_message.linkPreview) {
+      final preview? => PreviewCard(
+        preview,
+        address: parsed.firstLink,
+        scope: scope,
+      ),
+      null => null,
+    };
+    final media = scope.media;
+    return media == null || parsed.links.isEmpty
+        ? [text, ?preview]
+        : [
+            media(
+              context,
+              _message,
+              parsed,
+              scope,
+              text: text,
+              preview: preview,
+            ),
+          ];
+  }
+
+  Widget _buildText(
+    BuildContext context,
+    ParsedMessage text,
+    MessageAuthor? actor,
+  ) {
     final body = MessageText(
       text,
       lead: actor == null ? null : nameSpan(actor, context),
@@ -249,11 +271,15 @@ class _MessageRow extends StatelessWidget {
               text: '  ${timeText(context, line.time)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-      onLink: (address, shownText) =>
-          openChatLink(context, scope.onIrcLink, address, shownText),
+      onLink: (address, shownText) => openChatLink(
+        context,
+        scope.onIrcLink,
+        address,
+        shownText,
+        onLoad: scope.loaderOf?.call(address),
+      ),
       channelAction: scope.channelAction,
       emoji: scope.emoji,
-      pictures: scope.pictures,
     );
     if (!_mayBeLong) return body;
     final style = Theme.of(context).textTheme.bodyLarge!;

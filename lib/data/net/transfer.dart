@@ -1,5 +1,8 @@
 part of 'gate.dart';
 
+/// Tells how much of a file is here. Not every host says how large it is.
+typedef OnProgress = void Function(int received, int? total);
+
 /// A fetch that every caller of the same address shares.
 class _Transfer {
   new(this.url);
@@ -7,10 +10,26 @@ class _Transfer {
   final TrustedUrl url;
   final _result = Completer<GatedFile>();
   final _stopped = Completer<Never>();
+  final _watchers = <OnProgress>[];
+  int _callers = 0;
   Timer? _deadline;
 
-  /// The file, or a [GateException].
-  Future<GatedFile> get file => _result.future;
+  /// Gives another caller the file, or a [GateException].
+  Future<GatedFile> join(OnProgress? onProgress) {
+    _callers++;
+    if (onProgress != null) _watchers.add(onProgress);
+    return _result.future;
+  }
+
+  void leave() {
+    if (--_callers == 0) stop(GateFailure.cancelled);
+  }
+
+  void tell(int received, int? total) {
+    for (final watcher in _watchers) {
+      watcher(received, total);
+    }
+  }
 
   bool get isStopped => _stopped.isCompleted;
 

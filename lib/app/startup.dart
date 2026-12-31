@@ -118,6 +118,7 @@ final class Startup extends ChangeNotifier {
         session,
         values,
         disk.read,
+        gate,
         networks: BouncerNetworks(session, values, connections),
       );
     }

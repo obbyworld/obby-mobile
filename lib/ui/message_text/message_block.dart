@@ -29,6 +29,32 @@ class ParsedMessage {
   static String _textOf(List<Piece> pieces) =>
       pieces.map((piece) => piece.text).join();
 
+  /// Every link and picture, with all of its text.
+  Map<PieceTarget, String> get links {
+    final links = <PieceTarget, String>{};
+    for (final Piece(:target, :text) in _pieces) {
+      if (target == null || !target.isLink) continue;
+      links[target] = (links[target] ?? '') + text;
+    }
+    return links;
+  }
+
+  /// Whether there is nothing to read beside the [links].
+  bool get isOnlyLinks =>
+      !isCut &&
+      blocks.every((block) => block is ProseBlock) &&
+      _pieces.every(
+        (piece) => (piece.target?.isLink ?? false) || piece.text.trim().isEmpty,
+      );
+
+  Iterable<Piece> get _pieces => blocks.expand(
+    (block) => switch (block) {
+      ProseBlock(:final pieces) => pieces,
+      CodeBlock() => const [],
+      TableBlock(:final rows) => rows.expand((row) => row.expand((it) => it)),
+    },
+  );
+
   /// The address of the first link, which is what a preview is about.
   String? get firstLink => blocks
       .whereType<ProseBlock>()
@@ -130,6 +156,8 @@ class PieceTarget {
 
   /// Where it starts in the message, so two links side by side stay two.
   final int start;
+
+  bool get isLink => kind == TargetKind.link || kind == TargetKind.picture;
 
   @override
   bool operator ==(Object other) =>

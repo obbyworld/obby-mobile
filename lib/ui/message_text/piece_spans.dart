@@ -7,7 +7,6 @@ import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:obby_mobile/ui/theme/readable_color.dart';
 
 const _emojiHeight = 1.25;
-const _pictureSize = 150.0;
 
 // Without these, a right-to-left message puts the parts of an address in
 // another order.
@@ -27,7 +26,6 @@ class PieceSpans {
     required this.onLink,
     required this.channelAction,
     required this.emoji,
-    required this.pictures,
   });
 
   final BuildContext context;
@@ -39,7 +37,6 @@ class PieceSpans {
   final void Function(String address, String shownText) onLink;
   final VoidCallback? Function(String channel)? channelAction;
   final PictureBuilder? emoji;
-  final PictureBuilder? pictures;
 
   TextSpan build(List<Piece> pieces, TextStyle base) {
     final shownTexts = <PieceTarget, String>{};
@@ -63,17 +60,15 @@ class PieceSpans {
     );
   }
 
-  static bool _isLink(Piece piece) =>
-      piece.target?.kind == TargetKind.link ||
-      piece.target?.kind == TargetKind.picture;
+  static bool _isLink(Piece piece) => piece.target?.isLink ?? false;
 
   /// A link of several styles is several pieces, and [shownText] is all of it.
   InlineSpan _spanOf(Piece piece, TextStyle base, String shownText) {
     final target = piece.target;
     return switch (target?.kind) {
       null => _text(piece, base),
-      TargetKind.link => _link(piece, target!, base, shownText),
-      TargetKind.picture => _picture(piece, target!, base),
+      TargetKind.link ||
+      TargetKind.picture => _link(piece, target!, base, shownText),
       TargetKind.emoji => _emoji(piece, target!, base),
       TargetKind.channel => _channel(piece, target!, base),
       TargetKind.name => _text(
@@ -127,25 +122,6 @@ class PieceSpans {
     return action == null
         ? _text(piece, base)
         : _text(piece, base, ink: colors.accent, onTap: action);
-  }
-
-  InlineSpan _picture(Piece piece, PieceTarget target, TextStyle base) {
-    final picture = pictures?.call(context, target.value);
-    if (picture == null) return _link(piece, target, base, piece.text);
-    return WidgetSpan(
-      alignment: PlaceholderAlignment.middle,
-      child: Semantics(
-        image: true,
-        label: piece.text,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: _pictureSize,
-            maxHeight: _pictureSize,
-          ),
-          child: picture,
-        ),
-      ),
-    );
   }
 
   InlineSpan _emoji(Piece piece, PieceTarget target, TextStyle base) {

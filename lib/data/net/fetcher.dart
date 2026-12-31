@@ -59,11 +59,15 @@ final class Gate {
     connectTimeout: times.connect,
   );
 
+  /// The size of the picture at [url] when it is on this device.
+  Size? sizeOf(TrustedUrl url) =>
+      _cache.sizeOf(url._key.server, url._key.address);
+
   /// Starts to load [url], or joins the load that already runs.
-  Future<GatedFile> fetch(TrustedUrl url) {
+  Future<GatedFile> fetch(TrustedUrl url, {OnProgress? onProgress}) {
     final running = _running[url._key];
     if (running != null && running.url == url && !running.isStopped) {
-      return running.file;
+      return running.join(onProgress);
     }
     final transfer = _Transfer(url);
     _running[url._key] = transfer;
@@ -87,7 +91,14 @@ final class Gate {
         if (_running[url._key] == transfer) _running.remove(url._key);
       }
     });
-    return transfer.file;
+    return transfer.join(onProgress);
+  }
+
+  /// Tells that a caller of [fetch] no longer waits. The load stops when
+  /// nobody does.
+  void leave(TrustedUrl url) {
+    final running = _running[url._key];
+    if (running?.url == url) running!.leave();
   }
 
   /// Deletes what [server] made us load.
@@ -112,14 +123,18 @@ final class Gate {
   Future<GatedFile> _load(_Transfer transfer) async {
     final TrustedUrl(:_use, :_key) = transfer.url;
     final cached = await _cache.find(_key.server, _key.address);
-    if (cached != null) {
-      if (_use._accepts(cached.format)) return cached;
+    if (cached != null && !_use._accepts(cached.format)) {
       throw const GateException(GateFailure.wrongType);
     }
-    return switch (transfer.url) {
-      _InlineImage() => await _unpack(_key),
-      final _RemoteUrl url => await _download(transfer, url),
+    if (cached != null && _use != MediaUse.emojiPack) return cached;
+    final loading = switch (transfer.url) {
+      _InlineImage() => _unpack(_key),
+      final _RemoteUrl url => _download(transfer, url),
     };
+    // A pack gets new emoji, so our copy is only for when nothing else comes.
+    return cached == null
+        ? await loading
+        : await loading.onError<Exception>((_, _) => cached);
   }
 
   Future<GatedFile> _unpack(_AddressKey key) async {
@@ -239,7 +254,9 @@ final class Gate {
     HttpClientResponse response,
   ) async {
     final encodings = response.headers[HttpHeaders.contentEncodingHeader] ?? [];
-    final refused = response.statusCode != HttpStatus.ok
+    final refused = response.statusCode >= HttpStatus.internalServerError
+        ? GateFailure.unreachable
+        : response.statusCode != HttpStatus.ok
         ? GateFailure.noFile
         : encodings.any((encoding) => encoding != 'identity')
         ? GateFailure.wrongType
@@ -257,14 +274,31 @@ final class Gate {
         transfer.finishWithin(times.longMedia);
       }
       part = await _cache.newPart();
-      await _write(transfer, content, head, part, _mostBytes(url, format));
+      final total = response.contentLength;
+      await _write(
+        transfer,
+        content,
+        head,
+        part,
+        mostBytes: _mostBytes(url, format),
+        total: total < 0 ? null : total,
+      );
+      Size? size;
       if (format.kind == MediaKind.image || format.kind == MediaKind.data) {
-        if (!isWithinLimits(await part.readAsBytes(), format)) {
+        final bytes = await part.readAsBytes();
+        if (!isWithinLimits(bytes, format)) {
           throw const GateException(GateFailure.tooLarge);
         }
+        if (format.kind == MediaKind.image) size = await pictureSizeOf(bytes);
       }
       final TrustedUrl(:_key) = url;
-      return await _cache.keep(part, _key.server, _key.address, format);
+      return await _cache.keep(
+        part,
+        _key.server,
+        _key.address,
+        format,
+        size: size,
+      );
     } finally {
       unawaited(content.cancel());
       if (part != null && part.existsSync()) await part.delete();
@@ -308,9 +342,10 @@ final class Gate {
     _Transfer transfer,
     StreamIterator<List<int>> content,
     Uint8List head,
-    File part,
-    int mostBytes,
-  ) async {
+    File part, {
+    required int mostBytes,
+    required int? total,
+  }) async {
     final output = await part.open(mode: FileMode.writeOnly);
     try {
       var written = head.length;
@@ -322,6 +357,7 @@ final class Gate {
           throw const GateException(GateFailure.tooLarge);
         }
         await output.writeFrom(content.current);
+        transfer.tell(written, total);
       }
     } finally {
       await output.close();

@@ -3,7 +3,7 @@ import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gated_image.dart';
-import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/media_rules.dart';
 import 'package:provider/provider.dart';
 
 /// The picture of a server, a channel or a person, or [fallback] when the
@@ -36,26 +36,19 @@ class GatedPicture extends StatelessWidget {
       null => null,
     };
     if (link == null) return fallback;
-    final startup = context.read<Startup>();
-    final level = startup.values.of(Setting.mediaLevel);
-    final fileHosts = startup.values.of(Setting.fileHosts, server: server);
+    final Startup(:values, :gate) = context.read();
     return ListenableBuilder(
-      listenable: Listenable.merge([level, fileHosts]),
+      listenable: gateRulesOf(values, server),
       builder: (context, _) {
-        final context = GateContext(
-          server: server,
-          level: level.value,
-          trustedOrigins: trustedOrigins ?? fileHosts.value,
-          typedHost: startup.values.of(Setting.host, server: server).value,
+        final rules = gateContextOf(
+          values,
+          server,
+          trustedOrigins: trustedOrigins,
         );
-        return switch (decide(link, MediaUse.avatar, context)) {
+        return switch (decide(link, MediaUse.avatar, rules)) {
           ShowLink() => fallback,
           LoadIt(:final url) => Image(
-            image: GatedImage(
-              url,
-              gate: startup.gate,
-              longestSide: _longestSide,
-            ),
+            image: GatedImage(url, gate: gate, longestSide: _longestSide),
             fit: BoxFit.cover,
             excludeFromSemantics: true,
             gaplessPlayback: true,
