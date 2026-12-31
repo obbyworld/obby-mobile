@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/app/shell/account_sheets.dart';
+import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -15,6 +16,33 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:obby_mobile/ui/strips/action_strip.dart';
 import 'package:provider/provider.dart';
+
+/// Joins them now, or once the server lets us in.
+Future<void> joinChannels(Session session, List<String> channels) async {
+  if (session.state.value.phase != ConnectionPhase.registered) {
+    final welcome = await session.events.firstWhere(
+      (events) => events.any((event) => event is ObbyEventRegistered),
+      orElse: () => const [],
+    );
+    if (welcome.isEmpty) return;
+  }
+  for (final channel in channels) {
+    session.send(CommandJoin(channel: channel));
+  }
+}
+
+/// Shows a channel, and joins it when we are not in it.
+void openChannel(ShellState shell, Session session, String channel) {
+  if (!isJoined(session, channel)) {
+    unawaited(joinChannels(session, [channel]));
+  }
+  shell.openChat(server: session.server, chat: channel);
+}
+
+bool isJoined(Session session, String channel) {
+  final id = session.fold(channel);
+  return session.targets.value.any((it) => session.fold(it.name) == id);
+}
 
 const _needsKey = '475';
 const _needsAccount = '477';

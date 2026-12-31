@@ -296,6 +296,7 @@
   "serverHost": "Sunucu Hostu",
   "serverHostRequired": "Sunucu hostu gereklidir",
   "serverHostWrong": "irc.example.org gibi bir adres gir",
+  "serverLinkPassword": "Bağlantıdaki parola alınmadı. Gerekiyorsa aşağıya girin",
   "serverLogIn": "Bir hesaba giriş yap",
   "serverName": "Ağ Adı",
   "serverNickRequired": "Takma ad gereklidir",

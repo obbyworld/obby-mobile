@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/links/typed_address.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -33,8 +34,9 @@ class ServerForm extends StatefulWidget {
     required this.secrets,
     required this.onSaved,
     this.saved,
-    this.link,
+    this.picked,
     this.name = '',
+    this.link,
     super.key,
   });
 
@@ -50,8 +52,11 @@ class ServerForm extends StatefulWidget {
   final SavedServer? saved;
 
   /// The reader picked this server, so only who they are is left to ask.
-  final ServerLink? link;
+  final ServerLink? picked;
   final String name;
+
+  /// What somebody proposes, for the reader to change.
+  final ServerLink? link;
 
   @override
   State<ServerForm> createState() => _ServerFormState();
@@ -63,13 +68,15 @@ class _ServerFormState extends State<ServerForm> {
 
   late final String _server = widget.saved?.id ?? '${Session.newId()}';
   final _form = GlobalKey<FormState>();
-  late final _host = TextEditingController(text: _savedAddress);
+  late final _host = TextEditingController(
+    text: widget.link?.host ?? _savedAddress,
+  );
   late final _port = TextEditingController(
-    text: widget.saved == null ? _securePort : '${_of(Setting.port).value}',
+    text: widget.saved == null ? _newPort : '${_of(Setting.port).value}',
   );
   late final _name = TextEditingController(text: _of(Setting.serverName).value);
   late final _nick = TextEditingController(
-    text: widget.saved == null ? _usualNick : _of(Setting.nick).value,
+    text: widget.saved == null ? _newNick : _of(Setting.nick).value,
   );
   late final _realName = TextEditingController(
     text: _of(Setting.realName).value,
@@ -79,6 +86,7 @@ class _ServerFormState extends State<ServerForm> {
   final _serverPassword = TextEditingController();
   late bool _encrypts = _of(Setting.isSecure).value;
   bool _logsIn = false;
+  late final Set<String> _channels = {...?widget.link?.channels};
   late bool _usesServerPassword = widget.saved?.hasServerPassword ?? false;
   bool _isSaving = false;
   bool _hasFailed = false;
@@ -95,6 +103,17 @@ class _ServerFormState extends State<ServerForm> {
               '${host.contains(':') ? '[$host]' : host}'
               ':${_of(Setting.port).value}$webSocketPath';
   }
+
+  /// We offer encryption first, also when the link does not.
+  String get _newPort => switch (widget.link) {
+    ServerLink(:final port) when '$port' != _plainPort => '$port',
+    _ => _securePort,
+  };
+
+  String get _newNick => switch (widget.link) {
+    ServerLink(:final nick) when nick.isNotEmpty => nick,
+    _ => _usualNick,
+  };
 
   /// The one of the last server, or a random one.
   String get _usualNick =>
@@ -124,7 +143,7 @@ class _ServerFormState extends State<ServerForm> {
   bool get _hasFullAddress => _host.text.contains('://');
   bool get _hasPort => typedAddress(_host.text)?.port != null;
 
-  bool get _isPlain => switch (widget.link) {
+  bool get _isPlain => switch (widget.picked) {
     final link? => !link.isSecure,
     null => !(typedAddress(_host.text)?.isSecure ?? _encrypts),
   };
@@ -138,7 +157,7 @@ class _ServerFormState extends State<ServerForm> {
   });
 
   ({String host, int port, String webSocketPath}) get _address {
-    if (widget.link case final link?) {
+    if (widget.picked case final link?) {
       return (host: link.host, port: link.port, webSocketPath: '');
     }
     final typed = typedAddress(_host.text)!;
@@ -255,7 +274,7 @@ class _ServerFormState extends State<ServerForm> {
       isChanged = true;
     }
 
-    _of(Setting.serverName).value = widget.link == null
+    _of(Setting.serverName).value = widget.picked == null
         ? _name.text.trim()
         : widget.name;
     set(Setting.host, host);
@@ -267,6 +286,7 @@ class _ServerFormState extends State<ServerForm> {
     set(Setting.realName, _realName.text.trim());
     if (_logsIn) set(Setting.account, account.isEmpty ? nick : account);
     if (widget.saved == null) {
+      _of(Setting.joinedChannels).value = [..._channels];
       final servers = widget.values.of(Setting.servers);
       servers.value = [...servers.value, _server];
     }
@@ -290,7 +310,7 @@ class _ServerFormState extends State<ServerForm> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              ...switch (widget.link) {
+              ...switch (widget.picked) {
                 final link? => [
                   Text(
                     '${link.host}:${link.port}',
@@ -312,6 +332,7 @@ class _ServerFormState extends State<ServerForm> {
                 validator: (nick) =>
                     nick!.trim().isEmpty ? l10n.serverNickRequired : null,
               ),
+              if (widget.link case final link?) ..._linkFields(l10n, link),
               if (widget.saved == null)
                 _Choice(
                   l10n.serverLogIn,
@@ -364,12 +385,38 @@ class _ServerFormState extends State<ServerForm> {
     );
   }
 
+  List<Widget> _linkFields(L10n l10n, ServerLink link) => [
+    if (link.channels.isNotEmpty)
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final channel in link.channels)
+            FilterChip(
+              label: Text(
+                shownName(channel),
+                style: Theme.of(context).textTheme.bodyMedium!.mono,
+              ),
+              selected: _channels.contains(channel),
+              onSelected: (joins) => setState(
+                () =>
+                    joins ? _channels.add(channel) : _channels.remove(channel),
+              ),
+            ),
+        ],
+      ),
+    if (link.hasPassword)
+      Text(
+        l10n.serverLinkPassword,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+  ];
+
   List<Widget> _addressFields(L10n l10n, Widget? warning) => [
     NetworkField(
       _host,
       label: l10n.serverHost,
       hint: 'irc.example.org',
-      autofocus: widget.saved == null,
+      autofocus: widget.saved == null && widget.link == null,
       keyboardType: TextInputType.url,
       onChanged: (_) => setState(() {}),
       validator: (host) => host!.trim().isEmpty

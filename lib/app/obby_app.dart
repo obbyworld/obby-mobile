@@ -8,8 +8,10 @@ import 'package:obby_mobile/app/shell/app_shell.dart';
 import 'package:obby_mobile/app/shell/chat_search.dart';
 import 'package:obby_mobile/app/shell/list_pane.dart';
 import 'package:obby_mobile/app/shell/open_chat.dart';
+import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -24,12 +26,16 @@ class ObbyApp extends StatefulWidget {
   const new(
     this.folders, {
     this.networkChanges = const Stream.empty(),
+    this.links = const Stream.empty(),
     this.gateNetwork = const GateNetwork(),
     super.key,
   });
 
   final AppFolders folders;
   final Stream<void> networkChanges;
+
+  /// The links that other apps open with ours.
+  final Stream<String> links;
   final GateNetwork gateNetwork;
 
   @override
@@ -56,14 +62,34 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     ),
   );
 
+  late final StreamSubscription<String> _links;
+  ServerLink? _link;
+
   @override
   void initState() {
     super.initState();
     _start();
+    _links = widget.links.listen((text) {
+      if (ChatLink.parse(text) case final ServerLink link) {
+        _link = link;
+        _openLink();
+      }
+    });
+  }
+
+  /// A link can start the app, and then it waits for the servers.
+  void _openLink() {
+    final context = _router.routerDelegate.navigatorKey.currentContext;
+    if (_link case final link?
+        when context != null && _startup?.connections != null) {
+      _link = null;
+      openServerLink(context, _shell, link);
+    }
   }
 
   @override
   void dispose() {
+    unawaited(_links.cancel());
     unawaited(_startup?.close());
     _router.dispose();
     _shell.dispose();
@@ -82,6 +108,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     }
     _restoreShell();
     _shell.addListener(_rememberShell);
+    _startup!.addListener(_openLink);
     unawaited(_startup!.run());
   }
 

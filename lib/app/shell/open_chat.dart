@@ -2,14 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
+import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
-import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_browser.dart';
@@ -92,7 +91,7 @@ class _Chat extends StatelessWidget {
                   key: ValueKey(news),
                   notices: news.notices,
                   onSeen: news.markNoticesSeen,
-                  onIrcLink: (link) => _showServerLink(context, link),
+                  onIrcLink: (link) => openServerLink(context, shell, link),
                 ),
                 (final session?, final news) when !_isNotices => ChatView(
                   key: ValueKey((session, session.fold(chat))),
@@ -102,12 +101,12 @@ class _Chat extends StatelessWidget {
                   notices: news?.notices,
                   avatars: _picture,
                   onPerson: (nick) => _showPerson(context, nick),
-                  onIrcLink: (link) => _showServerLink(context, link),
+                  onIrcLink: (link) => openServerLink(context, shell, link),
                   onOpen: _open,
                   goal: shell.goal,
                   onShowNotices: () => _open(ChannelListModel.noticesId),
                   channelAction: (channel) =>
-                      () => _openChannel(shell, session, channel),
+                      () => openChannel(shell, session, channel),
                 ),
                 _ => const SizedBox.expand(),
               },
@@ -143,7 +142,10 @@ class _Chat extends StatelessWidget {
                 context,
                 session: session,
                 channel: target,
-                onIrcLink: (link) => _showServerLink(context, link),
+                onIrcLink: (link) {
+                  Navigator.of(context, rootNavigator: true).pop();
+                  openServerLink(context, shell, link);
+                },
               ),
             )
           : () => _showPerson(context, chat),
@@ -184,34 +186,8 @@ class _Chat extends StatelessWidget {
     );
   }
 
-  void _showServerLink(BuildContext context, ServerLink link) => unawaited(
-    showRowSheet(
-      context,
-      title: link.label,
-      actions: [
-        RowAction(
-          label: L10n.of(context).chatCopyLink,
-          icon: Icons.copy_rounded,
-          onPressed: () => _copy(link.address),
-        ),
-      ],
-    ),
-  );
-
   void _copy(String text) =>
       unawaited(Clipboard.setData(ClipboardData(text: text)));
-}
-
-void _openChannel(ShellState shell, Session session, String channel) {
-  if (!_isJoined(session, channel)) {
-    session.send(CommandJoin(channel: channel));
-  }
-  shell.openChat(server: session.server, chat: channel);
-}
-
-bool _isJoined(Session session, String channel) {
-  final id = session.fold(channel);
-  return session.targets.value.any((it) => session.fold(it.name) == id);
 }
 
 /// The channels of a server while none of its chats is open.
@@ -237,8 +213,8 @@ class _FindChannels extends StatelessWidget {
             key: ValueKey(session),
             directory: news.channels,
             state: session.state.value,
-            isJoined: (channel) => _isJoined(session, channel),
-            onOpen: (channel) => _openChannel(shell, session, channel),
+            isJoined: (channel) => isJoined(session, channel),
+            onOpen: (channel) => openChannel(shell, session, channel),
             header: greeting,
           ),
         );

@@ -296,6 +296,7 @@
   "serverHost": "Palvelimen osoite",
   "serverHostRequired": "Palvelimen osoite on pakollinen",
   "serverHostWrong": "Anna osoite, kuten irc.example.org",
+  "serverLinkPassword": "Linkin salasana jätettiin pois. Kirjoita se alle, jos tarvitset sitä",
   "serverLogIn": "Kirjaudu tilille",
   "serverName": "Verkon nimi",
   "serverNickRequired": "Nimimerkki on pakollinen",

@@ -296,6 +296,7 @@
   "serverHost": "Adresă server",
   "serverHostRequired": "Adresa serverului este obligatorie",
   "serverHostWrong": "Introdu o adresă precum irc.example.org",
+  "serverLinkPassword": "Parola din link a fost omisă. Introdu-o mai jos dacă ai nevoie de ea",
   "serverLogIn": "Conectează-te la un cont",
   "serverName": "Nume rețea",
   "serverNickRequired": "Porecla este obligatorie",

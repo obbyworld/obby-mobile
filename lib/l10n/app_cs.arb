@@ -296,6 +296,7 @@
   "serverHost": "Hostitel serveru",
   "serverHostRequired": "Hostitel serveru je povinný",
   "serverHostWrong": "Zadejte adresu, například irc.example.org",
+  "serverLinkPassword": "Heslo z odkazu jsme vynechali. Pokud je potřeba, zadejte ho níže",
   "serverLogIn": "Přihlásit se k účtu",
   "serverName": "Název sítě",
   "serverNickRequired": "Přezdívka je povinná",

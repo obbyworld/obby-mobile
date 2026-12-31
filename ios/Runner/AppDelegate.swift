@@ -26,9 +26,11 @@ import UniformTypeIdentifiers
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    FlutterEventChannel(name: "world.obby.mobile/links", binaryMessenger: messenger)
+      .setStreamHandler(LinkStream.shared)
     FlutterMethodChannel(
-      name: "world.obby.mobile/privacy",
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+      name: "world.obby.mobile/privacy", binaryMessenger: messenger
     ).setMethodCallHandler { call, result in
       switch (call.method, call.arguments) {
       case ("copyPrivately", let text as String):

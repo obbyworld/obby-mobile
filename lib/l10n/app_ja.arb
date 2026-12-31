@@ -296,6 +296,7 @@
   "serverHost": "サーバーホスト",
   "serverHostRequired": "サーバーホストは必須です",
   "serverHostWrong": "irc.example.org のようなアドレスを入力してください",
+  "serverLinkPassword": "リンク内のパスワードは除外しました。必要な場合は下に入力してください",
   "serverLogIn": "アカウントにログイン",
   "serverName": "ネットワーク名",
   "serverNickRequired": "ニックネームは必須です",

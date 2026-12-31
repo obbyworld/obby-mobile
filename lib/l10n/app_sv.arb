@@ -296,6 +296,7 @@
   "serverHost": "Serveradress",
   "serverHostRequired": "Serveradress krävs",
   "serverHostWrong": "Ange en adress som irc.example.org",
+  "serverLinkPassword": "Lösenordet i länken har utelämnats. Ange det nedan om du behöver det",
   "serverLogIn": "Logga in på ett konto",
   "serverName": "Nätverksnamn",
   "serverNickRequired": "Nick krävs",

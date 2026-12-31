@@ -74,6 +74,56 @@ void main() {
     }
   });
 
+  group('an IRC link', () {
+    ServerLink server(String text) => ChatLink.parse(text)! as ServerLink;
+
+    for (final (text, channels) in [
+      ('ircs://host/#tea,#design', ['#tea', '#design']),
+      ('ircs://host/%23tea', ['#tea']),
+      ('ircs://host#tea', ['#tea']),
+      ('ircs://host/##tea', ['##tea']),
+      ('ircs://host/#tea?key=open#more', ['#tea']),
+      ('ircs://host/#tea,#tea', ['#tea']),
+      ('ircs://host/#caf%C3%A9', ['#café']),
+      ('ircs://host/tea,&local', ['&local']),
+      ('ircs://host/#a%2Cb,#c%20d,#e%0D%0AQUIT,#f%2523', ['#f%23']),
+      ('ircs://host/#${'a' * 64},#b', ['#b']),
+      ('ircs://host/', <String>[]),
+      ('ircs://host', <String>[]),
+    ]) {
+      test('$text names $channels', () {
+        expect(server(text).channels, channels);
+      });
+    }
+
+    test('names ten channels at most', () {
+      final many = [for (var i = 0; i < 20; i++) '#c$i'];
+      expect(server('ircs://host/${many.join(',')}').channels, many.take(10));
+    });
+
+    test('names a nick that a server can take, or none', () {
+      expect(server('ircs://maya@host/').nick, 'maya');
+      expect(server('ircs://maya:secret@host/').nick, 'maya');
+      expect(server('ircs://host/#tea?nick=maya').nick, 'maya');
+      expect(server('ircs://ma%20ya@host/').nick, isEmpty);
+      expect(server('ircs://${'m' * 65}@host/').nick, isEmpty);
+      expect(server('ircs://host/').nick, isEmpty);
+    });
+
+    test('says when it holds a password', () {
+      for (final text in [
+        'ircs://maya:secret@host/',
+        'ircs://:secret@host/',
+        'ircs://host/?password=secret',
+        'ircs://host/#tea?pass=secret',
+        'ircs://host/#tea?key=secret',
+      ]) {
+        expect(server(text).hasPassword, isTrue, reason: text);
+      }
+      expect(server('ircs://maya@host/#tea?nick=x').hasPassword, isFalse);
+    });
+  });
+
   test('the address is what the confirmation shows and what opens', () {
     expect(
       ChatLink.parse('https://host/files/\u202egpj.exe')!.address,

@@ -296,6 +296,7 @@
   "serverHost": "服务器地址",
   "serverHostRequired": "服务器地址为必填项",
   "serverHostWrong": "请输入地址，例如 irc.example.org",
+  "serverLinkPassword": "链接中的密码已被忽略。如有需要，请在下方输入",
   "serverLogIn": "登录账户",
   "serverName": "网络名称",
   "serverNickRequired": "昵称为必填项",

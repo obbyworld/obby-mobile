@@ -296,6 +296,7 @@
   "serverHost": "Serverhost",
   "serverHostRequired": "Serverhost is vereist",
   "serverHostWrong": "Voer een adres in zoals irc.example.org",
+  "serverLinkPassword": "Het wachtwoord in de link is weggelaten. Vul het hieronder in als je het nodig hebt",
   "serverLogIn": "Aanmelden bij een account",
   "serverName": "Netwerknaam",
   "serverNickRequired": "Nickname is vereist",

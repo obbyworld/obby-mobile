@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/features/servers/certificate_check.dart';
 import 'package:obby_mobile/features/servers/remove_server.dart';
@@ -42,6 +43,24 @@ void main() {
         values: phone.values,
         secrets: () => phone.secrets,
         saved: (id: 'one', hasServerPassword: true, history: phone.disk.read),
+        onSaved: (_, {required takesHistory}) {},
+      );
+    },
+  );
+
+  compareSheet(
+    'link',
+    title: 'Add Server',
+    sheet: (_) async {
+      final phone = await Phone.start();
+      return ServerForm(
+        values: phone.values,
+        secrets: () => phone.secrets,
+        link:
+            ChatLink.parse(
+                  'irc://maya:open@irc.fernwood.example/#tea,#announcements,#design',
+                )!
+                as ServerLink,
         onSaved: (_, {required takesHistory}) {},
       );
     },

@@ -296,6 +296,7 @@
   "serverHost": "Host do Servidor",
   "serverHostRequired": "Host do servidor é obrigatório",
   "serverHostWrong": "Digite um endereço como irc.example.org",
+  "serverLinkPassword": "A palavra-passe do link foi omitida. Introduza-a abaixo se precisar dela",
   "serverLogIn": "Entrar em uma conta",
   "serverName": "Nome da Rede",
   "serverNickRequired": "Apelido é obrigatório",

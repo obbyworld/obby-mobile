@@ -446,6 +446,7 @@
   "serverHost": "Server Host",
   "serverHostRequired": "Server host is required",
   "serverHostWrong": "Enter an address like irc.example.org",
+  "serverLinkPassword": "The password in the link was left out. Enter it below if you need it",
   "serverLogIn": "Login to an account",
   "serverName": "Network Name",
   "serverNickRequired": "Nickname is required",

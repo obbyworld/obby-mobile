@@ -296,6 +296,7 @@
   "serverHost": "Хост сервера",
   "serverHostRequired": "Необходимо указать хост сервера",
   "serverHostWrong": "Введите адрес, например irc.example.org",
+  "serverLinkPassword": "Пароль из ссылки не использован. Введите его ниже, если он нужен",
   "serverLogIn": "Войти в аккаунт",
   "serverName": "Название сети",
   "serverNickRequired": "Необходимо указать никнейм",
