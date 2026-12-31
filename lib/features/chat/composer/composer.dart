@@ -727,7 +727,6 @@ class _ComposerState extends State<Composer> {
     if (request?.isRefused ?? false) return .notReady;
     return switch (_encryption) {
       EncryptionStateKeyChanged() => .keyChanged,
-      EncryptionStateOfferReceived() => .notReady,
       EncryptionStateStopped(:final reason) => switch (reason) {
         .sessionLost || .noResponse => null,
         .rejected ||
@@ -737,6 +736,7 @@ class _ComposerState extends State<Composer> {
         .keysUnavailable => .notReady,
       },
       EncryptionStateNone() ||
+      EncryptionStateOfferReceived() ||
       EncryptionStateNegotiating() ||
       EncryptionStateEstablished() => null,
     };
@@ -757,10 +757,9 @@ class _ComposerState extends State<Composer> {
           _session.keys.value.isBlocking ||
           _waitsForEncryption([_readers]) ||
           switch (_encryption) {
-            EncryptionStateNone() => false,
+            EncryptionStateNone() || EncryptionStateOfferReceived() => false,
             EncryptionStateEstablished(:final peerClosed) => peerClosed,
             EncryptionStateNegotiating() ||
-            EncryptionStateOfferReceived() ||
             EncryptionStateKeyChanged() ||
             EncryptionStateStopped() => true,
           });

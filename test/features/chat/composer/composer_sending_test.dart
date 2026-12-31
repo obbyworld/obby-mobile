@@ -507,6 +507,16 @@ void main() {
         expect(find.text(_later), findsNothing);
       });
 
+      testWidgets('gets a text for an open chat when they only offer that', (
+        tester,
+      ) async {
+        final it = await hold(tester, const EncryptionStateNone());
+        await become(it, const EncryptionStateOfferReceived());
+        expect(it.sent.single.text, 'secret');
+        expect(it.sent.single.encryptedOnly, isNull);
+        expect(it.text, isEmpty);
+      });
+
       testWidgets('gets nothing in the open from who gave that up', (
         tester,
       ) async {
