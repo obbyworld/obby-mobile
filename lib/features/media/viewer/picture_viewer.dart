@@ -182,7 +182,7 @@ class _PictureViewerState extends State<PictureViewer>
     final l10n = L10n.of(context);
     unawaited(
       _handOver(
-        (picture, _) => copyPicture(picture),
+        (picture, _) => copyPicture(picture, widget.gate.room),
         done: l10n.messageCopied,
         failed: l10n.mediaFailed,
       ),

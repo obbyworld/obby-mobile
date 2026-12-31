@@ -4,10 +4,10 @@ import 'dart:ui' as ui;
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/net/decoding_room.dart';
 import 'package:obby_mobile/data/net/gated_image.dart';
 import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
@@ -63,11 +63,11 @@ Future<HandOver> sharePicture(
 
 /// Puts [picture] on the clipboard. The clipboard decodes it at full size, so
 /// it gets the pixels we decoded within our own limits.
-Future<HandOver> copyPicture(GatedFile picture) async {
+Future<HandOver> copyPicture(GatedFile picture, DecodingRoom room) async {
   try {
     final codec = await openPicture(
       picture,
-      PaintingBinding.instance.instantiateImageCodecWithSize,
+      room: room,
       longestSide: mostSideAlone,
     );
     final ByteData? png;

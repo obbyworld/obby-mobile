@@ -19,6 +19,9 @@ enum GateFailure {
 
   /// The device has no room for the file.
   notSaved,
+
+  /// The reader tapped it, and the one request that allows is used up.
+  notHere,
   cancelled;
 
   /// Whether the same request may work a moment later.

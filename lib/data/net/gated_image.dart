@@ -4,10 +4,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
-import 'package:obby_mobile/data/net/content_limits.dart';
+import 'package:obby_mobile/data/net/decoding_room.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_failure.dart';
 import 'package:obby_mobile/data/net/media_cache.dart';
+import 'package:obby_mobile/data/net/media_format.dart';
 
 const _mostFrames = 500;
 const int _mostMovingPixels = 4 * 1000 * 1000;
@@ -23,40 +24,93 @@ const mostSideAlone = 8192;
 /// to fill [covering].
 ///
 /// Everything that decodes a [GatedFile] has to come through here: a small file
-/// can claim a size that fills the memory, and the engine keeps the frames of a
-/// moving picture at full size.
+/// can claim a size that fills the memory, most formats are decoded in full
+/// before they are scaled, and the engine keeps the frames of a moving picture
+/// at full size.
 Future<ui.Codec> openPicture(
-  GatedFile picture,
-  ImageDecoderCallback decode, {
+  GatedFile picture, {
+  required DecodingRoom room,
   required int longestSide,
   Size? covering,
 }) async {
-  var pixels = 0;
-  final codec = await decode(
-    await ui.ImmutableBuffer.fromFilePath(picture.file.path),
-    getTargetSize: (width, height) {
-      pixels = width * height;
-      if (pixels > mostPixels) throw const GateException(GateFailure.tooLarge);
-      final scale = [
-        1.0,
-        longestSide / max(width, height),
-        sqrt(_mostDecodedPixels / pixels),
-        if (covering != null)
-          max(covering.width / width, covering.height / height),
-      ].reduce(min);
-      return ui.TargetImageSize(
-        width: max(1, (width * scale).round()),
-        height: max(1, (height * scale).round()),
-      );
-    },
-  );
-  final isMoving = codec.frameCount > 1;
-  if (codec.frameCount > _mostFrames ||
-      (isMoving && pixels > _mostMovingPixels)) {
-    codec.dispose();
-    throw const GateException(GateFailure.tooLarge);
+  final GatedFile(:file, :format, :size) = picture;
+  final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
+  try {
+    final source = await room.run(
+      format,
+      size,
+      () => ui.ImageDescriptor.encoded(buffer),
+    );
+    final ui.ImageDescriptor(:width, :height) = source;
+    final pixels = width * height;
+    if (pixels > mostPixelsOf(format)) {
+      source.dispose();
+      throw const GateException(GateFailure.tooLarge);
+    }
+    final scale = [
+      1.0,
+      longestSide / max(width, height),
+      sqrt(_mostDecodedPixels / pixels),
+      if (covering != null)
+        max(covering.width / width, covering.height / height),
+    ].reduce(min);
+    final codec = await source.instantiateCodec(
+      targetWidth: max(1, (width * scale).round()),
+      targetHeight: max(1, (height * scale).round()),
+    );
+    if (codec.frameCount > _mostFrames ||
+        (codec.frameCount > 1 && pixels > _mostMovingPixels)) {
+      codec.dispose();
+      source.dispose();
+      throw const GateException(GateFailure.tooLarge);
+    }
+    return _RoomyCodec(codec, source, room, format, size);
+  } finally {
+    buffer.dispose();
   }
-  return codec;
+}
+
+/// Decodes a frame when there is room for it.
+class _RoomyCodec implements ui.Codec {
+  new(this._codec, this._source, this._room, this._format, this._size);
+
+  final ui.Codec _codec;
+  ui.ImageDescriptor? _source;
+  final DecodingRoom _room;
+  final MediaFormat _format;
+  final Size? _size;
+  bool _isDisposed = false;
+
+  @override
+  int get frameCount => _codec.frameCount;
+
+  @override
+  int get repetitionCount => _codec.repetitionCount;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() async {
+    final frame = await _room.run(_format, _size, _decode);
+    return frame ?? await Completer<ui.FrameInfo>().future;
+  }
+
+  /// Null when nobody waits for the picture any more.
+  Future<ui.FrameInfo?> _decode() async {
+    if (_isDisposed) return null;
+    try {
+      return await _codec.getNextFrame();
+    } finally {
+      // It holds what the decoder needed until it is disposed, which can be as
+      // much as the whole picture.
+      _source?.dispose();
+      _source = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    _codec.dispose();
+  }
 }
 
 /// A picture the [gate] fetches, for as long as something shows it. It decodes
@@ -82,7 +136,7 @@ final class GatedImage extends ImageProvider<GatedImage> {
 
   @override
   ImageStreamCompleter loadImage(GatedImage key, ImageDecoderCallback decode) =>
-      _GatedCompleter(_Load(key), decode);
+      _GatedCompleter(_Load(key));
 
   @override
   bool operator ==(Object other) =>
@@ -110,7 +164,7 @@ class _Load {
     if (!_isFetched) image.gate.leave(image.url);
   }
 
-  Future<ui.Codec> run(ImageDecoderCallback decode) async {
+  Future<ui.Codec> run() async {
     try {
       final file = await image.gate
           .fetch(image.url, onProgress: _tell)
@@ -118,7 +172,7 @@ class _Load {
       if (_isLeft) return await _nothing;
       return await openPicture(
         file,
-        decode,
+        room: image.gate.room,
         longestSide: image.longestSide,
         covering: image.covering,
       );
@@ -148,12 +202,8 @@ class _Load {
 
 /// Stops the load once nothing on the screen waits for the picture.
 class _GatedCompleter extends MultiFrameImageStreamCompleter {
-  new(this._load, ImageDecoderCallback decode)
-    : super(
-        codec: _load.run(decode),
-        chunkEvents: _load.progress.stream,
-        scale: 1,
-      );
+  new(this._load)
+    : super(codec: _load.run(), chunkEvents: _load.progress.stream, scale: 1);
 
   final _Load _load;
   int _listeners = 0;

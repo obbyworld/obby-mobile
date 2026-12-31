@@ -20,8 +20,13 @@ final class GatedFile {
   Future<Uint8List> readBytes() => file.readAsBytes();
 }
 
-/// Fetched files on disk, one folder per server. The files used longest ago go
-/// first when the limit is reached.
+/// What a file is kept for. A chat that has its own files may leave nothing
+/// behind, and all others of a server share theirs.
+typedef MediaKey = ({String server, String? chat, String address});
+
+/// Fetched files on disk, one folder per server, and one folder in there for
+/// each chat that may leave nothing behind. The files used longest ago go first
+/// when the limit is reached.
 final class MediaCache {
   new(this.directory, {required this.mostBytes});
 
@@ -33,9 +38,9 @@ final class MediaCache {
   late final Future<void> _ready = _readFolder();
   var _nextPart = 0;
 
-  Future<GatedFile?> find(String server, String address) async {
+  Future<GatedFile?> find(MediaKey key) async {
     await _ready;
-    final name = _nameOf(server, address);
+    final name = _nameOf(key);
     final kept = _kept.remove(name);
     // The system clears cache folders on its own when space runs out.
     if (kept == null || !kept.media.file.existsSync()) return null;
@@ -45,8 +50,7 @@ final class MediaCache {
   }
 
   /// The size of a picture we have, without a look at the disk.
-  Size? sizeOf(String server, String address) =>
-      _kept[_nameOf(server, address)]?.media.size;
+  Size? sizeOf(MediaKey key) => _kept[_nameOf(key)]?.media.size;
 
   /// A new file for a download that is not complete yet.
   Future<File> newPart() async {
@@ -57,12 +61,11 @@ final class MediaCache {
 
   Future<GatedFile> keep(
     File part,
-    String server,
-    String address,
+    MediaKey key,
     MediaFormat format, {
     Size? size,
   }) async {
-    final name = _nameOf(server, address);
+    final name = _nameOf(key);
     final measured = size == null
         ? ''
         : '.${size.width.round()}x${size.height.round()}';
@@ -77,10 +80,10 @@ final class MediaCache {
     return media;
   }
 
-  /// Deletes what [server] made us load.
-  Future<void> forget(String server) async {
+  /// Deletes what [server] made us load, or only what its [chat] did.
+  Future<void> forget(String server, {String? chat}) async {
     await _ready;
-    final folder = _hash(server);
+    final folder = _folderOf(server, chat);
     _kept.removeWhere((name, _) => name.startsWith('$folder/'));
     final files = Directory('${directory.path}/$folder');
     if (files.existsSync()) await files.delete(recursive: true);
@@ -106,6 +109,10 @@ final class MediaCache {
   Future<void> _readFolder() async {
     if (!directory.existsSync()) return;
     final found = <({String name, GatedFile media, FileStat stat})>[];
+    final servers = directory.listSync().whereType<Directory>();
+    for (final chat in servers.expand((it) => it.listSync())) {
+      if (chat is Directory) await chat.delete(recursive: true);
+    }
     await for (final entry in directory.list(recursive: true)) {
       if (entry is! File) continue;
       final segments = entry.uri.pathSegments;
@@ -134,8 +141,11 @@ final class MediaCache {
         _ => null,
       };
 
-  String _nameOf(String server, String address) =>
-      '${_hash(server)}/${_hash(address)}';
+  String _nameOf(MediaKey key) =>
+      '${_folderOf(key.server, key.chat)}/${_hash(key.address)}';
+
+  String _folderOf(String server, String? chat) =>
+      chat == null ? _hash(server) : '${_hash(server)}/${_hash(chat)}';
 
   String _hash(String text) => '${sha256.convert(utf8.encode(text))}';
 }

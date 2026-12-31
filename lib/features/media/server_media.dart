@@ -46,8 +46,8 @@ final class ServerMedia extends ChangeNotifier {
   AllowedPicture? pictureAt(ChatLink link) {
     final asked = _asked[link.address];
     final decision = asked == null
-        ? decide(link, MediaUse.media, _context)
-        : allowOnce(asked.link, MediaUse.media, _context);
+        ? decide(link, MediaUse.picture, _context)
+        : allowOnce(asked.link, MediaUse.picture, _context);
     return switch (decision) {
       LoadIt(:final url) => (url: url, tries: asked?.tries ?? 0),
       ShowLink() => null,
@@ -58,11 +58,14 @@ final class ServerMedia extends ChangeNotifier {
   /// Null when we never contact this address. [movedTo] is where it leads.
   VoidCallback? loaderOf(ChatLink link, {ChatLink? movedTo}) {
     final target = movedTo ?? link;
-    if (allowOnce(target, MediaUse.media, _context) is ShowLink) return null;
-    return () {
-      final tries = (_asked[link.address]?.tries ?? 0) + 1;
-      _asked[link.address] = (link: target, tries: tries);
-      notifyListeners();
+    return switch (allowOnce(target, MediaUse.picture, _context)) {
+      LoadIt(:final url) => () {
+        final tries = (_asked[link.address]?.tries ?? 0) + 1;
+        _asked[link.address] = (link: target, tries: tries);
+        gate.askAgain(url);
+        notifyListeners();
+      },
+      ShowLink() => null,
     };
   }
 

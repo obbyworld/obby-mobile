@@ -38,12 +38,16 @@ void main() {
     const lv = 'level';
     for (final (uses, address, expected) in [
       (
-        [MediaUse.media, MediaUse.avatar],
+        [MediaUse.media, MediaUse.picture, MediaUse.avatar],
         trusted,
         [lv, 'load', 'load', 'load'],
       ),
-      ([MediaUse.media, MediaUse.avatar], provider, [lv, lv, 'load', 'load']),
-      ([MediaUse.media, MediaUse.avatar], other, [lv, lv, lv, 'load']),
+      for (final (address, atTrusted) in [(provider, 'load'), (other, lv)])
+        (
+          [MediaUse.media, MediaUse.picture, MediaUse.avatar],
+          address,
+          [lv, lv, atTrusted, 'load'],
+        ),
       for (final (address, atSafe) in [
         (trusted, 'load'),
         (provider, lv),

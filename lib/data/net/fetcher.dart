@@ -44,9 +44,12 @@ final class Gate {
   final GateNetwork network;
   final GateTimes times;
 
+  /// What all its pictures share while they are decoded.
+  final room = DecodingRoom();
+
   final MediaCache _cache;
   final _slots = _Slots();
-  final _running = <_AddressKey, _Transfer>{};
+  final _running = <MediaKey, _Transfer>{};
   final _failures = <TrustedUrl, _RememberedFailure>{};
 
   // Connections are kept per permission, so one that was opened to a private
@@ -60,8 +63,7 @@ final class Gate {
   );
 
   /// The size of the picture at [url] when it is on this device.
-  Size? sizeOf(TrustedUrl url) =>
-      _cache.sizeOf(url._key.server, url._key.address);
+  Size? sizeOf(TrustedUrl url) => _cache.sizeOf(url._key);
 
   /// Starts to load [url], or joins the load that already runs.
   Future<GatedFile> fetch(TrustedUrl url, {OnProgress? onProgress}) {
@@ -95,22 +97,32 @@ final class Gate {
   }
 
   /// Tells that a caller of [fetch] no longer waits. The load stops when
-  /// nobody does.
+  /// nobody does. What the reader tapped has one request only, so that ends.
   void leave(TrustedUrl url) {
     final running = _running[url._key];
-    if (running?.url == url) running!.leave();
+    if (running?.url == url && !url.isGranted) running!.leave();
   }
+
+  /// The reader tapped [url] again.
+  void askAgain(TrustedUrl url) => _failures.remove(url);
 
   /// Deletes what [server] made us load.
   Future<void> forgetServer(String server) async {
-    final running = [
-      for (final MapEntry(:key, value: transfer) in _running.entries)
-        if (key.server == server) transfer..stop(GateFailure.cancelled),
-    ];
-    await Future.wait(running.map((transfer) => transfer.settled));
+    await _stopAll((key) => key.server == server);
     _failures.removeWhere((url, _) => url._context.server == server);
     await _cache.forget(server);
   }
+
+  /// Deletes what a chat [GateContext.untilClosed] made us load.
+  Future<void> forgetChat(String server, String chat) async {
+    await _stopAll((key) => key.server == server && key.chat == chat);
+    await _cache.forget(server, chat: chat);
+  }
+
+  Future<void> _stopAll(bool Function(MediaKey key) isMeant) => Future.wait([
+    for (final MapEntry(:key, value: transfer) in _running.entries)
+      if (isMeant(key)) (transfer..stop(GateFailure.cancelled)).settled,
+  ]);
 
   void close() {
     for (final transfer in _running.values) {
@@ -122,7 +134,7 @@ final class Gate {
 
   Future<GatedFile> _load(_Transfer transfer) async {
     final TrustedUrl(:_use, :_key) = transfer.url;
-    final cached = await _cache.find(_key.server, _key.address);
+    final cached = await _cache.find(_key);
     if (cached != null && !_use._accepts(cached.format)) {
       throw const GateException(GateFailure.wrongType);
     }
@@ -137,7 +149,7 @@ final class Gate {
         : await loading.onError<Exception>((_, _) => cached);
   }
 
-  Future<GatedFile> _unpack(_AddressKey key) async {
+  Future<GatedFile> _unpack(MediaKey key) async {
     const refused = GateException(GateFailure.wrongType);
     const mostText = MediaUse.emojiImage;
     if (key.address.length > mostText._mostBytes * 3) throw refused;
@@ -156,12 +168,12 @@ final class Gate {
     }
     final part = await _cache.newPart();
     await part.writeAsBytes(bytes);
-    return await _cache.keep(part, key.server, key.address, format);
+    return await _cache.keep(part, key, format);
   }
 
   Future<GatedFile> _download(_Transfer transfer, _RemoteUrl url) async {
-    // An address the reader tapped is tried again, whatever happened before.
-    if (!url.isGranted) _throwRememberedFailure(url);
+    _throwRememberedFailure(url);
+    if (url.isGranted) _remember(url, const GateException(GateFailure.notHere));
     await _slots.take(url.uri.host, transfer);
     try {
       transfer.finishWithin(times.image);
@@ -254,13 +266,15 @@ final class Gate {
     HttpClientResponse response,
   ) async {
     final encodings = response.headers[HttpHeaders.contentEncodingHeader] ?? [];
-    final refused = response.statusCode >= HttpStatus.internalServerError
-        ? GateFailure.unreachable
-        : response.statusCode != HttpStatus.ok
-        ? GateFailure.noFile
-        : encodings.any((encoding) => encoding != 'identity')
-        ? GateFailure.wrongType
-        : null;
+    final refused = switch (response.statusCode) {
+      HttpStatus.ok when encodings.any((it) => it != 'identity') =>
+        GateFailure.wrongType,
+      HttpStatus.ok => null,
+      HttpStatus.requestTimeout ||
+      HttpStatus.tooManyRequests ||
+      >= HttpStatus.internalServerError => GateFailure.unreachable,
+      _ => GateFailure.noFile,
+    };
     if (refused != null) {
       _hangUp(response);
       throw GateException(refused);
@@ -289,16 +303,18 @@ final class Gate {
         if (!isWithinLimits(bytes, format)) {
           throw const GateException(GateFailure.tooLarge);
         }
-        if (format.kind == MediaKind.image) size = await pictureSizeOf(bytes);
+        size = switch (format) {
+          MediaFormat.json => null,
+          // Android decodes these before it tells us their size.
+          MediaFormat.avif || MediaFormat.heic => await room.run(
+            format,
+            null,
+            () => pictureSizeOf(bytes),
+          ),
+          _ => await pictureSizeOf(bytes),
+        };
       }
-      final TrustedUrl(:_key) = url;
-      return await _cache.keep(
-        part,
-        _key.server,
-        _key.address,
-        format,
-        size: size,
-      );
+      return await _cache.keep(part, url._key, format, size: size);
     } finally {
       unawaited(content.cancel());
       if (part != null && part.existsSync()) await part.delete();
@@ -374,25 +390,27 @@ final class Gate {
   void _throwRememberedFailure(TrustedUrl url) {
     final remembered = _failures[url];
     if (remembered == null) return;
-    if (remembered.age.elapsed < remembered.lasts) throw remembered.failure;
+    if (url.isGranted || remembered.age.elapsed < remembered.lasts) {
+      throw remembered.failure;
+    }
     _failures.remove(url);
   }
 
   void _remember(TrustedUrl url, GateException failure) {
     if (failure.failure == GateFailure.cancelled) return;
-    if (_failures.length >= _mostRememberedFailures) {
-      _failures.remove(_failures.keys.first);
-    }
     // A remembered failure that is thrown again keeps its age.
-    _failures.putIfAbsent(
-      url,
-      () => (
-        failure: failure,
-        age: Stopwatch()..start(),
-        lasts: failure.failure.isPassing
-            ? times.passingFailure
-            : times.lastingFailure,
-      ),
+    if (identical(_failures[url]?.failure, failure)) return;
+    if (_failures.length >= _mostRememberedFailures) {
+      // Those the reader tapped are few, and may never be asked for again.
+      final oldest = _failures.keys.firstWhereOrNull((it) => !it.isGranted);
+      _failures.remove(oldest);
+    }
+    _failures[url] = (
+      failure: failure,
+      age: Stopwatch()..start(),
+      lasts: failure.failure.isPassing
+          ? times.passingFailure
+          : times.lastingFailure,
     );
   }
 }

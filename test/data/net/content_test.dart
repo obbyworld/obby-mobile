@@ -77,14 +77,17 @@ void main() {
 
   group('an avif or heic image is refused', () {
     for (final (reason, bytes) in [
-      ('over 40 megapixels', avif(8000, 5001)),
+      ('over 13 megapixels', avif(4000, 3334)),
       ('over 16384 on a side', avif(16385, 1)),
       ('with a size beyond 32 bits', avif(0xffffffff, 0xffffffff)),
       ('with no size', avif(0, 10)),
       ('without a readable size', bytesOf(['ftypavif'])),
       (
         'with its size far into the file',
-        bytesOf([avif(1, 1), Uint8List(100000), avif(8000, 5001)]),
+        bytesOf([
+          ...[avif(1, 1), big32(100008), 'free', Uint8List(100000)],
+          avif(8000, 5001),
+        ]),
       ),
     ]) {
       test(reason, () {
@@ -94,7 +97,7 @@ void main() {
     }
 
     test('but not at the limit', () {
-      expect(isWithinLimits(avif(8000, 5000), MediaFormat.avif), isTrue);
+      expect(isWithinLimits(avif(4032, 3024), MediaFormat.avif), isTrue);
     });
   });
 

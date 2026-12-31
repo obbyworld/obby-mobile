@@ -64,5 +64,6 @@ Uint8List gif(int width, int height, {int frames = 1}) => bytesOf([
 
 Uint8List avif(int width, int height) => bytesOf([
   big32(16), 'ftypavif', big32(0),
+  big32(32), 'meta', big32(0),
   big32(20), 'ispe', big32(0), big32(width), big32(height), //
 ]);

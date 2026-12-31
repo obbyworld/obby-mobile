@@ -2,9 +2,9 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show ImageDescriptor, ImmutableBuffer, Size;
 
+import 'package:obby_mobile/data/net/decoding_room.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 
-const int mostPixels = 40 * 1000 * 1000;
 const _longestSide = 16384;
 const _deepestJson = 32;
 
@@ -13,7 +13,8 @@ const _deepestJson = 32;
 bool isWithinLimits(Uint8List bytes, MediaFormat format) => switch (format) {
   MediaFormat.json => _isShallowJson(bytes),
   // Android decodes these before it tells us their size.
-  MediaFormat.avif || MediaFormat.heic => _isSmallIsoImage(bytes),
+  MediaFormat.avif ||
+  MediaFormat.heic => _isSmallIsoImage(bytes, mostPixelsOf(format)),
   _ => true,
 };
 
@@ -33,22 +34,44 @@ Future<Size?> pictureSizeOf(Uint8List bytes) async {
   }
 }
 
-/// AVIF and HEIC list the size of each part in an `ispe` box.
-bool _isSmallIsoImage(Uint8List bytes) {
+/// AVIF and HEIC list the size of each part in an `ispe` box, inside `meta`.
+bool _isSmallIsoImage(Uint8List bytes, int mostPixels) {
   const ispe = 0x69737065;
-  final data = ByteData.sublistView(bytes);
   var width = 0;
   var height = 0;
-  for (var at = 0; at + 16 <= bytes.length; at++) {
-    if (bytes[at] != 0x69 || data.getUint32(at) != ispe) continue;
-    width = max(width, data.getUint32(at + 8));
-    height = max(height, data.getUint32(at + 12));
+  for (final meta in _boxesOf(bytes, type: 0x6d657461)) {
+    final data = ByteData.sublistView(meta);
+    for (var at = 0; at + 16 <= meta.length; at++) {
+      if (meta[at] != 0x69 || data.getUint32(at) != ispe) continue;
+      width = max(width, data.getUint32(at + 8));
+      height = max(height, data.getUint32(at + 12));
+    }
   }
   return width > 0 &&
       height > 0 &&
       width <= _longestSide &&
       height <= _longestSide &&
       width * height <= mostPixels;
+}
+
+/// The outer boxes of [type]. The pixels sit in another one, which is most of
+/// the file.
+Iterable<Uint8List> _boxesOf(Uint8List bytes, {required int type}) sync* {
+  final data = ByteData.sublistView(bytes);
+  var at = 0;
+  while (at + 16 <= bytes.length) {
+    final size = switch (data.getUint32(at)) {
+      0 => bytes.length - at,
+      1 => data.getUint64(at + 8),
+      final size => size,
+    };
+    if (size < 8) return;
+    final end = size > bytes.length - at ? bytes.length : at + size;
+    if (data.getUint32(at + 4) == type) {
+      yield Uint8List.sublistView(bytes, at, end);
+    }
+    at = end;
+  }
 }
 
 bool _isShallowJson(Uint8List bytes) {

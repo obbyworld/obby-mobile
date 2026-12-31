@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/net/decoding_room.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_failure.dart';
 import 'package:obby_mobile/data/net/gated_image.dart';
@@ -33,10 +34,10 @@ void main() {
 
   GatedImage image({int longestSide = 50, Size? covering}) => GatedImage(
     covering: covering,
-    (allowOnce(
+    (decide(
       ChatLink.parse('https://files.example.test/a.png')!,
-      MediaUse.media,
-      GateContext(server: 'net', level: MediaLevel.off),
+      MediaUse.picture,
+      GateContext(server: 'net', level: MediaLevel.external),
     ) as LoadIt).url,
     gate: gate,
     longestSide: longestSide,
@@ -137,12 +138,46 @@ void main() {
         final file = await File('${folder.path}/a').writeAsBytes(bytes);
         final opened = openPicture(
           GatedFile(file, MediaFormat.gif),
-          PaintingBinding.instance.instantiateImageCodecWithSize,
+          room: DecodingRoom(),
           longestSide: 50,
         );
         await expectLater(opened, isShown ? completes : refused);
       });
     }
+  });
+
+  test('a moving picture shows every frame', () async {
+    final file = await File('${folder.path}/a')
+        .writeAsBytes(gif(4, 4, frames: 3));
+    final codec = await openPicture(
+      GatedFile(file, MediaFormat.gif),
+      room: DecodingRoom(),
+      longestSide: 50,
+    );
+    for (var round = 0; round < 7; round++) {
+      final frame = await codec.getNextFrame();
+      expect(frame.image.width, 4);
+      frame.image.dispose();
+    }
+    codec.dispose();
+  });
+
+  test('a picture nobody waits for is not decoded', () async {
+    final room = DecodingRoom();
+    final file = await File('${folder.path}/a').writeAsBytes(onePixelPng);
+    final codec = await openPicture(
+      GatedFile(file, MediaFormat.png),
+      room: room,
+      longestSide: 50,
+    );
+    final hold = Completer<void>();
+    unawaited(room.run(MediaFormat.png, null, () => hold.future));
+    var isDecoded = false;
+    unawaited(codec.getNextFrame().then((_) => isDecoded = true));
+    codec.dispose();
+    hold.complete();
+    await room.run(MediaFormat.png, null, () async {});
+    expect(isDecoded, isFalse);
   });
 
   test('a picture that failed can be asked for again', () async {
