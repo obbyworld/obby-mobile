@@ -42,6 +42,14 @@ kotlin {
     }
 }
 
+configurations.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        // The packages for push and for the key store each bring one, with the same classes.
+        substitute(module("com.google.crypto.tink:tink"))
+            .using(module("com.google.crypto.tink:tink-android:1.24.0"))
+    }
+}
+
 dependencies {
     // OngoingCall steers the sound of the plugin for calls, which brings both to the app. Take the
     // versions of its build.gradle.
