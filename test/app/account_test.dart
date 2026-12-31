@@ -582,7 +582,7 @@ void main() {
     accounts.isOpen = false;
     sessionOf(tester).send(const CommandPart(channel: '#vip'));
     server.clients.last.say(':maya!u@h PART #vip');
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.until(() => !isJoined(sessionOf(tester), '#vip'));
     openChannel(shellOf(tester), sessionOf(tester), '#vip');
     await tester.untilShown('The server refused: Only for our members');
     accounts.isOpen = true;

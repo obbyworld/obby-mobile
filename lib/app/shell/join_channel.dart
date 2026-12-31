@@ -43,11 +43,10 @@ Future<void> _untilLetIn(ValueListenable<ClientState> state) {
   return isLetIn.future;
 }
 
-/// Shows a channel, and joins it when we are not in it.
+/// Shows a channel and joins it. Servers ignore a join of a channel we are in,
+/// and we may still be on the way out of this one.
 void openChannel(ShellState shell, Session session, String channel) {
-  if (!isJoined(session, channel)) {
-    unawaited(joinChannels(session, [channel]));
-  }
+  unawaited(joinChannels(session, [channel]));
   shell.openChat(server: session.server, chat: channel);
 }
 
