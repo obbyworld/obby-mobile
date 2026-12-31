@@ -41,7 +41,7 @@
   "botsFromConfig": "設定で定義されたボットです。状態を変更するには obbyircd.conf を編集して REHASH を実行してください",
   "botsOpenChannel": "実行するには、このボットがいるチャンネルを開いてください",
   "botsPending": "承認待ち",
-  "botsSuspend": "停止",
+  "botsSuspend": "一時停止",
   "botsSuspended": "一時停止中",
   "botsTitle": "ボット",
   "botsUnsuspend": "停止を解除",

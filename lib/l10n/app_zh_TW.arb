@@ -42,7 +42,7 @@
   "botsOpenChannel": "開啟有此機器人的頻道來執行",
   "botsPending": "等待核准",
   "botsSuspend": "停用",
-  "botsSuspended": "已停權",
+  "botsSuspended": "已停用",
   "botsTitle": "機器人",
   "botsUnsuspend": "取消停用",
   "bouncerAdd": "新增網路",

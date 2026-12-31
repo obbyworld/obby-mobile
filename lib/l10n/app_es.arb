@@ -601,7 +601,7 @@
   "operatorLogIn": "Iniciar sesión como operador",
   "operatorName": "Nombre de operador",
   "operatorNameRequired": "Escribe el nombre de operador",
-  "operatorNeedsEncryption": "Cifra primero la conexión, o otros podrían leer tu contraseña por el camino",
+  "operatorNeedsEncryption": "Cifra primero la conexión, u otros podrían leer tu contraseña por el camino",
   "personAccount": "Cuenta",
   "personCertificate": "Huella del certificado TLS",
   "personChannels": "Canales",
