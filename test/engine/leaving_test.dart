@@ -78,11 +78,12 @@ void main() {
     );
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
+    phone.values.of(Setting.quitMessage).value = 'off to bed';
     final session = (await phone.connect())['one']!;
     await session.untilRegistered();
     session.disconnect();
     await untilLeft(session);
-    expect(server.clients.single.heard, contains(startsWith('QUIT')));
+    expect(server.clients.single.heard, contains('QUIT :off to bed'));
   });
 
   test('leaves a server that never finishes its greeting', () async {

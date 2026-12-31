@@ -187,7 +187,8 @@ final class Session {
   /// Leaves the server and stays away until [connect].
   void disconnect() {
     _of(Setting.isEnabled).value = false;
-    send(const CommandQuit());
+    final message = _values.of(Setting.quitMessage).value;
+    send(CommandQuit(reason: message.isEmpty ? null : message));
   }
 
   /// Trusts this one certificate for this server, and connects.
