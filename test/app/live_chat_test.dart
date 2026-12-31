@@ -107,6 +107,10 @@ void main() {
     await tester.drag(said('line 85'), const Offset(0, 200));
     final thumb = find.byKey(TimelineScrubber.thumbKey);
     await tester.until(() => thumb.hitTestable().evaluate().isNotEmpty);
+    await tester.drag(find.byType(ChatView), const Offset(0, -400));
+    await tester.pump();
+    final track = tester.getRect(find.byType(TimelineScrubber));
+    expect(tester.getRect(thumb).bottom, closeTo(track.bottom, 20));
     await tester.drag(thumb, const Offset(0, -900));
     await tester.until(() => said('line 1').evaluate().isNotEmpty);
     await tester.drag(thumb, const Offset(0, 900));

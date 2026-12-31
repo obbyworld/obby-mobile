@@ -83,10 +83,16 @@ final class HistoryReader {
     final row = await _db.findChat(chat);
     if (row == null) return const [];
     return [
-      for (final MessagesPerDayResult(:day, :messages)
+      for (final MessagesPerDayResult(:day, :messages, :firstMs, :lastMs)
           in await _db.messagesPerDay(row.id).get())
         // SQLite gives no day for a time outside the years 0 to 9999.
-        if (day != null) (day: DateTime.parse(day), messages: messages!),
+        if (day != null)
+          (
+            day: DateTime.parse(day),
+            messages: messages!,
+            firstMs: firstMs!,
+            lastMs: lastMs!,
+          ),
     ];
   }
 

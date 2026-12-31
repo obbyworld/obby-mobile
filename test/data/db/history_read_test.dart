@@ -173,9 +173,17 @@ void main() {
       said('from no calendar', at: 1 << 60),
     ]);
     expect(await store.read.days(general), [
-      (day: DateTime(2026, 3), messages: 1),
-      (day: DateTime(2026, 3, 2), messages: 2),
-      (day: DateTime(2026, 3, 4), messages: 1),
+      for (final (day, messages, first, last) in [
+        (1, 1, 23, 23),
+        (2, 2, 0, 12),
+        (4, 1, 12, 12),
+      ])
+        (
+          day: DateTime(2026, 3, day),
+          messages: messages,
+          firstMs: at(day, first),
+          lastMs: at(day, last),
+        ),
     ]);
   });
 }
