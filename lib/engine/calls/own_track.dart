@@ -17,6 +17,9 @@ enum CaptureState {
   /// It leaves the phone.
   on,
 
+  /// The system gave it to someone else, so nothing leaves the phone.
+  taken,
+
   /// The reader or the system does not allow it.
   denied,
 
@@ -69,6 +72,24 @@ final class OwnTrack {
     _change();
   }
 
+  /// How long we wait for a microphone or a camera that was taken away. After
+  /// that the reader has to turn it on again.
+  static const patience = Duration(seconds: 30);
+
+  /// Whether the system gave the microphone or the camera to someone else.
+  bool get isTaken => _isTaken;
+  set isTaken(bool isTaken) {
+    if (isTaken == _isTaken) return;
+    _isTaken = isTaken;
+    if (_now.value case (:final source?, state: .on || .taken, :final stream?)
+        when source != .screen) {
+      _send(source, stream);
+    }
+  }
+
+  bool _isTaken = false;
+  Timer? _giveUp;
+
   /// What the others may think we send.
   CaptureSource? _told;
   MediaStream? _stream;
@@ -84,6 +105,7 @@ final class OwnTrack {
   }
 
   void _stop() {
+    _giveUp?.cancel();
     if (_stream case final stream?) _drop(stream);
     _stream = null;
   }
@@ -110,21 +132,34 @@ final class OwnTrack {
       _stream = stream;
       await link.send(_kind, stream.getTracks().single);
       if (!_isDone) return;
-      _now.value = (source: wish, state: .on, stream: stream);
-      _tell(wish, .on);
+      _send(wish, stream);
     } on Object catch (error) {
       if (!isMediaFailure(error)) rethrow;
       if (!_isDone) return;
-      _stop();
-      _wish = null;
-      final isDenied = '$error'.contains('NotAllowedError');
-      _now.value = (
-        source: wish,
-        state: isDenied ? .denied : .failed,
-        stream: null,
-      );
-      if (_told case final told?) _tell(told, .off);
+      _fail('$error'.contains('NotAllowedError') ? .denied : .failed);
     }
+  }
+
+  /// Lets [stream] leave the phone, or nothing while it is taken.
+  void _send(CaptureSource source, MediaStream stream) {
+    final isTaken = _isTaken && source != .screen;
+    stream.getTracks().single.enabled = !isTaken;
+    _giveUp?.cancel();
+    if (isTaken) _giveUp = Timer(patience, () => _fail(.failed));
+    _now.value = (
+      source: source,
+      state: isTaken ? .taken : .on,
+      stream: stream,
+    );
+    _tell(source, isTaken ? .off : .on);
+  }
+
+  void _fail(CaptureState state) {
+    final source = _wish;
+    _stop();
+    _wish = null;
+    _now.value = (source: source, state: state, stream: null);
+    if (_told case final told?) _tell(told, .off);
   }
 
   static void _drop(MediaStream stream) {

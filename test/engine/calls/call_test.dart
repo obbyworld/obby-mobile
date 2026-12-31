@@ -97,6 +97,83 @@ void main() {
     expect((stage.said.last as VoiceSignalMic).state, OnOff.off);
   });
 
+  testWidgets(
+    'nothing is sent while the microphone is taken, and it comes back',
+    (tester) async {
+      final stage = await CallStage.start(tester);
+      await stage.joinAndConnect();
+      final sound = stage.call.sound..isTaken = true;
+      expect(sound.now.value.state, CaptureState.taken);
+      await stage.settle();
+      expect(stage.webRtc.sent, isEmpty);
+      expect(stage.said.last, const VoiceSignalMic(state: .off));
+      await tester.pump(const Duration(seconds: 29));
+      sound.isTaken = false;
+      await stage.settle();
+      expect(sound.now.value.state, CaptureState.on);
+      expect(stage.webRtc.sent, {'microphone'});
+      expect(stage.said.last, const VoiceSignalMic(state: .on));
+    },
+  );
+
+  testWidgets('a microphone that was taken for long stays off', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    final sound = stage.call.sound..isTaken = true;
+    await tester.pump(const Duration(seconds: 31));
+    sound.isTaken = false;
+    await stage.settle();
+    expect(sound.now.value.state, CaptureState.failed);
+    expect(stage.webRtc.captured, isEmpty);
+    sound.wish = .microphone;
+    await stage.settle();
+    expect(stage.webRtc.sent, {'microphone'});
+  });
+
+  testWidgets('a microphone turned on while it is taken sends nothing yet', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    final sound = stage.call.sound
+      ..wish = null
+      ..isTaken = true
+      ..wish = .microphone;
+    await stage.settle();
+    expect(sound.now.value.state, CaptureState.taken);
+    expect(stage.webRtc.sent, isEmpty);
+  });
+
+  testWidgets('a camera that gives no more pictures counts as off', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    final picture = stage.call.picture..wish = .camera;
+    await stage.settle();
+    Future<void> wait({required int pictures}) async {
+      for (var second = 0; second < 3; second++) {
+        stage.webRtc.pictureCount += pictures;
+        await tester.pump(const Duration(seconds: 1));
+        await stage.settle();
+      }
+    }
+
+    await wait(pictures: 0);
+    expect(picture.now.value.state, CaptureState.on);
+    await wait(pictures: 30);
+    expect(picture.now.value.state, CaptureState.on);
+    await wait(pictures: 0);
+    expect(picture.now.value.state, CaptureState.taken);
+    expect(stage.webRtc.sent, {'microphone'});
+    expect(stage.said, contains(const VoiceSignalVideo(state: .off)));
+    await wait(pictures: 30);
+    expect(picture.now.value.state, CaptureState.on);
+    expect(stage.webRtc.sent, {'microphone', 'camera'});
+    expect(stage.toldPhone, ['playReturn']);
+    stage.calls.leave();
+  });
+
   testWidgets('muting while the phone still asks for the microphone counts', (
     tester,
   ) async {
@@ -226,6 +303,7 @@ void main() {
     expect(stage.webRtc.sent, {'camera'});
     await tester.pump(const Duration(minutes: 1));
     expect(stage.phase, isA<CallRunning>());
+    stage.calls.leave();
   });
 
   testWidgets('a sound says that the others hear us again', (tester) async {

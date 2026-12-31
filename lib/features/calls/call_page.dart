@@ -561,13 +561,17 @@ class _Problem extends StatelessWidget {
           isSound ? l10n.callsMicrophoneDenied : l10n.callsCameraDenied,
         .failed =>
           isSound ? l10n.callsMicrophoneFailed : l10n.callsCameraFailed,
+        .taken => isSound ? l10n.callsMicrophoneTaken : l10n.callsCameraTaken,
         .off || .starting || .on => null,
       };
       return text == null
           ? const SizedBox.shrink()
           : Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: ActionStrip(text, onDismiss: track.forgetProblem),
+              child: ActionStrip(
+                text,
+                onDismiss: now.state == .taken ? null : track.forgetProblem,
+              ),
             );
     },
   );

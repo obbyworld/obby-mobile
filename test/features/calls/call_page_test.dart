@@ -193,6 +193,22 @@ void main() {
     expect(shown('iris'), same(iris));
   });
 
+  testWidgets('a microphone that another app took says so while it lasts', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    stage.call.sound.isTaken = true;
+    await stage.settle();
+    expect(find.text('The microphone is in use elsewhere'), findsOne);
+    expect(find.byTooltip('Close'), findsNothing);
+    expect(inTile('maya', Icons.mic_off_rounded), findsOne);
+    stage.call.sound.isTaken = false;
+    await stage.settle();
+    expect(find.text('The microphone is in use elsewhere'), findsNothing);
+  });
+
   testWidgets('a note about the microphone stays closed', (tester) async {
     final stage = await CallStage.start(tester);
     stage.webRtc.refusal = 'NotAllowedError';

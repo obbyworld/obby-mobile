@@ -55,9 +55,15 @@ final class PlayedWebRtc {
   Completer<void>? question;
   double loudness = 0;
 
+  /// How many pictures the camera gave us.
+  int pictureCount = 0;
+
+  final Set<String> _silenced = {};
+
   /// What reaches the server now.
   Set<String> get sent => {
-    for (final track in _trackOfSender.values) ?captured[track],
+    for (final track in _trackOfSender.values)
+      if (!_silenced.contains(track)) ?captured[track],
   };
 
   bool get hasOpenConnection => !closed.contains(_connection);
@@ -214,7 +220,7 @@ final class PlayedWebRtc {
               'id': '1',
               'type': 'media-source',
               'timestamp': 1.0,
-              'values': {'audioLevel': loudness},
+              'values': {'audioLevel': loudness, 'frames': pictureCount},
             },
           ],
         };
@@ -223,6 +229,12 @@ final class PlayedWebRtc {
         return await _capture(wanted['video'] is Map ? 'camera' : 'microphone');
       case 'getDisplayMedia':
         return await _capture('screen');
+      case 'mediaStreamTrackSetEnable':
+        final track = arguments['trackId']! as String;
+        arguments['enabled']! as bool
+            ? _silenced.remove(track)
+            : _silenced.add(track);
+        return null;
       case 'trackDispose':
         captured.remove(arguments['trackId']);
         return null;

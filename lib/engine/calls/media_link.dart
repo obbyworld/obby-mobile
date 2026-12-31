@@ -175,10 +175,16 @@ final class MediaLink {
   Future<List<StatsReport>> statistics() => _connection.getStats();
 
   /// How loud our microphone is right now, from 0 to 1.
-  Future<double> loudness() async {
-    final reports = await _microphone.sender.getStats();
+  Future<double> loudness() async =>
+      (await _measure(_microphone, 'audioLevel'))?.toDouble() ?? 0;
+
+  /// How many pictures our camera has given us, or null while we do not know.
+  Future<num?> countPictures() => _measure(_picture, 'frames');
+
+  Future<num?> _measure(RTCRtpTransceiver place, String what) async {
+    final reports = await place.sender.getStats();
     final source = reports.firstWhereOrNull((it) => it.type == 'media-source');
-    return (source?.values['audioLevel'] as num?)?.toDouble() ?? 0;
+    return source?.values[what] as num?;
   }
 
   Future<void> close() {

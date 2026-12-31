@@ -7,6 +7,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/camera_watch.dart';
 import 'package:obby_mobile/engine/calls/media_link.dart';
 import 'package:obby_mobile/engine/calls/own_track.dart';
 import 'package:obby_mobile/engine/calls/picture_size.dart';
@@ -65,9 +66,10 @@ final class Call {
     this.sound = OwnTrack(.RTCRtpMediaTypeAudio, _values, _say, wish: sound);
     this.picture = OwnTrack(.RTCRtpMediaTypeVideo, _values, _say, wish: picture)
       ..now.addListener(_resizePicture);
+    CameraWatch(this.picture);
     _speech = Speech(this.sound, _say);
-    Listenable.merge([this.sound.now, this.picture.now])
-        .addListener(_onCaptured);
+    _announce(this.sound);
+    _announce(this.picture);
     _events = session.events.listen(_onEvents, onDone: _onDeparture);
     session.departures.addListener(_onDeparture);
     if (_isInChannel) {
@@ -79,7 +81,7 @@ final class Call {
   }
 
   /// How long a lost call comes back without a tap.
-  static const patience = Duration(seconds: 30);
+  static const Duration patience = OwnTrack.patience;
 
   /// How long one try to come back takes at most. A try that began while the
   /// network was away does not notice that it is back.
@@ -447,12 +449,17 @@ final class Call {
     if (now.difference(_runsSince!) > patience) _tries = 0;
   }
 
-  void _onCaptured() {
-    if (!_comesBack) return;
-    if ([sound, picture].any((it) => it.now.value.state == .on)) {
-      _comesBack = false;
-      unawaited(_phone.invokeMethod('playReturn'));
-    }
+  /// Plays a sound when [track] goes to the others again without a tap.
+  void _announce(OwnTrack track) {
+    var before = track.now.value.state;
+    track.now.addListener(() {
+      final state = track.now.value.state;
+      if (state == .on && (_comesBack || before == .taken)) {
+        _comesBack = false;
+        unawaited(_phone.invokeMethod('playReturn'));
+      }
+      before = state;
+    });
   }
 
   void _onPictures(Map<String, Picture> found) {

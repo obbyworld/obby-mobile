@@ -54,7 +54,7 @@ Caller _callerOf(CaseFolded id, VoiceParticipant person, Picture? picture) {
 /// What we send is known here, whatever the server says of it.
 Caller _ownCaller(CaseFolded id, Call call, VoiceParticipant? person) {
   final isOn = call.sound.now.value.state == .on;
-  final (:source, state: _, :stream) = call.picture.now.value;
+  final (:source, :state, :stream) = call.picture.now.value;
   return (
     id: id,
     nick: call.session.state.value.me.nick,
@@ -63,7 +63,7 @@ Caller _ownCaller(CaseFolded id, Call call, VoiceParticipant? person) {
     mic: isOn ? .on : .off,
     isSpeaking: isOn && person?.speaking == .on,
     isHandUp: person?.hand == .on,
-    picture: stream == null
+    picture: stream == null || state == .taken
         ? null
         : (stream: stream, trackId: stream.getTracks().single.id!),
     isScreen: source == .screen,

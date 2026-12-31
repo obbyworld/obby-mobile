@@ -64,6 +64,7 @@ void main() {
     await stage.showPicturesOf(['ada']);
     await stage.show([caller('ada', video: .on), caller('maya')]);
     await compare(tester, 'call_camera');
+    stage.calls.leave();
   });
 
   testWidgets('a stream', (tester) async {
@@ -117,6 +118,7 @@ void main() {
       look: const Look(size: Size(320, 240), textScale: 2),
     );
     await compare(tester, 'bar_camera');
+    stage.calls.leave();
   });
 
   testWidgets('the question for a direct call', (tester) async {
