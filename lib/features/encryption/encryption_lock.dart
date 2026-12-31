@@ -11,7 +11,7 @@ String encryptionLabel(
   KeysStatus keys,
   String nick,
   L10n l10n,
-) => isBlockedBy(keys)
+) => keys.isBlocking
     ? l10n.encryptionKeysUnusable
     : switch (state) {
         EncryptionStateNone() => l10n.chatNotEncrypted,
@@ -47,7 +47,7 @@ class EncryptionLock extends StatelessWidget {
   Widget build(BuildContext context) {
     final ObbyColors(:muted, :accent, :ok, :danger) = ObbyColors.of(context);
     // The colour repeats what the shape says.
-    final (icon, color) = isBlockedBy(keys)
+    final (icon, color) = keys.isBlocking
         ? (Icons.key_off_rounded, danger)
         : switch (state) {
             EncryptionStateNone() => (Icons.lock_open_rounded, muted),

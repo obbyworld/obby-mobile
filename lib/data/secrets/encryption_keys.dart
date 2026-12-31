@@ -32,7 +32,14 @@ enum KeysStatus {
 
   /// The engine has them and the key store refused the last change, which a
   /// restart would undo.
-  notSaved,
+  notSaved;
+
+  /// Whether private messages stay here until the reader has done something
+  /// about the keys.
+  bool get isBlocking => switch (this) {
+    unavailable || lost || damaged || tooNew => true,
+    loading || ready || notSaved => false,
+  };
 }
 
 /// The encryption keys of one server. They belong to the server and not to the

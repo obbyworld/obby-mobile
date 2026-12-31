@@ -42,7 +42,7 @@ class EncryptionStrip extends StatelessWidget {
     final l10n = L10n.of(context);
     return Column(
       children: [
-        ?isBlockedBy(keys)
+        ?keys.isBlocking
             ? _buildKeys(context, l10n)
             : _buildState(context, l10n),
         if (onTryAgain != null)

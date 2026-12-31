@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/secrets/encryption_keys.dart';
-import 'package:obby_mobile/features/encryption/encryption_actions.dart';
 import 'package:obby_mobile/features/encryption/encryption_lock.dart';
 import 'package:obby_mobile/features/encryption/encryption_sheet.dart';
 import 'package:obby_mobile/features/encryption/encryption_strip.dart';
@@ -162,7 +161,7 @@ void main() {
       );
       expect(
         find.text('Accept'),
-        isBlockedBy(keys) ? findsNothing : findsOneWidget,
+        keys.isBlocking ? findsNothing : findsOneWidget,
         reason: keys.name,
       );
     }

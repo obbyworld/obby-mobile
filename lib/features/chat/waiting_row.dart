@@ -7,7 +7,6 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/message_actions.dart';
-import 'package:obby_mobile/features/encryption/encryption_actions.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -105,7 +104,7 @@ class WaitingRow extends StatelessWidget {
   }
 
   bool _sendsPlain(TargetSummary? target) =>
-      !isBlockedBy(scope.keys.value) &&
+      !scope.keys.value.isBlocking &&
       switch (target?.encryption ?? const EncryptionStateNone()) {
         EncryptionStateNone() || EncryptionStateOfferReceived() => true,
         EncryptionStateNegotiating() ||

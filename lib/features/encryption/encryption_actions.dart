@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
-import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 
@@ -19,13 +18,6 @@ void closeEncryption(BuildContext context) => Navigator.of(
 typedef EncryptionChoice = ({String label, VoidCallback onPressed});
 
 String isolated(String nick) => '\u2068${shownName(nick)}\u2069';
-
-/// Whether private messages stay here until the reader has done something about
-/// the keys.
-bool isBlockedBy(KeysStatus keys) => switch (keys) {
-  .unavailable || .lost || .damaged || .tooNew => true,
-  .loading || .ready || .notSaved => false,
-};
 
 bool canStartAfter(EncryptionProblem reason) => switch (reason) {
   .sessionLost || .noResponse || .rejected || .unsupportedVersion => true,

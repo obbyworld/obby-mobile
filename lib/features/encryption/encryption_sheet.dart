@@ -122,7 +122,7 @@ class EncryptionDetails extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final name = isolated(nick);
     final numbers = _numbers(l10n);
-    final choices = isBlockedBy(keys)
+    final choices = keys.isBlocking
         ? const <EncryptionChoice>[]
         : encryptionChoices(
             context,
