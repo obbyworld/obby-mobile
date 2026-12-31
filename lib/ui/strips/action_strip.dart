@@ -3,13 +3,24 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
-/// A note above a list or a chat, with the one action that helps.
+/// A note above a list or a chat, with the action that helps. A question has an
+/// [other] one.
 class ActionStrip extends StatelessWidget {
-  const new(this.text, {this.action, this.onAction, this.onDismiss, super.key});
+  const new(
+    this.text, {
+    this.action,
+    this.onAction,
+    this.other,
+    this.onOther,
+    this.onDismiss,
+    super.key,
+  });
 
   final String text;
   final String? action;
   final VoidCallback? onAction;
+  final String? other;
+  final VoidCallback? onOther;
   final VoidCallback? onDismiss;
 
   @override
@@ -43,13 +54,25 @@ class ActionStrip extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (action case final action?)
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      onPressed: onAction,
-                      child: Text(action),
+                  if (action != null)
+                    Wrap(
+                      runSpacing: 8,
+                      children: [
+                        for (final (label, onPressed) in [
+                          (action, onAction),
+                          (other, onOther),
+                        ])
+                          if (label != null)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                              ),
+                              onPressed: onPressed,
+                              child: Text(label),
+                            ),
+                      ],
                     ),
                 ],
               ),

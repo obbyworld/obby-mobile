@@ -24,6 +24,14 @@ extension LiveApp on WidgetTester {
     await pump(const Duration(milliseconds: 50));
   }
 
+  /// Waits for another device, which stands still while we draw no frames.
+  Future<T> draw<T>(Future<T> result) async {
+    var isDone = false;
+    result.whenComplete(() => isDone = true).ignore();
+    await until(() => isDone);
+    return await result;
+  }
+
   Future<void> untilShown(String text) =>
       until(() => find.text(text).evaluate().isNotEmpty);
 

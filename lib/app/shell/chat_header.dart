@@ -20,6 +20,7 @@ class ChatHeader extends StatelessWidget {
     this.onSearch,
     this.onMembers,
     this.onCall,
+    this.lock,
     super.key,
   }) : title = '',
        icon = null;
@@ -33,7 +34,8 @@ class ChatHeader extends StatelessWidget {
       onTap = null,
       onSearch = null,
       onMembers = null,
-      onCall = null;
+      onCall = null,
+      lock = null;
 
   /// Null when there is a [title].
   final TargetSummary? target;
@@ -52,6 +54,9 @@ class ChatHeader extends StatelessWidget {
 
   /// Joins the call of this channel.
   final VoidCallback? onCall;
+
+  /// Says how far a private chat is encrypted.
+  final Widget? lock;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +105,7 @@ class ChatHeader extends StatelessWidget {
             ),
           ),
           if (onCall != null) _buildCall(context, target!),
+          ?lock,
           if (onSearch != null)
             IconButton(
               tooltip: L10n.of(context).searchMessages,
