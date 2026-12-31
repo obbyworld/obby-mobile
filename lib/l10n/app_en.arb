@@ -510,6 +510,7 @@
   "mediaStop": "Stop",
   "mediaTooLarge": "This image is too large to show",
   "mediaVideo": "Video",
+  "mediaVoiceMessage": "Voice message",
   "membersAdmin": "Admin",
   "membersClearSearch": "Clear search",
   "membersHalfop": "Halfop",

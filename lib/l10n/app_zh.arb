@@ -312,6 +312,7 @@
   "mediaStop": "停止",
   "mediaTooLarge": "图片太大，无法显示",
   "mediaVideo": "视频",
+  "mediaVoiceMessage": "语音消息",
   "membersAdmin": "管理员",
   "membersClearSearch": "清除搜索",
   "membersHalfop": "半管理员",

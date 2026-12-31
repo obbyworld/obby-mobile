@@ -312,6 +312,7 @@
   "mediaStop": "Detener",
   "mediaTooLarge": "Esta imagen es demasiado grande para mostrarla",
   "mediaVideo": "Video",
+  "mediaVoiceMessage": "Mensaje de voz",
   "membersAdmin": "Admin",
   "membersClearSearch": "Borrar búsqueda",
   "membersHalfop": "Halfop",

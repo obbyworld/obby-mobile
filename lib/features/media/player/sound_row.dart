@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/media/player/play_problem.dart';
 import 'package:obby_mobile/features/media/player/player_controls.dart';
@@ -29,9 +28,9 @@ class SoundRow extends StatelessWidget {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
     final colors = ObbyColors.of(context);
-    final name = shownName(playable.fileName);
+    final name = playableTitle(playable, l10n);
     final title = Text(
-      name.isEmpty ? l10n.mediaSound : name,
+      name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: text.bodyMedium,
@@ -77,7 +76,8 @@ class SoundRow extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           title,
-                          if (name.isNotEmpty)
+                          if (name != l10n.mediaSound &&
+                              name != l10n.mediaVoiceMessage)
                             Text(
                               l10n.mediaSound,
                               style: text.bodySmall!.copyWith(

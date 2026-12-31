@@ -1,10 +1,19 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_scope.dart';
 import 'package:video_player/video_player.dart';
+
+/// What we call [playable] where the reader sees it.
+String playableTitle(Playable playable, L10n l10n) {
+  final Playable(:media, :isVideo, :fileName) = playable;
+  if (!isVideo && media.link.isVoiceMessage) return l10n.mediaVoiceMessage;
+  if (fileName.isNotEmpty) return shownName(fileName);
+  return isVideo ? l10n.mediaVideo : l10n.mediaSound;
+}
 
 /// The one button of a sound or video, which starts it, pauses it, or stops it
 /// while it loads. [state] is null while something else plays.
@@ -13,12 +22,16 @@ class PlayButton extends StatelessWidget {
     this.state, {
     required this.player,
     required this.onPlay,
+    this.isLarge = false,
     super.key,
   });
 
   final PlayState? state;
   final MediaPlayer player;
   final VoidCallback onPlay;
+
+  /// Whether it stands alone in the middle of a video.
+  final bool isLarge;
 
   @override
   Widget build(BuildContext context) {
@@ -37,13 +50,22 @@ class PlayButton extends StatelessWidget {
       PlayLoading(:final progress) => Stack(
         alignment: Alignment.center,
         children: [
-          LoadingRing(progress),
+          LoadingRing(progress, dimension: isLarge ? 56 : 36),
           IconButton(
             tooltip: l10n.mediaStop,
             icon: const Icon(Icons.stop_rounded),
             onPressed: player.stop,
           ),
         ],
+      ),
+      PlayNotLoaded() ||
+      PlayRefused() ||
+      null when isLarge => IconButton.filled(
+        tooltip: l10n.mediaPlay,
+        icon: const Icon(Icons.play_arrow_rounded),
+        iconSize: 32,
+        style: IconButton.styleFrom(fixedSize: const Size.square(56)),
+        onPressed: onPlay,
       ),
       PlayNotLoaded() || PlayRefused() || null => IconButton(
         tooltip: l10n.mediaPlay,
@@ -56,13 +78,14 @@ class PlayButton extends StatelessWidget {
 
 /// How much of a file is here.
 class LoadingRing extends StatelessWidget {
-  const new(this.progress, {super.key});
+  const new(this.progress, {this.dimension = 36, super.key});
 
   final ValueNotifier<double?> progress;
+  final double dimension;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
-    dimension: 36,
+    dimension: dimension,
     child: ValueListenableBuilder(
       valueListenable: progress,
       builder: (context, value, _) => CircularProgressIndicator(

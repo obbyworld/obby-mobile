@@ -58,6 +58,18 @@ void main() {
     expect(rig.players.isPlaying, isTrue);
   });
 
+  testMedia('a voice message is called that, and other files by their name', (
+    tester,
+    rig,
+  ) async {
+    await rig.show(tester, [
+      demoMessage('iris', '$files/voice-message-2026-03-14-093000.webm'),
+      demoMessage('theo', '$files/voice-memo.mp3'),
+    ]);
+    expect(find.text('Voice message'), findsOne);
+    expect(find.text('voice-memo.mp3'), findsOne);
+  });
+
   testMedia('a sound can be moved to another time', (tester, rig) async {
     rig.serve('/a.mp3', _mp3);
     await rig.show(tester, [demoMessage('iris', '$files/a.mp3')]);

@@ -209,10 +209,13 @@ final class WebLink extends ExternalLink {
   MediaKind? get namedKind {
     final name = fileName.toLowerCase();
     // Browsers record sound into the same files as video.
-    return name.startsWith('voice-message') && name.endsWith('.webm')
+    return isVoiceMessage && name.endsWith('.webm')
         ? MediaKind.audio
         : _kinds[name.split('.').last];
   }
+
+  /// Whether the file has the name that our recorders give to a voice message.
+  bool get isVoiceMessage => fileName.toLowerCase().startsWith('voice-message');
 }
 
 final class MailLink extends ExternalLink {

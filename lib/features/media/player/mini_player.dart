@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/media/player/full_screen_video.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/media/player/player_controls.dart';
@@ -41,7 +40,6 @@ class MiniPlayer extends StatelessWidget {
     final l10n = L10n.of(context);
     final colors = ObbyColors.of(context);
     final state = player.state;
-    final name = shownName(playable.fileName);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: Material(
@@ -88,9 +86,8 @@ class MiniPlayer extends StatelessWidget {
                               switch (state) {
                                 PlayNotLoaded() => l10n.mediaFileNotLoaded,
                                 PlayRefused() => l10n.mediaCannotPlay,
-                                _ when name.isNotEmpty => name,
-                                _ when playable.isVideo => l10n.mediaVideo,
-                                _ => l10n.mediaSound,
+                                PlayLoading() ||
+                                PlayReady() => playableTitle(playable, l10n),
                               },
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
