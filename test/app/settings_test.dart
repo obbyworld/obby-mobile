@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
@@ -252,6 +253,24 @@ void main() {
     await tap(tester, 'Language');
     expect(calls, ['choose']);
   });
+
+  for (final (what, error) in [
+    ('that fails to open', PlatformException(code: 'error')),
+    ('that nobody made', MissingPluginException()),
+  ]) {
+    testWidgets('a language page $what takes its row away', (tester) async {
+      addTearDown(() => LanguageRow.isMissing.value = false);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        LanguageRow.channel,
+        (_) => throw error,
+      );
+      await openSettings(tester);
+      await tap(tester, 'Appearance');
+      await tap(tester, 'Language');
+      expect(find.text('Language'), findsNothing);
+      expect(find.text('Theme'), findsOne);
+    });
+  }
 
   test('picks the language that is closest to the phone', () {
     Locale pick(Locale phone) => resolveLocale([phone], L10n.supportedLocales);
