@@ -31,6 +31,11 @@ final class ChatHistory extends ChangeNotifier {
       _waiting.add(change);
       unawaited(_inOrder(_takeChanges));
     });
+    _sent = _session.sent.listen((target) {
+      if (_session.fold(target) == _session.fold(_chat)) {
+        unawaited(reader.jumpToLatest());
+      }
+    });
     _session.state.addListener(_onState);
   }
 
@@ -43,6 +48,7 @@ final class ChatHistory extends ChangeNotifier {
   /// What is near the reader has to stay loaded.
   final TimelineController reader;
   late final StreamSubscription<ChatChanges> _changes;
+  late final StreamSubscription<String> _sent;
 
   static const _mostLoaded = 1000;
   static const _leftOnEachSide = 400;
@@ -330,12 +336,7 @@ final class ChatHistory extends ChangeNotifier {
     };
     final added = [for (final change in changes) ...change.added];
     _windows = [for (final window in _windows) _changed(window, edited, added)];
-    final known = {for (final send in _sends) send.id};
     await _readEnd();
-    final hasSent = _sends.any(
-      (send) => send.failure == null && !known.contains(send.id),
-    );
-    if (hasSent) unawaited(reader.jumpToLatest());
   }
 
   static HistoryWindow _changed(
@@ -467,6 +468,7 @@ final class ChatHistory extends ChangeNotifier {
     _isDisposed = true;
     _session.state.removeListener(_onState);
     unawaited(_changes.cancel());
+    unawaited(_sent.cancel());
     super.dispose();
   }
 }

@@ -94,6 +94,10 @@ final class Session {
   /// only as the answer to [send].
   Stream<List<ObbyEvent>> get events => _events.stream;
 
+  /// The name of the chat, for each message that we send.
+  Stream<String> get sent => _sent.stream;
+  final _sent = StreamController<String>.broadcast();
+
   /// How often the reader deleted messages. What was read before may be gone.
   ValueListenable<int> get clearings => _clearings;
   final ValueNotifier<int> _clearings = ValueNotifier(0);
@@ -209,6 +213,7 @@ final class Session {
   /// names no chat belongs to the [chat] where the reader gave it.
   void send(Command command, {String chat = ''}) {
     if (_isClosed) return;
+    if (command case CommandSend(:final target)) _sent.add(target);
     if (command case CommandJoin(:final channel, :final key)) {
       if (key != null && !maySendSecrets(_values, server)) {
         // The server then asks for the key, and the form for it asks first.
@@ -746,6 +751,7 @@ final class Session {
     _people.dispose();
     unawaited(_events.close());
     unawaited(_changes.close());
+    unawaited(_sent.close());
   }
 
   ValueNotifier<T> _of<T extends Object>(Setting<T> setting) =>

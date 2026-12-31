@@ -300,6 +300,23 @@ void main() {
     });
   }
 
+  testWidgets('what we send shows, also while we read further up', (
+    tester,
+  ) async {
+    final (server, _, _) = await openTea(tester);
+    for (var i = 0; i < 60; i++) {
+      server.clients.last.say(':ada!u@h PRIVMSG #tea :line $i');
+    }
+    await tester.until(() => shows('line 59'));
+    await tester.drag(find.textContaining('line 5').last, const Offset(0, 900));
+    await tester.until(() => !shows('line 59'));
+    await tester.enterText(find.byType(TextField), 'casablanca');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.until(() => shows('casablanca'));
+    await tester.leave();
+  });
+
   testWidgets('without the setting nothing new is saved', (tester) async {
     final (server, values, folders) = await openTea(tester);
     final client = server.clients.last..say(':ada!u@h PRIVMSG #tea :zanzibar');
