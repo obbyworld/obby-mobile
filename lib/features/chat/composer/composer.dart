@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -209,10 +210,24 @@ class _ComposerState extends State<Composer> {
   /// changed nothing since.
   bool _isHeld = false;
 
+  /// How long such a message goes out by itself.
+  static const _patience = Duration(minutes: 1);
+  DateTime _heldUntil = clock.now();
+  Timer? _heldLong;
+
+  /// Whether the chat was encrypted, or about to be, while we held it.
+  bool _isHeldSecret = false;
+
   Session get _session => widget.session;
   Outbox get _outbox => _session.outbox;
 
   late ValueListenable<TargetSummary?> _target = _session.targetOf(_chat);
+  late final Listenable _changes = Listenable.merge([
+    _session.state,
+    _session.targets,
+    _session.keys,
+    _session.encryptionRequests,
+  ]);
   late final ValueNotifier<_Problem?> _problem = ValueNotifier(_findProblem());
 
   @override
@@ -231,7 +246,7 @@ class _ComposerState extends State<Composer> {
     widget.answering.addListener(_onAnswering);
     widget.line.addListener(_onLine);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onLine());
-    _session.state.addListener(_onState);
+    _changes.addListener(_onState);
     _target.addListener(_onState);
     if (draft.answered?.msgid case final msgid?) {
       unawaited(_findAnswered(msgid));
@@ -265,7 +280,8 @@ class _ComposerState extends State<Composer> {
     widget.line.removeListener(_onLine);
     _drafts.changes.removeListener(_onDraftChanged);
     _outbox.removeListener(_onOutbox);
-    _session.state.removeListener(_onState);
+    _heldLong?.cancel();
+    _changes.removeListener(_onState);
     _target.removeListener(_onState);
     _problem.dispose();
     _completion.dispose();
@@ -627,13 +643,50 @@ class _ComposerState extends State<Composer> {
     _sendHeld();
   }
 
-  void _sendHeld() {
-    if (_isHeld && _goesOutLater && _problem.value == null) _send();
+  void _hold() {
+    _heldLong?.cancel();
+    _heldLong = Timer(_patience, () => setState(() {}));
+    _heldUntil = clock.now().add(_patience);
+    _isHeldSecret = _isSecret;
+    setState(() => _isHeld = true);
   }
+
+  void _sendHeld() {
+    if (!_isHeld) return;
+    if (_isHeldSecret && !_isSecret) {
+      // Without encryption, the reader decides again.
+      return setState(() => _isHeld = false);
+    }
+    _isHeldSecret = _isSecret;
+    if (_goesOutLater && _problem.value == null && !_awaitsLock) _send();
+  }
+
+  EncryptionState get _encryption =>
+      _session.targetOf(_readers).value?.encryption ??
+      const EncryptionStateNone();
+
+  bool get _isSecret =>
+      _encryption is! EncryptionStateNone || _waitsForEncryption([_readers]);
+
+  /// Whether the engine would give a private message back to us now.
+  bool get _awaitsLock =>
+      !_session.isChannel(_readers) &&
+      (_session.keys.value == .loading ||
+          _session.keys.value.isBlocking ||
+          _waitsForEncryption([_readers]) ||
+          switch (_encryption) {
+            EncryptionStateNone() => false,
+            EncryptionStateEstablished(:final peerClosed) => peerClosed,
+            EncryptionStateNegotiating() ||
+            EncryptionStateOfferReceived() ||
+            EncryptionStateKeyChanged() ||
+            EncryptionStateStopped() => true,
+          });
 
   /// Nobody expects a command later, or a password for whoever has the name of
   /// a service by then.
   bool get _goesOutLater =>
+      clock.now().isBefore(_heldUntil) &&
       _call == null &&
       TypedCommand.read(_text.text) == null &&
       !canHoldSecret(_raw) &&
@@ -656,11 +709,13 @@ class _ComposerState extends State<Composer> {
     null => null,
   };
 
-  String? _sayHeld(BuildContext context) => switch (_sayProblem(context)) {
-    final problem? when _goesOutLater => L10n.of(
-      context,
-    ).composerSendsLater(problem),
-    final problem => problem,
+  String? _sayHeld(BuildContext context) => switch (_problem.value) {
+    null when !_awaitsLock => null,
+    null ||
+    .notConnected ||
+    .notInChannel when _goesOutLater => L10n.of(context).composerSendsLater,
+    null => L10n.of(context).composerWithheldNotReady,
+    _ => _sayProblem(context),
   };
 
   String? _sayFileProblem(BuildContext context) =>
@@ -807,7 +862,7 @@ class _ComposerState extends State<Composer> {
 
   void _runCall() {
     final call = _call!;
-    if (!_isConnected) return setState(() => _isHeld = true);
+    if (!_isConnected) return _hold();
     setState(call.check);
     if (call.problems.isNotEmpty) return call.focus();
     final command = call.toCommand(_chat);
@@ -890,8 +945,7 @@ class _ComposerState extends State<Composer> {
     final saysHere = command == null || command.name == 'me';
     final problem = _problem.value;
     if (problem == .notConnected || saysHere && problem != null) {
-      setState(() => _isHeld = true);
-      return;
+      return _hold();
     }
     _isHeld = false;
     if (_waitsForEncryption([
@@ -1420,6 +1474,7 @@ class _ComposerState extends State<Composer> {
         _text,
         _session.state,
         _session.targets,
+        _session.keys,
         call?.phase,
       ]),
       builder: (context, _) {

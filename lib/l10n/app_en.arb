@@ -580,7 +580,6 @@
   "composerHideFromOthers": "Hide from others",
   "composerInsecureLink": "Not sent, because the connection is not secure",
   "composerInvalid": "Not sent. Check the names and try again",
-  "composerNoMotd": "This server has no message of the day",
   "composerItalic": "Italic",
   "composerMessage": "Message {name}",
   "@composerMessage": {
@@ -592,6 +591,7 @@
   },
   "composerMonospace": "Monospace",
   "composerNoColor": "No color",
+  "composerNoMotd": "This server has no message of the day",
   "composerNotConnected": "Not connected",
   "composerNotEncrypted": "Message not sent: encryption has not started yet. Try again, or close the note above the chat to send unencrypted.",
   "composerNotInChannel": "You are no longer in this channel",
@@ -609,14 +609,7 @@
   "composerPastePicture": "Paste image",
   "composerPickOne": "Pick one from the list",
   "composerSend": "Send message",
-  "composerSendsLater": "{problem}. We will send this as soon as we can",
-  "@composerSendsLater": {
-    "placeholders": {
-      "problem": {
-        "type": "String"
-      }
-    }
-  },
+  "composerSendsLater": "Sends when connected",
   "composerSentBefore": "Write a sent message again",
   "composerStrikethrough": "Strikethrough",
   "composerUnanswered": "The server did not answer",
