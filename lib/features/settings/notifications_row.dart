@@ -8,7 +8,8 @@ import 'package:obby_mobile/features/settings/setting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
-/// Off while the system shows none of our notifications.
+/// Off while the system shows none of our notifications. It has no switch
+/// before we know that, so that none turns by itself.
 class NotificationsRow extends SettingRow {
   const new(super.group, super.title, {super.words});
 
@@ -30,7 +31,7 @@ class _SwitchState extends State<_Switch> {
     Setting.showNotifications,
   );
   late final AppLifecycleListener _lifecycle;
-  bool _isAllowed = false;
+  bool? _isAllowed;
 
   @override
   void initState() {
@@ -65,13 +66,19 @@ class _SwitchState extends State<_Switch> {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: _isOn,
-    builder: (_, isOn, _) => SwitchListTile(
-      title: Text(widget.row.title),
-      subtitle: widget.row.subtitle,
-      value: isOn && _isAllowed,
-      onChanged: (wanted) =>
-          wanted ? unawaited(_turnOn()) : _isOn.value = false,
-    ),
+    builder: (_, isOn, _) => switch (_isAllowed) {
+      null => ListTile(
+        title: Text(widget.row.title),
+        subtitle: widget.row.subtitle,
+      ),
+      final isAllowed => SwitchListTile(
+        title: Text(widget.row.title),
+        subtitle: widget.row.subtitle,
+        value: isOn && isAllowed,
+        onChanged: (wanted) =>
+            wanted ? unawaited(_turnOn()) : _isOn.value = false,
+      ),
+    },
   );
 }
 

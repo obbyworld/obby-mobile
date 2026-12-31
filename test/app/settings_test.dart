@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -279,6 +281,20 @@ void main() {
     expect(isOn.value, isFalse);
     await tap(tester, 'Sound and Vibration');
     expect(shade.opened, ['Messages']);
+  });
+
+  testWidgets('the switch waits for what the system allows', (tester) async {
+    final asked = Completer<void>();
+    NotificationShade(tester).isAsked = asked.future;
+    final values = await openSettings(tester);
+    values.of(Setting.showNotifications).value = true;
+    await tap(tester, 'Notifications');
+    final row = find.widgetWithText(SwitchListTile, 'Show Notifications');
+    expect(find.text('Show Notifications'), findsOne);
+    expect(row, findsNothing);
+    asked.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(row).value, isTrue);
   });
 
   testWidgets('the system chooses the language', (tester) async {
