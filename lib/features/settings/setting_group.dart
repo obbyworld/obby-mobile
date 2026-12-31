@@ -5,7 +5,7 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 enum SettingGroup {
   appearance(Icons.palette_outlined),
   chat(Icons.chat_bubble_outline_rounded),
-  mentions(Icons.alternate_email_rounded),
+  notifications(Icons.notifications_outlined),
   events(Icons.event_note_outlined),
   statusMessages(Icons.nightlight_outlined),
   calls(Icons.call_outlined),
@@ -19,7 +19,7 @@ enum SettingGroup {
   String titleIn(L10n l10n) => switch (this) {
     appearance => l10n.settingsAppearance,
     chat => l10n.settingsChat,
-    mentions => l10n.settingsMentions,
+    notifications => l10n.settingsNotifications,
     events => l10n.settingsEvents,
     statusMessages => l10n.settingsStatusMessages,
     calls => l10n.settingsCalls,

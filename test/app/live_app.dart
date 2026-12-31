@@ -5,6 +5,7 @@ import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/data/system_notifications.dart';
 
 import '../engine/scripted_server.dart';
 import 'saved_app.dart';
@@ -53,8 +54,18 @@ extension LiveApp on WidgetTester {
     AppFolders folders, {
     Stream<String> links = const Stream.empty(),
     Stream<Shared> shared = const Stream.empty(),
+    Stream<NotifiedChat> pressedChats = const Stream.empty(),
+    bool hasWindow = true,
   }) async {
-    await pumpWidget(offlineApp(folders, links: links, shared: shared));
+    await pumpWidget(
+      offlineApp(
+        folders,
+        links: links,
+        shared: shared,
+        pressedChats: pressedChats,
+        hasWindow: hasWindow,
+      ),
+    );
     return state<ObbyAppState>(find.byType(ObbyApp)).startup!.values;
   }
 

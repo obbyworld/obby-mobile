@@ -5,6 +5,7 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/features/settings/history_row.dart';
 import 'package:obby_mobile/features/settings/language_row.dart';
+import 'package:obby_mobile/features/settings/notifications_row.dart';
 import 'package:obby_mobile/features/settings/setting_row.dart';
 import 'package:obby_mobile/features/settings/word_list_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
@@ -25,6 +26,11 @@ List<SettingRow> settingRows(
       connections,
       words: '${l10n.settingsClearHistory} delete erase storage size space',
     ),
+  NotificationSoundRow(
+    .notifications,
+    l10n.settingsNotificationSound,
+    words: 'ringtone silent badge',
+  ),
   LanguageRow(
     .appearance,
     l10n.settingsLanguage,
@@ -68,14 +74,20 @@ SettingRow? _rowOf(
     about: l10n.settingsQuitMessageAbout,
     words: 'leave bye goodbye',
   ),
+  .showNotifications => NotificationsRow(
+    .notifications,
+    l10n.settingsShowNotifications,
+    connections?.push,
+    words: 'alert push sound badge',
+  ),
   .highlightMentions => ToggleRow(
-    .mentions,
+    .notifications,
     Setting.highlightMentions,
     l10n.settingsHighlight,
     words: 'ping nick',
   ),
   .mentionWords => WordListRow(
-    .mentions,
+    .notifications,
     Setting.mentionWords,
     l10n.settingsMentionWords,
     typed: typedIn(setting),
@@ -241,6 +253,9 @@ SettingRow? _rowOf(
     },
   ),
   .cameraFacing ||
+  .pushCarrier ||
+  .sentAnswers ||
+  .heldAnswers ||
   .muted ||
   .recentEmojis ||
   .emojiTone ||

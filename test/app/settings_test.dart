@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/phone_language.dart';
 import 'package:obby_mobile/data/net/gate.dart' show MediaLevel;
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -12,7 +14,9 @@ import 'package:obby_mobile/features/settings/setting_group.dart';
 import 'package:obby_mobile/features/settings/setting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 
+import '../engine/fake_push.dart';
 import 'golden_app.dart';
+import 'notification_shade.dart';
 import 'saved_app.dart';
 
 void main() {
@@ -157,7 +161,7 @@ void main() {
 
     await turn(tester, const Size(800, 360));
     await type('eve');
-    await tap(tester, 'Mentions');
+    await tap(tester, 'Notifications');
     await type('tea');
     await tap(tester, 'Privacy');
     expect(find.text('eve'), findsOne);
@@ -240,6 +244,99 @@ void main() {
     expect(find.textContaining('unknown server'), findsOne);
     await tap(tester, 'Off');
     expect(values.of(Setting.mediaLevel).value, MediaLevel.off);
+  });
+
+  testWidgets('notifications turn on when the system allows them', (
+    tester,
+  ) async {
+    final shade = NotificationShade(tester, allows: false);
+    final values = await openSettings(tester);
+    final isOn = values.of(Setting.showNotifications);
+    expect(isOn.value, isFalse);
+    await tap(tester, 'Notifications');
+    await tap(tester, 'Show Notifications');
+    expect(isOn.value, isFalse);
+    expect(find.textContaining('in your system settings'), findsOne);
+    shade.allows = true;
+    await tap(tester, 'Show Notifications');
+    expect(isOn.value, isTrue);
+
+    // The reader takes the permission back in the system.
+    bool shows() => tester
+        .widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, 'Show Notifications'),
+        )
+        .value;
+    expect(shows(), isTrue);
+    shade.allows = false;
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(shows(), isFalse);
+    expect(isOn.value, isTrue);
+    shade.allows = true;
+    await tap(tester, 'Show Notifications');
+    await tap(tester, 'Show Notifications');
+    expect(isOn.value, isFalse);
+    await tap(tester, 'Sound and Vibration');
+    expect(shade.opened, ['Messages']);
+  });
+
+  testWidgets('the switch waits for what the system allows', (tester) async {
+    final asked = Completer<void>();
+    NotificationShade(tester).isAsked = asked.future;
+    final values = await openSettings(tester);
+    values.of(Setting.showNotifications).value = true;
+    await tap(tester, 'Notifications');
+    final row = find.widgetWithText(SwitchListTile, 'Show Notifications');
+    expect(find.text('Show Notifications'), findsOne);
+    expect(row, findsNothing);
+    asked.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(row).value, isTrue);
+  });
+
+  testWidgets('the reader chooses who brings notifications', (tester) async {
+    final push = FakePush.install(carriers: ['world.obby.mobile', 'org.ntfy']);
+    NotificationShade(tester).names = {'org.ntfy': 'ntfy'};
+    final values = await openSettings(tester);
+    final carrier = values.of(Setting.pushCarrier);
+    await tap(tester, 'Notifications');
+    expect(
+      find.textContaining('ntfy brings them while the app is closed'),
+      findsOne,
+    );
+    expect(find.text('Notifications Source'), findsNothing);
+    expect(carrier.value, isEmpty);
+    expect(push.carrier, isNull);
+
+    await tap(tester, 'Show Notifications');
+    expect(carrier.value, 'org.ntfy');
+    await tap(tester, 'Notifications Source');
+    expect(find.textContaining('Google brings them'), findsOne);
+    await tap(tester, 'Google');
+    expect(carrier.value, 'world.obby.mobile');
+    await tap(tester, 'Notifications Source');
+    await tap(tester, 'None');
+    expect(find.text('They come only while the app is open'), findsOne);
+
+    // The app that the reader chose can be gone.
+    carrier.value = 'org.gone';
+    await tester.pumpAndSettle();
+    expect(find.text('They come only while the app is open'), findsOne);
+  });
+
+  testWidgets('a phone where nothing brings notifications says so', (
+    tester,
+  ) async {
+    FakePush.install();
+    NotificationShade(tester);
+    await openSettings(tester);
+    await tap(tester, 'Notifications');
+    expect(find.textContaining('Install a UnifiedPush app'), findsOne);
+    await tap(tester, 'Show Notifications');
+    expect(find.text('Notifications Source'), findsNothing);
   });
 
   testWidgets('the system chooses the language', (tester) async {

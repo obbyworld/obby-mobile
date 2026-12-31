@@ -47,6 +47,7 @@ ChatMessage demoMessage(
   tags: tags,
   historical: historical,
   own: own,
+  pushed: false,
   replyTo: replyTo,
   reactions: reactions,
   linkPreview: linkPreview,

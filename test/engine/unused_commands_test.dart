@@ -14,6 +14,7 @@ const _unused = {
   'CommandUnregisterPush',
   'CommandWatchNicks',
   'CommandUnwatchNicks',
+  'CommandReadPushed',
   'CommandSendVoiceSignal',
   'CommandRequestCallOffer',
   'CommandSetPersistence',

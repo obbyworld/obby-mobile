@@ -35,8 +35,9 @@ void main() {
     WidgetTester tester, {
     Future<void> Function(AppFolders folders)? before,
     String? offers,
+    bool Function(ScriptedClient client, String line)? answer,
   }) async {
-    final server = await ScriptedServer.start(offers: offers);
+    final server = await ScriptedServer.start(offers: offers, answer: answer);
     final folders = await phoneOn(
       server.port,
       channels: ['#tea', '#milk'],
@@ -176,6 +177,65 @@ void main() {
       await tester.leave();
     });
   }
+
+  testWidgets('a closed chat stays closed when the server names it after a '
+      'restart', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1280, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var isLater = false;
+    var pages = 0;
+    const said =
+        '@batch=b;time=2026-03-02T09:00:00.000Z;msgid=a '
+        ':quentin!u@h PRIVMSG maya :zanzibar';
+    final (server, _, folders) = await openTea(
+      tester,
+      offers:
+          'draft/chathistory batch server-time message-tags draft/read-marker',
+      answer: (client, line) {
+        final [command, ...params] = line.split(' ');
+        if (command != 'CHATHISTORY') return false;
+        final [how, name, ...] = params;
+        final isList = how == 'TARGETS';
+        final kind = isList ? 'draft/chathistory-targets' : 'chathistory $name';
+        client.say(':irc.test BATCH +b $kind');
+        if (isLater && isList) {
+          client.say(
+            '@batch=b :irc.test CHATHISTORY TARGETS quentin '
+            '2026-03-02T09:00:00.000Z',
+          );
+        } else if (isLater && name == 'quentin') {
+          pages++;
+          client.say(said);
+        }
+        client.say(':irc.test BATCH -b');
+        return true;
+      },
+    );
+    final row = find.widgetWithText(ChatRow, 'quentin');
+    server.clients.last.say(said.replaceFirst('batch=b;', ''));
+    await tester.until(() => row.evaluate().isNotEmpty);
+    await tester.longPress(row);
+    await tester.tapText('Close conversation');
+    await tester.until(() => row.evaluate().isEmpty);
+    await tester.leave();
+    await tester.draw(folders.history.delete());
+
+    isLater = true;
+    await tester.open(folders);
+    final app = tester.state<ObbyAppState>(find.byType(ObbyApp));
+    await tester.until(() => app.startup?.connections != null);
+    final session = app.startup!.connections!['one']!;
+    await tester.until(() => pages > 0 && session.isCaughtUp);
+    await tester.until(
+      () => !session.targets.value.any((it) => it.name == 'quentin'),
+    );
+    expect(row, findsNothing);
+    server.clients.last.say(':quentin!u@h PRIVMSG maya :tangier');
+    await tester.until(() => row.evaluate().isNotEmpty);
+    await tester.leave();
+  });
 
   for (final isSaved in [true, false]) {
     testWidgets('a closed chat has its row again once we open it, '

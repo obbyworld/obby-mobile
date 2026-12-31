@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/isolate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/app/bouncer_networks.dart';
+import 'package:obby_mobile/app/chat_notifier.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/data/db/history_database.dart'
     show HistoryTooNewException;
@@ -12,11 +13,13 @@ import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/media/hand_over.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
+import 'package:obby_mobile/data/pushes.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/data/system_notifications.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/connections.dart';
@@ -34,14 +37,18 @@ final class Startup extends ChangeNotifier {
   /// settings.
   new(
     this._folders, {
+    required this._notified,
     this._networkChanges = const Stream.empty(),
     this._gateNetwork = const GateNetwork(),
+    this._isLookingAt = _never,
   }) : _isFreshInstall = _folders.isFreshInstall,
        values = ValueStore.open(_folders.values);
 
   final AppFolders _folders;
   final Stream<void> _networkChanges;
   final GateNetwork _gateNetwork;
+  final IsLookingAt _isLookingAt;
+  static bool _never(Session session, String chat) => false;
   final bool _isFreshInstall;
 
   final ValueStore values;
@@ -86,6 +93,10 @@ final class Startup extends ChangeNotifier {
   /// What waits on each server, by its session.
   Map<Session, ServerNews> get news => _news;
   final Map<Session, ServerNews> _news = {};
+  final Map<Session, ChatNotifier> _notifiers = {};
+  final ShownNotifications _notified;
+
+  ChatNotifier? notifierOf(String server) => _notifiers[connections?[server]];
 
   StartProblem? get problem => _problem;
   late StartProblem? _problem = values.file.damaged == null
@@ -98,8 +109,21 @@ final class Startup extends ChangeNotifier {
   HistoryStore? _memory;
   HistoryStore? _disk;
 
-  /// Can be repeated after it failed.
+  Future<void>? _running;
+
+  /// Connects to every server. Can be repeated after it failed.
   Future<void> run() async {
+    await _run(connects: true);
+    connections?.connect();
+    await connections?.push.start();
+  }
+
+  Future<void> _run({required bool connects}) =>
+      _running ??= _open(connects: connects)
+          .whenComplete(() => _running = null);
+
+  Future<void> _open({required bool connects}) async {
+    if (connections != null) return;
     if (_problem == StartProblem.failed) dismissProblem();
     // The chat that opened a picker still asks for what it gave.
     if (!_isPicking) unawaited(deletePickerCopies());
@@ -119,11 +143,10 @@ final class Startup extends ChangeNotifier {
         memory: memory,
         gate: gate,
         networkChanges: _networkChanges,
+        connects: connects,
       );
-      void follow() => _followSessions(connections, [disk.read, memory.read]);
-      connections.sessions.addListener(follow);
-      follow();
-      _connections = connections;
+      _connections = connections..sessions.addListener(_followSessions);
+      _followSessions();
     } on FileSystemException {
       _problem = StartProblem.failed;
     } on SecretException {
@@ -136,6 +159,32 @@ final class Startup extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Does what the reader pressed in a notification, and connects to no other
+  /// server for it. Returns false when it has to wait.
+  Future<bool> press(Press press) async {
+    final server = press.about.server;
+    await _run(connects: false);
+    final notifier = notifierOf(server);
+    if (notifier == null) return connections != null;
+    connections!
+      ..connect(server)
+      ..wake(server);
+    return await notifier.press(press);
+  }
+
+  final List<Pushed> _pushed = [];
+
+  /// Shows what a push brought, without the network. What we cannot save now
+  /// comes with the history later.
+  Future<void> readPushed(Pushed pushed) async {
+    _pushed.add(pushed);
+    await _run(connects: false);
+    final all = [..._pushed];
+    _pushed.clear();
+    await connections?.push.read(all);
+    await _notifiers.values.map((notifier) => notifier.isUpToDate).wait;
+  }
+
   bool get _isPicking => values.servers.any(
     (server) => values
         .chatsOf(server)
@@ -145,7 +194,9 @@ final class Startup extends ChangeNotifier {
         ),
   );
 
-  void _followSessions(Connections connections, List<HistoryReader> histories) {
+  void _followSessions() {
+    final connections = _connections!;
+    final histories = [_disk!.read, _memory!.read];
     final sessions = connections.sessions.value;
     _news.removeWhere((session, news) {
       final isGone = !sessions.contains(session);
@@ -154,7 +205,20 @@ final class Startup extends ChangeNotifier {
       }
       return isGone;
     });
+    _notifiers.removeWhere((session, notifier) {
+      final isGone = !sessions.contains(session);
+      if (isGone) notifier.dispose(isGone: true);
+      return isGone;
+    });
     for (final session in sessions) {
+      _notifiers[session] ??= ChatNotifier(
+        session,
+        values,
+        drafts,
+        histories,
+        _notified,
+        isLookingAt: _isLookingAt,
+      );
       _news[session] ??= ServerNews(
         session,
         values,
@@ -171,6 +235,7 @@ final class Startup extends ChangeNotifier {
   Future<void>? _closing;
 
   Future<void> _close() async {
+    _connections?.sessions.removeListener(_followSessions);
     player.stop();
     calls.leave();
     gate.close();
@@ -178,6 +243,12 @@ final class Startup extends ChangeNotifier {
       news.dispose();
     }
     _news.clear();
+    for (final notifier in _notifiers.values) {
+      notifier.dispose(isGone: false);
+    }
+    _notifiers.clear();
+    // The next run has no more of what was only in the memory.
+    _notified.shown.clear();
     await _connections?.close();
     await _disk?.closeForAll();
     await _memory?.closeForAll();

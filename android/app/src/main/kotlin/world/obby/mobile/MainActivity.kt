@@ -16,43 +16,24 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
-    // Android closes a window and lets the process live, so we have to show the same
-    // running app in the next window. A second one would connect to every server again.
     private companion object {
-        var engine: FlutterEngine? = null
-        val links = LinkStream()
         var isHidden = false
-        lateinit var smallWindow: SmallWindow
-        lateinit var received: ReceivedFiles
-        lateinit var ongoingCall: OngoingCall
     }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
-        engine ?: FlutterEngine(applicationContext, flutterEngineFlags.toTypedArray()).also {
-            EventChannel(it.dartExecutor.binaryMessenger, "world.obby.mobile/links")
-                .setStreamHandler(links)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                Downloads(applicationContext, it.dartExecutor.binaryMessenger)
-            }
-            Pictures(it.dartExecutor.binaryMessenger)
-            received = ReceivedFiles(applicationContext, it.dartExecutor.binaryMessenger)
-            PlayingNow(applicationContext, it.dartExecutor.binaryMessenger)
-            ongoingCall = OngoingCall(applicationContext, it.dartExecutor.binaryMessenger)
-            smallWindow = SmallWindow(it.dartExecutor.binaryMessenger)
-            engine = it
-        }
+        RunningApp.engine(applicationContext, flutterEngineFlags.toTypedArray())
 
     // The system starts an activity again with the intent it had before.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyHiding()
-        smallWindow.attach(this)
-        ongoingCall.attach(this)
+        RunningApp.smallWindow.attach(this)
+        RunningApp.ongoingCall.attach(this)
+        RunningApp.chatNotifications.attach(this)
         if (savedInstanceState == null) open(intent)
     }
 
@@ -62,13 +43,15 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun open(intent: Intent) {
-        links.take(intent)
-        received.take(intent)
+        RunningApp.links.take(intent)
+        RunningApp.pressedChats.take(intent)
+        RunningApp.received.take(intent)
     }
 
     override fun onDestroy() {
-        smallWindow.detach(this)
-        ongoingCall.detach(this)
+        RunningApp.smallWindow.detach(this)
+        RunningApp.ongoingCall.detach(this)
+        RunningApp.chatNotifications.detach(this)
         super.onDestroy()
     }
 
@@ -78,19 +61,22 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        ongoingCall.onPermission()
+        RunningApp.ongoingCall.onPermission()
+        if (requestCode == MAY_NOTIFY) RunningApp.chatNotifications.onAnswer()
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        smallWindow.leaveApp()
+        RunningApp.smallWindow.leaveApp()
     }
 
     override fun onPictureInPictureModeChanged(isSmall: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isSmall, newConfig)
-        smallWindow.changed(isSmall)
+        RunningApp.smallWindow.changed(isSmall)
         // A window that gets large again is visible at this point, and a closed one is not.
-        if (!isSmall && lifecycle.currentState == Lifecycle.State.CREATED) smallWindow.closed()
+        if (!isSmall && lifecycle.currentState == Lifecycle.State.CREATED) {
+            RunningApp.smallWindow.closed()
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

@@ -19,6 +19,7 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart' show ifOpen, ifReadable;
 import 'package:obby_mobile/engine/link_problem.dart';
+import 'package:obby_mobile/engine/push_registrations.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -33,9 +34,11 @@ final class Connections {
     this._disk,
     this._memory,
     this._gate,
+    this._only,
   );
 
-  /// Starts the worker and connects to every saved server that is on.
+  /// Starts the worker and connects to every saved server that is on, or to
+  /// none before [connect] without [connects].
   ///
   /// [networkChanges] only makes us check the links earlier. Throws a
   /// [ConnectionsError] when the worker cannot start.
@@ -47,6 +50,7 @@ final class Connections {
     required HistoryStore memory,
     required Gate gate,
     Stream<void> networkChanges = const Stream.empty(),
+    bool connects = true,
   }) async {
     final connections = Connections._(
       values,
@@ -55,6 +59,7 @@ final class Connections {
       disk,
       memory,
       gate,
+      connects ? null : const {},
     );
     await connections._start(networkChanges);
     values.of(Setting.servers).value.forEach(connections.add);
@@ -67,6 +72,9 @@ final class Connections {
   final HistoryStore _disk;
   final HistoryStore _memory;
   final Gate _gate;
+
+  /// Those we connect to in a run without a window, or null for all.
+  Set<String>? _only;
   final ValueNotifier<List<Session>> _sessions = ValueNotifier(const []);
 
   /// Those we are leaving, which can still report something to store.
@@ -83,6 +91,12 @@ final class Connections {
   ValueListenable<int?> get savingFailure => _savingFailure;
 
   ValueListenable<List<Session>> get sessions => _sessions;
+
+  late final PushRegistrations push = PushRegistrations(
+    _sessions,
+    _values,
+    _secrets,
+  );
 
   Session? operator [](String server) =>
       _sessions.value.firstWhereOrNull((session) => session.server == server);
@@ -158,6 +172,7 @@ final class Connections {
 
   /// Leaves every server and stops the worker. The history stays open.
   Future<void> close() async {
+    push.dispose();
     _ruleSettings.removeListener(_sendRules);
     _values.of(Setting.historyLimitMb).removeListener(_trim);
     _lifecycle.dispose();
@@ -211,12 +226,14 @@ final class Connections {
 
     _ruleSettings.addListener(_sendRules);
     _values.of(Setting.historyLimitMb).addListener(_trim);
-    _lifecycle = AppLifecycleListener(onResume: _checkLinks);
-    _networkChanges = networkChanges.listen((_) => _checkLinks());
+    _lifecycle = AppLifecycleListener(onResume: wake);
+    _networkChanges = networkChanges.listen((_) => wake());
   }
 
-  void _checkLinks() {
-    _worker.send(const CheckLinks());
+  /// Connects at once where the link is gone, after we slept or moved to
+  /// another network.
+  void wake([String? only]) {
+    _worker.send(CheckLinks(only));
     for (final session in _sessions.value) {
       // The key store answers after the first unlock of the phone.
       if (session.problem.value case PasswordMissing(reason: .unavailable)) {
@@ -227,10 +244,24 @@ final class Connections {
     }
   }
 
+  /// Connects to [server] as well, or to every one.
+  void connect([String? server]) {
+    final only = _only;
+    if (only == null || only.contains(server)) return;
+    _only = server == null ? null : {...only, server};
+    for (final session in _sessions.value) {
+      if (!only.contains(session.server) && _isWanted(session)) {
+        session.connect();
+      }
+    }
+  }
+
+  bool _isWanted(Session session) =>
+      (_only?.contains(session.server) ?? true) &&
+      _values.of(Setting.isEnabled, server: session.server).value;
+
   void _connectIfOn(Session session) =>
-      _values.of(Setting.isEnabled, server: session.server).value
-      ? session.connect()
-      : session.setUp();
+      _isWanted(session) ? session.connect() : session.setUp();
 
   late final Listenable _ruleSettings = Listenable.merge([
     _values.of(Setting.keepHistory),

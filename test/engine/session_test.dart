@@ -15,6 +15,7 @@ import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/engine/transport/login.dart';
+import 'package:obby_mobile/engine/without_window.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
@@ -106,6 +107,78 @@ void main() {
     final targets = await later.targets.until((targets) => targets.length == 2);
     expect(targets.map((target) => target.name), ['#tea', 'Bob[away]']);
     expect(later.state.value.phase, isNot(ConnectionPhase.registered));
+  });
+
+  test('asks who wrote since it last heard of everybody', () async {
+    var endsAnswers = true;
+    final asked = <String>[];
+    final server = await ScriptedServer.start(
+      offers: 'draft/chathistory batch server-time message-tags',
+      answer: (client, line) {
+        if (line.startsWith('CHATHISTORY')) {
+          final [_, how, name, ...] = line.split(' ');
+          final kind = how == 'TARGETS' ? 'draft/chathistory-targets' : null;
+          if (kind != null) asked.add(name);
+          client
+            ..say(':irc.test BATCH +b ${kind ?? 'chathistory $name'}')
+            ..say(':irc.test BATCH -b');
+          return true;
+        }
+        return !endsAnswers && line.startsWith('PING obby-caught-up');
+      },
+    );
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    var session = (await phone.connect())['one']!;
+    void hear(int second, String nick) => server.clients.last.say(
+      '@time=2026-03-02T09:00:$second.000Z :$nick!u@h PRIVMSG ada :hi',
+    );
+    Future<void> start() async {
+      session = (await phone.restart())['one']!;
+      await session.untilRegistered();
+    }
+
+    await session.events
+        .expand((events) => events)
+        .firstWhere((event) => event is ObbyEventCaughtUp);
+    hear(10, 'bob');
+    await session.untilSaved('bob', (texts) => texts.isNotEmpty);
+    await start();
+    await soon(() => session.isCaughtUp);
+    await session.finishSaving();
+
+    endsAnswers = false;
+    await start();
+    await session.reopenChat('dave');
+    hear(50, 'carol');
+    await session.untilSaved('carol', (texts) => texts.isNotEmpty);
+    expect(session.isCaughtUp, isFalse);
+    await server.clients.last.hangUp();
+    await soon(() => asked.length == 4);
+    await start();
+    await soon(() => asked.length == 5);
+    final bobWrote = DateTime.utc(2026, 3, 2, 9, 0, 10);
+    for (final since in asked.skip(2)) {
+      final moment = DateTime.parse(since.split('=').last);
+      expect(bobWrote.difference(moment).inSeconds, 0);
+    }
+  });
+
+  test('waits only so long for a server that never says that is all', () async {
+    final server = await ScriptedServer.start(
+      offers: 'draft/chathistory batch server-time message-tags',
+      answer: (_, line) =>
+          line.startsWith('CHATHISTORY') ||
+          line.startsWith('PING obby-caught-up'),
+    );
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    server.clients.single.say(':bob!u@h PRIVMSG ada :hi');
+    await session.settle(patience: const Duration(milliseconds: 500));
+    expect(session.isCaughtUp, isFalse);
+    expect(await session.texts('bob'), ['hi']);
   });
 
   test('counts at the start by the rules it has now', () async {
@@ -1097,6 +1170,41 @@ void main() {
 
     test('stays away from an account that has one', () async {
       expect(await textsOf(ownChats: ['dave']), isEmpty);
+    });
+
+    test('says nothing of who wrote to the account before', () async {
+      final asked = <String>[];
+      final server = await ScriptedServer.start(
+        offers: 'sasl=PLAIN draft/chathistory batch server-time message-tags',
+        answer: (client, line) {
+          if (answerRegistration(client, line)) return true;
+          if (!line.startsWith('CHATHISTORY TARGETS')) return false;
+          asked.add(line.split(' ')[2]);
+          client
+            ..say(':irc.test BATCH +b draft/chathistory-targets')
+            ..say(':irc.test BATCH -b');
+          return true;
+        },
+      );
+      final phone = await Phone.start()
+        ..addServer('one', port: server.port);
+      phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
+      final guest = networkOf(phone.values, 'one');
+      final wroteMs = DateTime.utc(2026, 3).millisecondsSinceEpoch;
+      await phone.disk.save(
+        [said('saved', at: wroteMs)],
+        chat: (network: guest, target: 'carol'),
+      );
+      await phone.disk.write.saveCaughtUp(guest, wroteMs);
+      final session = (await phone.connect())['one']!;
+      await soon(() => asked.length == 1);
+      session.logIn(account: 'ada', password: 'hunter2', takesHistory: true);
+      await soon(() => asked.length == 2);
+      await session.untilSaved('carol', (texts) => texts.isNotEmpty);
+      expect(asked.map((since) => DateTime.parse(since.split('=').last).year), [
+        2026,
+        1970,
+      ]);
     });
 
     test('stays with another server of the same guest', () async {

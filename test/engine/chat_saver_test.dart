@@ -409,6 +409,50 @@ void main() {
     expect(await disk.texts(bob), ['plain']);
   });
 
+  test('the next run asks again about what only the memory has', () async {
+    await disk.save([said('before', at: 1)]);
+    final saver = newSaver(keepsHistory: false)
+      ..addMessage('bob', said('hello', at: 10))
+      ..saveCaughtUp(10)
+      ..rules = rulesWith()
+      ..addMessage('rob', said('hi', at: 20))
+      ..saveCaughtUp(20);
+    await saver.close();
+    expect(await disk.read.caughtUpMs(network), isNull);
+  });
+
+  test('the disk waits for the copy of the server of a pushed text, and '
+      'keeps no encrypted one', () async {
+    const key = MessageKey(timeMs: 10, seq: 10);
+    final saver = newSaver()
+      ..addMessage('bob', said('cut', at: 10, msgid: 'a', pushed: true))
+      ..replaceMessage('bob', (key: key, message: said('whole', at: 12)));
+    await saver.idle;
+    expect(await disk.texts(bob), ['whole']);
+
+    saver
+      ..addMessage(
+        'rob',
+        said(
+          '',
+          at: 10,
+          pushed: true,
+          encryption: const MessageEncryptionUnreadable(),
+        ),
+      )
+      ..replaceMessage('rob', (
+        key: key,
+        message: said(
+          'secret',
+          at: 10,
+          encryption: const MessageEncryptionEncrypted(),
+        ),
+      ));
+    await saver.close();
+    expect(await memory.texts(rob), ['secret']);
+    expect(await disk.texts(rob), isEmpty);
+  });
+
   test('without history a message stays in memory', () async {
     final saver = newSaver(keepsHistory: false)
       ..addMessage('#general', said('hello', at: 1));
@@ -528,6 +572,7 @@ void main() {
     other.execute('''
         CREATE TRIGGER refuse BEFORE INSERT ON messages
         BEGIN SELECT RAISE(ROLLBACK, 'no'); END''');
+    saver.saveCaughtUp(5);
     for (final (i, text) in ['one', 'two'].indexed) {
       saver
         ..addMessage('#general', said(text, at: 10 + i))
@@ -544,8 +589,11 @@ void main() {
 
     other.execute('DROP TRIGGER refuse');
     await soon(() => diskResults.last == SqlError.SQLITE_OK);
-    saver.addMessage('#general', said('after', at: 20));
+    saver
+      ..addMessage('#general', said('after', at: 20))
+      ..saveCaughtUp(20);
     await saver.close();
+    expect(await disk.read.caughtUpMs(network), 5);
     final window = await disk.read.window(general);
     expect(window.texts, ['after']);
     expect((window.older as MissingHere).gap, const HistoryGap(9, 12));

@@ -21,6 +21,7 @@ final class Connection {
     SetUp setUp,
     this._report, {
     required List<SavedTarget> chats,
+    required int? caughtUpMs,
     required HistoryStore disk,
     required HistoryStore memory,
     required Set<CaseFolded> inMemory,
@@ -47,9 +48,14 @@ final class Connection {
     _events = _driver.events.listen(_onEvents);
     _tellRules(rules);
     _loadKeys(keys);
-    for (final chat in chats) {
-      client.restore([chat]);
-    }
+    client.restore(chats, caughtUpMs: caughtUpMs);
+    _caughtUpMs =
+        caughtUpMs ??
+        [
+          for (final SavedTarget(:messages) in chats)
+            for (final message in messages)
+              if (!message.pushed) message.key.timeMs,
+        ].fold(1, max);
     _markUnread();
   }
 
@@ -66,6 +72,10 @@ final class Connection {
   String? newestKeys;
 
   bool _areKeysKnown = false;
+
+  /// Since when the engine has to ask who wrote to us. Each `restore` sets it,
+  /// so the one of a single chat has to give it again.
+  late int _caughtUpMs;
 
   /// When we joined each channel, by the clock of the server.
   final Map<String, int> _joinedAtMs = {};
@@ -146,7 +156,7 @@ final class Connection {
       memory: memory,
     );
     // They can have written while we were reading.
-    if (!_knows(nick)) client.restore([chat]);
+    if (!_knows(nick)) client.restore([chat], caughtUpMs: _caughtUpMs);
   }
 
   bool _knows(String nick) {
@@ -305,6 +315,9 @@ final class Connection {
 
   void _onEvent(ObbyEvent event) {
     switch (event) {
+      case ObbyEventCaughtUp(:final atMs):
+        _caughtUpMs = atMs;
+        saver.saveCaughtUp(atMs);
       case ObbyEventReconnectAfter(:final afterMs):
         _attempt = null;
         _retry?.cancel();
@@ -387,6 +400,12 @@ final class Connection {
     switch (change) {
       case ModelChangeMessageAdded(:final target, :final message):
         saver.addMessage(target, message);
+      case ModelChangeMessageReplaced(
+        :final target,
+        :final key,
+        :final message,
+      ):
+        saver.replaceMessage(target, (key: key, message: message));
       case ModelChangeMessageEdited():
         saver.addEdit(change);
       case ModelChangeReadMarkerMoved(:final target, :final readMarker):

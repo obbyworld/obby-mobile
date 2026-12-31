@@ -10,7 +10,9 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/fake_push.dart';
 import 'golden_app.dart';
+import 'notification_shade.dart';
 import 'saved_app.dart';
 
 void main() {
@@ -78,6 +80,15 @@ void main() {
       );
     });
 
+    testWidgets('notifications, $name', (tester) async {
+      FakePush.install(carriers: ['org.ntfy']);
+      NotificationShade(tester).names = {'org.ntfy': 'ntfy'};
+      await show(tester, 'notifications', () async {
+        await openSettings(tester, Icons.notifications_outlined);
+        await tap(tester, find.byType(Switch).first);
+      });
+    });
+
     testWidgets('history, $name', (tester) async {
       await show(
         tester,
@@ -103,6 +114,8 @@ void main() {
   }
 
   testWidgets('right to left', (tester) async {
+    FakePush.install();
+    NotificationShade(tester);
     tester.view
       ..devicePixelRatio = 2
       ..physicalSize = const Size(800, 360) * 2
@@ -122,7 +135,7 @@ void main() {
         ),
       ),
     );
-    await tap(tester, find.byIcon(Icons.alternate_email_rounded));
+    await tap(tester, find.byIcon(Icons.notifications_outlined));
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/settings_right_to_left.png'),

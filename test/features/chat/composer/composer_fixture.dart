@@ -44,6 +44,7 @@ ChatMessage messageOf(
   tags: const {},
   historical: false,
   own: own,
+  pushed: false,
   context: context,
   recipient: recipient,
   reactions: const {},

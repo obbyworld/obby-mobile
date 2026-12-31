@@ -53,6 +53,7 @@ ChatMessage _changed(
   tags: message.tags,
   historical: message.historical,
   own: message.own,
+  pushed: message.pushed,
   replyTo: message.replyTo,
   reactions: reactions ?? message.reactions,
   linkPreview: preview ?? message.linkPreview,
@@ -69,10 +70,14 @@ ChatMessage said(
   bool ignored = false,
   bool own = false,
   bool historical = false,
+  bool pushed = false,
   String? replyTo,
   Map<String, String> tags = const {},
   Redaction? redacted,
   MessageEncryption? encryption,
+  String? account,
+  String? context,
+  String? recipient,
 }) => ChatMessage(
   key: MessageKey(timeMs: at, seq: at),
   msgid: msgid,
@@ -84,10 +89,14 @@ ChatMessage said(
   tags: tags,
   historical: historical,
   own: own,
+  pushed: pushed,
   replyTo: replyTo,
   reactions: const {},
   redacted: redacted,
   encryption: encryption,
+  account: account,
+  context: context,
+  recipient: recipient,
 );
 
 ModelChangeMessageEdited edited(String msgid, MessageEdit edit) =>
@@ -108,6 +117,7 @@ Future<HistoryStore> openHistory([File? file]) async {
 extension HistoryHelpers on HistoryStore {
   Future<ChatChanges?> save(
     List<ChatMessage> messages, {
+    List<Replacement> replacements = const [],
     ChatKey chat = general,
     bool isKept = true,
     List<int> ids = const [],
@@ -120,6 +130,7 @@ extension HistoryHelpers on HistoryStore {
       chat,
       isKept: isKept,
       messages: messages,
+      replacements: replacements,
       ids: ids,
       edits: edits,
       page: page,

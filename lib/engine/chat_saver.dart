@@ -89,6 +89,9 @@ final class ChatSaver {
   final Map<CaseFolded, ChatWrites> _missed = {};
   bool _isClosed = false;
 
+  /// Whether the disk got every message that it may have.
+  bool _isComplete = true;
+
   /// The marking that counts. An older one ends at its next page.
   Object? _marking;
 
@@ -111,6 +114,9 @@ final class ChatSaver {
 
   void addMessage(String target, ChatMessage message) =>
       _liveIn(target).messages.add(message);
+
+  void replaceMessage(String target, Replacement replacement) =>
+      _liveIn(target).replacements.add(replacement);
 
   void addEdit(ModelChangeMessageEdited change) =>
       _liveIn(change.target).edits.add(change);
@@ -139,6 +145,18 @@ final class ChatSaver {
           ),
       ]),
   );
+
+  /// The server told us of everybody who wrote until [atMs]. With a message
+  /// that is only in the memory, the next run has to ask about it again.
+  void saveCaughtUp(int atMs) => _change(() async {
+    if (_isComplete) {
+      await _onDisk(() async {
+        await _disk.write.saveCaughtUp(_network, atMs);
+        return true;
+      }, provesDisk: false);
+    }
+    return const [];
+  });
 
   /// Runs [act] once all that came before is saved.
   void whenSaved(void Function() act) => _change(() async {
@@ -339,6 +357,7 @@ final class ChatSaver {
   }
 
   _Parts _addPart(_Part part) {
+    if (!rules.keepsHistory) _isComplete = false;
     if (_steps.lastOrNull is! _Parts) _steps.add(_Parts());
     _waiting += part.messages.length + 1;
     _saveSoon();
@@ -563,9 +582,13 @@ final class ChatSaver {
   /// Of what the disk did not take we only keep where the hole is, and what was
   /// deleted, confirmed and read.
   void _miss(ChatWrites writes) {
-    final ChatWrites(:chat, :gap, :messages, :edits, :confirmed) = writes;
+    final ChatWrites(:chat, :gap, :edits, :confirmed) = writes;
+    _isComplete = false;
     final before = _missed[chat.target];
-    final times = messages.map((message) => message.key.timeMs);
+    final times = [
+      for (final message in writes.messages) message.key.timeMs,
+      for (final (key: _, :message) in writes.replacements) message.key.timeMs,
+    ];
     final spans = [
       ?before?.gap,
       ?gap,
@@ -635,13 +658,18 @@ final class _Part {
   final TimeSpan? gap;
   final ServerPage? page;
   final List<ChatMessage> messages = [];
+  final List<Replacement> replacements = [];
   final List<ModelChangeMessageEdited> edits = [];
   final List<int> confirmed = [];
   int? readMs;
 
   bool get needsMemory => isKept
-      ? messages.any((it) => it.encryption != null)
-      : messages.isNotEmpty || edits.isNotEmpty || readMs != null;
+      ? messages.any((it) => it.encryption != null) ||
+            replacements.any((it) => it.message.encryption != null)
+      : messages.isNotEmpty ||
+            replacements.isNotEmpty ||
+            edits.isNotEmpty ||
+            readMs != null;
 
   ChatWrites get forDisk => ChatWrites(
     chat,
@@ -649,6 +677,10 @@ final class _Part {
     messages: [
       for (final message in messages)
         if (message.encryption == null) message,
+    ],
+    replacements: [
+      for (final it in replacements)
+        if (it.message.encryption == null) it,
     ],
     edits: edits,
     page: page,
@@ -660,6 +692,7 @@ final class _Part {
   ChatWrites get forMemory => ChatWrites(
     chat,
     messages: messages,
+    replacements: replacements,
     edits: edits,
     page: page,
     gap: gap,

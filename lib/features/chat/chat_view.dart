@@ -139,7 +139,8 @@ class _ChatViewState extends State<ChatView> {
     _session.timelineOf(widget.chat),
   );
   bool _isOnScreen = true;
-  bool _hasFocus = true;
+  late bool _hasFocus =
+      (WidgetsBinding.instance.lifecycleState ?? .resumed) == .resumed;
   late ChatScope _scope;
   late Widget Function(BuildContext context, ChatItem item) _builder;
   bool _isOnline = false;
@@ -445,6 +446,7 @@ class _ChatViewState extends State<ChatView> {
       tags: const {},
       historical: false,
       own: true,
+      pushed: false,
       replyTo: replyTo,
       reactions: const {},
       // Its links then stay as private as those of a message that arrived.

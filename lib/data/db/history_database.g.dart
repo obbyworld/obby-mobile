@@ -49,8 +49,25 @@ class Networks extends Table with TableInfo<Networks, NetworkRow> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  static const VerificationMeta _caughtUpMsMeta = const VerificationMeta(
+    'caughtUpMs',
+  );
+  late final GeneratedColumn<int> caughtUpMs = GeneratedColumn<int>(
+    'caught_up_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, address, login, bouncerNetwork];
+  List<GeneratedColumn> get $columns => [
+    id,
+    address,
+    login,
+    bouncerNetwork,
+    caughtUpMs,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -93,6 +110,15 @@ class Networks extends Table with TableInfo<Networks, NetworkRow> {
     } else if (isInserting) {
       context.missing(_bouncerNetworkMeta);
     }
+    if (data.containsKey('caught_up_ms')) {
+      context.handle(
+        _caughtUpMsMeta,
+        caughtUpMs.isAcceptableOrUnknown(
+          data['caught_up_ms']!,
+          _caughtUpMsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -122,6 +148,10 @@ class Networks extends Table with TableInfo<Networks, NetworkRow> {
         DriftSqlType.string,
         data['${effectivePrefix}bouncer_network'],
       )!,
+      caughtUpMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}caught_up_ms'],
+      ),
     );
   }
 
@@ -143,11 +173,13 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
   final String address;
   final String login;
   final String bouncerNetwork;
+  final int? caughtUpMs;
   const NetworkRow({
     required this.id,
     required this.address,
     required this.login,
     required this.bouncerNetwork,
+    this.caughtUpMs,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -156,6 +188,9 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
     map['address'] = Variable<String>(address);
     map['login'] = Variable<String>(login);
     map['bouncer_network'] = Variable<String>(bouncerNetwork);
+    if (!nullToAbsent || caughtUpMs != null) {
+      map['caught_up_ms'] = Variable<int>(caughtUpMs);
+    }
     return map;
   }
 
@@ -165,6 +200,9 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
       address: Value(address),
       login: Value(login),
       bouncerNetwork: Value(bouncerNetwork),
+      caughtUpMs: caughtUpMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(caughtUpMs),
     );
   }
 
@@ -178,6 +216,7 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
       address: serializer.fromJson<String>(json['address']),
       login: serializer.fromJson<String>(json['login']),
       bouncerNetwork: serializer.fromJson<String>(json['bouncer_network']),
+      caughtUpMs: serializer.fromJson<int?>(json['caught_up_ms']),
     );
   }
   @override
@@ -188,6 +227,7 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
       'address': serializer.toJson<String>(address),
       'login': serializer.toJson<String>(login),
       'bouncer_network': serializer.toJson<String>(bouncerNetwork),
+      'caught_up_ms': serializer.toJson<int?>(caughtUpMs),
     };
   }
 
@@ -196,11 +236,13 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
     String? address,
     String? login,
     String? bouncerNetwork,
+    Value<int?> caughtUpMs = const Value.absent(),
   }) => NetworkRow(
     id: id ?? this.id,
     address: address ?? this.address,
     login: login ?? this.login,
     bouncerNetwork: bouncerNetwork ?? this.bouncerNetwork,
+    caughtUpMs: caughtUpMs.present ? caughtUpMs.value : this.caughtUpMs,
   );
   NetworkRow copyWithCompanion(NetworksCompanion data) {
     return NetworkRow(
@@ -210,6 +252,9 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
       bouncerNetwork: data.bouncerNetwork.present
           ? data.bouncerNetwork.value
           : this.bouncerNetwork,
+      caughtUpMs: data.caughtUpMs.present
+          ? data.caughtUpMs.value
+          : this.caughtUpMs,
     );
   }
 
@@ -219,13 +264,15 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
           ..write('id: $id, ')
           ..write('address: $address, ')
           ..write('login: $login, ')
-          ..write('bouncerNetwork: $bouncerNetwork')
+          ..write('bouncerNetwork: $bouncerNetwork, ')
+          ..write('caughtUpMs: $caughtUpMs')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, address, login, bouncerNetwork);
+  int get hashCode =>
+      Object.hash(id, address, login, bouncerNetwork, caughtUpMs);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -233,7 +280,8 @@ class NetworkRow extends DataClass implements Insertable<NetworkRow> {
           other.id == this.id &&
           other.address == this.address &&
           other.login == this.login &&
-          other.bouncerNetwork == this.bouncerNetwork);
+          other.bouncerNetwork == this.bouncerNetwork &&
+          other.caughtUpMs == this.caughtUpMs);
 }
 
 class NetworksCompanion extends UpdateCompanion<NetworkRow> {
@@ -241,17 +289,20 @@ class NetworksCompanion extends UpdateCompanion<NetworkRow> {
   final Value<String> address;
   final Value<String> login;
   final Value<String> bouncerNetwork;
+  final Value<int?> caughtUpMs;
   const NetworksCompanion({
     this.id = const Value.absent(),
     this.address = const Value.absent(),
     this.login = const Value.absent(),
     this.bouncerNetwork = const Value.absent(),
+    this.caughtUpMs = const Value.absent(),
   });
   NetworksCompanion.insert({
     this.id = const Value.absent(),
     required String address,
     required String login,
     required String bouncerNetwork,
+    this.caughtUpMs = const Value.absent(),
   }) : address = Value(address),
        login = Value(login),
        bouncerNetwork = Value(bouncerNetwork);
@@ -260,12 +311,14 @@ class NetworksCompanion extends UpdateCompanion<NetworkRow> {
     Expression<String>? address,
     Expression<String>? login,
     Expression<String>? bouncerNetwork,
+    Expression<int>? caughtUpMs,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (address != null) 'address': address,
       if (login != null) 'login': login,
       if (bouncerNetwork != null) 'bouncer_network': bouncerNetwork,
+      if (caughtUpMs != null) 'caught_up_ms': caughtUpMs,
     });
   }
 
@@ -274,12 +327,14 @@ class NetworksCompanion extends UpdateCompanion<NetworkRow> {
     Value<String>? address,
     Value<String>? login,
     Value<String>? bouncerNetwork,
+    Value<int?>? caughtUpMs,
   }) {
     return NetworksCompanion(
       id: id ?? this.id,
       address: address ?? this.address,
       login: login ?? this.login,
       bouncerNetwork: bouncerNetwork ?? this.bouncerNetwork,
+      caughtUpMs: caughtUpMs ?? this.caughtUpMs,
     );
   }
 
@@ -298,6 +353,9 @@ class NetworksCompanion extends UpdateCompanion<NetworkRow> {
     if (bouncerNetwork.present) {
       map['bouncer_network'] = Variable<String>(bouncerNetwork.value);
     }
+    if (caughtUpMs.present) {
+      map['caught_up_ms'] = Variable<int>(caughtUpMs.value);
+    }
     return map;
   }
 
@@ -307,7 +365,8 @@ class NetworksCompanion extends UpdateCompanion<NetworkRow> {
           ..write('id: $id, ')
           ..write('address: $address, ')
           ..write('login: $login, ')
-          ..write('bouncerNetwork: $bouncerNetwork')
+          ..write('bouncerNetwork: $bouncerNetwork, ')
+          ..write('caughtUpMs: $caughtUpMs')
           ..write(')'))
         .toString();
   }
@@ -2469,6 +2528,67 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     ).map((QueryRow row) => row.read<int>('id'));
   }
 
+  Selectable<int?> caughtUpMs(
+    String address,
+    String login,
+    String bouncerNetwork,
+  ) {
+    return customSelect(
+      'SELECT caught_up_ms FROM networks WHERE address = ?1 AND login = ?2 AND bouncer_network = ?3',
+      variables: [
+        Variable<String>(address),
+        Variable<String>(login),
+        Variable<String>(bouncerNetwork),
+      ],
+      readsFrom: {this.networks},
+    ).map((QueryRow row) => row.readNullable<int>('caught_up_ms'));
+  }
+
+  Future<int> saveCaughtUp(
+    int? caughtUpMs,
+    String address,
+    String login,
+    String bouncerNetwork,
+  ) {
+    return customUpdate(
+      'UPDATE networks SET caught_up_ms = ?1 WHERE address = ?2 AND login = ?3 AND bouncer_network = ?4',
+      variables: [
+        Variable<int>(caughtUpMs),
+        Variable<String>(address),
+        Variable<String>(login),
+        Variable<String>(bouncerNetwork),
+      ],
+      updates: {this.networks},
+      updateKind: UpdateKind.update,
+    );
+  }
+
+  Future<int> forgetCaughtUp() {
+    return customUpdate(
+      'UPDATE networks SET caught_up_ms = NULL',
+      variables: [],
+      updates: {this.networks},
+      updateKind: UpdateKind.update,
+    );
+  }
+
+  Future<int> dropNetworkWithoutChats(
+    String address,
+    String login,
+    String bouncerNetwork,
+  ) {
+    return customUpdate(
+      'DELETE FROM networks WHERE address = ?1 AND login = ?2 AND bouncer_network = ?3 AND NOT EXISTS (SELECT 1 FROM chats WHERE network = networks.id)',
+      variables: [
+        Variable<String>(address),
+        Variable<String>(login),
+        Variable<String>(bouncerNetwork),
+      ],
+      updates: {this.networks},
+      updateKind: UpdateKind.delete,
+    );
+  }
+
   Future<int> moveHistory(
     String newAddress,
     String newLogin,
@@ -2478,7 +2598,7 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     String bouncerNetwork,
   ) {
     return customUpdate(
-      'UPDATE OR IGNORE networks SET address = ?1, login = ?2, bouncer_network = ?3 WHERE address = ?4 AND login = ?5 AND bouncer_network = ?6',
+      'UPDATE OR IGNORE networks SET address = ?1, login = ?2, bouncer_network = ?3, caught_up_ms = CASE WHEN login = ?2 THEN caught_up_ms ELSE 1 END WHERE address = ?4 AND login = ?5 AND bouncer_network = ?6',
       variables: [
         Variable<String>(newAddress),
         Variable<String>(newLogin),
@@ -2589,6 +2709,14 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
       variables: [Variable<int>(id), Variable<int>(chat)],
       readsFrom: {this.messages},
     ).asyncMap(this.messages.mapFromRow);
+  }
+
+  Selectable<bool> hasOwnMessage(int chat) {
+    return customSelect(
+      'SELECT EXISTS (SELECT 1 AS _c1 FROM messages WHERE chat = ?1 AND json_extract(message, \'\$.own\')) AS _c0',
+      variables: [Variable<int>(chat)],
+      readsFrom: {this.messages},
+    ).map((QueryRow row) => row.read<bool>('_c0'));
   }
 
   Selectable<KnownRangeResult> knownRange(int chat) {
@@ -2703,6 +2831,24 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     return customSelect(
       'SELECT * FROM messages WHERE chat = ?1 AND time_ms > ?2 AND unread_weight > 0 ORDER BY time_ms, id LIMIT 1',
       variables: [Variable<int>(chat), Variable<int>(timeMs)],
+      readsFrom: {this.messages},
+    ).asyncMap(this.messages.mapFromRow);
+  }
+
+  Selectable<SavedMessage> unreadMessages(
+    int chat,
+    int timeMs,
+    int weight,
+    int limit,
+  ) {
+    return customSelect(
+      'SELECT * FROM messages WHERE chat = ?1 AND time_ms > ?2 AND unread_weight > 0 AND unread_weight >= ?3 ORDER BY time_ms DESC, id DESC LIMIT ?4',
+      variables: [
+        Variable<int>(chat),
+        Variable<int>(timeMs),
+        Variable<int>(weight),
+        Variable<int>(limit),
+      ],
       readsFrom: {this.messages},
     ).asyncMap(this.messages.mapFromRow);
   }

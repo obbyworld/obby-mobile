@@ -26,7 +26,7 @@ class HistoryDatabase extends _$HistoryDatabase {
   new(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -37,10 +37,19 @@ class HistoryDatabase extends _$HistoryDatabase {
         "VALUES ('secure-delete', 1)",
       );
     },
-    onUpgrade: (_, from, to) async {
+    onUpgrade: (migrator, from, to) async {
       if (from > to) throw const HistoryTooNewException();
+      if (from < 2 && !await _hasCaughtUpMs()) {
+        await migrator.addColumn(networks, networks.caughtUpMs);
+      }
     },
   );
+
+  /// drift saves the version only after the update, so the app can have stopped
+  /// between the two.
+  Future<bool> _hasCaughtUpMs() async => (await customSelect(
+    "SELECT 1 FROM pragma_table_info('networks') WHERE name = 'caught_up_ms'",
+  ).get()).isNotEmpty;
 
   /// A full disk makes SQLite roll back by itself, and drift then fails to do
   /// it again. We throw what the disk said, as for every other refusal.

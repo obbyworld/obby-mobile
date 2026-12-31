@@ -2,11 +2,14 @@ import 'package:obby_mobile/data/db/engine_json.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 
+-- caught_up_ms says since when somebody can have written to us whom we never heard of. It is NULL
+-- until we were told, and again when the history goes, since the server then has to name everybody.
 CREATE TABLE IF NOT EXISTS networks (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   address TEXT NOT NULL,
   login TEXT NOT NULL,
   bouncer_network TEXT NOT NULL,
+  caught_up_ms INTEGER,
   UNIQUE (address, login, bouncer_network)
 ) AS NetworkRow;
 
@@ -113,9 +116,24 @@ addNetworkRow: INSERT OR IGNORE INTO networks (address, login, bouncer_network)
 networkId: SELECT id FROM networks
   WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
 
--- Leaves both alone when the new one already has a history.
+caughtUpMs: SELECT caught_up_ms FROM networks
+  WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
+
+saveCaughtUp: UPDATE networks SET caught_up_ms = :caught_up_ms
+  WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
+
+forgetCaughtUp: UPDATE networks SET caught_up_ms = NULL;
+
+dropNetworkWithoutChats: DELETE FROM networks
+  WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network
+    AND NOT EXISTS (SELECT 1 FROM chats WHERE network = networks.id);
+
+-- Leaves both alone when the new one already has a history. Under another login the server never
+-- told us who wrote, and only a time that is not NULL makes the engine ask about messages older than
+-- ours.
 moveHistory: UPDATE OR IGNORE networks
-  SET address = :new_address, login = :new_login, bouncer_network = :new_bouncer_network
+  SET address = :new_address, login = :new_login, bouncer_network = :new_bouncer_network,
+    caught_up_ms = CASE WHEN login = :new_login THEN caught_up_ms ELSE 1 END
   WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
 
 dropNetworkRow: DELETE FROM networks WHERE id = :network;
@@ -154,6 +172,10 @@ newestRowId: SELECT max(id) FROM messages;
 
 messagesAddedAfter: SELECT * FROM messages WHERE id > :id AND chat = :chat ORDER BY time_ms, id;
 
+hasOwnMessage: SELECT EXISTS (
+  SELECT 1 FROM messages WHERE chat = :chat AND json_extract(message, '$.own')
+);
+
 knownRange: SELECT min(time_ms) AS oldest_ms, max(time_ms) AS newest_ms
   FROM messages WHERE chat = :chat;
 
@@ -186,6 +208,10 @@ firstMessageFrom: SELECT * FROM messages
 
 firstUnreadAfter: SELECT * FROM messages
   WHERE chat = :chat AND time_ms > :time_ms AND unread_weight > 0 ORDER BY time_ms, id LIMIT 1;
+
+unreadMessages: SELECT * FROM messages
+  WHERE chat = :chat AND time_ms > :time_ms AND unread_weight > 0 AND unread_weight >= :weight
+  ORDER BY time_ms DESC, id DESC LIMIT :limit;
 
 -- Every time zone is a whole number of quarters of an hour away from UTC.
 messagesPerDay: SELECT date(quarter * 900, 'unixepoch', 'localtime') AS day, sum(messages) AS messages,

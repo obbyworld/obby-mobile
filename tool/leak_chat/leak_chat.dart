@@ -99,6 +99,7 @@ class LeakChat extends StatelessWidget {
       tags: const {},
       historical: false,
       own: false,
+      pushed: false,
       replyTo: message.path,
       invokedBy: BotInvocation(
         nick: message.text,

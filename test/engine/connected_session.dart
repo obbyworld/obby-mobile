@@ -9,6 +9,8 @@ import 'engine_fixture.dart';
 /// after a command, and [onRead] what the engine knows.
 Future<(Phone, Session)> connectedSession(
   WidgetTester tester, {
+  Phone? on,
+  String server = 'one',
   Map<String, String> isupport = const {},
   String? sasl,
   String? account,
@@ -19,13 +21,16 @@ Future<(Phone, Session)> connectedSession(
   List<Capability> caps = const [],
   List<Bot> bots = const [],
   bool confirmsCommands = true,
+  Services services = const Services(openFileHosts: [], tokenServices: {}),
   ExtendedBans extendedBans = const ExtendedBans(),
   Object? Function(Read<Object> call)? onRead,
   List<ObbyEvent> Function(Command command)? onSend,
   VoiceRoom? Function()? onCall,
+  void Function(int engine)? onSetUp,
+  ClientState Function(ClientState state)? onState,
 }) async {
-  final phone = await Phone.start()
-    ..addServer('one', port: 1, isSecure: isSecure, nick: 'maya');
+  final phone = on ?? await Phone.start()
+    ..addServer(server, port: 1, isSecure: isSecure, nick: 'maya');
   ClientState state() => ClientState(
     phase: ConnectionPhase.registered,
     can: const Abilities(
@@ -56,13 +61,13 @@ Future<(Phone, Session)> connectedSession(
     commands: const [],
     bots: bots,
     watched: const [],
-    services: const Services(openFileHosts: [], tokenServices: {}),
+    services: services,
     call: onCall?.call(),
   );
   late final Session session;
   late int engine;
   session = Session(
-    'one',
+    server,
     (call) {
       switch (call) {
         case SetUp():
@@ -70,8 +75,9 @@ Future<(Phone, Session)> connectedSession(
           if (hasLink) {
             session.handle(LinkChanged(engine, isSecure: isSecure));
           }
+          onSetUp?.call(engine);
         case Read<ClientState>(:final answer):
-          answer.send(state());
+          answer.send(onState?.call(state()) ?? state());
         case Read(:final answer):
           answer.send(onRead?.call(call));
         case Send(:final command):

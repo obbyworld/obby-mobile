@@ -95,12 +95,14 @@ final class _Worker {
         }, answer: done);
         unawaited(_connections.remove(server));
       case FinishSaving(:final server, :final done):
-        _with(server, (connection) {
+        _with(server, (connection) async {
           if (connection == null) return done.send(null);
+          // What the engine said just now is still on its way to the saver.
+          await Future<void>.delayed(Duration.zero);
           connection.saver.whenSaved(() => done.send(null));
         }, answer: done);
-      case CheckLinks():
-        for (final server in _connections.keys) {
+      case CheckLinks(:final only):
+        for (final server in only == null ? _connections.keys : [only]) {
           _with(server, (connection) => connection?.checkLink());
         }
       case ChangeRules(:final rules):
@@ -136,10 +138,16 @@ final class _Worker {
     final missedOwner = setUp.isLoginKnown
         ? await _takeHistoryAlong(setUp)
         : null;
+    final (:chats, :caughtUpMs) = await savedChatsOf(
+      setUp,
+      disk: _disk,
+      memory: _memory,
+    );
     return Connection(
       setUp,
       _report,
-      chats: await savedChatsOf(setUp, disk: _disk, memory: _memory),
+      chats: chats,
+      caughtUpMs: caughtUpMs,
       disk: _disk,
       memory: _memory,
       inMemory: {

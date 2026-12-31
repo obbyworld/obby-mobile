@@ -33,6 +33,7 @@ Future<void> main(List<String> arguments) async {
               tags: const {},
               historical: false,
               own: false,
+              pushed: false,
               reactions: const {},
             ),
         ],

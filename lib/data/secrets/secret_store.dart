@@ -16,6 +16,7 @@ enum SecretKind {
   clientCertificate,
   channelKey,
   encryptionKeys,
+  pushAddresses,
 }
 
 @immutable

@@ -129,6 +129,7 @@ ChatMessage _message(int index) => ChatMessage(
   tags: const {},
   historical: false,
   own: false,
+  pushed: false,
   reactions: const {},
 );
 

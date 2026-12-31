@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/chat_notifier.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
+import 'package:obby_mobile/app/phone_language.dart';
 import 'package:obby_mobile/app/router.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/app_shell.dart';
@@ -18,12 +20,15 @@ import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shared_in.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
+import 'package:obby_mobile/data/pushes.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
-import 'package:obby_mobile/engine/session.dart' show foldName;
+import 'package:obby_mobile/data/system_notifications.dart';
+import 'package:obby_mobile/engine/session.dart' show Session, foldName;
 import 'package:obby_mobile/features/calls/call_bar.dart';
 import 'package:obby_mobile/features/calls/call_page.dart';
 import 'package:obby_mobile/features/calls/small_call.dart';
@@ -42,7 +47,9 @@ class ObbyApp extends StatefulWidget {
     this.networkChanges = const Stream.empty(),
     this.links = const Stream.empty(),
     this.shared = const Stream.empty(),
+    this.pressedChats = const Stream.empty(),
     this.gateNetwork = const GateNetwork(),
+    this.hasWindow = true,
     super.key,
   });
 
@@ -54,7 +61,13 @@ class ObbyApp extends StatefulWidget {
 
   /// What other apps share with us.
   final Stream<Shared> shared;
+
+  /// The chats whose notification the reader presses.
+  final Stream<NotifiedChat> pressedChats;
   final GateNetwork gateNetwork;
+
+  /// Whether we start in front of the reader, and not for a background run.
+  final bool hasWindow;
 
   @override
   State<ObbyApp> createState() => ObbyAppState();
@@ -64,6 +77,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   /// Null while the system refuses to read the settings.
   Startup? get startup => _startup;
   Startup? _startup;
+  final _notified = ShownNotifications();
 
   late final ShellState _shell = ShellState(
     vsync: this,
@@ -130,15 +144,22 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     ],
   );
 
+  late final AppLifecycleListener _lifecycle;
+  late bool _hasWindow = widget.hasWindow;
   late final StreamSubscription<String> _links;
   ServerLink? _link;
   late final StreamSubscription<Shared> _shares;
   Shared? _shared;
+  late final StreamSubscription<NotifiedChat> _presses;
+  NotifiedChat? _pressed;
 
   @override
   void initState() {
     super.initState();
-    _start();
+    _start(connects: _hasWindow);
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
+    onPress(_onPress);
+    onPush(_onPushed);
     _links = widget.links.listen((text) {
       if (ChatLink.parse(text) case final ServerLink link) {
         _link = link;
@@ -150,6 +171,58 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       _shared = shared;
       _openWaiting();
     });
+    _presses = widget.pressedChats.listen((chat) {
+      _pressed = chat;
+      _openWaiting();
+    });
+  }
+
+  int _acting = 0;
+  Future<void> _leaving = Future.value();
+
+  Future<bool> _onPress(Press press) async =>
+      await _act((startup) => startup.press(press)) ?? false;
+
+  Future<void> _onPushed(Pushed pushed) =>
+      _act((startup) => startup.readPushed(pushed));
+
+  /// Does what the system started us for, and leaves when there is no window.
+  Future<T?> _act<T extends Object>(
+    Future<T?> Function(Startup startup) act,
+  ) async {
+    _acting++;
+    try {
+      await _leaving;
+      if (_startup == null) _start(connects: false);
+      if (_startup case final startup?) return await act(startup);
+      return null;
+    } finally {
+      _acting--;
+      if (_acting == 0 && !_hasWindow) {
+        await (_leaving = inOrder(_leaving, _leave));
+      }
+    }
+  }
+
+  /// Says goodbye, so that nobody sees us stay until the server misses us.
+  Future<void> _leave() async {
+    final startup = _startup;
+    _startup = null;
+    _shell.removeListener(_rememberShell);
+    await startup?.close();
+    await startup?.values.file.save();
+  }
+
+  Future<void> _onLifecycle(AppLifecycleState state) async {
+    if (_hasWindow || state != .resumed && state != .inactive) return;
+    _hasWindow = true;
+    await _leaving;
+    if (!mounted) return;
+    setState(() {
+      if (_startup case final startup?) return unawaited(startup.run());
+      _start();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openWaiting());
   }
 
   /// What another app hands us can start the app, and then it waits for the
@@ -165,10 +238,28 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       _shared = null;
       unawaited(takeShared(context, _shell, shared));
     }
+    if (_pressed case (:final server, :final chat)) {
+      _pressed = null;
+      if (_startup!.notifierOf(server) case final notifier?) {
+        closeWhatHidesChat(context);
+        unawaited(_openNotified(notifier, server, chat));
+      }
+    }
+  }
+
+  Future<void> _openNotified(
+    ChatNotifier notifier,
+    String server,
+    String chat,
+  ) async {
+    final (:name, :goal) = await notifier.placeIn(chat);
+    if (mounted) _shell.openChat(server: server, chat: name, goal: goal);
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    unawaited(_presses.cancel());
     unawaited(_links.cancel());
     unawaited(_shares.cancel());
     unawaited(_startup?.close());
@@ -177,12 +268,14 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  void _start() {
+  void _start({bool connects = true}) {
     try {
       _startup = Startup(
         widget.folders,
+        notified: _notified,
         networkChanges: widget.networkChanges,
         gateNetwork: widget.gateNetwork,
+        isLookingAt: _isLookingAt,
       );
     } on FileSystemException {
       return;
@@ -190,8 +283,15 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     _restoreShell();
     _shell.addListener(_rememberShell);
     _startup!.addListener(_openWaiting);
-    unawaited(_startup!.run());
+    if (connects) unawaited(_startup!.run());
   }
+
+  bool _isLookingAt(Session session, String chat) =>
+      WidgetsBinding.instance.lifecycleState == .resumed &&
+      _router.state.path == '/' &&
+      _shell.panes.shows(.chat) &&
+      _shell.server == session.server &&
+      session.fold(_shell.chat ?? '') == chat;
 
   void _restoreShell() {
     final values = _startup!.values;
@@ -226,6 +326,8 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    // A chat that nobody sees must not be marked as read.
+    if (!_hasWindow) return const SizedBox.shrink();
     final startup = _startup;
     Widget app(ThemeMode mode) => MaterialApp.router(
       title: 'Obby',
@@ -265,23 +367,6 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
           );
   }
 }
-
-/// Flutter only compares the region, and Hong Kong or a phone set to
-/// traditional characters elsewhere would get the simplified ones.
-@visibleForTesting
-Locale resolveLocale(List<Locale>? wanted, Iterable<Locale> known) =>
-    basicLocaleListResolution([
-      for (final locale in wanted ?? const <Locale>[])
-        switch (locale) {
-          Locale(languageCode: 'zh', scriptCode: 'Hant') ||
-          Locale(
-            languageCode: 'zh',
-            scriptCode: null,
-            countryCode: 'HK' || 'MO',
-          ) => const Locale('zh', 'TW'),
-          _ => locale,
-        },
-    ], known);
 
 class _Unreadable extends StatelessWidget {
   const new(this.onTryAgain);

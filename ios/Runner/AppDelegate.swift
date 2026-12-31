@@ -1,18 +1,16 @@
 import Flutter
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
-  private var playingNow: PlayingNow?
-  private var smallWindow: SmallWindow?
-  private var ongoingCall: OngoingCall?
-
+@objc class AppDelegate: FlutterAppDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     keepPrivateFilesOutOfBackups()
+    UNUserNotificationCenter.current().delegate = ChatNotifications.shared
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -28,21 +26,12 @@ import UniformTypeIdentifiers
     try? folder.setResourceValues(values)
   }
 
-  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
-    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let messenger = engineBridge.applicationRegistrar.messenger()
-    FlutterEventChannel(name: "world.obby.mobile/links", binaryMessenger: messenger)
-      .setStreamHandler(LinkStream.shared)
-    Pictures.register(with: messenger)
-    ReceivedFiles.shared.register(with: messenger)
-    playingNow = PlayingNow(messenger: messenger)
-    smallWindow = SmallWindow(messenger: messenger)
-    ongoingCall = OngoingCall(messenger: messenger)
+  static func answer(_ messenger: FlutterBinaryMessenger) {
     FlutterMethodChannel(
       name: "world.obby.mobile/language", binaryMessenger: messenger
     ).setMethodCallHandler { call, result in
       guard call.method == "choose" else { return result(FlutterMethodNotImplemented) }
-      UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
+      openSettings()
       result(nil)
     }
     FlutterMethodChannel(
@@ -55,7 +44,7 @@ import UniformTypeIdentifiers
         }
         UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
       case ("copyPrivately", let text as String):
-        Self.copyPrivately(text)
+        copyPrivately(text)
       case ("hideFromCapture", let isHidden as Bool):
         SceneDelegate.hidesFromCapture = isHidden
       default:
@@ -63,6 +52,10 @@ import UniformTypeIdentifiers
       }
       result(nil)
     }
+  }
+
+  static func openSettings() {
+    UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
   }
 
   private static func copyPrivately(_ text: String) {

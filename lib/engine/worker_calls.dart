@@ -112,7 +112,10 @@ final class FinishSaving extends WorkerCall {
 
 /// The app woke up or the network changed.
 final class CheckLinks extends WorkerCall {
-  const new();
+  const new([this.only]);
+
+  /// The one server to check, or null for all.
+  final String? only;
 }
 
 final class ChangeRules extends WorkerCall {

@@ -3,15 +3,18 @@ package world.obby.mobile
 import android.content.Intent
 import io.flutter.plugin.common.EventChannel
 
-/** Hands over the links that open the app. One waits here while nobody listens yet. */
-class LinkStream : EventChannel.StreamHandler {
+/**
+ * Hands over what [read] finds in the intents that open the app. One waits here while nobody listens
+ * yet.
+ */
+class LinkStream(private val read: (Intent) -> String?) : EventChannel.StreamHandler {
     private var sink: EventChannel.EventSink? = null
     private var waiting: String? = null
 
     fun take(intent: Intent) {
         val isRepeated = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (intent.action != Intent.ACTION_VIEW || isRepeated) return
-        waiting = intent.dataString
+        if (isRepeated) return
+        waiting = read(intent) ?: return
         deliver()
     }
 

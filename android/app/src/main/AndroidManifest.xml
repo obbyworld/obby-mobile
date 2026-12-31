@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -20,6 +21,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <!-- The reader leaves a call or stops a sound there while no window is open. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Older Google Play services give an app no address for push without this. -->
+    <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE"/>
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -97,6 +100,24 @@
             android:name=".CallService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|microphone|camera|mediaProjection" />
+        <receiver
+            android:name=".PressReceiver"
+            android:exported="false" />
+        <service
+            android:name=".BackgroundJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- The one of the plugin would start a second app. -->
+        <service
+            android:name="org.unifiedpush.flutter.connector.UnifiedPushService"
+            tools:node="remove" />
+        <service
+            android:name=".PushEvents"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT"/>
+            </intent-filter>
+        </service>
         <!-- Lets other apps read the picture we put on the clipboard. -->
         <provider
             android:name=".ClipboardPictures"

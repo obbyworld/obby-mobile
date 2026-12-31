@@ -240,6 +240,7 @@ final class Call {
           _end(const CallEndNotInChannel());
         case ObbyEventCapabilitiesAcknowledged() ||
             ObbyEventRegistered() ||
+            ObbyEventCaughtUp() ||
             ObbyEventIsupportToken() ||
             ObbyEventLoggedIn() ||
             ObbyEventLoggedOut() ||

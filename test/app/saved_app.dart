@@ -7,6 +7,7 @@ import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/data/system_notifications.dart';
 
 /// The app without the internet, so that no test asks a real host. Addresses in
 /// numbers still work, for the servers of a test.
@@ -14,7 +15,16 @@ ObbyApp offlineApp(
   AppFolders folders, {
   Stream<String> links = const Stream.empty(),
   Stream<Shared> shared = const Stream.empty(),
-}) => ObbyApp(folders, gateNetwork: _offline, links: links, shared: shared);
+  Stream<NotifiedChat> pressedChats = const Stream.empty(),
+  bool hasWindow = true,
+}) => ObbyApp(
+  folders,
+  gateNetwork: _offline,
+  links: links,
+  shared: shared,
+  pressedChats: pressedChats,
+  hasWindow: hasWindow,
+);
 
 final _offline = GateNetwork(
   lookup: (host) async => [

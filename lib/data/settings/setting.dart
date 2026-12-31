@@ -17,7 +17,19 @@ enum Setting<T extends Object> {
   theme<ThemeMode>(.system, options: ThemeMode.values),
   awayMessage<String>(''),
   quitMessage<String>(''),
+  showNotifications<bool>(false),
+
+  /// The app that brings a push, by its package. Empty before the reader first
+  /// turned notifications on.
+  pushCarrier<String>(''),
   highlightMentions<bool>(true),
+
+  /// The last answers from a notification that may have left, so that none goes
+  /// out again.
+  sentAnswers<List<String>>([]),
+
+  /// The last ones that did not leave, so that none does later.
+  heldAnswers<List<String>>([]),
   mentionWords<List<String>>([]),
   sendTyping<bool>(true),
   swipeToReply<bool>(false),

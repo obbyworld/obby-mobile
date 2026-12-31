@@ -740,11 +740,13 @@ void main() {
       skipOffstage: false,
     );
     await tester.until(() => row('lily').evaluate().isNotEmpty);
+    await tester.until(() => row('iris').evaluate().isEmpty);
     await tester.draw(other.disconnect());
     await tester.leave();
     await tester.open(folders);
     await untilLock(tester, 'Encryption stopped');
     await tester.until(() => row('lily').evaluate().isNotEmpty);
+    expect(row('iris'), findsNothing);
     await tester.leave();
   });
 
