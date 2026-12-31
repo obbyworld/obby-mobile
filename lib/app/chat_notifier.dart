@@ -412,11 +412,14 @@ final class ChatNotifier {
   Future<void> _answer(Press press, String text) async {
     final chat = press.about.chat;
     final l10n = phoneL10n();
-    final sent = _values.of(Setting.sentAnswers);
     // Null while nobody knows, as when an earlier run ended before it heard.
     bool? hasFailed;
     try {
-      if (sent.value.contains(press.id)) return;
+      if (_doneAnswers.value.contains(press.id)) {
+        // It is in the draft when the earlier run did not send it.
+        if (_drafts.read(_server, chat).text.contains(text)) hasFailed = true;
+        return;
+      }
       hasFailed = true;
       // Android keeps a notification that was answered until it changes.
       await _showAnswer(press, answer: await _openAnswer(press, text));
@@ -430,18 +433,14 @@ final class ChatNotifier {
               !canHoldSecret(text) &&
               await _session.isKept(chat),
         );
-        return;
+        return await _remember(press);
       }
       final command = _session.say(
         await _nameOf(chat),
         messageOf(text),
         answered: null,
       );
-      sent.value = [
-        ...sent.value.skip(max(0, sent.value.length - _mostSentAnswers + 1)),
-        press.id,
-      ];
-      await _values.file.save();
+      await _remember(press);
       hasFailed = null;
       final isSent = await _session.sendAndHear(command);
       hasFailed = isSent == null ? null : !isSent;
@@ -460,6 +459,20 @@ final class ChatNotifier {
         );
       }
     }
+  }
+
+  late final ValueNotifier<List<String>> _doneAnswers = _values.of(
+    Setting.sentAnswers,
+  );
+
+  /// The system can run a press again after this run was stopped.
+  Future<void> _remember(Press press) async {
+    final done = _doneAnswers.value;
+    _doneAnswers.value = [
+      ...done.skip(max(0, done.length - _mostSentAnswers + 1)),
+      press.id,
+    ];
+    await _values.file.save();
   }
 
   Future<bool> _maySend(Press press, String text) async {

@@ -82,21 +82,26 @@ final class _Stage {
       ..drafts = phone.openDrafts();
     session.handle(KeysLoaded(stage.engine));
     phone.values.of(Setting.showNotifications).value = true;
+    stage.start();
+    return stage;
+  }
+
+  /// Also what a later run does after this one was stopped.
+  void start() {
     final notifier = ChatNotifier(
       session,
       phone.values,
-      stage.drafts,
+      drafts,
       [phone.disk.read, phone.memory.read],
       ShownNotifications(),
       isLookingAt: (_, _) => false,
-      now: () => stage.now,
+      now: () => now,
     );
     onPress(notifier.press);
     addTearDown(() {
       onPress((_) async => true);
       notifier.dispose(isGone: false);
     });
-    return stage;
   }
 
   List<ObbyEvent> _answer(Command command) {
@@ -171,6 +176,24 @@ void main() {
     // Not every server knows accounts.
     await shade.press(_bob, answer: 'yes', id: 'new');
     expect(stage.sent, ['yes']);
+  });
+
+  testWidgets('an answer in the draft does not go out in a later run', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    final shown = stage.shade.shown;
+    await stage.hear(said('tea?', at: 5, account: 'bob'));
+    await tester.until(() => shown.isNotEmpty);
+    stage.account = 'eve';
+    await stage.shade.press(_bob, answer: 'yes');
+    stage
+      ..account = 'bob'
+      ..start();
+    await stage.shade.press(_bob, answer: 'yes');
+    expect(stage.sent, isEmpty);
+    expect(stage.drafts.read('one', 'bob').text, 'yes');
+    expect(shown[_bob]!.note, 'Not sent');
   });
 
   testWidgets('what came after the notification stays unread', (tester) async {
