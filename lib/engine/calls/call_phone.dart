@@ -1,0 +1,104 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:obby_mobile/engine/calls/call.dart';
+import 'package:obby_mobile/engine/calls/calls.dart';
+
+/// Where the sound of a call comes out.
+enum SoundRoute { earpiece, speaker, wired, bluetooth }
+
+@immutable
+final class SoundDevice {
+  const new(this.route, this.name, {required this.isUsed});
+
+  final SoundRoute route;
+
+  /// What a headset calls itself.
+  final String name;
+  final bool isUsed;
+}
+
+/// Tells the phone about the call, so that it goes on without a window, and
+/// hears from the phone what happens to the sound.
+///
+/// The phone never learns the channel or the server, since it shows what we
+/// tell it on the lock screen.
+final class CallPhone {
+  new(this._calls) {
+    _channel.setMethodCallHandler(_answer);
+    _calls.current.addListener(_follow);
+  }
+
+  static const _channel = OptionalMethodChannel('world.obby.mobile/call');
+
+  final Calls _calls;
+  Call? _call;
+  bool _isMicrophoneTaken = false;
+
+  /// The words the phone shows, in the language of the reader.
+  ({String title, String leave}) words = (title: '', leave: '');
+
+  /// Empty where the phone alone decides.
+  ValueListenable<List<SoundDevice>> get devices => _devices;
+  final ValueNotifier<List<SoundDevice>> _devices = ValueNotifier(const []);
+
+  void playThrough(SoundRoute route) =>
+      unawaited(_channel.invokeMethod('playThrough', route.name));
+
+  void _follow() {
+    final before = _call;
+    if (before != null) _changesOf(before).removeListener(_tell);
+    final call = _call = _calls.current.value;
+    if (call != null) {
+      _changesOf(call).addListener(_tell);
+      call.sound.isTaken = _isMicrophoneTaken;
+    }
+    _tell();
+  }
+
+  Listenable _changesOf(Call call) =>
+      Listenable.merge([call.phase, call.sound.now, call.picture.now]);
+
+  void _tell() {
+    final call = _call;
+    final isRunning = switch (call?.phase.value) {
+      CallJoining() || CallRunning() || CallReturning() => true,
+      CallNeedsConsent() || CallOver() || null => false,
+    };
+    unawaited(
+      isRunning
+          ? _channel.invokeMethod('show', {
+              'title': words.title,
+              'leave': words.leave,
+              'isMicrophoneOn': call!.sound.wish != null,
+              'isCameraOn': call.picture.wish == .camera,
+            })
+          : _channel.invokeMethod('hide'),
+    );
+  }
+
+  Future<void> _answer(MethodCall message) async {
+    switch (message.method) {
+      case 'leave':
+        _calls.leave();
+      case 'mute':
+        _call?.sound.wish = message.arguments as bool ? null : .microphone;
+      case 'microphoneTaken':
+        _isMicrophoneTaken = message.arguments as bool;
+        _call?.sound.isTaken = _isMicrophoneTaken;
+      case 'devices':
+        _devices.value = [
+          for (final device in message.arguments as List<Object?>)
+            if (device case {
+              'route': final String route,
+              'name': final String name,
+              'isUsed': final bool isUsed,
+            })
+              SoundDevice(.values.byName(route), name, isUsed: isUsed),
+        ];
+      case final unknown:
+        throw MissingPluginException(unknown);
+    }
+  }
+}
