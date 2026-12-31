@@ -247,22 +247,20 @@ final class Drafts {
     return isCommand(newer) ? '$newer\n$older' : '$older\n$newer';
   }
 
-  /// Moves a file in here that a picker copied for us, cleans it, and returns
-  /// what to keep in the draft. A file whose own name tells nothing gets
-  /// [name] instead.
+  /// Moves a file in here that was copied for us, cleans it, and returns
+  /// what to keep in the draft. Without a [name] it goes by the one it has.
   ///
   /// Throws an [UncleanFile], or a [FileSystemException] without enough room.
   Future<String> attach(File picked, {String? name}) async {
     await _attachments.create(recursive: true);
     final folder = await _attachments.createTemp();
-    final own = p.basename(picked.path);
     String pathOf(String name, MediaFormat? format) =>
         p.join(folder.path, safeFileName(name, format));
     File? clean;
     try {
       final file = await _move(
         picked,
-        pathOf(name == null ? own : '$name${p.extension(own)}', null),
+        pathOf(name ?? p.basename(picked.path), null),
       );
       final format = await cleanFile(file);
       clean = await file.rename(pathOf(p.basename(file.path), format));

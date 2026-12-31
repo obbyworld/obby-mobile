@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -21,6 +23,7 @@ import 'package:obby_mobile/features/chat/composer/bot_call.dart';
 import 'package:obby_mobile/features/chat/composer/bot_form.dart';
 import 'package:obby_mobile/features/chat/composer/completion.dart';
 import 'package:obby_mobile/features/chat/composer/enter_key.dart';
+import 'package:obby_mobile/features/chat/composer/field_menu.dart';
 import 'package:obby_mobile/features/chat/composer/file_problem_text.dart';
 import 'package:obby_mobile/features/chat/composer/format_sheet.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
@@ -559,19 +562,33 @@ class _ComposerState extends State<Composer> {
     ),
   );
 
-  /// The files join the draft also when the reader left the chat meanwhile.
   Future<void> _pick(FileSource source) async {
     final picking = _picking..value = true;
+    await _attach(pickFrom(source));
+    picking.value = false;
+  }
+
+  Future<void> _paste(Future<File?> picture) => _attach(
+    picture.then(
+      (file) => file == null
+          ? throw PlatformException(code: 'no_picture')
+          : namePictures([file]),
+    ),
+  );
+
+  /// The files join the draft also when the reader left the chat meanwhile.
+  Future<void> _attach(Future<List<PickedFile>> picking) async {
     setState(() => _isPicking = true);
     try {
-      final picked = await pickFrom(source);
+      final picked = await picking;
       if (picked.isNotEmpty) unawaited(_outbox.attach(_chat, picked));
     } on PlatformException catch (error) {
       if (mounted) {
         setState(() => _notice = textOfPickProblem(error, L10n.of(context)));
       }
+    } on FileSystemException {
+      if (mounted) setState(() => _notice = L10n.of(context).fileNoRoom);
     } finally {
-      picking.value = false;
       if (mounted) setState(() => _isPicking = false);
     }
   }
@@ -583,6 +600,8 @@ class _ComposerState extends State<Composer> {
     final lost = await findLostPhotos();
     if (lost.isNotEmpty) unawaited(_outbox.attach(_chat, lost));
   }
+
+  void _pastePicture() => unawaited(_paste(takeCopiedPicture()));
 
   void _removeAttachment(int index) {
     _drafts.delete(_attachments[index]);
@@ -1070,68 +1089,65 @@ class _ComposerState extends State<Composer> {
       _problem,
       _values.of(Setting.multilineInput),
     ]),
-    builder: (context, _) => TextField(
-      autocorrect: _helps,
-      enableSuggestions: _helps,
-      enableIMEPersonalizedLearning: _helps,
-      smartDashesType: _helps ? .enabled : .disabled,
-      smartQuotesType: _helps ? .enabled : .disabled,
-      controller: _text,
-      focusNode: _focus,
-      minLines: 1,
-      maxLines: 5,
-      textDirection: _direction,
-      textCapitalization: .sentences,
-      textInputAction: _values.of(Setting.multilineInput).value
-          ? .newline
-          : .send,
-      // Without this the send key of the keyboard would also close it.
-      onEditingComplete: _send,
-      onChanged: _onChanged,
-      contextMenuBuilder: _buildSelectionMenu,
-      decoration: InputDecoration(
-        filled: false,
-        border: InputBorder.none,
-        contentPadding: const EdgeInsetsDirectional.only(
-          start: 16,
-          top: _textPadding,
-          bottom: _textPadding,
+    builder: (context, _) => Actions(
+      actions: {PasteTextIntent: PasteAction(_pastePicture)},
+      child: TextField(
+        autocorrect: _helps,
+        enableSuggestions: _helps,
+        enableIMEPersonalizedLearning: _helps,
+        smartDashesType: _helps ? .enabled : .disabled,
+        smartQuotesType: _helps ? .enabled : .disabled,
+        controller: _text,
+        focusNode: _focus,
+        minLines: 1,
+        maxLines: 5,
+        textDirection: _direction,
+        textCapitalization: .sentences,
+        textInputAction: _values.of(Setting.multilineInput).value
+            ? .newline
+            : .send,
+        // Without this the send key of the keyboard would also close it.
+        onEditingComplete: _send,
+        onChanged: _onChanged,
+        contextMenuBuilder: (_, field) => FieldMenu(
+          field,
+          onFormat: _text.selection.isCollapsed
+              ? null
+              : () {
+                  field.hideToolbar();
+                  unawaited(_formatSelection());
+                },
+          onPastePicture: () {
+            field.hideToolbar();
+            _pastePicture();
+          },
         ),
-        hintText:
-            _sayProblem(context) ??
-            L10n.of(context).composerMessage(shownName(_readers)),
-        hintMaxLines: 1,
-        hintStyle: TextStyle(color: ObbyColors.of(context).muted),
+        contentInsertionConfiguration: ContentInsertionConfiguration(
+          // It also names where the picture comes from, which we never ask.
+          onContentInserted: (content) => unawaited(
+            _paste(switch (content.data) {
+              final picture? => savePicture(picture),
+              null => Future.value(),
+            }),
+          ),
+        ),
+        decoration: InputDecoration(
+          filled: false,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsetsDirectional.only(
+            start: 16,
+            top: _textPadding,
+            bottom: _textPadding,
+          ),
+          hintText:
+              _sayProblem(context) ??
+              L10n.of(context).composerMessage(shownName(_readers)),
+          hintMaxLines: 1,
+          hintStyle: TextStyle(color: ObbyColors.of(context).muted),
+        ),
       ),
     ),
   );
-
-  Widget _buildSelectionMenu(BuildContext context, EditableTextState field) {
-    final canFormat = !_text.selection.isCollapsed;
-    final format = L10n.of(context).composerFormat;
-    void open() {
-      field.hideToolbar();
-      unawaited(_formatSelection());
-    }
-
-    if (SystemContextMenu.isSupportedByField(field)) {
-      return SystemContextMenu.editableText(
-        editableTextState: field,
-        items: [
-          ...SystemContextMenu.getDefaultItems(field),
-          if (canFormat)
-            IOSSystemContextMenuItemCustom(title: format, onPressed: open),
-        ],
-      );
-    }
-    return AdaptiveTextSelectionToolbar.buttonItems(
-      anchors: field.contextMenuAnchors,
-      buttonItems: [
-        ...field.contextMenuButtonItems,
-        if (canFormat) ContextMenuButtonItem(label: format, onPressed: open),
-      ],
-    );
-  }
 
   Widget _buildPrivacy(BotCall call) => SwitchListTile(
     title: Text(L10n.of(context).composerHideFromOthers),

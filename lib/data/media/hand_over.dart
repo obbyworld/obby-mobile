@@ -126,7 +126,7 @@ Future<void> deleteHandedOver() async {
 Future<void> deleteCopies(Directory folder) => _delete([
   for (final entry in folder.listSync())
     if (entry is Directory &&
-        (p.basename(entry.path).startsWith(_copyFolder) ||
+        (p.basename(entry.path).startsWith(copyFolder) ||
             p.basename(entry.path) == 'share_plus'))
       entry,
 ]);
@@ -142,7 +142,8 @@ Future<void> _delete(Iterable<FileSystemEntity> entries) async {
   }
 }
 
-const _copyFolder = 'hand_over';
+/// How the folders start that we delete when the app starts.
+const copyFolder = 'hand_over';
 
 /// Apps show the name of the file they get, and ours are named by a hash.
 Future<void> _withNamedCopy(
@@ -150,7 +151,7 @@ Future<void> _withNamedCopy(
   String name,
   Future<void> Function(String path) use,
 ) async {
-  final folder = await Directory.systemTemp.createTemp(_copyFolder);
+  final folder = await Directory.systemTemp.createTemp(copyFolder);
   try {
     final copy = await media.file.copy(
       '${folder.path}/${safeFileName(name, media.format)}',

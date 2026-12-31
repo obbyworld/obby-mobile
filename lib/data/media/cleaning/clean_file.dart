@@ -104,6 +104,6 @@ bool _isPicture(File file, Uint8List head) {
   if (head case [0x49, 0x49, 0x2a, 0, ...] || [0x4d, 0x4d, 0, 0x2a, ...]) {
     return true;
   }
-  final type = lookupMimeType(file.path) ?? '';
+  final type = lookupMimeType(file.path, headerBytes: head) ?? '';
   return type.startsWith('image/') || type.startsWith('video/');
 }

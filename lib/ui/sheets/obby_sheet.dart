@@ -30,6 +30,7 @@ Future<T?> showObbyListSheet<T>(
   BuildContext context, {
   required ScrollableWidgetBuilder builder,
   String? title,
+  String? name,
 }) => isCompact(MediaQuery.of(context))
     ? _showSheet(
         context,
@@ -37,11 +38,13 @@ Future<T?> showObbyListSheet<T>(
           builder: (context, scroll) =>
               _Titled(title, child: builder(context, scroll)),
         ),
+        name: name,
       )
     : _showDialog(
         context,
         title,
         (context) => builder(context, PrimaryScrollController.of(context)),
+        name: name,
         // A list takes all the height it gets.
         maxHeight: 560,
       );

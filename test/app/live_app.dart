@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -43,8 +44,9 @@ extension LiveApp on WidgetTester {
   Future<ValueStore> open(
     AppFolders folders, {
     Stream<String> links = const Stream.empty(),
+    Stream<Shared> shared = const Stream.empty(),
   }) async {
-    await pumpWidget(offlineApp(folders, links: links));
+    await pumpWidget(offlineApp(folders, links: links, shared: shared));
     return state<ObbyAppState>(find.byType(ObbyApp)).startup!.values;
   }
 

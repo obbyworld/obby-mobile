@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mime/mime.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_file.dart';
+import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
@@ -84,10 +85,6 @@ enum OtherFileProblem implements FileProblem {
   notReady,
 }
 
-/// A file that the reader chose, and our name for it when it has none that says
-/// something.
-typedef PickedFile = ({File file, String? name});
-
 class _Preparing {
   new(this.chat, this.count);
 
@@ -157,6 +154,7 @@ final class Outbox extends ChangeNotifier {
   /// Where a file is that we uploaded for a message which came back.
   final Map<String, String> _addresses = {};
   bool _isRunning = false;
+  bool _isClosed = false;
 
   String get _server => _session.server;
 
@@ -264,8 +262,15 @@ final class Outbox extends ChangeNotifier {
       lookupMimeType(name) ?? 'application/octet-stream';
 
   /// Moves [picked] files into the draft of [chat], without what they tell
-  /// about the reader.
+  /// about the reader. Where it takes none, it deletes them.
   Future<void> attach(String chat, List<PickedFile> picked) async {
+    final sending = sendingTo(chat);
+    if (_isClosed || sending != .offered) {
+      deletePicked(picked);
+      if (_isClosed) return;
+      _problems[_session.fold(chat)] = NoFilesHere(sending);
+      return notifyListeners();
+    }
     final preparing = _Preparing(chat, picked.length);
     _preparing.add(preparing);
     _problems.remove(_session.fold(chat));
@@ -492,6 +497,7 @@ final class Outbox extends ChangeNotifier {
 
   /// Ends once every message that was on its way is a draft again.
   Future<void> close() async {
+    _isClosed = true;
     unawaited(_events.cancel());
     _preparing.clear();
     await _stopAll();

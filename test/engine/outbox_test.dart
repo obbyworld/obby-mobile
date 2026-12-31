@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
@@ -416,6 +417,17 @@ void main() {
       ]);
     },
   );
+
+  test('files for a chat that takes none are deleted', () async {
+    await start(isLoggedIn: false);
+    final folder = Directory.systemTemp.createTempSync('picked');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final file = File('${folder.path}/a.txt')..writeAsStringSync('words');
+    await session.outbox.attach('#tea', [(file: file, name: null)]);
+    expect(session.outbox.problemIn('#tea'), isA<NoFilesHere>());
+    expect(file.existsSync(), isFalse);
+    expect(inTea().isEmpty, isTrue);
+  });
 
   test('nothing leaves for a chat that is encrypted', () async {
     await start();

@@ -595,6 +595,7 @@
       }
     }
   },
+  "composerPastePicture": "Paste image",
   "composerPickOne": "Pick one from the list",
   "composerSend": "Send message",
   "composerSentBefore": "Write a sent message again",
@@ -1282,6 +1283,8 @@
   "settingsTitle": "Settings",
   "settingsTyping": "Send Typing Notifications",
   "settingsTypingAbout": "Let others know when you are typing",
+  "shareIncomplete": "Share fewer or smaller files. We could not take all of these",
+  "shareTo": "Choose a chat",
   "signIn": "Sign in",
   "signInCallback": "Allow this callback address at the provider: {address}",
   "@signInCallback": {

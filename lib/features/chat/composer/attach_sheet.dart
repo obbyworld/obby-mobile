@@ -10,9 +10,10 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
     hide PickedFile;
 import 'package:material_ui/material_ui.dart';
 import 'package:mime/mime.dart';
-import 'package:obby_mobile/engine/outbox.dart';
+import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
+import 'package:path/path.dart' as p;
 
 /// Where a reader takes files from.
 enum FileSource { library, camera, videoCamera, files }
@@ -70,7 +71,7 @@ Future<List<PickedFile>> pickFrom(FileSource source) async {
     android.useAndroidPhotoPicker = true;
   }
   final picker = ImagePicker();
-  return _named(switch (source) {
+  return _nameAll(switch (source) {
     .library => await picker.pickMultipleMedia(requestFullMetadata: false),
     .camera => [
       ?await picker.pickImage(source: .camera, requestFullMetadata: false),
@@ -82,29 +83,34 @@ Future<List<PickedFile>> pickFrom(FileSource source) async {
 /// What the camera took before Android ended the app.
 Future<List<PickedFile>> findLostPhotos() async =>
     defaultTargetPlatform == .android
-    ? _named((await ImagePicker().retrieveLostData()).files ?? const [])
+    ? _nameAll((await ImagePicker().retrieveLostData()).files ?? const [])
     : const [];
+
+List<PickedFile> _nameAll(List<XFile> files) =>
+    namePictures([for (final XFile(:path) in files) File(path)]);
 
 /// The library of a phone names its files after a number, or after a time that
 /// can be years ago.
-List<PickedFile> _named(List<XFile> files) {
+List<PickedFile> namePictures(List<File> files) {
   String two(int number) => '$number'.padLeft(2, '0');
   final DateTime(:year, :month, :day, :hour, :minute, :second) = DateTime.now();
   final time =
       '$year-${two(month)}-${two(day)}-'
       '${two(hour)}${two(minute)}${two(second)}';
   return [
-    for (final (index, XFile(:path)) in files.indexed)
+    for (final (index, file) in files.indexed)
       (
-        file: File(path),
-        name: [
-          if (lookupMimeType(path)?.startsWith('video/') ?? false)
-            'video'
-          else
-            'photo',
-          time,
-          if (files.length > 1) index + 1,
-        ].join('-'),
+        file: file,
+        name:
+            [
+              if (lookupMimeType(file.path)?.startsWith('video/') ?? false)
+                'video'
+              else
+                'photo',
+              time,
+              if (files.length > 1) index + 1,
+            ].join('-') +
+            p.extension(file.path),
       ),
   ];
 }
