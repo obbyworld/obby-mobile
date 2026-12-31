@@ -97,6 +97,21 @@ void main() {
     return shared;
   }
 
+  testMedia('a name that only a file host made is not shown', (
+    tester,
+    rig,
+  ) async {
+    const name = '1798728829091898719-8f7d8c2e';
+    await rig.show(tester, [
+      rig.encrypted('$name.png', await landscape(tester), mime: 'image/png'),
+      rig.encrypted('$name.mp3', _mp3, mime: 'audio/mpeg'),
+    ]);
+    expect(find.bySemanticsLabel('Image'), findsOne);
+    expect(find.text('Audio'), findsOne);
+    expect(find.textContaining(name), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(name)), findsNothing);
+  });
+
   testMedia('what says it is a picture and is none can be shared', (
     tester,
     rig,
