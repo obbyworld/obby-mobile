@@ -110,13 +110,11 @@ class _SmallWindowState extends State<SmallWindow> {
     // One that is paused stays in the small window, where it can go on.
     final shown = switch (widget.call.value) {
       final call? => {
-        'source': 'call',
         'track': call.picture.trackId,
         'width': _callShape.width,
         'height': _callShape.height,
       },
       null when hasPicture && (value.isPlaying || _isSmall) => {
-        'source': 'player',
         'width': value.size.width,
         'height': value.size.height,
       },

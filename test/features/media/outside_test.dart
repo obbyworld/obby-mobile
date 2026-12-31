@@ -210,11 +210,7 @@ void main() {
         rig.players.size = const Size(640, 360);
         await play(tester, rig, 'a.mp4');
         expect(told.single.method, 'follow');
-        expect(told.single.arguments, {
-          'source': 'player',
-          'width': 640.0,
-          'height': 360.0,
-        });
+        expect(told.single.arguments, {'width': 640.0, 'height': 360.0});
         final box = find.byType(VideoBox, skipOffstage: false);
         final size = tester.getSize(box);
 
@@ -259,7 +255,6 @@ void main() {
         isScreen: false,
       );
       await tester.pump();
-      expect(told.last.arguments, containsPair('source', 'call'));
       expect(told.last.arguments, containsPair('track', 'camera'));
       expect(find.text('call'), findsNothing);
 

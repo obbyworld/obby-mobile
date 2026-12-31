@@ -41,12 +41,14 @@ final class SmallWindow: NSObject, AVPictureInPictureControllerDelegate {
   }
 
   private func followCall(_ track: String, shape: CGSize) {
-    caller = FlutterWebRTCPlugin.sharedSingleton()?.remoteTrack(forId: track) as? RTCVideoTrack
+    let caller = FlutterWebRTCPlugin.sharedSingleton()?.remoteTrack(forId: track) as? RTCVideoTrack
     if let picture {
+      self.caller = caller
       if controller?.isPictureInPictureActive == true { picture.track = caller }
       return
     }
     leave()
+    self.caller = caller
     guard AVPictureInPictureController.isPictureInPictureSupported(),
       let app = window?.rootViewController?.view
     else { return }
@@ -99,6 +101,7 @@ final class SmallWindow: NSObject, AVPictureInPictureControllerDelegate {
     stage = nil
     picture?.track = nil
     picture = nil
+    caller = nil
   }
 
   @objc private func goBackToApp() {

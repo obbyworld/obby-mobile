@@ -21,6 +21,10 @@ final class OngoingCall: NSObject {
   /// The reader took another call, and ours waits.
   private var isHeld = false
 
+  /// What we asked for and the system still has to pass on to us. Any other one
+  /// comes from the reader, outside of the app.
+  private var askedToMute: Set<UUID> = []
+
   /// The system gives us the sound only a moment after the call began.
   private var hasHadSound = false
 
@@ -28,7 +32,8 @@ final class OngoingCall: NSObject {
     channel = FlutterMethodChannel(name: "world.obby.mobile/call", binaryMessenger: messenger)
     let phone = CXProviderConfiguration()
     phone.supportsVideo = false
-    phone.maximumCallGroups = 1
+    // The call before may still end while the next one starts.
+    phone.maximumCallGroups = 2
     phone.maximumCallsPerCallGroup = 1
     phone.supportedHandleTypes = [.generic]
     phone.includesCallsInRecents = false
@@ -57,7 +62,7 @@ final class OngoingCall: NSObject {
     let hasChanged = isMicrophoneOn != self.isMicrophoneOn
     self.isMicrophoneOn = isMicrophoneOn
     if let id {
-      if hasChanged { ask(CXSetMutedCallAction(call: id, muted: !isMicrophoneOn)) }
+      if hasChanged { askToMute(!isMicrophoneOn, id) }
       if hasChanged && isMicrophoneOn { goOn() }
       return
     }
@@ -72,7 +77,7 @@ final class OngoingCall: NSObject {
       // The call goes on without the system, which then shows nothing of it.
       if error != nil { self.takeSound() }
     }
-    if !isMicrophoneOn { ask(CXSetMutedCallAction(call: id, muted: true)) }
+    if !isMicrophoneOn { askToMute(true, id) }
   }
 
   private func hide() {
@@ -98,6 +103,14 @@ final class OngoingCall: NSObject {
     }
   }
 
+  private func askToMute(_ isMuted: Bool, _ id: UUID) {
+    let action = CXSetMutedCallAction(call: id, muted: isMuted)
+    askedToMute.insert(action.uuid)
+    ask(action) { error in
+      if error != nil { self.askedToMute.remove(action.uuid) }
+    }
+  }
+
   private func tell(isTaken: Bool) {
     channel.invokeMethod("microphoneTaken", arguments: isTaken)
   }
@@ -118,6 +131,7 @@ final class OngoingCall: NSObject {
   }
 
   private func takeSound() {
+    if isHeld { return }
     change { try $0.setActive(true) }
     onSound()
   }
@@ -205,7 +219,7 @@ extension OngoingCall: CXProviderDelegate {
   }
 
   func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
-    if action.isMuted == isMicrophoneOn {
+    if askedToMute.remove(action.uuid) == nil && action.callUUID == id {
       isMicrophoneOn = !action.isMuted
       channel.invokeMethod("mute", arguments: action.isMuted)
     }
