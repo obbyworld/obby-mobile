@@ -120,41 +120,54 @@ class ChoiceRow<T extends Object> extends SettingRow {
   Future<void> _choose(BuildContext context, ValueNotifier<T> value) async {
     // This row can be gone when the reader answers.
     final lasting = Navigator.of(context, rootNavigator: true).context;
-    final chosen = await showObbySheet<T>(
+    final chosen = await chooseOne(
       context,
       title: title,
-      child: Builder(
-        builder: (context) => RadioGroup<T>(
-          groupValue: value.value,
-          onChanged: (option) => Navigator.pop(context, option),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (about.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text(
-                    about,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              for (final option in setting.options!)
-                if (describe(option) case (:final name, :final about))
-                  RadioListTile(
-                    value: option,
-                    title: Text(name),
-                    subtitle: about.isEmpty ? null : Text(about),
-                  ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
+      about: about,
+      options: setting.options!,
+      current: value.value,
+      describe: describe,
     );
     if (chosen == null || !lasting.mounted) return;
     if (await confirm?.call(lasting, chosen) ?? true) value.value = chosen;
   }
 }
+
+Future<T?> chooseOne<T extends Object>(
+  BuildContext context, {
+  required String title,
+  required List<T> options,
+  required T? current,
+  required Choice Function(T option) describe,
+  String about = '',
+}) => showObbySheet<T>(
+  context,
+  title: title,
+  child: Builder(
+    builder: (context) => RadioGroup<T>(
+      groupValue: current,
+      onChanged: (option) => Navigator.pop(context, option),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (about.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(about, style: Theme.of(context).textTheme.bodySmall),
+            ),
+          for (final option in options)
+            if (describe(option) case (:final name, :final about))
+              RadioListTile(
+                value: option,
+                title: Text(name),
+                subtitle: about.isEmpty ? null : Text(about),
+              ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  ),
+);
 
 class TextRow extends SettingRow {
   const new(super.group, this.setting, super.title, {super.about, super.words});

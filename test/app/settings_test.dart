@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -15,6 +14,7 @@ import 'package:obby_mobile/features/settings/setting_group.dart';
 import 'package:obby_mobile/features/settings/setting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 
+import '../engine/fake_push.dart';
 import 'golden_app.dart';
 import 'notification_shade.dart';
 import 'saved_app.dart';
@@ -295,6 +295,45 @@ void main() {
     asked.complete();
     await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(row).value, isTrue);
+  });
+
+  testWidgets('the reader chooses who brings notifications', (tester) async {
+    final push = FakePush.install(carriers: ['world.obby.mobile', 'org.ntfy']);
+    NotificationShade(tester).names = {'org.ntfy': 'ntfy'};
+    final values = await openSettings(tester);
+    final carrier = values.of(Setting.pushCarrier);
+    await tap(tester, 'Notifications');
+    expect(find.textContaining('ntfy brings them and sees when'), findsOne);
+    expect(find.text('Notifications Source'), findsNothing);
+    expect(carrier.value, isEmpty);
+    expect(push.carrier, isNull);
+
+    await tap(tester, 'Show Notifications');
+    expect(carrier.value, 'org.ntfy');
+    await tap(tester, 'Notifications Source');
+    expect(find.textContaining('Google brings them'), findsOne);
+    await tap(tester, 'Google');
+    expect(carrier.value, 'world.obby.mobile');
+    await tap(tester, 'Notifications Source');
+    await tap(tester, 'Off');
+    expect(find.text('They come only while the app is open'), findsOne);
+
+    // The app that the reader chose can be gone.
+    carrier.value = 'org.gone';
+    await tester.pumpAndSettle();
+    expect(find.text('They come only while the app is open'), findsOne);
+  });
+
+  testWidgets('a phone where nothing brings notifications says so', (
+    tester,
+  ) async {
+    FakePush.install();
+    NotificationShade(tester);
+    await openSettings(tester);
+    await tap(tester, 'Notifications');
+    expect(find.textContaining('Install a UnifiedPush app'), findsOne);
+    await tap(tester, 'Show Notifications');
+    expect(find.text('Notifications Source'), findsNothing);
   });
 
   testWidgets('the system chooses the language', (tester) async {

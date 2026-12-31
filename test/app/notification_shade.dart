@@ -28,6 +28,9 @@ final class NotificationShade {
   /// The phone tells only after this whether it allows them.
   Future<void> isAsked = Future.value();
 
+  /// What the reader calls other apps, by their packages.
+  Map<String, String> names = const {};
+
   /// What is on the screen, by its tag.
   final Map<String, Notified> shown = {};
 
@@ -69,6 +72,8 @@ final class NotificationShade {
       case 'isAllowed':
         await isAsked;
         return allows;
+      case 'nameOfApp':
+        return names[call.arguments];
       case 'openSettings':
         opened.add(call.arguments as String);
       case 'shown':

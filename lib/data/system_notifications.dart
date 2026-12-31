@@ -176,6 +176,10 @@ Future<bool> allowNotifications() async =>
 Future<bool> areNotificationsAllowed() async =>
     await _channel.invokeMethod<bool>('isAllowed') ?? false;
 
+/// What the reader calls another app, or null for this one.
+Future<String?> nameOfApp(String package) =>
+    _channel.invokeMethod('nameOfApp', package);
+
 /// Opens the page of the system for our notifications, which are of this
 /// [kind].
 Future<void> openNotificationSettings({required String kind}) =>

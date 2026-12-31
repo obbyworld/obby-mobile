@@ -77,6 +77,7 @@ SettingRow? _rowOf(
   .showNotifications => NotificationsRow(
     .notifications,
     l10n.settingsShowNotifications,
+    connections?.push,
     words: 'alert push sound badge',
   ),
   .highlightMentions => ToggleRow(

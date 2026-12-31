@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -50,6 +51,10 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
                     "isAllowed" ->
                         return@setMethodCallHandler result.success(
                             manager.areNotificationsEnabled()
+                        )
+                    "nameOfApp" ->
+                        return@setMethodCallHandler result.success(
+                            nameOfApp(call.arguments as String)
                         )
                     "allow" -> return@setMethodCallHandler allow(result)
                     else -> return@setMethodCallHandler result.notImplemented()
@@ -164,6 +169,16 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
                 PendingIntent.getBroadcast(context, 0, press, flags),
             )
             .setShowsUserInterface(false)
+    }
+
+    private fun nameOfApp(name: String): String? {
+        if (name == context.packageName) return null
+        val apps = context.packageManager
+        return try {
+            apps.getApplicationLabel(apps.getApplicationInfo(name, 0)).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            name
+        }
     }
 
     private fun createChannel(kind: String) =
