@@ -24,6 +24,7 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart' show foldName;
 import 'package:obby_mobile/features/calls/call_bar.dart';
 import 'package:obby_mobile/features/calls/call_page.dart';
+import 'package:obby_mobile/features/calls/small_call.dart';
 import 'package:obby_mobile/features/media/player/small_window.dart';
 import 'package:obby_mobile/features/media/player/system_controls.dart';
 import 'package:obby_mobile/features/settings/settings_page.dart';
@@ -220,6 +221,8 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
             ? _Unreadable(() => setState(_start))
             : SmallWindow(
                 startup.player,
+                call: startup.calls.spotlight,
+                callBuilder: SmallCall.new,
                 child: SystemControls(startup.player, child: shell!),
               ),
       ),

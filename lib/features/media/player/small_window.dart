@@ -3,15 +3,26 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:obby_mobile/engine/calls/spotlight.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:video_player/video_player.dart';
 
-/// Lets a video go on in a small window over other apps when the reader leaves
-/// ours, and pauses it where there is none.
+/// Lets a call or a video go on in a small window over other apps when the
+/// reader leaves ours, and pauses a video where there is none.
 class SmallWindow extends StatefulWidget {
-  const new(this.player, {required this.child, super.key});
+  const new(
+    this.player, {
+    required this.call,
+    required this.callBuilder,
+    required this.child,
+    super.key,
+  });
 
   final MediaPlayer player;
+
+  /// What a call has to show.
+  final ValueListenable<Spotlight?> call;
+  final Widget Function(Spotlight call) callBuilder;
   final Widget child;
 
   @override
@@ -28,10 +39,13 @@ class _SmallWindowState extends State<SmallWindow> {
     seconds: defaultTargetPlatform == TargetPlatform.iOS ? 1 : 0,
   );
 
+  /// The window keeps it while the people in it change.
+  static const _callShape = Size(3, 4);
+
   late final AppLifecycleListener _lifecycle;
   Timer? _leaving;
   VideoPlayerController? _video;
-  Size? _followed;
+  Map<String, Object>? _followed;
   bool _isAway = false;
   bool _isSmall = false;
 
@@ -44,6 +58,7 @@ class _SmallWindowState extends State<SmallWindow> {
     super.initState();
     _channel.setMethodCallHandler(_answer);
     widget.player.addListener(_follow);
+    widget.call.addListener(_onCall);
     _lifecycle = AppLifecycleListener(
       onPause: () => _leaving = Timer(_timeToOpen, () {
         _isAway = true;
@@ -61,6 +76,7 @@ class _SmallWindowState extends State<SmallWindow> {
   void dispose() {
     _channel.setMethodCallHandler(null);
     widget.player.removeListener(_follow);
+    widget.call.removeListener(_onCall);
     _video?.removeListener(_update);
     _lifecycle.dispose();
     _leaving?.cancel();
@@ -73,7 +89,8 @@ class _SmallWindowState extends State<SmallWindow> {
         setState(() => _isSmall = call.arguments as bool);
         _update();
       case 'closed':
-        widget.player.stop();
+        // A call goes on without a picture.
+        if (widget.call.value == null) widget.player.stop();
       case final unknown:
         throw MissingPluginException(unknown);
     }
@@ -85,27 +102,29 @@ class _SmallWindowState extends State<SmallWindow> {
     _update();
   }
 
+  void _onCall() => setState(_update);
+
   void _update() {
     final value = _video?.value;
     final hasPicture = value != null && !value.size.isEmpty;
     // One that is paused stays in the small window, where it can go on.
-    final size = hasPicture && (value.isPlaying || _isSmall)
-        ? value.size
-        : null;
-    if (size != _followed) {
-      _followed = size;
-      unawaited(
-        _channel.invokeMethod(
-          'follow',
-          size == null
-              ? null
-              : {
-                  'source': 'player',
-                  'width': size.width,
-                  'height': size.height,
-                },
-        ),
-      );
+    final shown = switch (widget.call.value) {
+      final call? => {
+        'source': 'call',
+        'track': call.picture.trackId,
+        'width': _callShape.width,
+        'height': _callShape.height,
+      },
+      null when hasPicture && (value.isPlaying || _isSmall) => {
+        'source': 'player',
+        'width': value.size.width,
+        'height': value.size.height,
+      },
+      null => null,
+    };
+    if (!mapEquals(shown, _followed)) {
+      _followed = shown;
+      unawaited(_channel.invokeMethod('follow', shown));
     }
     if (hasPicture && value.isPlaying && _isAway && !_isSmall) {
       widget.player.pause();
@@ -146,7 +165,12 @@ class _SmallWindowState extends State<SmallWindow> {
             ),
           ),
         ),
-        if (_video case final video? when isSmall)
+        if (widget.call.value case final call? when isSmall)
+          ColoredBox(
+            color: const Color(0xFF000000),
+            child: widget.callBuilder(call),
+          )
+        else if (_video case final video? when isSmall)
           ColoredBox(
             color: const Color(0xFF000000),
             child: Center(

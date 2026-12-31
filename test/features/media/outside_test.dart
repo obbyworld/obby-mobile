@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStream;
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/features/media/player/sound_row.dart';
 import 'package:obby_mobile/features/media/player/video_box.dart';
@@ -53,6 +54,8 @@ extension on WidgetTester {
     await pump();
   }
 }
+
+final class _NoStream extends Fake implements MediaStream;
 
 void main() {
   testMedia('the menu of a message shares and saves its sound', (
@@ -241,6 +244,36 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testMedia('a call goes on in a small window, also when that is closed', (
+      tester,
+      rig,
+    ) async {
+      final told = tester.listen(_smallWindow);
+      rig.players.size = const Size(640, 360);
+      await play(tester, rig, 'a.mp4');
+      rig.player.isBlocked = true;
+      rig.call.value = (
+        id: 'iris',
+        picture: (stream: _NoStream(), trackId: 'camera'),
+        isScreen: false,
+      );
+      await tester.pump();
+      expect(told.last.arguments, containsPair('source', 'call'));
+      expect(told.last.arguments, containsPair('track', 'camera'));
+      expect(find.text('call'), findsNothing);
+
+      await tester.say(_smallWindow, 'changed', true);
+      expect(find.text('call'), findsOne);
+      expect(find.byType(VideoPlayer), findsNothing);
+      await tester.say(_smallWindow, 'closed');
+      expect(rig.player.playable, isNotNull);
+
+      rig.call.value = null;
+      await tester.say(_smallWindow, 'changed', false);
+      expect(find.text('call'), findsNothing);
+      expect(told.last.arguments, isNull);
+    });
 
     testMedia('a small window that is closed stops the video', (
       tester,

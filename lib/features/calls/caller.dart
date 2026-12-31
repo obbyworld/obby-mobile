@@ -1,6 +1,7 @@
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
 import 'package:obby_mobile/engine/calls/media_link.dart';
+import 'package:obby_mobile/engine/calls/spotlight.dart';
 
 /// What the call screen shows of one person.
 typedef Caller = ({
@@ -34,10 +35,8 @@ List<Caller> callersOf(Call call) {
 }
 
 Caller _callerOf(CaseFolded id, VoiceParticipant person, Picture? picture) {
-  final VoiceParticipant(:nick, :role, :mic, :video, :screen) = person;
+  final VoiceParticipant(:nick, :role, :mic, :screen, :sendsPicture) = person;
   final isSpeaking = person.speaking == .on;
-  final sendsPicture =
-      video == .on || screen == .on || video == null && screen == null;
   return (
     id: id,
     nick: nick,
