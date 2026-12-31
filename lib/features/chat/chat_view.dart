@@ -442,6 +442,8 @@ class _ChatViewState extends State<ChatView> {
               ], _session.fold)
             : null,
       ),
+      ignores: _session.ignores,
+      hostsOf: _session.hostsOf,
       avatars: widget.avatars,
       onReplyTo: (msgid) => unawaited(_goTo(msgid)),
       onPerson: widget.onPerson,

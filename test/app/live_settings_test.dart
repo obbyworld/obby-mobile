@@ -29,8 +29,12 @@ void main() {
     WidgetTester tester, {
     List<String> says = const [],
     void Function(ValueStore values)? change,
+    bool Function(ScriptedClient client, String line)? answer,
   }) async {
-    final server = await ScriptedServer.start(offers: 'message-tags');
+    final server = await ScriptedServer.start(
+      offers: 'message-tags',
+      answer: answer,
+    );
     final values = await tester.open(
       await phoneOn(
         server.port,
@@ -188,6 +192,67 @@ void main() {
       ..say('@+typing=active :bob!u@h TAGMSG #tea');
     await tester.until(() => shows('typing'));
     expect((shows('bob'), shows('eve')), (true, false));
+    await tester.leave();
+  });
+
+  testWidgets('who is ignored by where they come from is out everywhere', (
+    tester,
+  ) async {
+    final (server, values) = await openTea(
+      tester,
+      answer: (client, line) {
+        // Bob is there before us, and never says a word.
+        if (line == 'WHO #tea') {
+          client
+            ..say(':irc.test 352 maya #tea u bad.example irc.test bob H :0 Bob')
+            ..say(':irc.test 315 maya #tea :End');
+        }
+        return line == 'WHO #tea';
+      },
+      says: [
+        ':ada!u@h JOIN #tea',
+        ':eve!u@bad.example JOIN #tea',
+        '@msgid=a :ada!u@h PRIVMSG #tea :who is it?',
+        for (final (sender, emoji) in [
+          ('ada!u@h', '👍'),
+          ('eve!u@bad.example', '👎'),
+          ('maya!u@h', '👎'),
+          ('bob!u@bad.example', '🎉'),
+        ])
+          '@+reply=a;+draft/react=$emoji :$sender TAGMSG #tea',
+      ],
+      change: (values) =>
+          values.of(Setting.ignoreList).value = ['*!*@bad.example'],
+    );
+    for (final (nick, host) in [
+      ('eve', 'bad.example'),
+      ('bob', 'bad.example'),
+      ('ada', 'h'),
+    ]) {
+      server.clients.last
+        ..say('@+typing=active :$nick!u@$host TAGMSG #tea')
+        ..say(':$nick!u@$host INVITE maya #by-$nick');
+    }
+    server.clients.last.say(':eve!u@bad.example PRIVMSG maya :psst');
+    server.clients.last.say(':ada!u@h PRIVMSG maya :hello');
+
+    bool isRight() =>
+        shows('\u2068ada\u2069 is typing') &&
+        shows('👍 1') &&
+        shows('👎 1') &&
+        !shows('🎉');
+    await tester.until(isRight);
+    await tester.binding.handlePopRoute();
+    await tester.until(
+      () => find.widgetWithText(ChatRow, 'ada').evaluate().isNotEmpty,
+    );
+    await tester.until(() => shows('#by-ada') && !shows('#by-bob'));
+    expect(shows('#by-eve'), isFalse);
+    expect(find.widgetWithText(ChatRow, 'eve'), findsNothing);
+
+    values.of(Setting.ignoreList).value = [];
+    await tester.until(() => shows('#by-eve') && shows('#by-bob'));
+    await tester.until(() => shows('👎 2') && shows('🎉 1'));
     await tester.leave();
   });
 

@@ -129,6 +129,8 @@ ChatScope demoScope({
     fold: (text) => text.toLowerCase(),
     names: mentionPattern(['maya'], (text) => text.toLowerCase()),
   ),
+  ignores: (_) => false,
+  hostsOf: (_) => ValueNotifier(null),
   avatars: (context, metadata, fallback) => fallback,
   onReplyTo: onReplyTo ?? (_) {},
   onPerson: onPerson ?? (_) {},

@@ -199,12 +199,9 @@ final class ServerNews {
     final saved = {for (final chat in _saved.value) chat.target: chat};
     final unread = <CaseFolded, Unread>{};
     final closed = <CaseFolded>{};
-    final ignored = _session.ignored;
     for (final target in _session.targets.value) {
       final id = _session.fold(target.name);
-      final isIgnored =
-          !target.isChannel &&
-          ignored.hides(target.name, host: target.person?.host);
+      final isIgnored = !target.isChannel && _session.ignores(target.name);
       if (isIgnored || _isClosed(target, id, saved[id])) {
         closed.add(id);
         continue;
@@ -288,10 +285,9 @@ final class ServerNews {
     )) {
       _isGreeting = false;
     }
-    if (event case ObbyEventInvited(:final channel, :final nick, :final by)
+    if (event case ObbyEventInvited(:final channel, :final nick)
         when _session.fold(nick) ==
-                _session.fold(_session.state.value.me.nick) &&
-            !_session.ignored.hides(by)) {
+            _session.fold(_session.state.value.me.nick)) {
       _removeInvites(channel);
       _invites.value = [event, ..._invites.value.take(_mostInvites - 1)];
     } else if (event case ObbyEventModelChanged(

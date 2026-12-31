@@ -99,10 +99,15 @@ final class Session {
     (channel) => _read(_membersOf(channel)),
     areLarge: true,
   );
-  late final LiveValues<Person?> _people = LiveValues(
-    null,
-    (nick) => _read(_personOf(nick)),
-  );
+  late final LiveValues<Person?> _people = LiveValues(null, (nick) async {
+    final person = await _read(_personOf(nick));
+    if (person?.host case final host?) _hosts[nick] = host;
+    return person;
+  });
+
+  /// Where whoever used a nick last came from. It stays when they leave, since
+  /// their reactions do too.
+  final Map<CaseFolded, String> _hosts = {};
   final _events = StreamController<List<ObbyEvent>>.broadcast();
   final _changes = StreamController<ChatChanges>.broadcast();
 
@@ -360,7 +365,15 @@ final class Session {
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
 
-  /// Whom the reader wants to hear nothing of.
+  /// Whether the reader wants to hear nothing of [nick], with what we know of
+  /// them now. [hostsOf] tells when we know more.
+  bool ignores(String nick) => ignored.hides(nick, host: _hosts[fold(nick)]);
+
+  Listenable hostsOf(Iterable<String> nicks) => Listenable.merge([
+    if (ignored.asksForHost)
+      for (final nick in nicks) personOf(nick),
+  ]);
+
   IgnoreList get ignored =>
       IgnoreList(_values.of(Setting.ignoreList).value, fold: fold);
 
@@ -686,8 +699,10 @@ final class Session {
 
   void _onChange(ModelChange change) {
     switch (change) {
-      case ModelChangeMessageAdded() ||
-          ModelChangeChannelTopicChanged() ||
+      case ModelChangeMessageAdded(:final message):
+        _learnHost(message);
+        _targets.markStale();
+      case ModelChangeChannelTopicChanged() ||
           ModelChangeChannelModesChanged() ||
           ModelChangeReadMarkerMoved():
         _targets.markStale();
@@ -727,8 +742,24 @@ final class Session {
     }
   }
 
+  void _learnHost(ChatMessage message) {
+    final ChatMessage(:sender, :host, :kind, :historical) = message;
+    if (host == null) return;
+    for (final nick in [
+      sender,
+      if (kind case MessageKindNick(:final newNick)) newNick,
+    ]) {
+      historical
+          ? _hosts.putIfAbsent(fold(nick), () => host)
+          : _hosts[fold(nick)] = host;
+    }
+  }
+
   void _onTargets() {
     final targets = _targetsByKey();
+    for (final MapEntry(key: name, value: target) in targets.entries) {
+      if (target.person?.host case final host?) _hosts[name] = host;
+    }
     for (final MapEntry(key: name, value: target) in _targetByName.entries) {
       target.value = targets[fold(name)];
     }

@@ -76,7 +76,15 @@ class _Chat extends StatelessWidget {
                 session?.problem,
                 startup.values.of(Setting.ignoreList),
               ]),
-              builder: (context, _) => _buildHeader(context, startup, session),
+              builder: (context, _) => ListenableBuilder(
+                listenable: Listenable.merge([
+                  session?.hostsOf(
+                    session.targetOf(chat).value?.typing ?? const [],
+                  ),
+                ]),
+                builder: (context, _) =>
+                    _buildHeader(context, startup, session),
+              ),
             ),
             PlayingStrip(shell),
             if ((session, startup.news[session]) case (
@@ -161,7 +169,7 @@ class _Chat extends StatelessWidget {
       onMembers: session != null && target.isChannel
           ? () => shell.openSide(SidePane.members)
           : null,
-      ignored: session?.ignored,
+      ignores: session?.ignores ?? (_) => false,
       pictures: _picture,
       onTap: session == null
           ? null

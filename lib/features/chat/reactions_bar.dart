@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
@@ -18,14 +19,30 @@ class ReactionsBar extends StatelessWidget {
   final ChatMessage message;
   final ChatScope scope;
 
+  bool _isShown(String nick) =>
+      scope.fold(nick) == scope.fold(scope.me) || !scope.ignores(nick);
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: scope.hostsOf(message.reactions.values.flattened.toSet()),
+    builder: (context, _) => _buildBar(),
+  );
+
+  Widget _buildBar() {
     final mine = scope.reactionsOfMine(message);
+    final shown = {
+      for (final MapEntry(key: emoji, value: nicks)
+          in message.reactions.entries)
+        if (nicks.where(_isShown).toList() case final nicks
+            when nicks.isNotEmpty)
+          emoji: nicks,
+    };
     return Wrap(
       spacing: 6,
       children: [
-        for (final MapEntry(key: emoji, value: nicks)
-            in message.reactions.entries.take(_mostShown))
+        for (final MapEntry(key: emoji, value: nicks) in shown.entries.take(
+          _mostShown,
+        ))
           _Reaction(
             emoji,
             nicks,

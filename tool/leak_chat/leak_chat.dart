@@ -156,6 +156,8 @@ class LeakChat extends StatelessWidget {
         ),
       ),
       parser: _parser,
+      ignores: (_) => false,
+      hostsOf: (_) => ValueNotifier(null),
       avatars: (_, metadata, fallback) =>
           _avatarAt(metadata['avatar']) ?? fallback,
       onReplyTo: (_) {},

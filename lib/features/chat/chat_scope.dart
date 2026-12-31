@@ -56,6 +56,8 @@ final class ChatScope {
     required this.onPerson,
     required this.onIrcLink,
     required this.messages,
+    required this.ignores,
+    required this.hostsOf,
     this.previewImages,
     this.emoji,
     this.media,
@@ -88,6 +90,12 @@ final class ChatScope {
   final CaseFolded Function(String nick) fold;
   final ValueListenable<Person?> Function(String nick) personOf;
   final MessageParser parser;
+
+  /// Whose reactions nobody wants to see.
+  final bool Function(String nick) ignores;
+
+  /// Tells when [ignores] may answer differently for one of these nicks.
+  final Listenable Function(Iterable<String> nicks) hostsOf;
   final AvatarBuilder avatars;
 
   /// Goes to the message with this msgid.

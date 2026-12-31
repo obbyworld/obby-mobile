@@ -129,6 +129,7 @@ class _ServerChatsState extends State<ServerChats> {
           _session?.problem,
           _news?.unread,
           _news?.invites,
+          _values.of(Setting.ignoreList),
           _news?.unseen,
           _of(Setting.serverName),
           _of(Setting.isEnabled),
@@ -196,7 +197,13 @@ class _ServerChatsState extends State<ServerChats> {
           NickStrip(session, news),
         ],
         for (final invite in _news?.invites.value ?? <ObbyEventInvited>[])
-          _inviteStrip(invite),
+          if (_session case final session?)
+            ListenableBuilder(
+              listenable: session.hostsOf([invite.by]),
+              builder: (_, _) => session.ignores(invite.by)
+                  ? const SizedBox.shrink()
+                  : _inviteStrip(invite),
+            ),
       ],
     );
   }
