@@ -307,6 +307,7 @@ class _MaskReachViewState extends State<MaskReachView> {
   void initState() {
     super.initState();
     _sources.addListener(_onChange);
+    if (widget.typed.text.isNotEmpty) _onChange();
   }
 
   @override

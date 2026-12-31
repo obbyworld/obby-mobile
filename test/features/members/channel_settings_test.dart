@@ -243,6 +243,27 @@ void main() {
     expect(find.text('The server refused: Full'), findsOneWidget);
   });
 
+  testWidgets('says whom a typed ban hits after the list moved', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester);
+    room.lists['b'] = [
+      for (var i = 0; i < 40; i++) ListedMask(mask: 'troll$i!*@*'),
+    ];
+    await open(tester, room);
+    await press(tester, find.text('Bans'));
+    await tester.enterText(find.byType(TextField), 'cafe.example.org');
+    await tester.pump(MaskReachView.wait);
+    expect(find.text('Hits ada, bob'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.byType(MaskReachView, skipOffstage: false), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    await tester.pump(MaskReachView.wait);
+    expect(find.text('Hits ada, bob'), findsOneWidget);
+  });
+
   testWidgets('says whom a typed ban hits, and sends all of it', (
     tester,
   ) async {
