@@ -390,6 +390,10 @@ final class Outbox extends ChangeNotifier {
     final earlier = [for (final message in _outgoing) message._settled.future];
     final message = Outgoing._(chat, draft, isKept: isKept);
     _outgoing.add(message);
+    // It can wait behind others until the encryption has ended.
+    if (_isEncrypted(message._readers)) {
+      message._stop(const NoFilesHere(.encrypted));
+    }
     notifyListeners();
     unawaited(_run(message, earlier));
   }

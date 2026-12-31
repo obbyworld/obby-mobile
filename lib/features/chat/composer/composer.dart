@@ -971,6 +971,7 @@ class _ComposerState extends State<Composer> {
         : command?.resolve(
                 chat: _chat,
                 isChannel: _session.isChannel,
+                showsEncrypted: _session.showsEncrypted,
                 say: (text, kind) =>
                     _session.say(_chat, text, answered: _answered, kind: kind),
               ) ??

@@ -54,23 +54,31 @@ final class TypedCommand {
   static int endOfName(String text) => _start.matchAsPrefix(text)?.end ?? 0;
 
   /// What the engine has to do, or what is [Missing]. [say] says a text in the
-  /// open [chat].
+  /// open [chat]. What goes to somebody for whom it [showsEncrypted] never
+  /// leaves as plain text.
   ({List<Command> commands, Missing? missing}) resolve({
     required String chat,
     required bool Function(String name) isChannel,
+    required bool Function(String nick) showsEncrypted,
     required CommandSend Function(String text, SendKind kind) say,
   }) {
     final plain = withoutCodes(rest);
     final words = plain.split(_space);
     final first = words.first;
     final others = rest.replaceFirst(_firstWord, '');
+    final encryptedOnly = _namesIn(first).any(showsEncrypted) ? true : null;
     return switch (name) {
       'me' when rest.isEmpty => _needs(.text),
       'me' => _does(say(rest, .action)),
       'msg' || 'whisper' when first.isEmpty => _needs(.nick),
       'msg' || 'whisper' when others.isEmpty => _needs(.text),
       'msg' => _does(
-        CommandSend(id: Session.newId(), target: first, text: others),
+        CommandSend(
+          id: Session.newId(),
+          target: first,
+          text: others,
+          encryptedOnly: encryptedOnly,
+        ),
       ),
       'whisper' when isChannel(chat) => _does(
         CommandSend(
@@ -78,6 +86,7 @@ final class TypedCommand {
           target: first,
           text: others,
           context: chat,
+          encryptedOnly: encryptedOnly,
         ),
       ),
       'whisper' => _needs(.channel),
