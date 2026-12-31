@@ -198,6 +198,15 @@ void main() {
     expect(players.isPlaying, isTrue);
     expect(players.opened, hasLength(1));
 
+    final Startup(:calls, :connections) = tester
+        .state<ObbyAppState>(find.byType(ObbyApp))
+        .startup!;
+    calls.join(connections!['one']!, '^talk');
+    await tester.until(() => !players.isPlaying);
+    calls.leave();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect((players.alive, players.isPlaying), (1, false));
+
     await tester.tapText('cats');
     server.clients.last.say(':bob!u@h REDACT #tea p');
     await tester.until(() => players.alive == 0);

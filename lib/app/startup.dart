@@ -54,7 +54,13 @@ final class Startup extends ChangeNotifier {
 
   late final PublicServers publicServers = PublicServers(gate);
 
-  late final Calls calls = Calls(values);
+  late final Calls calls = Calls(values)..current.addListener(_quietPlayer);
+
+  /// The people in a call would hear it.
+  void _quietPlayer() {
+    if (calls.current.value == null) return;
+    player.state is PlayLoading ? player.stop() : player.pause();
+  }
 
   /// Null until the key store has opened.
   SecretStore? get secrets => _secrets;
