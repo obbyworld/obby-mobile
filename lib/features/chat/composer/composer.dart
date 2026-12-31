@@ -1451,11 +1451,12 @@ class _ComposerState extends State<Composer> {
               if (isRecording || canRecord)
                 VoiceButton(_voice, key: const ValueKey('voice'))
               else if (!isEmpty || !hasSent)
-                Tooltip(
-                  message: texts.composerSend,
+                TooltipTheme(
                   // A slow tap would show it in place of sending.
-                  triggerMode: TooltipTriggerMode.manual,
+                  data: TooltipTheme.of(context)
+                      .copyWith(triggerMode: TooltipTriggerMode.manual),
                   child: IconButton(
+                    tooltip: texts.composerSend,
                     color: ObbyColors.of(context).accent,
                     icon: const Icon(Icons.send_rounded),
                     onPressed: _call != null

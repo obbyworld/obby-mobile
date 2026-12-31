@@ -17,24 +17,25 @@ import 'package:record/record.dart';
 final class VoiceRecording extends ChangeNotifier {
   new _(this._recorder, Stream<Uint8List> sound) {
     _subscriptions = [
-      sound.listen((part) {
-        _length.start();
-        _sound.add(part);
-      }, onDone: _end),
-      _recorder.onAmplitudeChanged(_step).listen(_measure),
+      sound.listen(
+        (part) {
+          _length.start();
+          _sound.add(part);
+        },
+        onError: _end,
+        onDone: _end,
+      ),
+      _recorder.onAmplitudeChanged(_step).listen(_measure, onError: _end),
       // The system pauses it for a phone call, and when a headset goes away.
       _recorder
           .onStateChanged()
           .where((state) => state != RecordState.record)
-          .listen((_) => _end()),
+          .listen(_end, onError: _end),
     ];
-    _keepScreenOn(true);
   }
 
   static const _step = Duration(milliseconds: 100);
   static const _quietest = -50.0;
-
-  static const _phone = OptionalMethodChannel('world.obby.mobile/call');
 
   final AudioRecorder _recorder;
   late final List<StreamSubscription<void>> _subscriptions;
@@ -71,16 +72,12 @@ final class VoiceRecording extends ChangeNotifier {
     return recording;
   }
 
-  /// A recording ends when the screen turns off.
-  static void _keepScreenOn(bool isOn) =>
-      unawaited(_phone.invokeMethod<void>('keepScreenOn', isOn));
-
   void _measure(Amplitude amplitude) {
     levels.add((1 - amplitude.current / _quietest).clamp(0, 1));
     notifyListeners();
   }
 
-  void _end() {
+  void _end([Object? _]) {
     _length.stop();
     if (!_ended.isCompleted) _ended.complete();
   }
@@ -99,7 +96,6 @@ final class VoiceRecording extends ChangeNotifier {
 
   Future<void> _close() async {
     _end();
-    _keepScreenOn(false);
     try {
       await _recorder.stop();
       // Else the speaker of an iPhone stays in the mode for calls.

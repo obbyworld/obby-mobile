@@ -61,7 +61,8 @@ class _SoundPreviewState extends State<SoundPreview> {
     final player = _player = VideoPlayerController.file(widget.file);
     player.addListener(() {
       if (_player != player) return;
-      if (player.value.isCompleted || player.value.hasError) return _stop();
+      if (player.value.hasError) _canPlay = false;
+      if (player.value.isCompleted || !_canPlay) return _stop();
       setState(() {});
     });
     try {

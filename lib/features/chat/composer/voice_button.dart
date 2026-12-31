@@ -35,12 +35,13 @@ class VoiceButton extends StatelessWidget {
             if (finger.localOffsetFromOrigin.dy < -_toLock) voice.lock();
           },
           onLongPressEnd: (_) => voice.release(),
-          onLongPressCancel: voice.lock,
-          child: Tooltip(
-            message: isRecording ? texts.voiceStop : texts.voiceRecord,
+          onLongPressCancel: voice.release,
+          child: TooltipTheme(
             // A long press records.
-            triggerMode: TooltipTriggerMode.manual,
+            data: TooltipTheme.of(context)
+                .copyWith(triggerMode: TooltipTriggerMode.manual),
             child: IconButton(
+              tooltip: isRecording ? texts.voiceStop : texts.voiceRecord,
               style: isRecording
                   ? IconButton.styleFrom(
                       backgroundColor: colors.accent,

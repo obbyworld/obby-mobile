@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +48,7 @@ void main() {
     ComposerFixture it, [
     Duration time = const Duration(seconds: 3),
   ]) async {
+    await it.hearFromEngine();
     microphone.hear();
     await it.hearFromEngine();
     await tester.pump(time);
@@ -106,6 +109,53 @@ void main() {
     await expectPreview(tester, it);
   });
 
+  testWidgets('it ends when the system takes the touch', (tester) async {
+    final it = await start(tester);
+    final finger = await tester.startGesture(tester.getCenter(record));
+    await tester.pump(const Duration(milliseconds: 600));
+    await hear(tester, it);
+    await finger.cancel();
+    await expectPreview(tester, it);
+  });
+
+  testWidgets('two starts at once are one recording', (tester) async {
+    final it = await start(tester);
+    final isReady = Completer<void>();
+    microphone.readiness = isReady.future;
+    await tester.tap(record);
+    await it.hearFromEngine();
+    const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await tester.tap(record);
+    await it.hearFromEngine();
+    isReady.complete();
+    await it.hearFromEngine();
+    expect(microphone.started, 1);
+    await hear(tester, it);
+    await tester.tap(stop);
+    await expectPreview(tester, it);
+  });
+
+  testWidgets('a start that comes too late records nothing', (tester) async {
+    final it = await start(tester);
+    final isReady = Completer<void>();
+    microphone.readiness = isReady.future;
+    await tester.tap(record);
+    await it.hearFromEngine();
+    await it.leave();
+    isReady.complete();
+    await it.hearFromEngine();
+    expect(microphone.started, 1);
+    expect(microphone.isOn, isFalse);
+    expect(microphone.alive, 0);
+    expect(screenIsKeptOn, isEmpty);
+    expect(draftOf(it).isEmpty, isTrue);
+  });
+
   testWidgets('it goes on when the finger moves up', (tester) async {
     final it = await start(tester);
     final finger = await tester.startGesture(tester.getCenter(record));
@@ -150,6 +200,7 @@ void main() {
           },
         ),
         ('the phone rings', (_, _) => microphone.interrupt()),
+        ('the microphone fails', (_, _) => microphone.fail()),
         ('a call starts', (_, it) => it.calls.join(it.session, '#garden')),
       ]) {
     testWidgets('it is a draft when $what', (tester) async {
@@ -212,6 +263,23 @@ void main() {
     expect(draftOf(it).isEmpty, isTrue);
   });
 
+  testWidgets('a screen reader hears what the buttons do', (tester) async {
+    final it = await start(tester);
+    void expectButton(Finder button, String name) => expect(
+      tester.getSemantics(button),
+      isSemantics(tooltip: name, isButton: true, hasTapAction: true),
+    );
+    expectButton(record, 'Record voice message');
+    await tester.tap(record);
+    await it.hearFromEngine();
+    expectButton(stop, 'Stop recording');
+    await tester.tap(find.byTooltip('Discard'));
+    await it.hearFromEngine();
+    await it.focus();
+    await it.keyboardSays('hi');
+    expectButton(it.sendButton, 'Send message');
+  });
+
   testWidgets('it is offered in an empty field of a chat that takes files', (
     tester,
   ) async {
@@ -229,10 +297,12 @@ void main() {
     it.calls.leave();
     await tester.pump();
     expect(record, findsOne);
+    await it.show(chat: 'bob');
+    expect(record, findsOne);
     await it.know(
       fileHosts: _host,
       targets: [
-        targetOf('#garden', encryption: const EncryptionStateNegotiating()),
+        targetOf('bob', encryption: const EncryptionStateNegotiating()),
       ],
     );
     await tester.pump();
@@ -303,6 +373,20 @@ void main() {
     addTearDown(it.calls.leave);
     await it.hearFromEngine();
     expect(players.alive, 0);
+  });
+
+  testWidgets('a sound that breaks is not offered again', (tester) async {
+    final players = FakePlayers();
+    VideoPlayerPlatform.instance = players;
+    final it = await start(tester);
+    await it.attach({'voice-message-1.aac': FakeRecorder.frame});
+    await tester.tap(find.byTooltip('Play'));
+    await it.hearFromEngine();
+    players.fail();
+    await it.hearFromEngine();
+    expect(players.alive, 0);
+    expect(find.byTooltip('Play'), findsNothing);
+    expect(find.text('Voice message'), findsOne);
   });
 
   testWidgets('a draft of its own keeps the setting of the disk', (

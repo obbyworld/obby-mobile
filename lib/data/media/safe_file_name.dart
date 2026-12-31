@@ -26,8 +26,9 @@ String safeFileName(String name, MediaFormat? format) {
 /// How the names of voice messages start, ours and those of other clients.
 const voiceMessage = 'voice-message';
 
-/// The time of now, for the names of files that we make.
-String timeForName() => DateTime.now()
+/// The time of now, for the names of files that we make. It tells nobody in
+/// which time zone the reader is.
+String timeForName() => DateTime.timestamp()
     .toIso8601String()
     .split('.')
     .first

@@ -8,11 +8,17 @@ final class FakeRecorder extends RecordPlatform {
   bool isAllowed = true;
   bool hasMicrophone = true;
 
+  /// What it waits for before it records, such as a slow headset.
+  Future<void> readiness = Future.value();
+
   /// What the last recording was asked to be.
   late RecordConfig config;
 
   /// How many recorders were opened and not closed.
   int alive = 0;
+
+  /// How many of them have recorded.
+  int started = 0;
   double loudness = -20;
 
   StreamController<Uint8List>? _sound;
@@ -31,6 +37,9 @@ final class FakeRecorder extends RecordPlatform {
   /// The system takes the microphone, for a phone call.
   void interrupt() => _states.add(RecordState.pause);
 
+  /// The system loses the microphone.
+  void fail() => _sound!.addError(PlatformException(code: 'record'));
+
   @override
   Future<void> create(String recorderId) async => alive++;
 
@@ -44,6 +53,8 @@ final class FakeRecorder extends RecordPlatform {
     RecordConfig config,
   ) async {
     this.config = config;
+    await readiness;
+    started++;
     if (!hasMicrophone) throw PlatformException(code: 'record');
     return (_sound = StreamController()).stream;
   }

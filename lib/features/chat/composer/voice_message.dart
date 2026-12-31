@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:obby_mobile/data/media/voice_recording.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 
@@ -47,20 +48,30 @@ final class VoiceMessage extends ChangeNotifier {
   /// Whether the reader still wants the recording that is about to start.
   bool _isWanted = false;
 
+  /// Whether one is about to start, which can take long.
+  bool _isStarting = false;
+
   Future<void> start({required bool isHeld}) async {
     if (_isWanted || _calls.running != null) return;
     _isWanted = true;
     _isHeld = isHeld;
     _onSound();
+    // The one that the reader no longer wanted is wanted again.
+    if (_isStarting) return;
+    _isStarting = true;
     final VoiceRecording? recording;
     try {
       recording = await VoiceRecording.start();
     } on PlatformException {
       return _fail(.failed);
+    } finally {
+      _isStarting = false;
     }
     if (recording == null) return _fail(.notAllowed);
     if (!_isWanted) return await recording.discard();
     _recording = recording..addListener(_measure);
+    // A recording ends when the screen turns off.
+    CallPhone.keepScreenOn(isOn: true);
     unawaited(recording.ended.then((_) => _finish(recording)));
     unawaited(_askHost(recording));
     notifyListeners();
@@ -118,10 +129,13 @@ final class VoiceMessage extends ChangeNotifier {
   }
 
   VoiceRecording? _take() {
-    final recording = _recording?..removeListener(_measure);
+    final recording = _recording;
     _recording = null;
     _isWanted = _isHeld = false;
-    if (recording != null) notifyListeners();
+    if (recording == null) return null;
+    recording.removeListener(_measure);
+    CallPhone.keepScreenOn(isOn: false);
+    notifyListeners();
     return recording;
   }
 
