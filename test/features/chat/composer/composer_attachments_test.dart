@@ -175,6 +175,30 @@ void main() {
     await it.finishUploads();
   });
 
+  testWidgets('a file waits for the connection, unless the reader changes '
+      'what they send', (tester) async {
+    final it = await start(tester);
+    Future<void> sendOffline() async {
+      await it.know(phase: .disconnected, targets: [], fileHosts: _host);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      expect(find.text('Sends when the chat is ready'), findsOne);
+    }
+
+    await it.attach({'cat.png': onePixelPng, 'notes.txt': _words});
+    await sendOffline();
+    await tester.tap(find.byTooltip('Remove attachment\ncat.png'));
+    await it.know(fileHosts: _host);
+    expect(it.session.outbox.to('#garden'), isEmpty);
+    expect(filesIn(it), ['notes.txt']);
+
+    await sendOffline();
+    await it.know(fileHosts: _host);
+    await it.finishUploads();
+    expect(find.textContaining('Could not reach the file host'), findsOne);
+    expect(filesIn(it), ['notes.txt']);
+  });
+
   testWidgets('a reply comes back with its files', (tester) async {
     final it = await start(tester);
     it.answering.value = messageOf(

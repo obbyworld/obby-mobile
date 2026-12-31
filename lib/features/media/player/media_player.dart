@@ -96,9 +96,12 @@ final class MediaPlayer extends ChangeNotifier {
   set isBlocked(bool isBlocked) {
     if (isBlocked == _isBlocked) return;
     _isBlocked = isBlocked;
-    if (isBlocked) state is PlayLoading ? stop() : pause();
+    if (isBlocked) quiet();
     notifyListeners();
   }
+
+  /// Ends what the reader would hear now.
+  void quiet() => state is PlayLoading ? stop() : pause();
 
   PlayState? stateOf(Playable playable) =>
       playable == _playable ? _state : null;

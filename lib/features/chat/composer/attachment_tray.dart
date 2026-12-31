@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mime/mime.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/media/hand_over.dart';
+import 'package:obby_mobile/data/media/safe_file_name.dart';
+import 'package:obby_mobile/features/chat/composer/sound_preview.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/one_line.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -21,6 +23,7 @@ class AttachmentTray extends StatelessWidget {
     required this.preparing,
     required this.onRemove,
     required this.onLeave,
+    required this.onSound,
     super.key,
   });
 
@@ -32,6 +35,9 @@ class AttachmentTray extends StatelessWidget {
 
   /// Moves the focus on when no file comes after the one that had it.
   final VoidCallback onLeave;
+
+  /// The reader listens to one of them.
+  final VoidCallback onSound;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -48,6 +54,7 @@ class AttachmentTray extends StatelessWidget {
             onLeave: index + 1 < files.length
                 ? FocusScope.of(context).nextFocus
                 : onLeave,
+            onSound: onSound,
           ),
         for (var i = 0; i < preparing; i++)
           SizedBox.square(
@@ -72,35 +79,42 @@ class _Attachment extends StatelessWidget {
     this.file, {
     required this.onRemove,
     required this.onLeave,
+    required this.onSound,
     super.key,
   });
 
   final File file;
   final VoidCallback onRemove;
   final VoidCallback onLeave;
+  final VoidCallback onSound;
 
   @override
   Widget build(BuildContext context) {
     final texts = L10n.of(context);
     final colors = ObbyColors.of(context);
-    final name = shownName(p.basename(file.path));
+    final fileName = p.basename(file.path);
+    final name = fileName.startsWith(voiceMessage)
+        ? texts.mediaVoiceMessage
+        : shownName(fileName);
+    final title = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _longestName),
+      child: OneLine(name, style: Theme.of(context).textTheme.bodySmall),
+    );
     return Material(
       color: colors.chat,
       borderRadius: BorderRadius.circular(ObbyRadius.control),
       clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
-          _buildPreview(context),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _longestName),
-              child: OneLine(
-                name,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+          if (lookupMimeType(file.path)?.startsWith('audio/') ?? false)
+            SoundPreview(file, title: title, side: _height, onSound: onSound)
+          else ...[
+            _buildPreview(context),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: title,
             ),
-          ),
+          ],
           Builder(
             builder: (button) => IconButton(
               tooltip: '${texts.fileSave}\n$name',
@@ -133,7 +147,6 @@ class _Attachment extends StatelessWidget {
     final icon = Icon(switch (type.split('/').first) {
       'image' => Icons.image_outlined,
       'video' => Icons.movie_outlined,
-      'audio' => Icons.graphic_eq_rounded,
       _ => Icons.insert_drive_file_outlined,
     }, color: ObbyColors.of(context).muted);
     final pixels = (_height * MediaQuery.devicePixelRatioOf(context)).ceil();

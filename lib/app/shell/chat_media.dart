@@ -89,7 +89,7 @@ final class ChatMedia {
     ChatMessage message,
     ParsedMessage parsed,
     ChatScope scope, {
-    required Widget text,
+    required Widget Function(ParsedMessage said) text,
     Widget? preview,
   }) => MessageMedia(
     message: message,

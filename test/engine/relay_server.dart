@@ -14,9 +14,9 @@ Future<ScriptedServer> startRelay({
     port: port,
     offers: 'message-tags echo-message',
     answer: (client, line) {
+      if (loses?.call(line) ?? false) return true;
       final match = _message.firstMatch(line);
       if (match == null) return false;
-      if (loses?.call(line) ?? false) return true;
       final tags = 'msgid=${sent++};${match[1] ?? ''}';
       final reader = server.clients
           .where((other) => other.nick == match[3])

@@ -36,6 +36,20 @@ void main() {
       .whereType<File>()
       .any((file) => file.readAsStringSync().contains(text));
 
+  test('the folder of a copy goes with its last file', () async {
+    final copies = Directory('${picker.path}/hand_over1')..createSync();
+    final [cat, dog] = [
+      for (final name in ['cat.txt', 'dog.txt'])
+        File('${copies.path}/$name')..writeAsStringSync(name),
+    ];
+    await drafts.attach(cat);
+    expect(dog.existsSync(), isTrue);
+    await drafts.attach(dog);
+    expect(copies.existsSync(), isFalse);
+    await drafts.attach(picked('open.txt'));
+    expect(picker.existsSync(), isTrue);
+  });
+
   test('a draft survives a restart with its reply and attachments', () async {
     final source = picked('cat.txt');
     final attachment = await drafts.attach(source);

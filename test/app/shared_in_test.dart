@@ -20,11 +20,8 @@ import 'saved_app.dart';
 Shared _shared({
   String text = '',
   List<ReceivedFile> files = const [],
-  bool isComplete = true,
-}) => (
-  text: text,
-  files: SynchronousFuture((files: files, isComplete: isComplete)),
-);
+  MissingFiles? missing,
+}) => (text: text, files: SynchronousFuture((files: files, missing: missing)));
 
 void main() {
   LiveTestWidgetsFlutterBinding.ensureInitialized();
@@ -89,7 +86,7 @@ void main() {
       shared: Stream.value(
         _shared(
           files: [(file: file, name: '../../notes.txt')],
-          isComplete: false,
+          missing: .tooMuch,
         ),
       ),
     );
@@ -108,6 +105,17 @@ void main() {
       endsWith('/_.._notes.txt'),
     );
     expect(file.existsSync(), isFalse);
+    await tester.leave();
+  });
+
+  testWidgets('says when a file could not be read', (tester) async {
+    await tester.open(
+      await phone(),
+      shared: Stream.value(_shared(missing: .unreadable)),
+    );
+    await tester.untilShown('Choose a chat');
+    expect(find.textContaining('We could not open a file'), findsOne);
+    expect(find.textContaining('Share fewer or smaller files'), findsNothing);
     await tester.leave();
   });
 
@@ -207,7 +215,7 @@ void main() {
     expect(isEnabled(tester, '#sand'), isFalse);
     await tester.tapAt(const Offset(10, 10));
     await tester.until(() => find.text('Choose a chat').evaluate().isEmpty);
-    copied.complete((files: [(file: file, name: null)], isComplete: true));
+    copied.complete((files: [(file: file, name: null)], missing: null));
     await tester.until(() => !file.existsSync());
     await tester.leave();
   });

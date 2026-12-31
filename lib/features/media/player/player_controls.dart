@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/clock_text.dart';
 import 'package:obby_mobile/ui/panes/pane_scope.dart';
 import 'package:video_player/video_player.dart';
 
@@ -117,8 +118,8 @@ class PlayTime extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(
             duration == MediaPlayer.endless
-                ? _clock(position)
-                : '${_clock(position)} / ${_clock(duration)}',
+                ? clockText(position)
+                : '${clockText(position)} / ${clockText(duration)}',
             textDirection: TextDirection.ltr,
             style: Theme.of(context).textTheme.bodySmall!
                 .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
@@ -127,15 +128,6 @@ class PlayTime extends StatelessWidget {
       );
     },
   );
-}
-
-String _clock(Duration time) {
-  String two(int number) => '$number'.padLeft(2, '0');
-  final minutes = time.inMinutes.remainder(60);
-  final seconds = two(time.inSeconds.remainder(60));
-  return time.inHours > 0
-      ? '${time.inHours}:${two(minutes)}:$seconds'
-      : '$minutes:$seconds';
 }
 
 /// Moves [video] to another time. Without a known length there is none.
@@ -182,7 +174,7 @@ class _SeekBarState extends State<SeekBar> {
                 length,
               ),
               semanticFormatterCallback: (value) =>
-                  _clock(Duration(milliseconds: value.round())),
+                  clockText(Duration(milliseconds: value.round())),
               onChanged: (value) => setState(() => _held = value),
               onChangeEnd: (value) => unawaited(_seek(value)),
             ),

@@ -43,6 +43,7 @@ class ChatView extends StatefulWidget {
     required this.avatars,
     required this.onPerson,
     required this.onLogin,
+    required this.onSound,
     required this.onIrcLink,
     required this.onOpen,
     required this.goal,
@@ -71,6 +72,9 @@ class ChatView extends StatefulWidget {
   final AvatarBuilder avatars;
   final ValueChanged<String> onPerson;
   final VoidCallback onLogin;
+
+  /// The composer records or plays a sound, so nothing else may.
+  final VoidCallback onSound;
   final ValueChanged<ServerLink> onIrcLink;
 
   /// What the server said to us alone.
@@ -607,6 +611,7 @@ class _ChatViewState extends State<ChatView> {
               ..reset()
               ..start(),
             onLogin: widget.onLogin,
+            onSound: widget.onSound,
           ),
         ),
       ],

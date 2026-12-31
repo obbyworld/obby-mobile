@@ -66,23 +66,22 @@ class ReceivedFiles(private val context: Context, messenger: BinaryMessenger) :
         waiting.forEach(::deleteFiles)
         waiting.clear()
         if (addresses.isEmpty()) {
-            return deliver(
-                mapOf("text" to text, "files" to emptyList<Any>(), "isComplete" to true)
-            )
+            return deliver(mapOf("text" to text, "files" to emptyList<Any>()))
         }
         deliver(mapOf("id" to id, "text" to text))
         copying.execute {
-            val room = Room(MOST_BYTES)
+            val room = newRoom()
             val files =
                 addresses.take(MOST_FILES).mapNotNull { address ->
                     copy(address, room)?.let { mapOf("path" to it.path, "name" to nameOf(address)) }
                 }
-            val copied =
-                mapOf(
-                    "id" to id,
-                    "files" to files,
-                    "isComplete" to (files.size == addresses.size),
-                )
+            val missing =
+                when {
+                    room.isFull || addresses.size > MOST_FILES -> "tooMuch"
+                    files.size < addresses.size -> "unreadable"
+                    else -> null
+                }
+            val copied = mapOf("id" to id, "files" to files, "missing" to missing)
             // A newer one took its place before anybody listened.
             main.post { if (sink == null && id != newest) deleteFiles(copied) else deliver(copied) }
         }
@@ -136,10 +135,14 @@ class ReceivedFiles(private val context: Context, messenger: BinaryMessenger) :
 
     private fun takePicture(): File? {
         val address = clipboard.primaryClip?.getItemAt(0)?.uri ?: return null
-        return copy(address, Room(MOST_BYTES), isFromClipboard = true)
+        return copy(address, newRoom(), isFromClipboard = true)
     }
 
-    private class Room(var bytes: Long)
+    private class Room(var bytes: Long) {
+        var isFull = false
+    }
+
+    private fun newRoom() = Room(minOf(MOST_BYTES, context.cacheDir.usableSpace))
 
     private fun copy(address: Uri, room: Room, isFromClipboard: Boolean = false): File? {
         val isOurPicture = isFromClipboard && address.authority == "${context.packageName}.clipboard"
@@ -166,6 +169,7 @@ class ReceivedFiles(private val context: Context, messenger: BinaryMessenger) :
             target.write(part, 0, count)
             count = source.read(part)
         }
+        if (count >= 0) room.isFull = true
         return count < 0
     }
 

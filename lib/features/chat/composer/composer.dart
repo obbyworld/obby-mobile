@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -10,11 +11,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
+import 'package:obby_mobile/data/media/voice_recording.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -27,12 +30,15 @@ import 'package:obby_mobile/features/chat/composer/enter_key.dart';
 import 'package:obby_mobile/features/chat/composer/field_menu.dart';
 import 'package:obby_mobile/features/chat/composer/file_problem_text.dart';
 import 'package:obby_mobile/features/chat/composer/format_sheet.dart';
+import 'package:obby_mobile/features/chat/composer/recording_row.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
 import 'package:obby_mobile/features/chat/composer/styled_text.dart';
 import 'package:obby_mobile/features/chat/composer/suggestion_list.dart';
 import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/features/chat/composer/typing_notices.dart';
+import 'package:obby_mobile/features/chat/composer/voice_button.dart';
+import 'package:obby_mobile/features/chat/composer/voice_message.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/emoji/emoji_picker.dart';
 import 'package:obby_mobile/ui/message_text/text_direction.dart';
@@ -52,6 +58,7 @@ class Composer extends StatefulWidget {
     required this.onOpen,
     required this.onPerson,
     required this.onLogin,
+    required this.onSound,
     this.onAsk,
     this.lock,
     super.key,
@@ -86,6 +93,9 @@ class Composer extends StatefulWidget {
   /// How the chat is encrypted, for where [HeaderHidden] says that nothing
   /// above the chat shows it.
   final Widget? lock;
+
+  /// We record or play a sound, so nothing else may.
+  final VoidCallback onSound;
 
   @override
   State<Composer> createState() => _ComposerState();
@@ -122,6 +132,7 @@ class _ComposerState extends State<Composer> {
 
   late final ValueStore _values = context.read();
   late final Drafts _drafts = context.read();
+  late final Calls _calls = context.read();
   late final StreamSubscription<ObbyEvent> _events;
   late final AppLifecycleListener _lifecycle;
   StyledText _text = StyledText();
@@ -133,6 +144,14 @@ class _ComposerState extends State<Composer> {
     _text,
     chat: _chat,
     texts: () => L10n.of(context),
+  );
+
+  late final VoiceMessage _voice = VoiceMessage(
+    _outbox,
+    _calls,
+    chat: _chat,
+    onSound: widget.onSound,
+    onProblem: _onVoiceProblem,
   );
 
   /// The part of the width that a reply takes next to the field.
@@ -188,13 +207,31 @@ class _ComposerState extends State<Composer> {
   /// Why the last text came back, until the reader goes on.
   String? _notice;
 
-  /// Whether the reader wanted to send while the chat takes no messages.
+  /// Whether the reader wanted to send while the chat takes no messages, and
+  /// changed nothing since.
   bool _isHeld = false;
+
+  /// How long such a message goes out by itself.
+  static const _patience = Duration(minutes: 1);
+  DateTime _heldUntil = clock.now();
+  Timer? _heldLong;
+
+  /// Whether we asked for encryption again, for the message that we hold.
+  bool _hasOffered = false;
+
+  /// Whether the chat was encrypted, or about to be, when we last looked.
+  bool _wasSecret = false;
 
   Session get _session => widget.session;
   Outbox get _outbox => _session.outbox;
 
   late ValueListenable<TargetSummary?> _target = _session.targetOf(_chat);
+  late final Listenable _changes = Listenable.merge([
+    _session.state,
+    _session.targets,
+    _session.keys,
+    _session.encryptionRequests,
+  ]);
   late final ValueNotifier<_Problem?> _problem = ValueNotifier(_findProblem());
 
   @override
@@ -213,13 +250,18 @@ class _ComposerState extends State<Composer> {
     widget.answering.addListener(_onAnswering);
     widget.line.addListener(_onLine);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onLine());
-    _session.state.addListener(_onState);
+    _wasSecret = _isSecret;
+    _changes.addListener(_onState);
     _target.addListener(_onState);
     if (draft.answered?.msgid case final msgid?) {
       unawaited(_findAnswered(msgid));
     }
     _events = _session.events.expand((events) => events).listen(_onEvent);
-    _lifecycle = AppLifecycleListener(onInactive: _keepDraft);
+    _voice.addListener(_onVoice);
+    _lifecycle = AppLifecycleListener(
+      onInactive: _keepDraft,
+      onHide: () => unawaited(_voice.finish()),
+    );
     _values.of(Setting.keepHistory).addListener(_onKeepingChanged);
     unawaited(_storeAsAllowed());
     unawaited(_takeLostFiles());
@@ -234,13 +276,17 @@ class _ComposerState extends State<Composer> {
     _call?.dispose();
     _typing.dispose();
     _lifecycle.dispose();
+    _voice
+      ..removeListener(_onVoice)
+      ..dispose();
     _values.of(Setting.keepHistory).removeListener(_onKeepingChanged);
     unawaited(_events.cancel());
     widget.answering.removeListener(_onAnswering);
     widget.line.removeListener(_onLine);
     _drafts.changes.removeListener(_onDraftChanged);
     _outbox.removeListener(_onOutbox);
-    _session.state.removeListener(_onState);
+    _heldLong?.cancel();
+    _changes.removeListener(_onState);
     _target.removeListener(_onState);
     _problem.dispose();
     _completion.dispose();
@@ -353,7 +399,7 @@ class _ComposerState extends State<Composer> {
   /// name, which then comes before our text.
   void _onRenamed(String from, String to) {
     if (_session.fold(from) == _session.fold(_chat)) {
-      _chat = _completion.chat = to;
+      _chat = _completion.chat = _voice.chat = to;
       _target.removeListener(_onState);
       _target = _session.targetOf(to)..addListener(_onState);
       _onState();
@@ -362,7 +408,25 @@ class _ComposerState extends State<Composer> {
     if (_session.fold(to) == _session.fold(_chat)) _keepDraft();
   }
 
-  void _onOutbox() => setState(() {});
+  void _onOutbox() {
+    setState(() {});
+    _sendHeld();
+  }
+
+  void _onVoice() => setState(() => _notice = null);
+
+  void _onVoiceProblem(VoiceProblem problem) {
+    if (!mounted) return;
+    final texts = L10n.of(context);
+    setState(
+      () => _notice = switch (problem) {
+        .notAllowed => texts.voiceNotAllowed,
+        .failed => texts.voiceFailed,
+        .tooLong => texts.voiceTooLong,
+        .noRoom => texts.voiceNoRoom,
+      },
+    );
+  }
 
   /// Files joined it, or came back with their message.
   void _onDraftChanged() {
@@ -382,6 +446,11 @@ class _ComposerState extends State<Composer> {
   /// before ours.
   void _readDraft() {
     final draft = _drafts.read(_session.server, _session.fold(_chat));
+    if (draft.text != _draft.text ||
+        draft.answered != _answered ||
+        !listEquals(draft.attachments, _attachments)) {
+      _isHeld = false;
+    }
     _later = draft.later;
     if (draft.text != _draft.text) {
       if (_call != null) _cancelCall();
@@ -453,8 +522,9 @@ class _ComposerState extends State<Composer> {
     final msgid = message?.msgid;
     // The draft says who reads the answer, by the nick they have now.
     if (msgid != null && msgid == _answered?.msgid) return;
-    setState(
-      () => _answered = message == null
+    setState(() {
+      _isHeld = false;
+      _answered = message == null
           ? null
           : (
               msgid: msgid,
@@ -462,8 +532,8 @@ class _ComposerState extends State<Composer> {
                   ? message.sender
                   : message.recipient,
               isWhisper: message.context != null,
-            ),
-    );
+            );
+    });
     _holdDraft();
     if (message != null) _focus.requestFocus();
   }
@@ -497,7 +567,10 @@ class _ComposerState extends State<Composer> {
   }
 
   void _cancelAnswer() {
-    setState(() => _answered = null);
+    setState(() {
+      _isHeld = false;
+      _answered = null;
+    });
     widget.answering.value = null;
     _holdDraft();
   }
@@ -571,7 +644,94 @@ class _ComposerState extends State<Composer> {
 
   bool get _isConnected => _session.state.value.phase == .registered;
 
-  void _onState() => _problem.value = _findProblem();
+  void _onState() {
+    _problem.value = _findProblem();
+    final isSecret = _isSecret;
+    if (isSecret && !_wasSecret) unawaited(_voice.finish());
+    _sendHeld();
+    _wasSecret = isSecret;
+  }
+
+  void _hold() {
+    _heldLong?.cancel();
+    _heldLong = Timer(_patience, () => setState(() {}));
+    _heldUntil = clock.now().add(_patience);
+    _hasOffered = false;
+    _wasSecret = _isSecret;
+    setState(() => _isHeld = true);
+  }
+
+  void _sendHeld() {
+    if (!_isHeld) return;
+    if (_wasSecret && !_isSecret) {
+      // Without encryption, the reader decides again.
+      return setState(() => _isHeld = false);
+    }
+    if (!_goesOutLater || _problem.value != null) return;
+    if (!_awaitsLock) return _send();
+    if (!_hasOffered && _isLockGone) {
+      _hasOffered = true;
+      _session.send(
+        CommandEncryption(
+          nick: _readers,
+          action: const EncryptionActionStart(),
+        ),
+      );
+    }
+  }
+
+  /// Whether the engine waits for the next message to encrypt the chat again.
+  /// That is the one we hold.
+  bool get _isLockGone =>
+      _session.keys.value != .loading &&
+      !_session.keys.value.isBlocking &&
+      !_waitsForEncryption([_readers]) &&
+      switch (_encryption) {
+        EncryptionStateStopped() => true,
+        EncryptionStateEstablished(:final peerClosed) => peerClosed,
+        EncryptionStateNone() ||
+        EncryptionStateNegotiating() ||
+        EncryptionStateOfferReceived() ||
+        EncryptionStateKeyChanged() => false,
+      };
+
+  EncryptionState get _encryption =>
+      _session.targetOf(_readers).value?.encryption ??
+      const EncryptionStateNone();
+
+  /// An offer of theirs changes nothing until the reader accepts it.
+  bool get _isSecret => switch (_encryption) {
+    EncryptionStateNone() ||
+    EncryptionStateOfferReceived() => _waitsForEncryption([_readers]),
+    EncryptionStateNegotiating() ||
+    EncryptionStateEstablished() ||
+    EncryptionStateKeyChanged() ||
+    EncryptionStateStopped() => true,
+  };
+
+  /// Whether the engine would give a private message back to us now.
+  bool get _awaitsLock =>
+      !_session.isChannel(_readers) &&
+      (_session.keys.value == .loading ||
+          _session.keys.value.isBlocking ||
+          _waitsForEncryption([_readers]) ||
+          switch (_encryption) {
+            EncryptionStateNone() => false,
+            EncryptionStateEstablished(:final peerClosed) => peerClosed,
+            EncryptionStateNegotiating() ||
+            EncryptionStateOfferReceived() ||
+            EncryptionStateKeyChanged() ||
+            EncryptionStateStopped() => true,
+          });
+
+  /// Nobody expects a command later, or a password for whoever has the name of
+  /// a service by then.
+  bool get _goesOutLater =>
+      clock.now().isBefore(_heldUntil) &&
+      _call == null &&
+      TypedCommand.read(_text.text) == null &&
+      !canHoldSecret(_raw) &&
+      !isService(_readers);
 
   /// Null when the chat takes messages.
   _Problem? _findProblem() {
@@ -588,6 +748,15 @@ class _ComposerState extends State<Composer> {
     .notInChannel => L10n.of(context).composerNotInChannel,
     .notWritable => L10n.of(context).composerNotWritable,
     null => null,
+  };
+
+  String? _sayHeld(BuildContext context) => switch (_problem.value) {
+    null when !_awaitsLock => null,
+    null ||
+    .notConnected ||
+    .notInChannel when _goesOutLater => L10n.of(context).composerSendsLater,
+    null => L10n.of(context).composerWithheldNotReady,
+    _ => _sayProblem(context),
   };
 
   String? _sayFileProblem(BuildContext context) =>
@@ -614,11 +783,22 @@ class _ComposerState extends State<Composer> {
   void _offerFiles() => unawaited(
     showAttachSheet(
       context,
+      sources: _sources,
       onPick: _pick,
       onLogin: _outbox.sendingTo(_readers) == .needsLogin
           ? widget.onLogin
           : null,
     ),
+  );
+
+  /// The camera of the system takes the camera and the microphone away from a
+  /// call.
+  Iterable<FileSource> get _sources => FileSource.values.where(
+    (source) => switch (source) {
+      .library || .files => true,
+      .camera => _calls.running?.picture.wish != .camera,
+      .videoCamera => _calls.running == null,
+    },
   );
 
   Future<void> _pick(FileSource source) async {
@@ -664,7 +844,10 @@ class _ComposerState extends State<Composer> {
 
   void _removeAttachment(int index) {
     _drafts.delete(_attachments[index]);
-    setState(() => _attachments = [..._attachments]..removeAt(index));
+    setState(() {
+      _isHeld = false;
+      _attachments = [..._attachments]..removeAt(index);
+    });
     _keepDraft();
   }
 
@@ -720,7 +903,7 @@ class _ComposerState extends State<Composer> {
 
   void _runCall() {
     final call = _call!;
-    if (!_isConnected) return setState(() => _isHeld = true);
+    if (!_isConnected) return _hold();
     setState(call.check);
     if (call.problems.isNotEmpty) return call.focus();
     final command = call.toCommand(_chat);
@@ -803,9 +986,9 @@ class _ComposerState extends State<Composer> {
     final saysHere = command == null || command.name == 'me';
     final problem = _problem.value;
     if (problem == .notConnected || saysHere && problem != null) {
-      setState(() => _isHeld = true);
-      return;
+      return _hold();
     }
+    _isHeld = false;
     if (_waitsForEncryption([
       for (final it in commands) ...command?.readersOf(it) ?? readersIn(it),
     ])) {
@@ -1055,6 +1238,7 @@ class _ComposerState extends State<Composer> {
                               preparing: _preparing,
                               onRemove: _removeAttachment,
                               onLeave: _focus.requestFocus,
+                              onSound: widget.onSound,
                             ),
                         ],
                       ),
@@ -1080,19 +1264,23 @@ class _ComposerState extends State<Composer> {
                               ),
                             ),
                           ),
-                        if (_call == null) _buildAttachButton(context),
+                        if (_voice.recording != null)
+                          _buildDiscardButton(context)
+                        else if (_call == null)
+                          _buildAttachButton(context),
                         // It stays the same field when a reply comes before it.
                         Expanded(
                           key: const ValueKey('field'),
                           child: switch (_call) {
-                            null => _buildField(context),
+                            null => _buildFieldOrRecording(context),
                             final call when call.canBePrivate => _buildPrivacy(
                               call,
                             ),
                             _ => const SizedBox.shrink(),
                           },
                         ),
-                        if (_call == null) _buildEmojiButton(context),
+                        if (_call == null && _voice.recording == null)
+                          _buildEmojiButton(context),
                         _buildSendButton(context),
                       ],
                     ),
@@ -1143,7 +1331,7 @@ class _ComposerState extends State<Composer> {
   Widget _buildNotice() => ValueListenableBuilder(
     valueListenable: _problem,
     builder: (context, _, _) => switch (_notice ??
-        (_isHeld ? _sayProblem(context) : null) ??
+        (_isHeld ? _sayHeld(context) : null) ??
         _sayFileProblem(context)) {
       null => const SizedBox.shrink(),
       final notice => Padding(
@@ -1164,6 +1352,34 @@ class _ComposerState extends State<Composer> {
   /// password.
   bool get _helps => !_isCommand && !isService(_chat);
 
+  /// The field stays below a recording, so the keyboard stays where it is and
+  /// nothing moves under the finger.
+  Widget _buildFieldOrRecording(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      Visibility(
+        visible: _voice.recording == null,
+        maintainState: true,
+        maintainAnimation: true,
+        maintainSize: true,
+        maintainFocusability: true,
+        child: _buildField(context),
+      ),
+      if (_voice.recording case final recording?)
+        Positioned.fill(child: RecordingRow(recording)),
+    ],
+  );
+
+  Widget _buildDiscardButton(BuildContext context) => SizedBox(
+    height: _lineHeightOf(context),
+    child: IconButton(
+      tooltip: L10n.of(context).voiceDiscard,
+      color: ObbyColors.of(context).muted,
+      icon: const Icon(Icons.delete_outline_rounded),
+      onPressed: () => unawaited(_voice.discard()),
+    ),
+  );
+
   Widget _buildField(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
       _problem,
@@ -1183,6 +1399,10 @@ class _ComposerState extends State<Composer> {
         maxLines: 5,
         textDirection: _direction,
         textCapitalization: .sentences,
+        inputFormatters: [
+          if (_voice.recording != null)
+            TextInputFormatter.withFunction((before, _) => before),
+        ],
         textInputAction: _values.of(Setting.multilineInput).value
             ? .newline
             : .send,
@@ -1288,33 +1508,65 @@ class _ComposerState extends State<Composer> {
     return max(kMinInteractiveDimension, line + 2 * _textPadding);
   }
 
-  Widget _buildSendButton(BuildContext context) {
-    return SizedBox(
-      height: _lineHeightOf(context),
-      child: ValueListenableBuilder(
-        valueListenable: _text,
-        builder: (context, value, _) =>
+  Widget _buildSendButton(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _calls.current,
+    builder: (context, call, _) => ListenableBuilder(
+      listenable: Listenable.merge([
+        _text,
+        _session.state,
+        _session.targets,
+        _session.keys,
+        call?.phase,
+      ]),
+      builder: (context, _) {
+        final texts = L10n.of(context);
+        final isEmpty =
             _call == null &&
-                value.text.isEmpty &&
-                _attachments.isEmpty &&
-                SentTexts.of(_session, _chat).isNotEmpty
-            ? IconButton(
-                tooltip: L10n.of(context).composerSentBefore,
-                color: ObbyColors.of(context).muted,
-                icon: const Icon(Icons.history_rounded),
-                onPressed: _offerSentTexts,
-              )
-            : IconButton(
-                tooltip: L10n.of(context).composerSend,
-                color: ObbyColors.of(context).accent,
-                icon: const Icon(Icons.send_rounded),
-                onPressed: _call != null
-                    ? _runCall
-                    : _canSend(value.text)
-                    ? _send
-                    : null,
-              ),
-      ),
-    );
-  }
+            _text.text.isEmpty &&
+            _attachments.isEmpty &&
+            _preparing == 0;
+        final isRecording = _voice.recording != null;
+        final canRecord =
+            isEmpty &&
+            _calls.running == null &&
+            _outbox.sendingTo(_readers) == .offered &&
+            _outbox.mayTake(VoiceRecording.ending);
+        final hasSent = SentTexts.of(_session, _chat).isNotEmpty;
+        return SizedBox(
+          height: _lineHeightOf(context),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isEmpty && hasSent && !isRecording)
+                IconButton(
+                  tooltip: texts.composerSentBefore,
+                  color: ObbyColors.of(context).muted,
+                  icon: const Icon(Icons.history_rounded),
+                  onPressed: _offerSentTexts,
+                ),
+              if (isRecording || canRecord)
+                VoiceButton(_voice, key: const ValueKey('voice'))
+              else if (!isEmpty || !hasSent)
+                TooltipTheme(
+                  // A slow tap would show it in place of sending.
+                  data: TooltipTheme.of(context)
+                      .copyWith(triggerMode: TooltipTriggerMode.manual),
+                  child: IconButton(
+                    tooltip: texts.composerSend,
+                    color: ObbyColors.of(context).accent,
+                    icon: const Icon(Icons.send_rounded),
+                    onPressed: _call != null
+                        ? _runCall
+                        : _canSend(_text.text)
+                        ? _send
+                        : null,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }

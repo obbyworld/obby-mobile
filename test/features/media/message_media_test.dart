@@ -47,7 +47,6 @@ void main() {
   });
 
   for (final (what, text) in [
-    ('something to read', 'look $files/a.png'),
     ('a name for the link', '[my cat]($files/a.png)'),
     ('a link we do not show', '$files/a.png $files/notes'),
   ]) {
@@ -57,6 +56,46 @@ void main() {
       expect(find.byType(ChatPicture), findsOne);
     });
   }
+
+  testMedia('a text leaves out the addresses at its end that are shown', (
+    tester,
+    rig,
+  ) async {
+    await rig.paint(tester, '/a.png', const Size(400, 300));
+    final link = find.textContaining('files.example', findRichText: true);
+    await rig.show(tester, [
+      demoMessage('iris', 'Harvest day\n$files/a.png $files/b.mp3'),
+    ]);
+    expect(find.text('Harvest day', findRichText: true), findsOne);
+    expect(link, findsNothing);
+    expect(find.byType(ChatPicture), findsOne);
+    expect(find.bySemanticsLabel(RegExp('files.example.*a.png')), findsOne);
+    expect(find.bySemanticsLabel(RegExp('files.example.*b.mp3')), findsOne);
+
+    await rig.pictures(tester, 1);
+    await tester.tap(find.byTooltip('Play'));
+    await rig.until(tester, () => link.evaluate().isNotEmpty);
+  });
+
+  testMedia('a text keeps its addresses while media is off', (
+    tester,
+    rig,
+  ) async {
+    rig.values.of(Setting.mediaLevel).value = MediaLevel.off;
+    await rig.show(tester, [demoMessage('iris', 'Harvest day $files/a.png')]);
+    expect(find.textContaining('a.png', findRichText: true), findsOne);
+  });
+
+  testMedia('an address stays before other words, and beside one that is not '
+      'shown', (tester, rig) async {
+    await rig.show(tester, [
+      demoMessage('iris', '$files/a.png is mine'),
+      demoMessage('theo', 'and $files/a.png $files/notes'),
+      demoMessage('iris', 'see $files/notes $files/a.png'),
+    ]);
+    expect(find.textContaining('a.png', findRichText: true), findsNWidgets(2));
+    expect(find.textContaining('notes', findRichText: true), findsNWidgets(2));
+  });
 
   testMedia('an action keeps the line that says who did it', (
     tester,

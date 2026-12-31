@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
@@ -57,8 +58,8 @@ List<LinkedMedia> mediaIn(
   return [...found.values];
 }
 
-/// A message with what it links to below its [text], or in place of it when it
-/// says nothing else.
+/// A message with what it links to below its [text], which leaves out the links
+/// at its end that are shown.
 class MessageMedia extends StatelessWidget {
   const new({
     required this.message,
@@ -78,7 +79,7 @@ class MessageMedia extends StatelessWidget {
   final ServerMedia media;
   final MediaPlayer player;
   final CaseFolded chat;
-  final Widget text;
+  final Widget Function(ParsedMessage said) text;
 
   /// What the server found at the first link.
   final Widget? preview;
@@ -99,7 +100,11 @@ class MessageMedia extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: _gap,
       children: [
-        if (!_areAllOf(found)) text,
+        if (_without(found).blocks.isNotEmpty)
+          ListenableBuilder(
+            listenable: player,
+            builder: (_, _) => text(_without(found.whereNot(_hasFailed))),
+          ),
         if (pictures case [final picture])
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -111,7 +116,11 @@ class MessageMedia extends StatelessWidget {
           if (it.kind != MediaKind.image)
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: _buildPlayer(context, it),
+              child: Semantics(
+                container: true,
+                label: it.text,
+                child: _buildPlayer(context, it),
+              ),
             ),
         if (!found.any((it) => it.link.address == _previewed)) ?preview,
       ],
@@ -123,17 +132,28 @@ class MessageMedia extends StatelessWidget {
     null => null,
   };
 
-  /// Whether [found] is all that the message says.
-  bool _areAllOf(List<LinkedMedia> found) {
-    if (message.kind is MessageKindCtcp || !parsed.isOnlyLinks) return false;
-    final shown = {for (final it in found) it.link.address};
-    return parsed.links.entries.every((entry) {
-      final MapEntry(key: target, value: text) = entry;
-      return shown.contains(ChatLink.parse(target.value)?.address) &&
+  /// What the message says beside the addresses of [shown] at its end. An
+  /// action always says something.
+  ParsedMessage _without(Iterable<LinkedMedia> shown) {
+    final addresses = {for (final it in shown) it.link.address};
+    final said = parsed.withoutLastLinks(
+      (target) =>
+          addresses.contains(ChatLink.parse(target.value)?.address) &&
           (target.kind == TargetKind.picture ||
-              text == ChatLink.labelOf(target.value));
-    });
+              parsed.links[target] == ChatLink.labelOf(target.value)),
+    );
+    return said.blocks.isEmpty && message.kind is MessageKindCtcp
+        ? parsed
+        : said;
   }
+
+  /// A picture that failed names its link itself.
+  bool _hasFailed(LinkedMedia it) =>
+      it.kind != MediaKind.image &&
+      switch (player.stateOf(_playableOf(it))) {
+        PlayNotLoaded() || PlayRefused() => true,
+        PlayLoading() || PlayReady() || null => false,
+      };
 
   Widget _buildTiles(BuildContext context, List<LinkedMedia> pictures) {
     final more = pictures.length - _mostTiles;

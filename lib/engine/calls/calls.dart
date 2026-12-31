@@ -23,6 +23,12 @@ final class Calls {
 
   late final ValueListenable<Spotlight?> spotlight = SpotlightFinder(_current);
 
+  /// The one in [current], unless it is over.
+  Call? get running => switch (current.value) {
+    final call? when call.phase.value is! CallOver => call,
+    _ => null,
+  };
+
   StreamSubscription<void>? _sessionOver;
 
   /// Whether there is a call to join in [channel] besides [current].

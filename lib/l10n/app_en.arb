@@ -580,7 +580,6 @@
   "composerHideFromOthers": "Hide from others",
   "composerInsecureLink": "Not sent, because the connection is not secure",
   "composerInvalid": "Not sent. Check the names and try again",
-  "composerNoMotd": "This server has no message of the day",
   "composerItalic": "Italic",
   "composerMessage": "Message {name}",
   "@composerMessage": {
@@ -592,6 +591,7 @@
   },
   "composerMonospace": "Monospace",
   "composerNoColor": "No color",
+  "composerNoMotd": "This server has no message of the day",
   "composerNotConnected": "Not connected",
   "composerNotEncrypted": "Message not sent: encryption has not started yet. Try again, or close the note above the chat to send unencrypted.",
   "composerNotInChannel": "You are no longer in this channel",
@@ -609,6 +609,7 @@
   "composerPastePicture": "Paste image",
   "composerPickOne": "Pick one from the list",
   "composerSend": "Send message",
+  "composerSendsLater": "Sends when the chat is ready",
   "composerSentBefore": "Write a sent message again",
   "composerStrikethrough": "Strikethrough",
   "composerUnanswered": "The server did not answer",
@@ -1351,6 +1352,7 @@
   "settingsTypingAbout": "Let others know when you are typing",
   "shareIncomplete": "Share fewer or smaller files. We could not take all of these",
   "shareTo": "Choose a chat",
+  "shareUnreadable": "Share it from another app. We could not open a file",
   "signIn": "Sign in",
   "signInCallback": "Allow this callback address at the provider: {address}",
   "@signInCallback": {
@@ -1421,5 +1423,12 @@
       }
     }
   },
-  "unreadMessages": "Unread"
+  "unreadMessages": "Unread",
+  "voiceDiscard": "Discard",
+  "voiceFailed": "Try recording again",
+  "voiceNoRoom": "Free up space on this device, then try again",
+  "voiceNotAllowed": "Allow microphone access to record sound",
+  "voiceRecord": "Record voice message",
+  "voiceStop": "Stop recording",
+  "voiceTooLong": "Send or discard the recording. It reached the longest length"
 }

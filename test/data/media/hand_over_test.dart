@@ -27,6 +27,15 @@ void main() {
     );
   }
 
+  test('the names of our files hide the time zone of the reader', () {
+    final [year, month, day, time] = timeForName().split('-');
+    final named = DateTime.parse('$year-$month-${day}T${time}Z');
+    expect(
+      DateTime.timestamp().difference(named).inSeconds,
+      inInclusiveRange(0, 60),
+    );
+  });
+
   group('what stays behind', () {
     late Directory folder;
     setUp(() => folder = Directory.systemTemp.createTempSync('left_behind'));

@@ -77,13 +77,21 @@ final _guarded = <_Guard>[
     example: 'link.contactUri',
   ),
   (
+    name: RegExp('package:record/'),
+    homes: ['lib/data/media/voice_recording.dart'],
+    example: "import 'package:record/record.dart';",
+  ),
+  (
     name: RegExp('package:(gal|share_plus)/'),
     homes: ['lib/data/media/hand_over.dart'],
     example: "import 'package:gal/gal.dart';",
   ),
   (
     name: RegExp('package:video_player/'),
-    homes: ['lib/features/media/player/'],
+    homes: [
+      'lib/features/media/player/',
+      'lib/features/chat/composer/sound_preview.dart',
+    ],
     example: "import 'package:video_player/video_player.dart';",
   ),
   (

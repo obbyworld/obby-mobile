@@ -16,7 +16,6 @@ void main() {
         'files': [
           {'path': '/received/3', 'name': 'b.txt'},
         ],
-        'isComplete': true,
       })
       ..add({
         'id': 1,
@@ -24,30 +23,39 @@ void main() {
           {'path': '/received/1', 'name': '../../secrets.json'},
           {'path': '/received/2', 'name': null},
         ],
-        'isComplete': false,
+        'missing': 'unreadable',
       });
     await pumpEventQueue();
     final [first, second] = shared;
     expect(first.text, hasLength(20000));
     expect(second.text, '');
-    final (:files, :isComplete) = await first.files;
+    final (:files, :missing) = await first.files;
     expect(files.map((it) => it.file.path), ['/received/1', '/received/2']);
     expect(files.map((it) => it.name), ['../../secrets.json', null]);
-    expect(isComplete, isFalse);
+    expect(missing, MissingFiles.unreadable);
     expect((await second.files).files.single.name, 'b.txt');
+  });
+
+  test('leaves out what holds nothing', () async {
+    final shared = readShared(
+      Stream<Object?>.fromIterable([
+        {'text': null, 'files': <Object>[]},
+        {'text': ' ', 'files': <Object>[]},
+        {'text': '', 'files': <Object>[], 'missing': 'tooMuch'},
+      ]),
+    );
+    final (:files, :missing) = await (await shared.single).files;
+    expect(files, isEmpty);
+    expect(missing, MissingFiles.tooMuch);
   });
 
   test('one that is complete at once needs no second event', () async {
     final shared = await readShared(
-      Stream<Object?>.value({
-        'text': 'look',
-        'files': <Object>[],
-        'isComplete': true,
-      }),
+      Stream<Object?>.value({'text': 'look', 'files': <Object>[]}),
     ).first;
     expect(shared.text, 'look');
-    final (:files, :isComplete) = await shared.files;
+    final (:files, :missing) = await shared.files;
     expect(files, isEmpty);
-    expect(isComplete, isTrue);
+    expect(missing, isNull);
   });
 }
