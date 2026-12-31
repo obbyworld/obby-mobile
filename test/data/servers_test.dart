@@ -172,6 +172,7 @@ void main() {
       chat,
       timeMs: 6,
       command: const CommandSend(id: 1, target: 'bob', text: 'not sent yet'),
+      isPrivate: false,
     );
     expect(await forgetBob(), isFalse);
     await disk.write.removeSend(1);

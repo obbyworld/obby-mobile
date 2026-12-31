@@ -27,6 +27,7 @@ import 'package:obby_mobile/features/channels/channel_directory.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/name_dialog.dart';
+import 'package:obby_mobile/features/encryption/encryption_actions.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/while_visible.dart';
@@ -106,8 +107,10 @@ class _ServerChatsState extends State<ServerChats> {
             change: ModelChangeNickChanged(:final from, :final to) ||
                 ModelChangeChannelRenamed(:final from, :final to),
           )
-          when widget.shell.chat != null &&
+          when mounted &&
+              widget.shell.chat != null &&
               _fold(widget.shell.chat!) == _fold(from)) {
+        closeEncryption(context);
         widget.shell.renameChat(to);
       }
     });

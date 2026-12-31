@@ -13,6 +13,7 @@ import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/session.dart';
 
 import 'engine_fixture.dart';
+import 'relay_server.dart';
 import 'scripted_server.dart';
 
 const _keysId = SecretId('one', .encryptionKeys);
@@ -33,35 +34,13 @@ Matcher _withheld(WithheldReason reason) => isA<SendFailureWithheld>().having(
   reason,
 );
 
-final _message = RegExp(r'^(?:@(\S+) )?((?:PRIVMSG|TAGMSG) (\S+).*)$');
-
-Future<ScriptedServer> _startServer() async {
-  late final ScriptedServer server;
-  var sent = 0;
-  return server = await ScriptedServer.start(
-    offers: 'message-tags echo-message',
-    answer: (client, line) {
-      final match = _message.firstMatch(line);
-      if (match == null) return false;
-      final tags = 'msgid=${sent++};${match[1] ?? ''}';
-      final reader = server.clients
-          .where((other) => other.nick == match[3])
-          .lastOrNull;
-      for (final other in {client, ?reader}) {
-        other.say('@$tags :${client.nick}!u@h ${match[2]}');
-      }
-      return true;
-    },
-  );
-}
-
 void main() {
   setUpAll(drawFrames);
 
   test(
     'an encrypted chat goes on after a restart and stays off the disk',
     () async {
-      final server = await _startServer();
+      final server = await startRelay();
       final phone = await Phone.start()
         ..addServer('one', port: server.port)
         ..addServer('two', port: server.port, nick: 'bob');
@@ -115,7 +94,7 @@ void main() {
   );
 
   test('without the stored keys only private messages wait', () async {
-    final server = await _startServer();
+    final server = await startRelay();
     final phone = await Phone.start()
       ..addServer('one', port: server.port, channels: ['#tea']);
     await phone.secrets.save(_keysId, _knowsBob);
@@ -151,7 +130,7 @@ void main() {
   });
 
   test('what may be secret stays off the disk, however it is sent', () async {
-    final server = await _startServer();
+    final server = await startRelay();
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
     await phone.secrets.save(_keysId, _knowsBob);
@@ -179,7 +158,7 @@ void main() {
   });
 
   test('damaged keys wait for the reader to start over', () async {
-    final server = await _startServer();
+    final server = await startRelay();
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
     await phone.secrets.save(_keysId, const Secret('half a fi'));
@@ -195,7 +174,7 @@ void main() {
   });
 
   test('says when it cannot store the keys, and tries again', () async {
-    final server = await _startServer();
+    final server = await startRelay();
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
     final session = (await phone.connect())['one']!;
@@ -248,38 +227,70 @@ void main() {
   test(
     'nothing is encrypted while the disk cannot take a note of it',
     () async {
-      final server = await _startServer();
+      final server = await startRelay();
       final phone = await Phone.start()
         ..addServer('one', port: server.port);
       var session = (await phone.connect())['one']!;
       await session.untilRegistered();
       await session.keys.until((keys) => keys == .ready);
-      const start = CommandEncryption(
-        nick: 'bob',
-        action: EncryptionActionStart(),
-      );
+      final requests = session.encryptionRequests;
+      Future<void> untilRefused(String nick) =>
+          requests.until((all) => all[nick]?.isRefused ?? false);
       await phone.values.file.save();
       phone.fillDisk();
-      for (final command in [start, const CommandResetEncryptionIdentity()]) {
-        session.send(command);
-        await session.keys.until((keys) => keys == .changeRefused);
-        phone.networkChanges.add(null);
-        await session.keys.until((keys) => keys == .ready);
-      }
+      session
+        ..send(
+          const CommandEncryption(nick: 'Bob', action: EncryptionActionStart()),
+        )
+        ..send(const CommandResetEncryptionIdentity(), chat: 'carol');
+      expect(requests.value.keys, {'bob', 'carol'});
+      await untilRefused('bob');
+      await untilRefused('carol');
+      session.giveUpEncrypting('carol');
+      expect(requests.value.keys, {'bob'});
+      expect(session.keys.value, KeysStatus.ready);
       expect(await session.safetyNumber(), isNull);
       expect(server.clients.single.heard.join(), isNot(contains('TAGMSG')));
 
+      server.clients.single.say(':bob!u@h NICK rob');
+      await untilRefused('rob');
+      expect(requests.value.keys, {'rob'});
+      session.encryptAgain('rob');
+      expect(requests.value['rob']!.isRefused, isFalse);
+      await untilRefused('rob');
+
       phone.emptyDisk();
-      session.send(start);
-      await session.untilEncryption<EncryptionStateNegotiating>('bob');
+      session.encryptAgain('rob');
+      await session.untilEncryption<EncryptionStateNegotiating>('rob');
+      await requests.until((all) => all.isEmpty);
       await soon(() => !phone.keysAreChanging);
       session = (await phone.restart())['one']!;
-      await session.untilEncryption<EncryptionStateStopped>('bob');
+      await session.untilEncryption<EncryptionStateStopped>('rob');
     },
   );
 
+  test('lost keys stay lost while the disk refuses new ones', () async {
+    final server = await startRelay();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    phone.values.of(Setting.keysMark, server: 'one').value = 'changing';
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    await session.keys.until((keys) => keys == .lost);
+    await phone.values.file.save();
+    phone.fillDisk();
+    session.send(const CommandResetEncryptionIdentity(), chat: 'bob');
+    await session.encryptionRequests.until(
+      (all) => all['bob']?.isRefused ?? false,
+    );
+    expect(session.keys.value, KeysStatus.lost);
+    phone.emptyDisk();
+    session.encryptAgain('bob');
+    await session.keys.until((keys) => keys == .ready);
+  });
+
   test('a stop of the app never brings plain text back', () async {
-    final server = await _startServer();
+    final server = await startRelay();
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
     var session = (await phone.connect())['one']!;
@@ -310,7 +321,7 @@ void main() {
   });
 
   test('a command that changes no key leaves no mark', () async {
-    final server = await _startServer();
+    final server = await startRelay();
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
     final session = (await phone.connect())['one']!;
@@ -326,7 +337,7 @@ void main() {
   });
 
   test('stored keys that are out of date are not used', () async {
-    final server = await _startServer();
+    final server = await startRelay();
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
     var session = (await phone.connect())['one']!;
@@ -353,7 +364,7 @@ void main() {
   });
 
   test('a change of the keys just before we leave is stored', () async {
-    final server = await _startServer();
+    final server = await startRelay();
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
     final session = (await phone.connect())['one']!;

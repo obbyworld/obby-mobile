@@ -34,6 +34,10 @@ CaseFolded foldName(ValueStore values, String server, String name) =>
       casemapping: values.of(Setting.casemapping, server: server).value,
     );
 
+/// A change of encryption that the reader asked for, and whether the disk
+/// refused it.
+typedef EncryptionRequest = ({Command command, bool isRefused});
+
 /// One server, as the screens see it.
 final class Session {
   new(
@@ -76,6 +80,14 @@ final class Session {
 
   /// Whether private messages can be sent, and why not.
   ValueListenable<KeysStatus> get keys => _keys.status;
+
+  /// What the reader asked for to encrypt a chat, by that chat, until the
+  /// engine has it. The disk can refuse it. No text goes to such a chat, since
+  /// the reader expects it to be encrypted.
+  ValueListenable<Map<CaseFolded, EncryptionRequest>> get encryptionRequests =>
+      _encryptionRequests;
+  final ValueNotifier<Map<CaseFolded, EncryptionRequest>> _encryptionRequests =
+      ValueNotifier(const {});
 
   /// Everything the engine reports, together for each input. Use it for what
   /// happens once, such as a refusal. What a server says about an account comes
@@ -192,9 +204,11 @@ final class Session {
     services: Services(openFileHosts: [], tokenServices: {}),
   );
 
-  /// Shows in [events] what the engine or the server refuses, and in [keys]
-  /// when the disk does not let us encrypt.
-  void send(Command command) {
+  /// Shows in [events] what the engine or the server refuses, and in
+  /// [encryptionRequests] when the disk does not let us encrypt. A command that
+  /// names no chat belongs to the [chat] where the reader gave it.
+  void send(Command command, {String chat = ''}) {
+    if (_isClosed) return;
     if (command case CommandJoin(:final channel, :final key)) {
       if (key != null && !maySendSecrets(_values, server)) {
         // The server then asks for the key, and the form for it asks first.
@@ -215,7 +229,10 @@ final class Session {
             CommandSetPassword()) {
       _accountRequest = (command: command, nick: state.value.me.nick);
     }
+    final about = fold(command is CommandEncryption ? command.nick : chat);
+    if (command is CommandEncryption) _forgetRequest(about);
     if (_encrypts(command)) {
+      _setRequest(about, (command: command, isRefused: false));
       _inOrder(() => _sendOnceNoted(command));
     } else {
       _post(Send(server, command));
@@ -233,11 +250,51 @@ final class Session {
   };
 
   Future<void> _sendOnceNoted(Command command) async {
-    if (!await _keys.expectChange()) return;
-    _call(Send(server, command));
-    await _answer((done) => _call(Read(server, done, _safetyNumberOf)));
-    _keys.onCommandDone();
+    var isRefused = false;
+    try {
+      if (!await _keys.expectChange()) {
+        isRefused = true;
+        return;
+      }
+      _call(Send(server, command));
+      await _answer((done) => _call(Read(server, done, _safetyNumberOf)));
+      _keys.onCommandDone();
+    } finally {
+      // The chat can have another name by now.
+      _encryptionRequests.value = {
+        for (final MapEntry(key: chat, value: request)
+            in _encryptionRequests.value.entries)
+          if (!identical(request.command, command))
+            chat: request
+          else if (isRefused)
+            chat: (command: command, isRefused: true),
+      };
+    }
   }
+
+  void _setRequest(CaseFolded chat, EncryptionRequest request) =>
+      _encryptionRequests.value = {..._encryptionRequests.value, chat: request};
+
+  void _forgetRequest(CaseFolded chat) {
+    if (!_encryptionRequests.value.containsKey(chat)) return;
+    _encryptionRequests.value = {..._encryptionRequests.value}..remove(chat);
+  }
+
+  /// Asks once more for what the disk refused in the chat with [nick].
+  void encryptAgain(String nick) {
+    if (_encryptionRequests.value[fold(nick)] case final request?) {
+      send(switch (request.command) {
+        CommandEncryption(:final action) => CommandEncryption(
+          nick: nick,
+          action: action,
+        ),
+        final command => command,
+      }, chat: nick);
+    }
+  }
+
+  /// Lets texts go to [nick] as they are again.
+  void giveUpEncrypting(String nick) => _forgetRequest(fold(nick));
 
   /// Whether the answer to a form can still come. It does not say what we
   /// asked, so it would also count for the next request.
@@ -470,6 +527,10 @@ final class Session {
       _values.of(Setting.keepHistory).value &&
       (await _read(_mayKeep(target)) ?? false);
 
+  /// Whether the engine would now send a message to [target] as plain text, or
+  /// null when nobody can tell.
+  Future<bool?> sendsPlain(String target) => _read(_mayKeep(target));
+
   /// Leaves nothing on the disk of a private chat that the reader closed,
   /// unless something of it is saved. Returns whether that worked.
   Future<bool> forgetClosedChat(CaseFolded chat) async {
@@ -625,6 +686,7 @@ final class Session {
     await left;
     await _savingSecrets;
     await _keys.close();
+    _encryptionRequests.dispose();
     _state.dispose();
     _targets.dispose();
     for (final target in _targetByName.values) {
@@ -848,6 +910,10 @@ final class Session {
         _details.markAllStale();
         _members.markAllStale();
         renameChat(_values, _drafts, server, from, to, fold: fold);
+        if (_encryptionRequests.value[fold(from)] case final request?) {
+          _forgetRequest(fold(from));
+          _setRequest(fold(to), request);
+        }
         _onPersonChanged(fold(from));
         _onPersonChanged(fold(to));
       case ModelChangeChannelRenamed(:final from, :final to):

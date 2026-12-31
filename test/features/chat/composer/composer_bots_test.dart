@@ -175,6 +175,61 @@ void main() {
     expect(find.text('/roll'), findsOne);
   });
 
+  testWidgets('waits while the chat with its bot gets encrypted', (
+    tester,
+  ) async {
+    final it = await _start(tester, chat: 'dice');
+    await it.know(
+      bots: [
+        _bot('dice', [
+          _command('stats', pm: true),
+          _command('tell', pm: true, options: [_option('text')]),
+        ]),
+      ],
+    );
+    void encrypt() => it.session.send(
+      const CommandEncryption(nick: 'dice', action: EncryptionActionStart()),
+    );
+    await it.says('/stats');
+    encrypt();
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(it.text, '/stats');
+    await it.says('/tell ');
+    await tester.enterText(_fields, 'secret');
+    encrypt();
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(find.textContaining('encryption has not started'), findsOne);
+    await it.hearFromEngine();
+    expect(it.runs, isEmpty);
+    expect(_fields, findsOne);
+    it.session.giveUpEncrypting('dice');
+    await tester.tap(it.sendButton);
+    while (it.runs.isEmpty) {
+      await it.hearFromEngine();
+    }
+    expect(it.runs.single['name'], 'tell');
+  });
+
+  testWidgets('keeps a password from a bot whose chat gets encrypted', (
+    tester,
+  ) async {
+    final it = await _start(tester);
+    it.session.send(
+      const CommandEncryption(nick: 'bank', action: EncryptionActionStart()),
+    );
+    await it.says('/pay ');
+    await tester.enterText(_fields.first, '5');
+    await tester.enterText(_fields.last, '1234');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(find.textContaining('encryption has not started'), findsOne);
+    await it.hearFromEngine();
+    expect(it.runs, isEmpty);
+    expect(_fields, findsExactly(2));
+  });
+
   testWidgets('offers a private chat what its bot does there', (tester) async {
     final it = await _start(tester, chat: 'dice');
     await it.says('/stat');

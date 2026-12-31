@@ -242,13 +242,13 @@ void main() {
     await tester.tap(find.byTooltip('Send message'));
     for (var i = 0; i < 2; i++) {
       await tester.until(
-        () => said("encryption isn't active yet").evaluate().isNotEmpty,
+        () => said('this chat is not encrypted yet').evaluate().isNotEmpty,
       );
       expect(said('only for bob'), findsOne);
       await tester.tap(find.text('Try again'));
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(said('only for bob'), findsOne);
+    await tester.until(() => said('only for bob').evaluate().length == 1);
     expect(
       server.clients.last.heard.where((line) => line.contains('only for bob')),
       isEmpty,

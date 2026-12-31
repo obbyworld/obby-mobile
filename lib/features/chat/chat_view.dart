@@ -59,6 +59,7 @@ class ChatView extends StatefulWidget {
     this.mediaChanges,
     this.onClosed,
     this.channelAction,
+    this.lock,
     super.key,
   });
 
@@ -98,6 +99,9 @@ class ChatView extends StatefulWidget {
   final Listenable? mediaChanges;
   final VoidCallback? onClosed;
   final VoidCallback? Function(String channel)? channelAction;
+
+  /// See [Composer.lock].
+  final Widget? lock;
 
   @override
   State<ChatView> createState() => _ChatViewState();
@@ -439,6 +443,8 @@ class _ChatViewState extends State<ChatView> {
       own: true,
       replyTo: replyTo,
       reactions: const {},
+      // Its links then stay as private as those of a message that arrived.
+      encryption: send.isPrivate ? const MessageEncryptionEncrypted() : null,
     );
   }
 
@@ -450,13 +456,16 @@ class _ChatViewState extends State<ChatView> {
       me: me.nick,
       can: can,
       send: _session.send,
-      sendAgain: (send) => unawaited(_history!.sendAgain(send)),
+      sendAgain: (send, {required mayBePlain}) =>
+          unawaited(_history!.sendAgain(send, mayBePlain: mayBePlain)),
       forgetSend: (send) => unawaited(_history!.forgetSend(send)),
       onReply: (message) => _answering.value = message,
       recentEmoji: _values.of(Setting.recentEmojis),
       emojiTone: _values.of(Setting.emojiTone),
       fold: _session.fold,
       personOf: _session.personOf,
+      targetOf: _session.targetOf,
+      keys: _session.keys,
       parser: MessageParser(
         linkLabel: ChatLink.labelOf,
         readsMarkdown: _values.of(Setting.renderMarkdown).value,
@@ -593,6 +602,7 @@ class _ChatViewState extends State<ChatView> {
             quote: _buildAnswered,
             onOpen: widget.onOpen,
             onPerson: widget.onPerson,
+            lock: widget.lock,
             onAsk: () => _sinceAsked
               ..reset()
               ..start(),

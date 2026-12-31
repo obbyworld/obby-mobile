@@ -79,13 +79,15 @@ CREATE TABLE IF NOT EXISTS gaps (
 ) WITH HistoryGap;
 
 -- Our own messages the server has not confirmed yet. failure is a code for the reason, or NULL
--- while the message is on its way.
+-- while the message is on its way. is_private says that the engine did not let us keep the message
+-- when the reader sent it.
 CREATE TABLE IF NOT EXISTS sends (
   id INTEGER NOT NULL PRIMARY KEY,
   chat INTEGER NOT NULL REFERENCES chats (id) ON DELETE CASCADE,
   time_ms INTEGER NOT NULL,
   command TEXT NOT NULL MAPPED BY `commandJson`,
-  failure TEXT
+  failure TEXT,
+  is_private BOOL NOT NULL
 ) AS PendingSend;
 
 CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat);

@@ -1770,8 +1770,26 @@ class Sends extends Table with TableInfo<Sends, PendingSend> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _isPrivateMeta = const VerificationMeta(
+    'isPrivate',
+  );
+  late final GeneratedColumn<bool> isPrivate = GeneratedColumn<bool>(
+    'is_private',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, chat, timeMs, command, failure];
+  List<GeneratedColumn> get $columns => [
+    id,
+    chat,
+    timeMs,
+    command,
+    failure,
+    isPrivate,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1809,6 +1827,14 @@ class Sends extends Table with TableInfo<Sends, PendingSend> {
         failure.isAcceptableOrUnknown(data['failure']!, _failureMeta),
       );
     }
+    if (data.containsKey('is_private')) {
+      context.handle(
+        _isPrivateMeta,
+        isPrivate.isAcceptableOrUnknown(data['is_private']!, _isPrivateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_isPrivateMeta);
+    }
     return context;
   }
 
@@ -1840,6 +1866,10 @@ class Sends extends Table with TableInfo<Sends, PendingSend> {
         DriftSqlType.string,
         data['${effectivePrefix}failure'],
       ),
+      isPrivate: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_private'],
+      )!,
     );
   }
 
@@ -1859,12 +1889,14 @@ class PendingSend extends DataClass implements Insertable<PendingSend> {
   final int timeMs;
   final Command command;
   final String? failure;
+  final bool isPrivate;
   const PendingSend({
     required this.id,
     required this.chat,
     required this.timeMs,
     required this.command,
     this.failure,
+    required this.isPrivate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1878,6 +1910,7 @@ class PendingSend extends DataClass implements Insertable<PendingSend> {
     if (!nullToAbsent || failure != null) {
       map['failure'] = Variable<String>(failure);
     }
+    map['is_private'] = Variable<bool>(isPrivate);
     return map;
   }
 
@@ -1890,6 +1923,7 @@ class PendingSend extends DataClass implements Insertable<PendingSend> {
       failure: failure == null && nullToAbsent
           ? const Value.absent()
           : Value(failure),
+      isPrivate: Value(isPrivate),
     );
   }
 
@@ -1904,6 +1938,7 @@ class PendingSend extends DataClass implements Insertable<PendingSend> {
       timeMs: serializer.fromJson<int>(json['time_ms']),
       command: serializer.fromJson<Command>(json['command']),
       failure: serializer.fromJson<String?>(json['failure']),
+      isPrivate: serializer.fromJson<bool>(json['is_private']),
     );
   }
   @override
@@ -1915,6 +1950,7 @@ class PendingSend extends DataClass implements Insertable<PendingSend> {
       'time_ms': serializer.toJson<int>(timeMs),
       'command': serializer.toJson<Command>(command),
       'failure': serializer.toJson<String?>(failure),
+      'is_private': serializer.toJson<bool>(isPrivate),
     };
   }
 
@@ -1924,12 +1960,14 @@ class PendingSend extends DataClass implements Insertable<PendingSend> {
     int? timeMs,
     Command? command,
     Value<String?> failure = const Value.absent(),
+    bool? isPrivate,
   }) => PendingSend(
     id: id ?? this.id,
     chat: chat ?? this.chat,
     timeMs: timeMs ?? this.timeMs,
     command: command ?? this.command,
     failure: failure.present ? failure.value : this.failure,
+    isPrivate: isPrivate ?? this.isPrivate,
   );
   PendingSend copyWithCompanion(SendsCompanion data) {
     return PendingSend(
@@ -1938,6 +1976,7 @@ class PendingSend extends DataClass implements Insertable<PendingSend> {
       timeMs: data.timeMs.present ? data.timeMs.value : this.timeMs,
       command: data.command.present ? data.command.value : this.command,
       failure: data.failure.present ? data.failure.value : this.failure,
+      isPrivate: data.isPrivate.present ? data.isPrivate.value : this.isPrivate,
     );
   }
 
@@ -1948,13 +1987,15 @@ class PendingSend extends DataClass implements Insertable<PendingSend> {
           ..write('chat: $chat, ')
           ..write('timeMs: $timeMs, ')
           ..write('command: $command, ')
-          ..write('failure: $failure')
+          ..write('failure: $failure, ')
+          ..write('isPrivate: $isPrivate')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, chat, timeMs, command, failure);
+  int get hashCode =>
+      Object.hash(id, chat, timeMs, command, failure, isPrivate);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1963,7 +2004,8 @@ class PendingSend extends DataClass implements Insertable<PendingSend> {
           other.chat == this.chat &&
           other.timeMs == this.timeMs &&
           other.command == this.command &&
-          other.failure == this.failure);
+          other.failure == this.failure &&
+          other.isPrivate == this.isPrivate);
 }
 
 class SendsCompanion extends UpdateCompanion<PendingSend> {
@@ -1972,12 +2014,14 @@ class SendsCompanion extends UpdateCompanion<PendingSend> {
   final Value<int> timeMs;
   final Value<Command> command;
   final Value<String?> failure;
+  final Value<bool> isPrivate;
   const SendsCompanion({
     this.id = const Value.absent(),
     this.chat = const Value.absent(),
     this.timeMs = const Value.absent(),
     this.command = const Value.absent(),
     this.failure = const Value.absent(),
+    this.isPrivate = const Value.absent(),
   });
   SendsCompanion.insert({
     this.id = const Value.absent(),
@@ -1985,15 +2029,18 @@ class SendsCompanion extends UpdateCompanion<PendingSend> {
     required int timeMs,
     required Command command,
     this.failure = const Value.absent(),
+    required bool isPrivate,
   }) : chat = Value(chat),
        timeMs = Value(timeMs),
-       command = Value(command);
+       command = Value(command),
+       isPrivate = Value(isPrivate);
   static Insertable<PendingSend> custom({
     Expression<int>? id,
     Expression<int>? chat,
     Expression<int>? timeMs,
     Expression<String>? command,
     Expression<String>? failure,
+    Expression<bool>? isPrivate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2001,6 +2048,7 @@ class SendsCompanion extends UpdateCompanion<PendingSend> {
       if (timeMs != null) 'time_ms': timeMs,
       if (command != null) 'command': command,
       if (failure != null) 'failure': failure,
+      if (isPrivate != null) 'is_private': isPrivate,
     });
   }
 
@@ -2010,6 +2058,7 @@ class SendsCompanion extends UpdateCompanion<PendingSend> {
     Value<int>? timeMs,
     Value<Command>? command,
     Value<String?>? failure,
+    Value<bool>? isPrivate,
   }) {
     return SendsCompanion(
       id: id ?? this.id,
@@ -2017,6 +2066,7 @@ class SendsCompanion extends UpdateCompanion<PendingSend> {
       timeMs: timeMs ?? this.timeMs,
       command: command ?? this.command,
       failure: failure ?? this.failure,
+      isPrivate: isPrivate ?? this.isPrivate,
     );
   }
 
@@ -2040,6 +2090,9 @@ class SendsCompanion extends UpdateCompanion<PendingSend> {
     if (failure.present) {
       map['failure'] = Variable<String>(failure.value);
     }
+    if (isPrivate.present) {
+      map['is_private'] = Variable<bool>(isPrivate.value);
+    }
     return map;
   }
 
@@ -2050,7 +2103,8 @@ class SendsCompanion extends UpdateCompanion<PendingSend> {
           ..write('chat: $chat, ')
           ..write('timeMs: $timeMs, ')
           ..write('command: $command, ')
-          ..write('failure: $failure')
+          ..write('failure: $failure, ')
+          ..write('isPrivate: $isPrivate')
           ..write(')'))
         .toString();
   }

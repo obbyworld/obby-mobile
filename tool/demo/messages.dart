@@ -5,6 +5,7 @@ import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
@@ -106,24 +107,28 @@ ChatScope demoScope({
   bool swipesToReply = false,
   Abilities can = demoAbilities,
   ValueChanged<Command>? send,
-  ValueChanged<PendingSend>? sendAgain,
+  void Function(PendingSend send, {required bool mayBePlain})? sendAgain,
   ValueChanged<PendingSend>? forgetSend,
   ValueChanged<ChatMessage>? onReply,
   ValueNotifier<List<String>>? recentEmoji,
   ChatMedia? media,
   List<ChatMessage> messages = const [],
+  TargetSummary? summary,
+  KeysStatus keys = .ready,
 }) => ChatScope(
   target: '#general',
   me: 'Maya',
   can: can,
   send: send ?? (_) {},
-  sendAgain: sendAgain ?? (_) {},
+  sendAgain: sendAgain ?? (_, {required mayBePlain}) {},
   forgetSend: forgetSend ?? (_) {},
   onReply: onReply ?? (_) {},
   recentEmoji: recentEmoji ?? ValueNotifier(const []),
   emojiTone: ValueNotifier(0),
   fold: (name) => name.toLowerCase(),
   personOf: (nick) => ValueNotifier(people[nick.toLowerCase()]),
+  targetOf: (_) => ValueNotifier(summary),
+  keys: ValueNotifier(keys),
   parser: MessageParser(
     linkLabel: ChatLink.labelOf,
     fold: (text) => text.toLowerCase(),
@@ -294,8 +299,8 @@ List<ChatItem> get demoWaiting {
     fold: (nick) => nick.toLowerCase(),
     hides: (_) => false,
     sends: [
-      _demoSend(10, 'I can', failure: const SendFailureDisconnected()),
-      _demoSend(
+      demoSend(10, 'I can', failure: const SendFailureDisconnected()),
+      demoSend(
         11,
         'I will write to everybody in the channel',
         failure: const SendFailureRefused(
@@ -303,7 +308,7 @@ List<ChatItem> get demoWaiting {
           text: 'Cannot send to channel (+m)',
         ),
       ),
-      _demoSend(12, 'Still there?'),
+      demoSend(12, 'Still there?'),
     ],
     messageOf: (send) => demoMessage(
       'Maya',
@@ -314,14 +319,19 @@ List<ChatItem> get demoWaiting {
   );
 }
 
-PendingSend _demoSend(int id, String text, {SendFailure? failure}) =>
-    PendingSend(
-      id: id,
-      chat: 1,
-      timeMs: 0,
-      command: CommandSend(id: id, target: '#general', text: text),
-      failure: failure == null ? null : jsonEncode(failure.toJson()),
-    );
+PendingSend demoSend(
+  int id,
+  String text, {
+  SendFailure? failure,
+  bool isPrivate = false,
+}) => PendingSend(
+  id: id,
+  chat: 1,
+  timeMs: 0,
+  command: CommandSend(id: id, target: '#general', text: text),
+  failure: failure == null ? null : jsonEncode(failure.toJson()),
+  isPrivate: isPrivate,
+);
 
 class ChatDemo extends StatelessWidget {
   new({List<ChatMessage>? messages, List<ChatItem>? items, super.key})

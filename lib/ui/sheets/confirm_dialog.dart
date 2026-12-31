@@ -9,6 +9,7 @@ Future<bool> confirmDestructive(
   required String title,
   required String action,
   String? message,
+  String? name,
 }) async =>
     await askEither(
       context,
@@ -17,6 +18,7 @@ Future<bool> confirmDestructive(
       no: L10n.of(context).cancel,
       yes: action,
       isDestructive: true,
+      name: name,
     ) ??
     false;
 
@@ -31,7 +33,8 @@ Future<bool> askToDiscard(BuildContext context) {
 }
 
 /// Asks a question with two answers, and gives back null when the reader goes
-/// back. It goes away together with the sheet that asks, by the same name.
+/// back. It goes away together with the sheet that asks, by the same name,
+/// unless it has a [name] of its own.
 Future<bool?> askEither(
   BuildContext context, {
   required String title,
@@ -39,9 +42,12 @@ Future<bool?> askEither(
   required String yes,
   String? message,
   bool isDestructive = false,
+  String? name,
 }) => showDialog<bool>(
   context: context,
-  routeSettings: RouteSettings(name: ModalRoute.of(context)?.settings.name),
+  routeSettings: RouteSettings(
+    name: name ?? ModalRoute.of(context)?.settings.name,
+  ),
   builder: (context) {
     final colors = ObbyColors.of(context);
     return AlertDialog(

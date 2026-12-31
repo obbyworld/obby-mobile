@@ -434,7 +434,12 @@ void main() {
     final file = newHistoryFile();
     final first = await HistoryStore.open(file);
     const command = CommandSend(id: 7, target: '#general', text: 'hello');
-    await first.write.addSend(general, timeMs: 10, command: command);
+    await first.write.addSend(
+      general,
+      timeMs: 10,
+      command: command,
+      isPrivate: false,
+    );
     await first.closeForAll();
 
     final second = await openHistory(file);
@@ -467,6 +472,7 @@ void main() {
         general,
         timeMs: 10,
         command: CommandSend(id: id, target: '#general', text: 'hello'),
+        isPrivate: false,
       );
     }
     await store.save([said('hello', at: 11, own: true)], confirmed: [1]);
@@ -576,6 +582,7 @@ void main() {
           general,
           timeMs: 20,
           command: const CommandSend(id: 1, target: '#general', text: 'plum'),
+          isPrivate: false,
         );
         await store.write.clearEverything();
         expect(await store.count(), 0);

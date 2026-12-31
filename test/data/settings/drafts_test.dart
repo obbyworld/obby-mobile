@@ -259,6 +259,18 @@ void main() {
       expect(drafts.read('work', '#tea').answered?.readers, 'carol');
     });
 
+    test('takes a draft off the disk that joins one of an encrypted chat', () {
+      drafts
+        ..write('home', 'rob', const Draft(text: 'open'), isKept: true)
+        ..write('home', 'bob', const Draft(text: 'secret'), isKept: false);
+      rename('bob', 'rob');
+      expect(drafts.read('home', 'rob').text, 'open\nsecret');
+      expect(
+        values.of(Setting.draft, server: 'home', chat: 'rob').value.isEmpty,
+        isTrue,
+      );
+    });
+
     test('in other letters only keeps the draft', () {
       drafts.write('home', '#tea', const Draft(text: 'hi'), isKept: true);
       rename('#tea', '#Tea');

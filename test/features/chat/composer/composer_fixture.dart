@@ -183,6 +183,8 @@ final class ComposerFixture {
         answer.send(members);
       case Read<bool>(:final answer):
         answer.send(isKept);
+      case Read<String>(:final answer):
+        answer.send(null);
       case _:
     }
   }
@@ -239,7 +241,9 @@ final class ComposerFixture {
         await hearFromEngine();
       }
     }
-    session.handle(LinkChanged(_engine!));
+    session
+      ..handle(LinkChanged(_engine!))
+      ..handle(KeysLoaded(_engine!));
     await hearFromEngine();
   }
 

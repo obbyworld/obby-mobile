@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/server_news.dart';
@@ -23,9 +24,14 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_browser.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
+import 'package:obby_mobile/features/chat/composer/composer.dart';
+import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/outgoing_strip.dart';
 import 'package:obby_mobile/features/chat/topic_sheet.dart';
+import 'package:obby_mobile/features/encryption/encryption_lock.dart';
+import 'package:obby_mobile/features/encryption/encryption_sheet.dart';
+import 'package:obby_mobile/features/encryption/encryption_strip.dart';
 import 'package:obby_mobile/features/members/asks.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_scope.dart';
@@ -68,6 +74,9 @@ class _Chat extends StatelessWidget {
   /// for the text field.
   static const _leastWithHeader = 200.0;
 
+  /// Large text makes a question under the header long, so it scrolls.
+  static const _leastForChat = 120.0;
+
   bool get _isNotices => chat == ChannelListModel.noticesId;
 
   @override
@@ -83,9 +92,19 @@ class _Chat extends StatelessWidget {
             session?.targetOf(chat),
             session?.state,
             session?.problem,
+            session?.keys,
+            session?.encryptionRequests,
             startup.calls.current,
           ]),
-          builder: (context, _) => _buildHeader(context, startup, session),
+          builder: (context, _) => Column(
+            children: [
+              _buildHeader(context, startup, session),
+              if (session != null &&
+                  _isPrivate(session) &&
+                  session.state.value.phase == .registered)
+                _buildEncryption(context, session),
+            ],
+          ),
         );
         final below = Column(
           children: [
@@ -124,8 +143,19 @@ class _Chat extends StatelessWidget {
         return LayoutBuilder(
           builder: (context, constraints) => Column(
             children: [
-              if (constraints.maxHeight >= _leastWithHeader) header,
-              Expanded(child: below),
+              if (constraints.maxHeight >= _leastWithHeader)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.maxHeight - _leastForChat,
+                  ),
+                  child: SingleChildScrollView(child: header),
+                ),
+              Expanded(
+                child: HeaderHidden(
+                  isHidden: constraints.maxHeight < _leastWithHeader,
+                  child: below,
+                ),
+              ),
             ],
           ),
         );
@@ -165,10 +195,62 @@ class _Chat extends StatelessWidget {
       goal: shell.goal,
       line: shell.line,
       onShowNotices: () => _open(ChannelListModel.noticesId),
+      lock: _isPrivate(session)
+          ? ListenableBuilder(
+              listenable: Listenable.merge([
+                session.targetOf(chat),
+                session.state,
+                session.keys,
+              ]),
+              builder: (context, _) =>
+                  _buildLock(context, session, session.targetOf(chat).value) ??
+                  const SizedBox.shrink(),
+            )
+          : null,
       channelAction: (channel) =>
           () => openChannel(shell, session, channel),
     );
   }
+
+  /// Whether the chat is with a person, who could encrypt it with us.
+  bool _isPrivate(Session session) =>
+      !_isNotices &&
+      !session.isChannel(chat) &&
+      !isService(chat) &&
+      session.fold(chat) != session.fold(session.state.value.me.nick);
+
+  Widget _buildEncryption(BuildContext context, Session session) {
+    final target = session.targetOf(chat).value;
+    final isRefused =
+        session.encryptionRequests.value[session.fold(chat)]?.isRefused ??
+        false;
+    return EncryptionStrip(
+      target?.encryption ?? const EncryptionStateNone(),
+      keys: session.keys.value,
+      nick: target?.name ?? chat,
+      theirNumber: target?.safetyNumber,
+      send: (command) => session.send(command, chat: chat),
+      onVerify: () => showEncryptionSheet(context, session, chat),
+      onTryAgain: isRefused ? () => session.encryptAgain(chat) : null,
+      onGiveUp: () => session.giveUpEncrypting(chat),
+    );
+  }
+
+  Widget? _buildLock(
+    BuildContext context,
+    Session session,
+    TargetSummary? target,
+  ) => switch (session.targetOf(chat).value) {
+    _ when !_isPrivate(session) => null,
+    // Without a connection we may not know yet how the chat stands.
+    null when session.state.value.phase != .registered => null,
+    _ => EncryptionLock(
+      target?.encryption ?? const EncryptionStateNone(),
+      keys: session.keys.value,
+      nick: target?.name ?? chat,
+      onPressed: () => showEncryptionSheet(context, session, chat),
+    ),
+  };
 
   Widget _buildHeader(BuildContext context, Startup startup, Session? session) {
     if (_isNotices) {
@@ -195,6 +277,7 @@ class _Chat extends StatelessWidget {
               unawaited(context.push('/call'));
             }
           : null,
+      lock: session == null ? null : _buildLock(context, session, target),
       pictures: _picture,
       onTap: session == null
           ? null

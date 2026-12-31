@@ -74,20 +74,12 @@ class WaitingRow extends StatelessWidget {
               ),
               Wrap(
                 children: [
-                  for (final (label, onPressed) in [
-                    (l10n.chatTryAgain, () => scope.sendAgain(send)),
-                    (l10n.messageCopy, () => copyMessage(context, message)),
-                    (l10n.chatDelete, () => scope.forgetSend(send)),
-                  ])
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsetsDirectional.only(end: 16),
-                        minimumSize: const Size.square(48),
-                        alignment: AlignmentDirectional.centerStart,
-                      ),
-                      onPressed: onPressed,
-                      child: Text(label),
-                    ),
+                  _buildSendAgain(l10n),
+                  _buildButton(
+                    l10n.messageCopy,
+                    () => copyMessage(context, message),
+                  ),
+                  _buildButton(l10n.chatDelete, () => scope.forgetSend(send)),
                 ],
               ),
             ],
@@ -96,6 +88,42 @@ class WaitingRow extends StatelessWidget {
       ],
     );
   }
+
+  Widget _buildSendAgain(L10n l10n) {
+    final target = scope.targetOf(scope.target);
+    return ListenableBuilder(
+      listenable: Listenable.merge([target, scope.keys]),
+      builder: (context, _) {
+        final isPlain = send.isPrivate && _sendsPlain(target.value);
+        return _buildButton(
+          isPlain ? l10n.serverSendPlain : l10n.chatTryAgain,
+          () => scope.sendAgain(send, mayBePlain: isPlain),
+        );
+      },
+    );
+  }
+
+  bool _sendsPlain(TargetSummary? target) =>
+      !scope.keys.value.isBlocking &&
+      switch (target?.encryption ?? const EncryptionStateNone()) {
+        EncryptionStateNone() || EncryptionStateOfferReceived() => true,
+        EncryptionStateNegotiating() ||
+        EncryptionStateEstablished() ||
+        EncryptionStateKeyChanged() ||
+        EncryptionStateStopped() => false,
+      };
+
+  // The key ends a press when the button changes under the finger.
+  Widget _buildButton(String label, VoidCallback onPressed) => TextButton(
+    key: ValueKey(label),
+    style: TextButton.styleFrom(
+      padding: const EdgeInsetsDirectional.only(end: 16),
+      minimumSize: const Size.square(48),
+      alignment: AlignmentDirectional.centerStart,
+    ),
+    onPressed: onPressed,
+    child: Text(label),
+  );
 
   String _reasonOf(SendFailure failure, L10n l10n) => switch (failure) {
     SendFailureRefused(:final text) => l10n.chatNotSentBecause(

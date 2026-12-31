@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 
 import 'composer_fixture.dart';
 
@@ -108,6 +109,29 @@ void main() {
       }
       await it.show();
       return it;
+    }
+
+    for (final isOpen in [true, false]) {
+      testWidgets('its draft leaves the disk when that chat is encrypted, '
+          'open: $isOpen', (tester) async {
+        final it = await write(tester, robert: 'old');
+        String saved() => it.values
+            .of(Setting.draft, server: server, chat: 'robert')
+            .value
+            .text;
+        await it.hearFromEngine();
+        expect(saved(), 'old');
+        it.isKept = false;
+        if (isOpen) {
+          await it.show(chat: 'bob');
+          await it.hearFromEngine();
+        }
+        await it.rename('bob', 'robert');
+        await it.show(chat: 'robert');
+        await it.hearFromEngine();
+        expect(it.text, 'old');
+        expect(saved(), isEmpty);
+      });
     }
 
     for (final isKept in [true, false]) {

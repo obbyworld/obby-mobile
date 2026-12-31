@@ -29,6 +29,8 @@ String textOfFileProblem(FileProblem problem, L10n texts) => switch (problem) {
   ),
   NoFilesHere(:final sending) => switch (sending) {
     .encrypted => texts.fileEncryptedChat,
+    .keysBlocked => texts.encryptionKeysUnreadable,
+    .notHere => texts.fileNotHere,
     .needsLogin => texts.fileNeedsLogin,
     .notOffered || .offered => texts.composerNotOffered,
   },

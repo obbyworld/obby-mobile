@@ -97,6 +97,14 @@ final class TypedCommand {
     };
   }
 
+  /// Who reads what [command] says, which this line became. What the reader
+  /// writes to the server word by word is up to them.
+  Iterable<String> readersOf(Command command) => _speaking.contains(name)
+      ? _namesIn(rest.split(_space).first)
+      : readersIn(command);
+
+  static const _speaking = {'privmsg', 'notice', 'cprivmsg', 'cnotice'};
+
   static ({List<Command> commands, Missing? missing}) _does(Command command) =>
       (commands: [command], missing: null);
 
@@ -126,6 +134,25 @@ final class TypedCommand {
   static String? _oneLine(String text) =>
       text.isEmpty ? null : text.replaceAll(_breaks, ' ').trim();
 }
+
+/// Who reads what [command] says.
+Iterable<String> readersIn(Command command) => switch (command) {
+  CommandSend(:final target) => _namesIn(target),
+  // A private command, or one with a password, goes to the bot itself.
+  CommandRunBotCommand(:final target, :final bot) => [
+    ..._namesIn(target),
+    ?bot,
+  ],
+  _ => const [],
+};
+
+/// A server takes several targets at once, and `nick!user@host` for a person.
+Iterable<String> _namesIn(String targets) => targets
+    .split(',')
+    .map((it) => it.replaceFirst(_status, '').split(_address).first);
+
+final _status = RegExp('^[@%]+');
+final _address = RegExp('[!@%]');
 
 final _service = RegExp(
   r'^(?:\*.*|q|x|global|.*serv)(?:@.*)?$',

@@ -4,12 +4,16 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obby_client/types.dart';
+import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
+import 'package:obby_mobile/data/secrets/encryption_keys.dart';
+import 'package:obby_mobile/data/secrets/secret.dart';
+import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -20,6 +24,11 @@ import 'engine_fixture.dart';
 import 'scripted_server.dart';
 
 const _files = 'https://files.example.test';
+
+final _ourKeys = SavedIdentity(
+  agreementKey: base64Encode(List.filled(32, 1)),
+  signingKey: base64Encode(List.filled(32, 2)),
+);
 
 void main() {
   late Canary canary;
@@ -45,6 +54,8 @@ void main() {
     String host = 'obby.world/FILEHOST=$_files',
     bool isLoggedIn = true,
     bool isSecure = true,
+    bool keysAreLost = false,
+    List<String> encryptsWith = const [],
     String? onToken,
   }) async {
     tokens = 0;
@@ -77,6 +88,29 @@ void main() {
         cacheDirectory: Directory.systemTemp.createTempSync('gate'),
         network: canary.network,
       );
+    if (keysAreLost) {
+      phone.values.of(Setting.keysMark, server: 'one').value = 'changing';
+    }
+    // One person had all these names.
+    final peers = [
+      for (final nick in encryptsWith)
+        SavedPeer(
+          nick: nick,
+          safetyNumber: List.filled(8, 'ABCD').join(' '),
+          verified: false,
+          encrypted: true,
+        ),
+    ];
+    if (peers.isNotEmpty) {
+      await phone.secrets.save(
+        const SecretId('one', .encryptionKeys),
+        Secret(
+          jsonEncode(
+            SavedKeys(version: 1, identity: _ourKeys, peers: peers).toJson(),
+          ),
+        ),
+      );
+    }
     connections = await phone.connect();
     session = connections['one']!;
     drafts = phone.drafts;
@@ -652,5 +686,78 @@ void main() {
     );
     await soon(() => session.outbox.to('bob').isEmpty);
     expect(canary.heardNothing, isTrue);
+  });
+
+  group('nothing leaves where the engine would refuse a text:', () {
+    Future<void> sendsNothing(String chat, FileSending why) async {
+      final isRefused = isA<NoFilesHere>().having(
+        (it) => it.sending,
+        'why',
+        why,
+      );
+      await attachTo(chat);
+      expect(session.outbox.problemIn(chat), isRefused);
+      final draft = drafts.read('one', session.fold(chat));
+      expect(draft.attachments, hasLength(1));
+      drafts.write('one', session.fold(chat), const Draft(), isKept: false);
+      session.outbox.send(chat, draft, isKept: true);
+      await soon(() => session.outbox.to(chat).isEmpty);
+      expect(session.outbox.problemIn(chat), isRefused);
+      expect(
+        drafts.read('one', session.fold(chat)).attachments,
+        draft.attachments,
+      );
+      expect(uploaded, isEmpty);
+      expect(await session.say(chat, 'words'), isA<SendFailureWithheld>());
+      expect(heard(), isEmpty);
+    }
+
+    test('the keys are gone', () async {
+      await start(keysAreLost: true);
+      await session.keys.until((keys) => keys == .lost);
+      expect(session.outbox.sendingTo('bob'), FileSending.keysBlocked);
+      expect(session.outbox.sendingTo('#tea'), FileSending.offered);
+      await sendsNothing('bob', .keysBlocked);
+    });
+
+    test('the person we encrypt with has another nick now', () async {
+      await start(encryptsWith: ['bob']);
+      server.clients.last.say(':bob!u@h NICK rob');
+      await session.targets.until((all) => all.last.name == 'rob');
+      expect(session.targets.value, hasLength(2));
+      expect(session.keys.value, KeysStatus.ready);
+      await sendsNothing('bob', .notHere);
+    });
+
+    test('they had it before the app started', () async {
+      await start(encryptsWith: ['bob', 'rob']);
+      expect(session.targets.value.map((it) => it.name), ['#tea', 'rob']);
+      expect(session.keys.value, KeysStatus.ready);
+      await sendsNothing('bob', .notHere);
+    });
+  });
+
+  test('a file stops when the disk refuses to encrypt its chat', () async {
+    await start();
+    canary.answer = (request) => Completer<void>().future;
+    session.outbox.send(
+      'Bob',
+      Draft(text: 'our secret', attachments: [await attach('a.png')]),
+      isKept: false,
+    );
+    await soon(() => canary.requests.any((it) => it.path == '/upload'));
+    await phone.values.file.save();
+    phone.fillDisk();
+    session.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+    );
+    await soon(() => session.outbox.to('bob').isEmpty);
+    await session.encryptionRequests.until(
+      (all) => all['bob']?.isRefused ?? false,
+    );
+    expect(session.outbox.problemIn('bob'), isA<NoFilesHere>());
+    expect(drafts.read('one', session.fold('bob')).text, 'our secret');
+    expect(heard(), isEmpty);
+    phone.emptyDisk();
   });
 }

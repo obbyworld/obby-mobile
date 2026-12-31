@@ -43,7 +43,9 @@ CommandRefusal? refusalOf(ObbyEvent event, String line, L10n texts) {
       reason: texts.composerNoMotd,
       namesCommand: false,
     ),
-    ObbyEventMessageWithheld() => ours(texts.composerWithheldNotEncryptable),
+    ObbyEventMessageWithheld(:final reason) => ours(
+      withheldReason(reason, texts),
+    ),
     ObbyEventLineRefused() => ours(texts.composerInvalid),
     ObbyEventCommandRefused(:final command, :final reason)
         when command == 'run_bot_command' || isOurs(command.split('_').last) =>

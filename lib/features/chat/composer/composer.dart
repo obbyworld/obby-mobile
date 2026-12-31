@@ -53,6 +53,7 @@ class Composer extends StatefulWidget {
     required this.onPerson,
     required this.onLogin,
     this.onAsk,
+    this.lock,
     super.key,
   });
 
@@ -82,8 +83,27 @@ class Composer extends StatefulWidget {
   /// Lets a guest log in, who can send files after that.
   final VoidCallback onLogin;
 
+  /// How the chat is encrypted, for where [HeaderHidden] says that nothing
+  /// above the chat shows it.
+  final Widget? lock;
+
   @override
   State<Composer> createState() => _ComposerState();
+}
+
+/// Whether there is no room for the header of the chat, as above the keyboard
+/// of a phone on its side.
+class HeaderHidden extends InheritedWidget {
+  const new({required this.isHidden, required super.child, super.key});
+
+  final bool isHidden;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HeaderHidden>()?.isHidden ??
+      false;
+
+  @override
+  bool updateShouldNotify(HeaderHidden old) => isHidden != old.isHidden;
 }
 
 /// A command that says something to somebody else, whose chat then opens.
@@ -703,8 +723,13 @@ class _ComposerState extends State<Composer> {
     if (!_isConnected) return setState(() => _isHeld = true);
     setState(call.check);
     if (call.problems.isNotEmpty) return call.focus();
+    final command = call.toCommand(_chat);
+    if (_waitsForEncryption(readersIn(command))) {
+      setState(() => _notice = L10n.of(context).composerNotEncrypted);
+      return;
+    }
     _forgetCommand();
-    _session.send(call.toCommand(_chat));
+    _session.send(command);
     SentTexts.add(_session, _chat, call.line);
     _ranCall = call;
     _ranLongAgo = Timer(_answerTime, _forgetCommand);
@@ -743,6 +768,12 @@ class _ComposerState extends State<Composer> {
     WidgetsBinding.instance.addPostFrameCallback((_) => before.dispose());
   }
 
+  /// Whether the reader asked to encrypt what one of these people gets, and
+  /// that has not begun.
+  bool _waitsForEncryption(Iterable<String> readers) => readers
+      .map(_session.fold)
+      .any(_session.encryptionRequests.value.containsKey);
+
   void _send() {
     final text = _raw;
     if (!_canSend(_text.text)) return;
@@ -773,6 +804,12 @@ class _ComposerState extends State<Composer> {
     final problem = _problem.value;
     if (problem == .notConnected || saysHere && problem != null) {
       setState(() => _isHeld = true);
+      return;
+    }
+    if (_waitsForEncryption([
+      for (final it in commands) ...command?.readersOf(it) ?? readersIn(it),
+    ])) {
+      setState(() => _notice = L10n.of(context).composerNotEncrypted);
       return;
     }
     if (!saysHere) _awaitAnswer(text, commands);
@@ -1033,6 +1070,7 @@ class _ComposerState extends State<Composer> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
+                        if (HeaderHidden.of(context)) ?widget.lock,
                         if (!hasRoom && _answered != null)
                           SizedBox(
                             width: constraints.maxWidth * _widthOfReply,
@@ -1199,7 +1237,11 @@ class _ComposerState extends State<Composer> {
 
   /// The state of the connection and of the chat decides about it.
   Widget _buildAttachButton(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_session.state, _session.targets]),
+    listenable: Listenable.merge([
+      _session.state,
+      _session.targets,
+      _session.keys,
+    ]),
     builder: (context, _) => switch (_outbox.sendingTo(_readers)) {
       .offered || .needsLogin => SizedBox(
         height: _lineHeightOf(context),
@@ -1210,7 +1252,10 @@ class _ComposerState extends State<Composer> {
           onPressed: _offerFiles,
         ),
       ),
-      .encrypted || .notOffered => const SizedBox.shrink(),
+      .encrypted ||
+      .keysBlocked ||
+      .notHere ||
+      .notOffered => const SizedBox.shrink(),
     },
   );
 
