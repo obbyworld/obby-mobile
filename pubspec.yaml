@@ -53,6 +53,7 @@ flutter:
   assets:
     - assets/fonts/Recursive-OFL.txt
     - assets/servers.json
+    - assets/sounds/call_return.wav
   fonts:
     - family: Recursive
       fonts:

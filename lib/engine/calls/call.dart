@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -65,6 +66,8 @@ final class Call {
     this.picture = OwnTrack(.RTCRtpMediaTypeVideo, _values, _say, wish: picture)
       ..now.addListener(_resizePicture);
     _speech = Speech(this.sound, _say);
+    Listenable.merge([this.sound.now, this.picture.now])
+        .addListener(_onCaptured);
     _events = session.events.listen(_onEvents, onDone: _onDeparture);
     session.departures.addListener(_onDeparture);
     if (_isInChannel) {
@@ -81,6 +84,9 @@ final class Call {
   /// How long one try to come back takes at most. A try that began while the
   /// network was away does not notice that it is back.
   static const _patienceForTry = Duration(seconds: 12);
+
+  /// How often we note that the call runs.
+  static const _pulse = Duration(seconds: 5);
 
   final Session session;
   final String channel;
@@ -103,6 +109,9 @@ final class Call {
     const {},
   );
 
+  /// Who was in the call before us and has not left since.
+  final Set<CaseFolded> _earlier = {};
+
   /// Who told us that they send no picture now.
   final Set<CaseFolded> _withoutPicture = {};
 
@@ -115,6 +124,19 @@ final class Call {
   DateTime? _deadline;
   Timer? _timer;
   Timer? _nextTry;
+
+  /// How often we tried to come back since the call ran for a while. Servers
+  /// disconnect whoever keeps sending without a pause.
+  int _tries = 0;
+
+  /// Since when the call runs, and when we last saw that it did.
+  DateTime? _runsSince;
+  DateTime? _lastRan;
+
+  /// Whether what we capture next goes to the others without a tap.
+  bool _comesBack = false;
+
+  static const _phone = OptionalMethodChannel('world.obby.mobile/call');
 
   /// Changes whenever the connection ends, so that the work for it stops.
   Object _round = Object();
@@ -147,6 +169,14 @@ final class Call {
   void promote(String nick) => _say(VoiceSignalPromote(target: nick));
   void demote(String nick) => _say(VoiceSignalDemote(target: nick));
 
+  /// The server lets only one person demote others: of those who may talk, the
+  /// one who joined first.
+  bool get mayDemote {
+    final people = session.state.value.call?.participants ?? const {};
+    return isPublisher.value &&
+        !_earlier.any((id) => people[id]?.role == .publisher);
+  }
+
   void _say(VoiceSignal signal) =>
       session.send(CommandSendVoiceSignal(channel: channel, signal: signal));
 
@@ -158,15 +188,29 @@ final class Call {
   bool get _isInChannel =>
       session.targets.value.any((target) => _isHere(target.name));
 
-  void _startWaiting() {
+  void _startWaiting({DateTime? from}) {
     if (_deadline != null) return;
-    _deadline = clock.now().add(patience);
-    _timer = Timer(patience, () => _end(const CallEndDisconnected()));
+    final now = clock.now();
+    _timer?.cancel();
+    final deadline = _deadline = (from ?? _lastRan ?? now).add(patience);
+    _timer = Timer(deadline.difference(now), _giveUp);
   }
 
   void _stopWaiting() {
     _deadline = null;
     _timer?.cancel();
+  }
+
+  void _giveUp() => _end(
+    _lastRan == null ? const CallEndUnanswered() : const CallEndDisconnected(),
+  );
+
+  /// Ends the call when its time is up. The clock of the timers stands still
+  /// while the phone sleeps.
+  bool _isTooLate() {
+    final isLate = clock.now().isAfter(_deadline!);
+    if (isLate) _giveUp();
+    return isLate;
   }
 
   void _onEvents(List<ObbyEvent> events) {
@@ -185,7 +229,62 @@ final class Call {
             )
             when _isHere(where):
           _onChannelJoined();
-        default:
+        case ObbyEventModelChanged(
+              change: ModelChangeChannelParted(
+                channel: final where,
+                why: PartedRefused(),
+              ),
+            )
+            when _isHere(where):
+          _end(const CallEndNotInChannel());
+        case ObbyEventCapabilitiesAcknowledged() ||
+            ObbyEventRegistered() ||
+            ObbyEventIsupportToken() ||
+            ObbyEventLoggedIn() ||
+            ObbyEventLoggedOut() ||
+            ObbyEventLoginStep() ||
+            ObbyEventSaslFailed() ||
+            ObbyEventAccount() ||
+            ObbyEventTwoFactor() ||
+            ObbyEventPersistenceChanged() ||
+            ObbyEventBouncerNetworkChanged() ||
+            ObbyEventBouncerNetworkRemoved() ||
+            ObbyEventStsPolicy() ||
+            ObbyEventNickInUse() ||
+            ObbyEventModelChanged() ||
+            ObbyEventLinkDead() ||
+            ObbyEventReconnectAfter() ||
+            ObbyEventAllowedCommandsChanged() ||
+            ObbyEventBotsChanged() ||
+            ObbyEventAuthToken() ||
+            ObbyEventServicesChanged() ||
+            ObbyEventPushRegistered() ||
+            ObbyEventPushUnregistered() ||
+            ObbyEventVoice() ||
+            ObbyEventCallOfferNeeded() ||
+            ObbyEventCallEnded() ||
+            ObbyEventEncryptionChanged() ||
+            ObbyEventKeysChanged() ||
+            ObbyEventKeysRejected() ||
+            ObbyEventMessageWithheld() ||
+            ObbyEventTypingChanged() ||
+            ObbyEventPresenceChanged() ||
+            ObbyEventServerReply() ||
+            ObbyEventSendConfirmed() ||
+            ObbyEventSendFailed() ||
+            ObbyEventHistoryPage() ||
+            ObbyEventHistoryFailed() ||
+            ObbyEventHistoryGap() ||
+            ObbyEventMasksListed() ||
+            ObbyEventChannelsListed() ||
+            ObbyEventInviteLinks() ||
+            ObbyEventNamedModesOffered() ||
+            ObbyEventInvited() ||
+            ObbyEventCommandRefused() ||
+            ObbyEventLineRefused() ||
+            ObbyEventRawLine() ||
+            ObbyEventTagMessage() ||
+            ObbyEventEventsLost():
       }
     }
   }
@@ -207,9 +306,13 @@ final class Call {
 
   void _onSignal(VoiceSignal signal) {
     switch (signal) {
-      case VoiceSignalJoined(:final turn, :final role):
+      case VoiceSignalJoined(:final turn, :final role, :final members):
+        _earlier
+          ..clear()
+          ..addAll(members.map(session.fold));
+        _setPublisher(role != .viewer, mayCapture: true);
         final round = _round;
-        _steps = inOrder(_steps, () => _open(turn, role, round));
+        _steps = inOrder(_steps, () => _open(turn, round));
       case VoiceSignalOffer():
         _inTurn((link) => link.answer(signal));
       case VoiceSignalAnswer():
@@ -239,6 +342,7 @@ final class Call {
 
   void _onPresence(VoiceSignalPresence presence) {
     final member = session.fold(presence.member);
+    if (presence.state case .joined || .left) _earlier.remove(member);
     switch ((presence.state, presence.kind)) {
       case (.on, .video || .screen) || (.joined || .left, _):
         _withoutPicture.remove(member);
@@ -270,11 +374,7 @@ final class Call {
   void _capture() => sound.link = picture.link =
       _isPublisher.value && _phase.value is CallRunning ? _link : null;
 
-  Future<void> _open(
-    TurnCredentials? relay,
-    VoiceRole? role,
-    Object round,
-  ) async {
+  Future<void> _open(TurnCredentials? relay, Object round) async {
     if (round != _round || !await _hasConsent(relay, round)) return;
     try {
       final link = await MediaLink.open(relay);
@@ -288,7 +388,6 @@ final class Call {
       if (!isMediaFailure(error)) rethrow;
       return _end(const CallEndDisconnected());
     }
-    _setPublisher(role != .viewer, mayCapture: true);
     if (_isHandUp) raiseHand(isUp: true);
   }
 
@@ -310,7 +409,7 @@ final class Call {
     _phase.value = CallNeedsConsent(unknown, isDirect: isDirect);
     await answer.future;
     if (round != _round) return false;
-    _startWaiting();
+    _startWaiting(from: clock.now());
     return true;
   }
 
@@ -330,10 +429,30 @@ final class Call {
   }
 
   void _onConnected() {
+    if (_phase.value is CallRunning || _isTooLate()) return;
     _stopWaiting();
+    _comesBack =
+        _lastRan != null && (sound.wish != null || picture.wish != null);
+    _runsSince = _lastRan = clock.now();
     _nextTry?.cancel();
+    _timer = Timer.periodic(_pulse, (_) => _onPulse());
     _phase.value = const CallRunning();
     _capture();
+  }
+
+  void _onPulse() {
+    final now = clock.now();
+    if (now.difference(_lastRan!) > patience) return _stop();
+    _lastRan = now;
+    if (now.difference(_runsSince!) > patience) _tries = 0;
+  }
+
+  void _onCaptured() {
+    if (!_comesBack) return;
+    if ([sound, picture].any((it) => it.now.value.state == .on)) {
+      _comesBack = false;
+      unawaited(_phone.invokeMethod('playReturn'));
+    }
   }
 
   void _onPictures(Map<String, Picture> found) {
@@ -371,20 +490,19 @@ final class Call {
   void _return() {
     _stop();
     if (_phase.value is! CallReturning) return;
-    _join();
-    _nextTry = Timer(_patienceForTry, _return);
+    final pause = Duration(seconds: _tries == 0 ? 0 : 1 << (_tries - 1));
+    _tries++;
+    _nextTry = Timer(pause, () {
+      _join();
+      _nextTry = Timer(_patienceForTry, _return);
+    });
   }
 
   /// Captures and sends nothing from now on, until the call is back.
   void _stop() {
     _hangUp();
     _startWaiting();
-    // The clock of the timer stands still while the phone sleeps.
-    if (clock.now().isAfter(_deadline!)) {
-      _end(const CallEndDisconnected());
-    } else {
-      _phase.value = const CallReturning();
-    }
+    if (!_isTooLate()) _phase.value = const CallReturning();
   }
 
   void _end(CallEnd reason) {
@@ -400,6 +518,7 @@ final class Call {
 
   void _hangUp() {
     _round = Object();
+    _comesBack = false;
     _nextTry?.cancel();
     sound.link = picture.link = null;
     unawaited(_link?.close());

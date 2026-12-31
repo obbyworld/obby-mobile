@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -42,7 +43,15 @@ final class CallStage {
     bool hasRelay = true,
     VoiceRole role = .publisher,
   }) async {
-    final stage = CallStage._(tester, PlayedWebRtc())
+    final stage = CallStage._(tester, PlayedWebRtc());
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('world.obby.mobile/call'),
+      (call) async {
+        stage.toldPhone.add(call.method);
+        return null;
+      },
+    );
+    stage
       .._role = role
       .._turn = hasRelay
           ? TurnCredentials(urls: [relay], username: 'maya', password: 'pass')
@@ -82,11 +91,17 @@ final class CallStage {
   late final VoiceRole _role;
   late final TurnCredentials? _turn;
   final List<VoiceSignal> said = [];
+
+  /// What the system half of the app was asked to do.
+  final List<String> toldPhone = [];
   List<ObbyEvent> _news = [];
 
   /// Where we are.
   List<String> channels = [callChannel, '^other'];
   VoiceRoom? _room;
+
+  /// Who is in the call before we join.
+  List<String> earlier = const [];
 
   /// Whether the server lets us in when we ask.
   bool isAnswering = true;
@@ -104,7 +119,7 @@ final class CallStage {
       return [
         for (final answer in switch (signal) {
           VoiceSignalJoin() when isAnswering => [
-            VoiceSignalJoined(members: const [], role: _role, turn: _turn),
+            VoiceSignalJoined(members: earlier, role: _role, turn: _turn),
           ],
           VoiceSignalOffer() => [const VoiceSignalAnswer(sdp: '')],
           _ => const <VoiceSignal>[],

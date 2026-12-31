@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var playingNow: PlayingNow?
   private var smallWindow: SmallWindow?
+  private var ongoingCall: OngoingCall?
 
   override func application(
     _ application: UIApplication,
@@ -34,6 +35,7 @@ import UniformTypeIdentifiers
       .setStreamHandler(LinkStream.shared)
     playingNow = PlayingNow(messenger: messenger)
     smallWindow = SmallWindow(messenger: messenger)
+    ongoingCall = OngoingCall(messenger: messenger)
     FlutterMethodChannel(
       name: "world.obby.mobile/language", binaryMessenger: messenger
     ).setMethodCallHandler { call, result in

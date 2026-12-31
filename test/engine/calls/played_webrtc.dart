@@ -30,6 +30,9 @@ final class PlayedWebRtc {
   /// or the screen.
   final Map<String, String> captured = {};
 
+  /// The streams that the plugin still holds.
+  final Set<String> held = {};
+
   /// Every microphone, camera and screen that was ever started.
   final List<String> started = [];
   final Map<String, String> _trackOfSender = {};
@@ -45,6 +48,9 @@ final class PlayedWebRtc {
   /// Fails to capture with this.
   String? refusal;
 
+  /// Refuses every description of the server.
+  bool isStubborn = false;
+
   /// Holds the answer to the question for a microphone or a camera back.
   Completer<void>? question;
   double loudness = 0;
@@ -53,6 +59,8 @@ final class PlayedWebRtc {
   Set<String> get sent => {
     for (final track in _trackOfSender.values) ?captured[track],
   };
+
+  bool get hasOpenConnection => !closed.contains(_connection);
 
   String get _connection => 'connection${connections.length}';
 
@@ -127,6 +135,7 @@ final class PlayedWebRtc {
     final id = 'track${++_lastId}';
     captured[id] = source;
     started.add(source);
+    held.add('stream$_lastId');
     final isSound = source == 'microphone';
     return {
       'streamId': 'stream$_lastId',
@@ -175,6 +184,9 @@ final class PlayedWebRtc {
       case 'setLocalDescription' || 'setRemoteDescription':
         final description = arguments['description']! as Map<Object?, Object?>;
         descriptions.add('${call.method} ${description['type']}');
+        if (isStubborn && call.method == 'setRemoteDescription') {
+          throw PlatformException(code: 'setRemoteDescription');
+        }
         return null;
       case 'getTransceivers':
         return {
@@ -213,6 +225,9 @@ final class PlayedWebRtc {
         return await _capture('screen');
       case 'trackDispose':
         captured.remove(arguments['trackId']);
+        return null;
+      case 'streamDispose':
+        held.remove(arguments['streamId']);
         return null;
       case 'peerConnectionDispose':
         closed.add(arguments['peerConnectionId']! as String);

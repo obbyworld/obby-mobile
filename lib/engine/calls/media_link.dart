@@ -67,7 +67,7 @@ final class MediaLink {
   }
 
   static bool hasRelay(TurnCredentials? relay) =>
-      relay?.urls.any((url) => url.startsWith('turn')) ?? false;
+      relay?.urls.any((url) => url.toLowerCase().startsWith('turn')) ?? false;
 
   static Future<RTCRtpTransceiver> _addPlace(
     RTCPeerConnection connection,

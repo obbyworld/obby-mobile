@@ -128,6 +128,7 @@ final class OwnTrack {
     for (final track in stream.getTracks()) {
       unawaited(track.stop());
     }
+    unawaited(stream.dispose());
   }
 
   Future<MediaStream> _capture(CaptureSource source) => switch (source) {
