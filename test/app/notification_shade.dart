@@ -60,7 +60,7 @@ final class NotificationShade {
     };
     final done = Completer<ByteData?>();
     await _tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'world.obby.mobile/background',
+      'world.obby.mobile/press',
       const StandardMethodCodec().encodeMethodCall(MethodCall('press', press)),
       done.complete,
     );

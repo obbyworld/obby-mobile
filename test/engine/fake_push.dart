@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unifiedpush_platform_interface/data/failed_reason.dart';
 import 'package:unifiedpush_platform_interface/data/public_key_set.dart';
@@ -36,11 +38,25 @@ final class FakePush extends UnifiedPushPlatform {
     server,
   );
 
-  late void Function(PushMessage message, String instance) _onMessage;
-
   /// Brings a line of [server], which the phone can only open with our keys.
-  void bring(String server, String line, {bool opens = true}) =>
-      _onMessage(PushMessage(utf8.encode(line), opens), server);
+  /// Ends when the phone may sleep again.
+  Future<void> bring(String server, String line, {bool opens = true}) async {
+    final push = {
+      'server': server,
+      'content': utf8.encode(line),
+      'isDecrypted': opens,
+    };
+    final done = Completer<ByteData?>();
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          'world.obby.mobile/push',
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('push', push),
+          ),
+          done.complete,
+        );
+    await done.future;
+  }
 
   late void Function(String instance) _onEnd;
 
@@ -91,7 +107,6 @@ final class FakePush extends UnifiedPushPlatform {
     _onAddress = onNewEndpoint!;
     _onFailure = onRegistrationFailed!;
     _onEnd = onUnregistered!;
-    _onMessage = onMessage!;
   }
 
   @override

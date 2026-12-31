@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io' show InternetAddress;
 
 import 'package:collection/collection.dart';
@@ -7,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/net/public_address.dart';
+import 'package:obby_mobile/data/pushes.dart';
 import 'package:obby_mobile/data/secrets/push_addresses.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
@@ -17,9 +17,6 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:unifiedpush_platform_interface/data/failed_reason.dart';
 import 'package:unifiedpush_platform_interface/data/push_endpoint.dart';
 import 'package:unifiedpush_platform_interface/unifiedpush_platform_interface.dart';
-
-/// A line that a server pushed to us.
-typedef Pushed = ({String server, String line});
 
 /// Lets each server tell us what we miss while the app is closed, through the
 /// app that the reader chose to bring it.
@@ -41,13 +38,6 @@ final class PushRegistrations extends ChangeNotifier {
   /// listen once for as long as the process lives.
   static UnifiedPushPlatform? _heard;
   static PushRegistrations? _running;
-  static void Function(Pushed pushed)? _onPushed;
-
-  /// Gives [act] each push of this process, also those that came before.
-  static Future<void> onPush(void Function(Pushed pushed) act) async {
-    _onPushed = act;
-    if (platform case final platform?) await _listenTo(platform);
-  }
 
   static Future<void> _listenTo(UnifiedPushPlatform platform) async {
     if (identical(_heard, platform)) return;
@@ -57,12 +47,6 @@ final class PushRegistrations extends ChangeNotifier {
       onRegistrationFailed: (reason, server) =>
           _running?._onFailure(reason, server),
       onUnregistered: (server) => _running?._onEnd(server),
-      onMessage: (message, server) {
-        // Only a server that has our key can have written the others.
-        if (!message.decrypted) return;
-        final line = utf8.decode(message.content, allowMalformed: true);
-        _onPushed?.call((server: server, line: line));
-      },
     );
   }
 

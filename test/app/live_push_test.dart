@@ -85,18 +85,10 @@ final class _Stage {
     return stage;
   }
 
-  /// Ends when the app closes again.
+  /// Ends when the phone may sleep again, and then the app is closed.
   Future<void> bring(List<String> lines) async {
-    for (final line in lines) {
-      push.bring('one', line);
-    }
-    // The run before can still be closing its files, and this one can be over
-    // before the next frame.
-    for (final isRunning in [true, false]) {
-      while ((app.startup != null) != isRunning) {
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
-    }
+    await lines.map((line) => push.bring('one', line)).wait;
+    expect(app.startup, isNull);
     await tester.pump();
   }
 
@@ -221,7 +213,7 @@ void main() {
   ) async {
     final stage = await _Stage.open(tester, hasWindow: true);
     await tester.until(() => hasJoined(stage.server, '#tea'));
-    stage.push.bring('one', _line(1, 'hello', to: '#tea'));
+    await stage.push.bring('one', _line(1, 'hello', to: '#tea'));
     await tester.until(() => said('hello').evaluate().isNotEmpty);
     expect(stage.server.clients, hasLength(1));
     expect(stage.server.clients.single.heard.join(), isNot(contains('QUIT')));
@@ -248,7 +240,7 @@ void main() {
 
   testWidgets('a push that nobody may open shows nothing', (tester) async {
     final stage = await _Stage.open(tester);
-    stage.push.bring('one', _line(1, 'hello'), opens: false);
+    await stage.push.bring('one', _line(1, 'hello'), opens: false);
     await stage.bring([_line(2, 'mine')]);
     expect(stage.says, ['bob: mine']);
   });

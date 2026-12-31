@@ -24,10 +24,10 @@ import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
+import 'package:obby_mobile/data/pushes.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/system_notifications.dart';
-import 'package:obby_mobile/engine/push_registrations.dart';
 import 'package:obby_mobile/engine/session.dart' show Session, foldName;
 import 'package:obby_mobile/features/calls/call_bar.dart';
 import 'package:obby_mobile/features/calls/call_page.dart';
@@ -158,7 +158,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     _start(connects: _hasWindow);
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     onPress(_onPress);
-    unawaited(PushRegistrations.onPush(_onPushed));
+    onPush(_onPushed);
     _links = widget.links.listen((text) {
       if (ChatLink.parse(text) case final ServerLink link) {
         _link = link;

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 const _channel = OptionalMethodChannel('world.obby.mobile/notifications');
-const _presses = OptionalMethodChannel('world.obby.mobile/background');
+const _presses = OptionalMethodChannel('world.obby.mobile/press');
 
 /// The sender is null for the reader.
 typedef NotifiedMessage = ({String? sender, String text, int timeMs});
