@@ -74,21 +74,21 @@ void main() {
     expect(canary.requests, hasLength(1));
   });
 
+  Future<void> until(WidgetTester tester, bool Function() isRight) async {
+    for (var round = 0; !isRight() && round < 200; round++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 5));
+    }
+    expect(isRight(), isTrue);
+  }
+
   testWidgets('a picture that left the screen is no longer loaded', (
     tester,
   ) async {
     final hold = Completer<void>();
     canary.answer = (_) => hold.future;
-    Future<void> until(bool Function() isRight) async {
-      for (var round = 0; !isRight() && round < 200; round++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 5)),
-        );
-        await tester.pump(const Duration(milliseconds: 5));
-      }
-      expect(isRight(), isTrue);
-    }
-
     final cache = PaintingBinding.instance.imageCache;
     Widget show(int copies) => Directionality(
       textDirection: TextDirection.ltr,
@@ -100,7 +100,7 @@ void main() {
       ),
     );
     await tester.pumpWidget(show(2));
-    await until(() => canary.requests.isNotEmpty);
+    await until(tester, () => canary.requests.isNotEmpty);
     await tester.pumpWidget(show(1));
     expect(cache.containsKey(image()), isTrue);
     await tester.pumpWidget(show(0));
@@ -108,7 +108,7 @@ void main() {
 
     // Asking again takes a new request, so the first one was given up.
     await tester.pumpWidget(show(1));
-    await until(() => canary.requests.length == 2);
+    await until(tester, () => canary.requests.length == 2);
     hold.complete();
     expect(tester.takeException(), isNull);
   });
@@ -192,6 +192,60 @@ void main() {
     await room.run(MediaFormat.png, null, () async {});
     expect(isDecoded, isFalse);
   });
+
+  /// The pictures in the memory, which each copy of one keeps there.
+  Set<ui.Image> watchPictures() {
+    final alive = Set<ui.Image>.identity();
+    ui.Image.onCreate = alive.add;
+    ui.Image.onDispose = alive.remove;
+    addTearDown(() => ui.Image.onCreate = ui.Image.onDispose = null);
+    return alive;
+  }
+
+  for (final (what, bytes) in [
+    ('a picture', onePixelPng),
+    ('a fast picture', gif(4, 4, frames: 3)),
+    ('a slow picture', gif(4, 4, frames: 3, delay: 50)),
+  ]) {
+    test('$what that is dropped while it is decoded gives all back', () async {
+      final alive = watchPictures();
+      final room = DecodingRoom();
+      final file = await File('${folder.path}/a').writeAsBytes(bytes);
+      for (var round = 0; round < 20; round++) {
+        final codec = await openPicture(
+          GatedFile(file, MediaFormat.gif),
+          room: room,
+          longestSide: 50,
+        );
+        unawaited(codec.getNextFrame());
+        await Future<void>.delayed(Duration(microseconds: 50 * round));
+        codec.dispose();
+      }
+      await room.run(MediaFormat.png, null, () async {});
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(alive, isEmpty);
+    });
+
+    testWidgets('$what that left the screen gives all back', (tester) async {
+      final alive = watchPictures();
+      canary.answer = (request) => request.response.add(bytes);
+      for (var round = 0; round < 5; round++) {
+        await tester.pumpWidget(Image(image: image()));
+        await until(tester, () => alive.isNotEmpty);
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pumpWidget(const SizedBox());
+        PaintingBinding.instance.imageCache.clear();
+        // The cache gives them back after the next frame.
+        tester.binding.scheduleFrame();
+        await until(tester, () => alive.isEmpty);
+      }
+      gate.close();
+      await tester.pump(const Duration(seconds: 20));
+    });
+  }
 
   test('a picture that failed can be asked for again', () async {
     await expectLater(
