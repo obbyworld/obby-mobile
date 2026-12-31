@@ -2342,13 +2342,15 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
 
   Selectable<MessagesPerDayResult> messagesPerDay(int chat) {
     return customSelect(
-      'SELECT date(quarter * 900, \'unixepoch\', \'localtime\') AS day, sum(messages) AS messages FROM (SELECT time_ms / 900000 AS quarter, count(*) AS messages FROM messages WHERE chat = ?1 GROUP BY quarter) GROUP BY day ORDER BY day',
+      'SELECT date(quarter * 900, \'unixepoch\', \'localtime\') AS day, sum(messages) AS messages, min(first_ms) AS first_ms, max(last_ms) AS last_ms FROM (SELECT time_ms / 900000 AS quarter, count(*) AS messages, min(time_ms) AS first_ms, max(time_ms) AS last_ms FROM messages WHERE chat = ?1 GROUP BY quarter) GROUP BY day ORDER BY day',
       variables: [Variable<int>(chat)],
       readsFrom: {this.messages},
     ).map(
       (QueryRow row) => MessagesPerDayResult(
         day: row.readNullable<String>('day'),
         messages: row.readNullable<int>('messages'),
+        firstMs: row.readNullable<int>('first_ms'),
+        lastMs: row.readNullable<int>('last_ms'),
       ),
     );
   }
@@ -2617,7 +2619,9 @@ class KnownRangeResult {
 class MessagesPerDayResult {
   final String? day;
   final int? messages;
-  MessagesPerDayResult({this.day, this.messages});
+  final int? firstMs;
+  final int? lastMs;
+  MessagesPerDayResult({this.day, this.messages, this.firstMs, this.lastMs});
 }
 
 class MessagesPerTimeResult {

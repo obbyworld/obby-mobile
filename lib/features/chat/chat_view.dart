@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' hide ScrollPosition;
@@ -300,33 +301,44 @@ class _ChatViewState extends State<ChatView> {
   }
 
   void _onHistory() {
-    setState(_refreshItems);
+    setState(() {
+      _refreshItems();
+      _refreshRange();
+    });
     _followReader();
     if (_items.isNotEmpty &&
-        !(_isInRange(_items.first) && _isInRange(_items.last))) {
+        !(_isOnKnownDay(_items.first) && _isOnKnownDay(_items.last))) {
       _days.markStale();
     }
   }
 
-  bool _isInRange(ChatItem item) {
-    final range = _range;
-    return range != null &&
-        !item.time.isBefore(range.first) &&
-        item.time.isBefore(range.last);
+  bool _isOnKnownDay(ChatItem item) {
+    final days = _days.value;
+    if (days.isEmpty) return false;
+    final last = days.last.day;
+    return !item.time.isBefore(days.first.day) &&
+        item.time.isBefore(DateTime(last.year, last.month, last.day + 1));
   }
 
-  void _onDays() => setState(
-    () => _range = _days.value.isEmpty
-        ? null
-        : TimelineRange([
-            for (final (:day, :messages) in _days.value)
-              (
-                start: day,
-                end: DateTime(day.year, day.month, day.day + 1),
-                weight: messages,
-              ),
-          ]),
-  );
+  void _onDays() => setState(_refreshRange);
+
+  /// Messages come in after the days were counted, and the range ends with the
+  /// newest one.
+  void _refreshRange() {
+    final days = _days.value;
+    if (days.isEmpty) return _range = null;
+    final newest = _items.lastOrNull?.time.millisecondsSinceEpoch ?? 0;
+    _range = TimelineRange([
+      for (final (day: _, :messages, :firstMs, :lastMs) in days)
+        (
+          start: DateTime.fromMillisecondsSinceEpoch(firstMs),
+          end: DateTime.fromMillisecondsSinceEpoch(
+            lastMs == days.last.lastMs ? max(lastMs, newest) : lastMs,
+          ),
+          weight: messages,
+        ),
+    ]);
+  }
 
   void _onSetting() => setState(() {
     _refreshScope();

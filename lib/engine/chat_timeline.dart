@@ -154,28 +154,32 @@ final class ChatTimeline {
   /// The number of messages on each day of the reader's calendar that has any.
   Future<List<DayCount>> days() async {
     final chat = _key();
-    final counts = {
-      for (final (:day, :messages)
+    final days = {
+      for (final count
           in await ifReadable(_disk.read.days(chat)) ?? const <DayCount>[])
-        day: messages,
+        count.day: count,
     };
-    for (final (:day, :messages)
+    for (final count
         in await ifOpen(_memory.read.days(chat)) ?? const <DayCount>[]) {
+      final DayCount(:day, :firstMs, :lastMs) = count;
+      final onDisk = days[day];
       // Some are in both, at the same time in each.
-      counts[day] = counts.containsKey(day)
-          ? mergeMaps<int, int>(
-              await ifReadable(_disk.read.timesOn(chat, day)) ??
-                  const <int, int>{},
-              await ifOpen(_memory.read.timesOn(chat, day)) ??
-                  const <int, int>{},
-              value: max,
-            ).values.sum
-          : messages;
+      days[day] = onDisk == null
+          ? count
+          : (
+              day: day,
+              messages: mergeMaps<int, int>(
+                await ifReadable(_disk.read.timesOn(chat, day)) ??
+                    const <int, int>{},
+                await ifOpen(_memory.read.timesOn(chat, day)) ??
+                    const <int, int>{},
+                value: max,
+              ).values.sum,
+              firstMs: min(onDisk.firstMs, firstMs),
+              lastMs: max(onDisk.lastMs, lastMs),
+            );
     }
-    return [
-      for (final day in counts.keys.sorted())
-        (day: day, messages: counts[day]!),
-    ];
+    return days.values.sortedBy((count) => count.day);
   }
 
   /// Our own messages the server has not confirmed, in the order we sent them.

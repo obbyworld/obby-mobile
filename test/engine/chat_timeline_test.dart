@@ -258,9 +258,17 @@ void main() {
     say(third, 1, encryption: _encrypted);
     await saver.idle;
     expect(await timeline.days(), [
-      (day: first, messages: 150),
-      (day: second, messages: 4),
-      (day: third, messages: 1),
+      for (final (day, messages, from, to) in [
+        (first, 150, 0, 149),
+        (second, 4, 1, 3),
+        (third, 1, 1, 1),
+      ])
+        (
+          day: day,
+          messages: messages,
+          firstMs: day.millisecondsSinceEpoch + from * 1000,
+          lastMs: day.millisecondsSinceEpoch + to * 1000,
+        ),
     ]);
   });
 

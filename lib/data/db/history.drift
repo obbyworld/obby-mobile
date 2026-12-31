@@ -164,8 +164,9 @@ firstUnreadAfter: SELECT * FROM messages
   WHERE chat = :chat AND time_ms > :time_ms AND unread_weight > 0 ORDER BY time_ms, id LIMIT 1;
 
 -- Every time zone is a whole number of quarters of an hour away from UTC.
-messagesPerDay: SELECT date(quarter * 900, 'unixepoch', 'localtime') AS day, sum(messages) AS messages
-  FROM (SELECT time_ms / 900000 AS quarter, count(*) AS messages
+messagesPerDay: SELECT date(quarter * 900, 'unixepoch', 'localtime') AS day, sum(messages) AS messages,
+    min(first_ms) AS first_ms, max(last_ms) AS last_ms
+  FROM (SELECT time_ms / 900000 AS quarter, count(*) AS messages, min(time_ms) AS first_ms, max(time_ms) AS last_ms
     FROM messages WHERE chat = :chat GROUP BY quarter)
   GROUP BY day ORDER BY day;
 

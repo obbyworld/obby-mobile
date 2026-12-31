@@ -148,4 +148,5 @@ final class HistoryWindow {
   final List<HistoryGap> lost;
 }
 
-typedef DayCount = ({DateTime day, int messages});
+/// The messages of one day of the reader's calendar.
+typedef DayCount = ({DateTime day, int messages, int firstMs, int lastMs});
