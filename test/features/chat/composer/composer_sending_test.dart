@@ -426,6 +426,13 @@ void main() {
         expect(it.session.outbox.to('bob'), isEmpty);
         await untilAsked(it);
         await lockIs(
+          const EncryptionStateKeyChanged(previousSafetyNumber: oldNumber),
+        );
+        await tester.pump();
+        expect(find.textContaining('the encryption key changed'), findsOne);
+        expect(it.session.outbox.to('bob'), isEmpty);
+        expect(it.drafts.read(server, 'bob').attachments, hasLength(1));
+        await lockIs(
           const EncryptionStateEstablished(verified: false, peerClosed: false),
         );
         expect(it.session.outbox.to('bob'), hasLength(1));
@@ -505,6 +512,16 @@ void main() {
         expect(it.sent, isEmpty);
         expect(it.text, 'secret');
         expect(find.text(_later), findsNothing);
+      });
+
+      testWidgets('gets a text for an open chat when they only offer that', (
+        tester,
+      ) async {
+        final it = await hold(tester, const EncryptionStateNone());
+        await become(it, const EncryptionStateOfferReceived());
+        expect(it.sent.single.text, 'secret');
+        expect(it.sent.single.encryptedOnly, isNull);
+        expect(it.text, isEmpty);
       });
 
       testWidgets('gets nothing in the open from who gave that up', (

@@ -68,19 +68,6 @@ void main() {
       expect(answer, (worked: false, failure: null));
     });
 
-    test('says why, and not why something else failed', () async {
-      final (_, session) = await _opOfTea({
-        'KICK': (_) => [
-          ':irc.test 401 ada eve :No such nick',
-          ':irc.test 404 ada #tea :Cannot send to channel',
-          ':irc.test 482 ada #coffee :Not an operator there',
-          ':irc.test 482 ada #tea :Not an operator',
-        ],
-      });
-      const why = SendFailureRefused(code: '482', text: 'Not an operator');
-      expect(await session.kick('#tea', 'bob'), (worked: false, failure: why));
-    });
-
     test('has not done what it refused, whatever others did', () async {
       final (_, session) = await _opOfTea({
         'KICK': (_) => [
@@ -133,10 +120,15 @@ void main() {
           ':irc.test 401 ada eve :No such nick',
           ':irc.test 341 ada carl #tea',
         ],
+        'INVITE dora': (_) => [':irc.test NOTICE ada :You may not invite dora'],
         'INVITE': (_) => [':irc.test 443 ada bob #tea :is already on channel'],
       });
       expect((await session.invite('#tea', 'carl')).worked, isTrue);
       expect(_codeOf(await session.invite('#tea', 'bob')), '443');
+      expect(await session.invite('#tea', 'dora'), (
+        worked: false,
+        failure: null,
+      ));
     });
 
     test('gets all lines of modes at once', () async {

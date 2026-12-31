@@ -719,32 +719,9 @@ class _ComposerState extends State<Composer> {
         EncryptionStateKeyChanged() => false,
       };
 
-  /// Why a private message cannot go before the reader decides something, or
-  /// null when the lock can close without them.
-  WithheldReason? get _undecided {
-    if (_session.keys.value.isBlocking) return .keysUnavailable;
-    final request = _session.encryptionRequests.value[_session.fold(_readers)];
-    if (request?.isRefused ?? false) return .notReady;
-    return switch (_encryption) {
-      EncryptionStateKeyChanged() => .keyChanged,
-      EncryptionStateOfferReceived() => .notReady,
-      EncryptionStateStopped(:final reason) => switch (reason) {
-        .sessionLost || .noResponse => null,
-        .rejected ||
-        .unsupportedVersion ||
-        .unsupportedServer ||
-        .notSeeded ||
-        .keysUnavailable => .notReady,
-      },
-      EncryptionStateNone() ||
-      EncryptionStateNegotiating() ||
-      EncryptionStateEstablished() => null,
-    };
-  }
+  WithheldReason? get _undecided => _session.undecidedWith(_readers);
 
-  EncryptionState get _encryption =>
-      _session.targetOf(_readers).value?.encryption ??
-      const EncryptionStateNone();
+  EncryptionState get _encryption => _session.encryptionWith(_readers);
 
   /// An offer of theirs changes nothing until the reader accepts it.
   bool get _isSecret =>
@@ -757,10 +734,9 @@ class _ComposerState extends State<Composer> {
           _session.keys.value.isBlocking ||
           _waitsForEncryption([_readers]) ||
           switch (_encryption) {
-            EncryptionStateNone() => false,
+            EncryptionStateNone() || EncryptionStateOfferReceived() => false,
             EncryptionStateEstablished(:final peerClosed) => peerClosed,
             EncryptionStateNegotiating() ||
-            EncryptionStateOfferReceived() ||
             EncryptionStateKeyChanged() ||
             EncryptionStateStopped() => true,
           });
@@ -1454,7 +1430,11 @@ class _ComposerState extends State<Composer> {
         maintainAnimation: true,
         maintainSize: true,
         maintainFocusability: true,
-        child: _buildField(context),
+        child: Semantics(
+          // Without buttons beside it the whole page would become the field.
+          container: true,
+          child: _buildField(context),
+        ),
       ),
       if (_voice.recording case final recording?)
         Positioned.fill(child: RecordingRow(recording)),
@@ -1548,13 +1528,9 @@ class _ComposerState extends State<Composer> {
 
   /// The state of the connection and of the chat decides about it.
   Widget _buildAttachButton(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      _session.state,
-      _session.targets,
-      _session.keys,
-    ]),
+    listenable: _changes,
     builder: (context, _) => switch (_outbox.sendingTo(_readers)) {
-      .offered || .needsLogin => SizedBox(
+      .offered || .waitsForLock || .needsLogin => SizedBox(
         height: _lineHeightOf(context),
         child: IconButton(
           tooltip: L10n.of(context).fileAttach,
@@ -1602,13 +1578,7 @@ class _ComposerState extends State<Composer> {
   Widget _buildSendButton(BuildContext context) => ValueListenableBuilder(
     valueListenable: _calls.current,
     builder: (context, call, _) => ListenableBuilder(
-      listenable: Listenable.merge([
-        _text,
-        _session.state,
-        _session.targets,
-        _session.keys,
-        call?.phase,
-      ]),
+      listenable: Listenable.merge([_text, _changes, call?.phase]),
       builder: (context, _) {
         final texts = L10n.of(context);
         final isEmpty =
@@ -1620,7 +1590,7 @@ class _ComposerState extends State<Composer> {
         final canRecord =
             isEmpty &&
             _calls.running == null &&
-            _outbox.sendingTo(_readers) == .offered &&
+            _outbox.sendingTo(_readers).takesFiles &&
             _outbox.mayTake(_readers, VoiceRecording.ending);
         final hasSent = SentTexts.of(_session, _chat).isNotEmpty;
         return SizedBox(

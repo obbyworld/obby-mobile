@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Şifreleme anahtarlarını okumak için Obby'yi güncelle",
   "encryptionKeysUnreadable": "Bu cihaz şifreleme anahtarlarını şu anda okuyamıyor, bu yüzden özel mesajlar bekliyor",
   "encryptionKeysUnusable": "Şifreleme anahtarları kullanılamıyor",
-  "encryptionLost": "{nick} ile şifreleme durdu. Yazmak için sohbeti yeniden şifrele",
   "encryptionMarkVerified": "Doğrulanmış olarak işaretle",
   "encryptionNewKeys": "Yeni anahtarlar oluştur",
   "encryptionNewKeysAbout": "Şifreli konuştuğun herkes değişmiş bir anahtar görür. Obby hangi sohbetlerin şifreli olduğunu da unutur, bu yüzden yeniden şifreleyene kadar düz metin kabul ederler.",

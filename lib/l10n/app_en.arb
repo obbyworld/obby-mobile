@@ -681,7 +681,6 @@
   "encryptionKeysTooNew": "Update Obby to read your encryption keys",
   "encryptionKeysUnreadable": "This device cannot read your encryption keys now, so private messages wait",
   "encryptionKeysUnusable": "Encryption keys cannot be used",
-  "encryptionLost": "Encryption with {nick} stopped. Encrypt the chat again to write",
   "encryptionMarkVerified": "Mark as verified",
   "encryptionNewKeys": "Make new keys",
   "encryptionNewKeysAbout": "Everyone you encrypt with sees a changed key. Obby also forgets which chats were encrypted, so they take plain text until you encrypt them again.",

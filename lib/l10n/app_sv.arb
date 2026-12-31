@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Uppdatera Obby för att läsa dina krypteringsnycklar",
   "encryptionKeysUnreadable": "Enheten kan inte läsa dina krypteringsnycklar just nu, så privata meddelanden väntar",
   "encryptionKeysUnusable": "Krypteringsnycklarna kan inte användas",
-  "encryptionLost": "Krypteringen med {nick} avbröts. Kryptera chatten igen för att skriva",
   "encryptionMarkVerified": "Markera som verifierad",
   "encryptionNewKeys": "Skapa nya nycklar",
   "encryptionNewKeysAbout": "Alla du krypterar med ser en ändrad nyckel. Obby glömmer också vilka chattar som var krypterade, så de tar emot klartext tills du krypterar dem igen.",

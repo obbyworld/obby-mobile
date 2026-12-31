@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Zaktualizuj Obby, aby odczytać swoje klucze szyfrowania",
   "encryptionKeysUnreadable": "To urządzenie nie może teraz odczytać Twoich kluczy szyfrowania, więc prywatne wiadomości czekają",
   "encryptionKeysUnusable": "Nie można użyć kluczy szyfrowania",
-  "encryptionLost": "Szyfrowanie z użytkownikiem {nick} zostało przerwane. Zaszyfruj rozmowę ponownie, aby pisać",
   "encryptionMarkVerified": "Oznacz jako zweryfikowane",
   "encryptionNewKeys": "Utwórz nowe klucze",
   "encryptionNewKeysAbout": "Wszyscy, z którymi szyfrujesz, zobaczą zmieniony klucz. Obby zapomni też, które rozmowy były szyfrowane, więc przyjmują zwykły tekst, dopóki nie zaszyfrujesz ich ponownie.",

@@ -32,7 +32,7 @@ String textOfFileProblem(FileProblem problem, L10n texts) => switch (problem) {
     .keysBlocked => texts.encryptionKeysUnreadable,
     .notHere => texts.fileNotHere,
     .needsLogin => texts.fileNeedsLogin,
-    .notEncrypted => texts.fileNotEncrypted,
+    .notEncrypted || .waitsForLock => texts.fileNotEncrypted,
     .notOffered || .offered => texts.composerNotOffered,
   },
   OtherFileProblem.unclean => texts.fileUnclean,

@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "暗号化キーを読み取るには Obby を更新してください",
   "encryptionKeysUnreadable": "この端末は今、暗号化キーを読み取れないため、プライベートメッセージは待機しています",
   "encryptionKeysUnusable": "暗号化キーを使用できません",
-  "encryptionLost": "{nick} との暗号化が停止しました。メッセージを書くにはもう一度暗号化してください",
   "encryptionMarkVerified": "確認済みにする",
   "encryptionNewKeys": "新しい鍵を作成",
   "encryptionNewKeysAbout": "暗号化している相手全員に鍵の変更が表示されます。Obby はどのチャットが暗号化されていたかも忘れるため、もう一度暗号化するまで平文で送信されます。",

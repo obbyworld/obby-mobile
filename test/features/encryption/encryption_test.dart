@@ -96,7 +96,7 @@ void main() {
       'verified': <String>[],
       'closed': ['Encrypt this chat', 'End encryption'],
       'changed': ['Verify…'],
-      'stopped': ['Encrypt this chat', 'End encryption'],
+      'stopped': <String>[],
     });
   });
 
@@ -114,7 +114,6 @@ void main() {
 
   testWidgets('only a second tap makes a chat plain', (tester) async {
     for (final (state, label) in [
-      (encryptionStates['stopped']!, 'End encryption'),
       (encryptionStates['closed']!, 'End encryption'),
       (encryptionStates['negotiating']!, 'Cancel encryption'),
     ]) {

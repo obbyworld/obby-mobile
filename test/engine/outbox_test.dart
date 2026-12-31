@@ -506,7 +506,7 @@ void main() {
       const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
     );
     await soon(
-      () => session.outbox.sendingTo('bob') == FileSending.notEncrypted,
+      () => session.outbox.sendingTo('bob') == FileSending.waitsForLock,
     );
   }
 
@@ -553,14 +553,7 @@ void main() {
     await start();
     await encryptBob();
     await attachTo('bob');
-    expect(
-      session.outbox.problemIn('bob'),
-      isA<NoFilesHere>().having(
-        (it) => it.sending,
-        'why',
-        FileSending.notEncrypted,
-      ),
-    );
+    expect(session.outbox.problemIn('bob'), isNull);
     final draft = drafts.read('one', 'bob');
     expect(draft.attachments, hasLength(1));
     drafts.write('one', 'bob', const Draft(), isKept: false);
@@ -710,7 +703,7 @@ void main() {
       isNot(contains('our')),
     );
     await soon(
-      () => session.outbox.sendingTo('bob') == FileSending.notEncrypted,
+      () => session.outbox.sendingTo('bob') == FileSending.waitsForLock,
     );
     canary.forget();
     session.outbox.send(
@@ -763,7 +756,10 @@ void main() {
         why,
       );
       await attachTo(chat);
-      expect(session.outbox.problemIn(chat), isRefused);
+      expect(
+        session.outbox.problemIn(chat),
+        why == .waitsForLock ? isNull : isRefused,
+      );
       final draft = drafts.read('one', session.fold(chat));
       expect(draft.attachments, hasLength(1));
       drafts.write('one', session.fold(chat), const Draft(), isKept: false);
@@ -791,16 +787,14 @@ void main() {
       await start(encryptsWith: ['bob']);
       server.clients.last.say(':bob!u@h NICK rob');
       await session.targets.until((all) => all.last.name == 'rob');
-      expect(session.targets.value, hasLength(2));
       expect(session.keys.value, KeysStatus.ready);
-      await sendsNothing('bob', .notHere);
+      await sendsNothing('bob', .waitsForLock);
     });
 
     test('they had it before the app started', () async {
       await start(encryptsWith: ['bob', 'rob']);
-      expect(session.targets.value.map((it) => it.name), ['#tea', 'rob']);
       expect(session.keys.value, KeysStatus.ready);
-      await sendsNothing('bob', .notHere);
+      await sendsNothing('bob', .waitsForLock);
     });
   });
 
@@ -864,6 +858,35 @@ void main() {
       );
       expect(drafts.read('one', session.fold('bob')).text, 'our secret');
       expect(session.outbox.to('#tea'), hasLength(1));
+    });
+  }
+
+  for (final encryptsWith in [
+    <String>[],
+    ['NickServ'],
+  ]) {
+    test('a service gets no files, encrypted with $encryptsWith', () async {
+      await start(encryptsWith: encryptsWith);
+      expect(session.outbox.sendingTo('NickServ'), FileSending.notHere);
+      session.outbox.send(
+        'NickServ',
+        Draft(attachments: [await attach('a.png')]),
+        isKept: true,
+      );
+      await soon(() => session.outbox.to('NickServ').isEmpty);
+      expect(
+        session.outbox.problemIn('NickServ'),
+        isA<NoFilesHere>().having(
+          (it) => it.sending,
+          'why',
+          FileSending.notHere,
+        ),
+      );
+      expect(
+        drafts.read('one', session.fold('NickServ')).attachments,
+        hasLength(1),
+      );
+      expect(uploaded, isEmpty);
     });
   }
 

@@ -104,7 +104,8 @@ class EncryptionStrip extends StatelessWidget {
       EncryptionStateEstablished() => l10n.encryptionEndedByThem(name),
       EncryptionStateKeyChanged() => l10n.encryptionKeyChangedBy(name),
       EncryptionStateStopped(:final reason) => switch (reason) {
-        .sessionLost => l10n.encryptionLost(name),
+        // The next message encrypts the chat again.
+        .sessionLost => null,
         .noResponse => l10n.encryptionNoAnswer(name),
         .rejected => l10n.encryptionDeclined(name),
         .unsupportedVersion => l10n.encryptionOtherVersion(name),

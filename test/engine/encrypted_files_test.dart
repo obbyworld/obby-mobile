@@ -212,7 +212,7 @@ void main() {
     await soon(() => canary.requests.length == 2);
     ada.outbox.cancel(ada.outbox.to('bob').single);
     await settled();
-    await soon(() => bob.outbox.sendingTo('ada') == FileSending.notEncrypted);
+    await soon(() => bob.outbox.sendingTo('ada') == FileSending.waitsForLock);
     ada.send(
       const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
     );
@@ -229,7 +229,7 @@ void main() {
     bob.send(
       const CommandEncryption(nick: 'ada', action: EncryptionActionEnd()),
     );
-    await soon(() => ada.outbox.sendingTo('bob') == FileSending.notEncrypted);
+    await soon(() => ada.outbox.sendingTo('bob') == FileSending.waitsForLock);
     final picture = await attach('a.png');
     ada.outbox.send('bob', Draft(attachments: [picture]), isKept: false);
     await settled();
@@ -253,7 +253,7 @@ void main() {
       bob.send(
         const CommandEncryption(nick: 'ada', action: EncryptionActionEnd()),
       );
-      await soon(() => ada.outbox.sendingTo('bob') == FileSending.notEncrypted);
+      await soon(() => ada.outbox.sendingTo('bob') == FileSending.waitsForLock);
       ada.outbox.send(
         'bob',
         Draft(text: 'our secret', attachments: [await attach('my cat.png')]),
@@ -308,7 +308,7 @@ void main() {
     bob.send(
       const CommandEncryption(nick: 'ada', action: EncryptionActionEnd()),
     );
-    await soon(() => ada.outbox.sendingTo('bob') == FileSending.notEncrypted);
+    await soon(() => ada.outbox.sendingTo('bob') == FileSending.waitsForLock);
     bob.send(
       const CommandEncryption(nick: 'ada', action: EncryptionActionStart()),
     );

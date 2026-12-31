@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Actualizează Obby pentru a citi cheile tale de criptare",
   "encryptionKeysUnreadable": "Acest dispozitiv nu poate citi acum cheile tale de criptare, așa că mesajele private așteaptă",
   "encryptionKeysUnusable": "Cheile de criptare nu pot fi folosite",
-  "encryptionLost": "Criptarea cu {nick} s-a oprit. Criptează din nou conversația pentru a scrie",
   "encryptionMarkVerified": "Marchează ca verificat",
   "encryptionNewKeys": "Creează chei noi",
   "encryptionNewKeysAbout": "Toți cei cu care criptezi vor vedea o cheie schimbată. Obby uită și care conversații erau criptate, așa că acestea acceptă text necriptat până le criptezi din nou.",

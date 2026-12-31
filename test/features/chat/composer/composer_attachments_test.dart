@@ -9,6 +9,7 @@ import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 
 import '../../../data/net/sample_files.dart';
+import '../../encryption/encryption_states.dart';
 import 'composer_fixture.dart';
 
 const _host = ['https://files.example.test/put'];
@@ -127,24 +128,47 @@ void main() {
     expect(it.text, 'identify hunter2');
   });
 
-  testWidgets('a whisper to somebody we encrypt for offers no files', (
-    tester,
-  ) async {
-    final it = await start(tester);
-    expect(find.byTooltip('Attach'), findsOne);
-    await it.know(
-      fileHosts: _host,
-      targets: [
-        targetOf('#garden'),
-        targetOf('bob', encryption: const EncryptionStateNegotiating()),
-      ],
-    );
-    await tester.pump();
-    expect(find.byTooltip('Attach'), findsOne);
-    it.answering.value = messageOf('bob', 'psst', context: '#garden');
-    await tester.pump();
-    expect(find.byTooltip('Attach'), findsNothing);
-  });
+  for (final (name, state, isOffered) in const [
+    ('that is lost', EncryptionStateStopped(reason: .sessionLost), true),
+    ('that nobody answered', EncryptionStateStopped(reason: .noResponse), true),
+    ('on its way', EncryptionStateNegotiating(), true),
+    (
+      'that they ended',
+      EncryptionStateEstablished(verified: false, peerClosed: true),
+      true,
+    ),
+    ('that they declined', EncryptionStateStopped(reason: .rejected), false),
+    (
+      'with a changed key',
+      EncryptionStateKeyChanged(previousSafetyNumber: oldNumber),
+      false,
+    ),
+  ]) {
+    final what = isOffered ? 'files and the microphone' : 'no files';
+    testWidgets('a lock $name offers $what', (tester) async {
+      final it = await start(tester);
+      final attach = find.byTooltip('Attach');
+      final record = find.byTooltip('Record voice message');
+      await it.know(
+        fileHosts: _host,
+        targets: [
+          targetOf('#garden'),
+          targetOf('bob', encryption: state),
+        ],
+      );
+      await tester.pump();
+      expect(attach, findsOne);
+      expect(record, findsOne);
+      it.answering.value = messageOf('bob', 'psst', context: '#garden');
+      await tester.pump();
+      expect(attach, isOffered ? findsOne : findsNothing);
+      expect(record, isOffered ? findsOne : findsNothing);
+      await it.know(targets: [targetOf('bob', encryption: state)]);
+      await tester.pump();
+      expect(attach, findsNothing);
+      expect(record, findsNothing);
+    });
+  }
 
   testWidgets('a command leaves the files where they are', (tester) async {
     final it = await start(tester);

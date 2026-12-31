@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Mettez Obby à jour pour lire vos clés de chiffrement",
   "encryptionKeysUnreadable": "Cet appareil ne peut pas lire vos clés de chiffrement pour le moment, les messages privés attendent donc",
   "encryptionKeysUnusable": "Clés de chiffrement inutilisables",
-  "encryptionLost": "Le chiffrement avec {nick} s'est arrêté. Chiffrez à nouveau la conversation pour écrire",
   "encryptionMarkVerified": "Marquer comme vérifié",
   "encryptionNewKeys": "Créer de nouvelles clés",
   "encryptionNewKeysAbout": "Toutes les personnes avec qui vous chiffrez verront une clé modifiée. Obby oublie aussi quelles conversations étaient chiffrées : elles acceptent du texte en clair jusqu'à ce que vous les chiffriez à nouveau.",

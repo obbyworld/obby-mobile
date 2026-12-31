@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Actualiza Obby para leer tus claves de cifrado",
   "encryptionKeysUnreadable": "Este dispositivo no puede leer ahora tus claves de cifrado, así que los mensajes privados esperan",
   "encryptionKeysUnusable": "No se pueden usar las claves de cifrado",
-  "encryptionLost": "El cifrado con {nick} se detuvo. Cifra el chat de nuevo para escribir",
   "encryptionMarkVerified": "Marcar como verificado",
   "encryptionNewKeys": "Crear claves nuevas",
   "encryptionNewKeysAbout": "Todas las personas con las que cifras verán una clave cambiada. Obby también olvida qué chats estaban cifrados, así que aceptan texto sin cifrar hasta que los cifres de nuevo.",
