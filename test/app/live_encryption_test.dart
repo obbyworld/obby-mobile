@@ -258,7 +258,9 @@ void main() {
     }
     await tester.tap(find.text('Try again').first);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Try again'), findsNWidgets(texts.length));
+    await tester.until(
+      () => find.text('Try again').evaluate().length == texts.length,
+    );
     expect(find.text('Send unencrypted'), findsNothing);
     expect(wasPlain(server, 'secret'), isFalse);
 
@@ -267,14 +269,18 @@ void main() {
     await tester.tapText('End encryption');
     await untilLock(tester, 'Not encrypted');
     await tester.pump(const Duration(seconds: 1));
+    await tester.until(
+      () => find.text('Send unencrypted').evaluate().length == texts.length,
+    );
     expect(find.text('Try again'), findsNothing);
-    expect(find.text('Send unencrypted'), findsNWidgets(texts.length));
     expect(wasPlain(server, 'secret'), isFalse);
 
     await tester.tap(find.text('Send unencrypted').first);
     await tester.until(() => wasPlain(server, 'secret'));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Send unencrypted'), findsNWidgets(texts.length - 1));
+    await tester.until(
+      () => find.text('Send unencrypted').evaluate().length == texts.length - 1,
+    );
     await leave(tester);
   });
 
