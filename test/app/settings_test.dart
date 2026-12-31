@@ -1,0 +1,254 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/net/gate.dart' show MediaLevel;
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/features/settings/language_row.dart';
+import 'package:obby_mobile/features/settings/setting_group.dart';
+import 'package:obby_mobile/features/settings/setting_row.dart';
+import 'package:obby_mobile/l10n/app_localizations.dart';
+
+import 'golden_app.dart';
+import 'saved_app.dart';
+
+void main() {
+  Future<ValueStore> openSettings(
+    WidgetTester tester, {
+    Size size = const Size(360, 800),
+  }) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(offlineApp(await phone(tester)));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('maya'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.ensureVisible(find.text('Settings'));
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    return tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!.values;
+  }
+
+  Future<void> tap(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text).last);
+    await tester.pumpAndSettle();
+  }
+
+  /// What is below the settings may wait for a server, so it never settles.
+  Future<void> finishMoving(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+  }
+
+  Future<void> goBack(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await finishMoving(tester);
+  }
+
+  testWidgets('a phone shows one page after the other', (tester) async {
+    await openSettings(tester);
+    await tap(tester, 'Events');
+    expect(find.text('Show Kicks'), findsOne);
+    expect(find.text('Search settings'), findsNothing);
+
+    await goBack(tester);
+    expect(find.text('Search settings'), findsOne);
+    expect(find.text('Show Kicks'), findsNothing);
+
+    await goBack(tester);
+    expect(find.text('Search settings'), findsNothing);
+    expect(find.text('Fernwood'), findsOne);
+  });
+
+  testWidgets('a swipe from the edge goes back a page on iOS', (tester) async {
+    await openSettings(tester);
+    await tap(tester, 'Events');
+    await tester.dragFrom(const Offset(5, 400), const Offset(300, 0));
+    await finishMoving(tester);
+    expect(find.text('Search settings'), findsOne);
+    await tester.dragFrom(const Offset(5, 400), const Offset(300, 0));
+    await finishMoving(tester);
+    expect(find.text('Search settings'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  for (final (name, size) in [
+    ('tablet', const Size(1180, 820)),
+    ('phone on its side', const Size(800, 360)),
+  ]) {
+    testWidgets('a $name shows the groups beside the page', (tester) async {
+      await openSettings(tester, size: size);
+      expect(find.text('Theme'), findsOne);
+      await tap(tester, 'Events');
+      expect(find.text('Settings'), findsOne);
+      expect(find.text('Show All Events'), findsOne);
+      await goBack(tester);
+      expect(find.text('Settings'), findsNothing);
+    });
+  }
+
+  testWidgets('a turned phone keeps the open page', (tester) async {
+    await openSettings(tester);
+    await tap(tester, 'Events');
+    tester.view.physicalSize = const Size(800, 360);
+    await tester.pumpAndSettle();
+    expect(find.text('Show All Events'), findsOne);
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpAndSettle();
+    expect(find.text('Show All Events'), findsOne);
+    await goBack(tester);
+    expect(find.text('Search settings'), findsOne);
+  });
+
+  testWidgets('every group has a row', (tester) async {
+    await openSettings(tester, size: const Size(1180, 820));
+    for (final group in SettingGroup.values) {
+      await tester.tap(find.byIcon(group.icon));
+      await tester.pumpAndSettle();
+      expect(find.bySubtype<SettingRow>(), findsAny, reason: group.name);
+    }
+  });
+
+  testWidgets('finds a setting by its name and by other words', (tester) async {
+    final values = await openSettings(tester);
+    Future<void> search(String words) async {
+      await tester.enterText(find.byType(TextField).first, words);
+      await tester.pumpAndSettle();
+    }
+
+    await search('youtube');
+    expect(find.text('Media Previews'), findsOne);
+    await search('BLOCK');
+    expect(find.text('Ignore List'), findsOne);
+    await search('dark mode');
+    expect(find.text('Theme'), findsOne);
+    await search('nothing like this');
+    expect(find.text('No results. Try fewer letters'), findsOne);
+
+    await search('kicks');
+    await tap(tester, 'Show Kicks');
+    expect(values.of(Setting.showKicks).value, isFalse);
+  });
+
+  testWidgets('a row waits for the one it needs', (tester) async {
+    final values = await openSettings(tester);
+    await tap(tester, 'Events');
+    await tap(tester, 'Show All Events');
+    expect(values.of(Setting.showEvents).value, isFalse);
+    await tap(tester, 'Show Kicks');
+    expect(values.of(Setting.showKicks).value, isTrue);
+  });
+
+  testWidgets('the theme shows at once', (tester) async {
+    await openSettings(tester);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    Brightness shown() =>
+        Theme.of(tester.element(find.text('Theme'))).brightness;
+    await tap(tester, 'Appearance');
+    expect(shown(), Brightness.light);
+    await tap(tester, 'Theme');
+    await tap(tester, 'Dark');
+    expect(shown(), Brightness.dark);
+    await tap(tester, 'Theme');
+    await tap(tester, 'System default');
+    expect(shown(), Brightness.light);
+  });
+
+  testWidgets('a choice explains what it can be', (tester) async {
+    final values = await openSettings(tester);
+    await tap(tester, 'Privacy');
+    await tap(tester, 'Media Previews');
+    expect(find.textContaining('unknown server'), findsOne);
+    await tap(tester, 'Off');
+    expect(values.of(Setting.mediaLevel).value, MediaLevel.off);
+  });
+
+  testWidgets('the system chooses the language', (tester) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      LanguageRow.channel,
+      (call) async => calls.add(call.method),
+    );
+    await openSettings(tester);
+    await tap(tester, 'Appearance');
+    await tap(tester, 'Language');
+    expect(calls, ['choose']);
+  });
+
+  test('picks the language that is closest to the phone', () {
+    Locale pick(Locale phone) => resolveLocale([phone], L10n.supportedLocales);
+    const traditional = Locale('zh', 'TW');
+    for (final (script, country, expected) in [
+      ('Hant', 'HK', traditional),
+      ('Hant', 'US', traditional),
+      ('Hant', null, traditional),
+      (null, 'TW', traditional),
+      (null, 'HK', traditional),
+      ('Hans', 'HK', const Locale('zh')),
+      (null, 'CN', const Locale('zh')),
+    ]) {
+      final phone = Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: script,
+        countryCode: country,
+      );
+      expect(pick(phone), expected, reason: '$phone');
+    }
+    expect(pick(const Locale('pt', 'BR')), const Locale('pt'));
+    expect(pick(const Locale('hu')), const Locale('en'));
+  });
+
+  test('both systems offer every language of the app', () {
+    final android = File('android/app/src/main/res/xml/locales_config.xml')
+        .readAsStringSync();
+    final ios = File('ios/Runner/Info.plist').readAsStringSync();
+    for (final locale in L10n.supportedLocales) {
+      final tag = switch (locale.toLanguageTag()) {
+        'zh' => 'zh-Hans',
+        'zh-TW' => 'zh-Hant',
+        final tag => tag,
+      };
+      expect(android, contains('"$tag"'));
+      expect(ios, contains('>$tag<'));
+    }
+  });
+
+  testWidgets('hides a person by nick or by pattern', (tester) async {
+    final values = await openSettings(tester);
+    final list = values.of(Setting.ignoreList);
+    await tap(tester, 'Privacy');
+    Future<void> add(String pattern) async {
+      await tester.enterText(find.byType(TextField), pattern);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    await add('  eve ');
+    expect(list.value.last, 'eve!*@*');
+    await add('EVE');
+    expect(find.text('Already in the list'), findsOne);
+    await add('eve@example.org');
+    expect(find.textContaining('Invalid pattern'), findsOne);
+    await add('*!*@example.org');
+    expect(list.value, ['HistServ!*@*', 'eve!*@*', '*!*@example.org']);
+
+    await tester.tap(find.byTooltip('Remove').first);
+    await tester.pumpAndSettle();
+    expect(list.value, ['eve!*@*', '*!*@example.org']);
+  });
+
+  testWidgets('keeps what the reader types for others', (tester) async {
+    final values = await openSettings(tester);
+    await tap(tester, 'Status Messages');
+    await tester.enterText(find.byType(TextField).last, ' off to bed ');
+    expect(values.of(Setting.quitMessage).value, 'off to bed');
+  });
+}

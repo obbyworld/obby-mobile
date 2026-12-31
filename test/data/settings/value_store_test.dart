@@ -218,11 +218,4 @@ void main() {
       }
     }
   });
-
-  test('what a setting needs is a toggle of the same scope', () {
-    for (final setting in Setting.values) {
-      expect(setting.needs?.scope ?? setting.scope, setting.scope);
-    }
-    expect(Setting.pushMethod.onlyOn, TargetPlatform.android);
-  });
 }

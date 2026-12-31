@@ -1,169 +1,41 @@
-import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:obby_mobile/data/net/gate.dart' show MediaLevel;
 import 'package:obby_mobile/data/settings/chat_state.dart';
-
-enum SettingGroup {
-  language,
-  statusMessages,
-  alerts,
-  sounds,
-  mentions,
-  chat,
-  events,
-  input,
-  privacy,
-  history,
-  media,
-  camera,
-  callAudio,
-  operator,
-}
 
 /// Whether there is one value for the app, one for each server or one for each
 /// chat. What is about the [link] is the same for a bouncer and its networks.
 enum SettingScope { app, server, link, chat }
 
-enum PushMethod { google, unifiedPush, background }
-
-enum CameraFacing { front, back }
-
 /// Everything the app remembers, besides secrets and messages.
 ///
 /// The name on the disk is the name of the value here, so renaming one forgets
-/// what the reader chose. The settings page and its search are made from the
-/// values with a [group].
+/// what the reader chose.
 enum Setting<T extends Object> {
-  language<String>('', group: .language, searchWords: 'locale translate'),
-  awayMessage<String>('', group: .statusMessages, searchWords: 'afk busy'),
-  quitMessage<String>('', group: .statusMessages, searchWords: 'leave bye'),
-  showNotifications<bool>(
-    false,
-    group: .alerts,
-    searchWords: 'push alert banner',
-  ),
-  pushMethod<PushMethod>(
-    PushMethod.google,
-    group: .alerts,
-    searchWords: 'firebase fcm unifiedpush battery',
-    options: PushMethod.values,
-    needs: showNotifications,
-    onlyOn: TargetPlatform.android,
-  ),
-  playSounds<bool>(true, group: .sounds, searchWords: 'audio ring silent'),
-  notificationSound<String>(
-    '',
-    group: .sounds,
-    searchWords: 'audio ringtone file',
-    needs: playSounds,
-  ),
-  highlightMentions<bool>(
-    true,
-    group: .mentions,
-    searchWords: 'ping nick highlight',
-  ),
-  mentionWords<List<String>>(
-    [],
-    group: .mentions,
-    searchWords: 'keywords ping highlight',
-  ),
-  sendTyping<bool>(true, group: .chat, searchWords: 'typing privacy'),
-  swipeToReply<bool>(false, group: .chat, searchWords: 'gesture quote'),
-  renderMarkdown<bool>(true, group: .chat, searchWords: 'format bold code'),
-  showMotd<bool>(true, group: .chat, searchWords: 'message of the day'),
-  showEvents<bool>(true, group: .events, searchWords: 'system noise'),
-  showNickChanges<bool>(
-    true,
-    group: .events,
-    searchWords: 'rename',
-    needs: showEvents,
-  ),
-  showJoinsParts<bool>(
-    true,
-    group: .events,
-    searchWords: 'enter leave',
-    needs: showEvents,
-  ),
-  showQuits<bool>(
-    true,
-    group: .events,
-    searchWords: 'disconnect leave',
-    needs: showEvents,
-  ),
-  showKicks<bool>(
-    true,
-    group: .events,
-    searchWords: 'remove ban',
-    needs: showEvents,
-  ),
-  multilineInput<bool>(true, group: .input, searchWords: 'newline enter'),
-  newLineOnShiftEnter<bool>(
-    true,
-    group: .input,
-    searchWords: 'keyboard newline',
-    needs: multilineInput,
-  ),
-  ignoreList<List<String>>(
-    ['HistServ!*@*'],
-    group: .privacy,
-    searchWords: 'block mute hide user',
-  ),
-  keepHistory<bool>(
-    true,
-    group: .history,
-    searchWords: 'save messages offline storage',
-  ),
-  historyLimitMb<int>(
-    500,
-    group: .history,
-    searchWords: 'disk space storage size',
-    options: [100, 250, 500, 1000, 2000, 5000],
-    needs: keepHistory,
-  ),
-  mediaLevel<MediaLevel>(
-    MediaLevel.safe,
-    group: .media,
-    searchWords: 'images videos previews privacy',
-    options: MediaLevel.values,
-  ),
-  cameraFacing<CameraFacing>(
-    CameraFacing.front,
-    group: .camera,
-    searchWords: 'video call selfie',
-    options: CameraFacing.values,
-  ),
-  echoCancellation<bool>(
-    true,
-    group: .callAudio,
-    searchWords: 'microphone voice',
-  ),
-  noiseSuppression<bool>(
-    true,
-    group: .callAudio,
-    searchWords: 'microphone voice background',
-  ),
-  autoGain<bool>(
-    true,
-    group: .callAudio,
-    searchWords: 'microphone voice volume',
-  ),
-  operName<String>(
-    '',
-    group: .operator,
-    searchWords: 'ircop admin',
-    scope: SettingScope.server,
-  ),
-  operOnConnect<bool>(
-    false,
-    group: .operator,
-    searchWords: 'ircop admin login',
-    scope: SettingScope.server,
-  ),
-  muted<bool>(
-    false,
-    group: .alerts,
-    searchWords: 'silence notifications',
-    scope: SettingScope.chat,
-  ),
+  /// How the app looks, or as the system does.
+  theme<ThemeMode>(.system, options: ThemeMode.values),
+  awayMessage<String>(''),
+  quitMessage<String>(''),
+  highlightMentions<bool>(true),
+  mentionWords<List<String>>([]),
+  sendTyping<bool>(true),
+  swipeToReply<bool>(false),
+  renderMarkdown<bool>(true),
+  showMotd<bool>(true),
+  showEvents<bool>(true),
+  showNickChanges<bool>(true),
+  showJoinsParts<bool>(true),
+  showQuits<bool>(true),
+  showKicks<bool>(true),
+  multilineInput<bool>(true),
+  newLineOnShiftEnter<bool>(true),
+
+  mediaLevel<MediaLevel>(.safe, options: MediaLevel.values),
+
+  /// Whom we hide, as `nick!user@host`.
+  ignoreList<List<String>>(['HistServ!*@*']),
+  keepHistory<bool>(true),
+  historyLimitMb<int>(500, options: [100, 250, 500, 1000, 2000, 5000]),
+  muted<bool>(false, scope: .chat),
 
   /// The emoji picked last, newest first.
   recentEmojis<List<String>>([]),
@@ -256,33 +128,13 @@ enum Setting<T extends Object> {
   /// Only for `Drafts`, which knows what may be saved.
   draft<Draft>(Draft(), scope: .chat);
 
-  new(
-    this.initial, {
-    this.scope = SettingScope.app,
-    this.group,
-    this.searchWords = '',
-    this.options,
-    this.needs,
-    this.onlyOn,
-  });
+  new(this.initial, {this.scope = SettingScope.app, this.options});
 
   final T initial;
   final SettingScope scope;
 
-  /// Where its row is on the settings page, or null for a value without one.
-  final SettingGroup? group;
-
-  /// More words that find this one, besides its label.
-  final String searchWords;
-
   /// The only values it can have, or null for any.
   final List<T>? options;
-
-  /// This one has no effect while that one is off.
-  final Setting<bool>? needs;
-
-  /// The only system that has this one, or null for all.
-  final TargetPlatform? onlyOn;
 
   /// Gives [use] this setting with its own type, where the caller may see it as
   /// a more general one.
