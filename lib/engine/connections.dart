@@ -86,7 +86,7 @@ final class Connections {
   }
 
   /// Leaves a server and deletes all we keep for it. After an error this can be
-  /// repeated.
+  /// repeated. Give a new server an id of its own, or its settings may go too.
   Future<void> forget(String server) async {
     if (this[server] case final session?) await _leave(session);
     await forgetServer(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -287,6 +288,50 @@ void main() {
     server.clients.single.say(':irc.test PERSISTENCE STATUS ON ON');
     final state = await session.state.until((it) => it.persistence != null);
     expect(state.persistence!.active, isTrue);
+  });
+
+  test('an error in one step does not stop the later ones', () async {
+    final server = await ScriptedServer.start(offers: 'sasl=PLAIN');
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    void set<T extends Object>(Setting<T> setting, T value) =>
+        phone.values.of(setting, server: 'one').value = value;
+    set(Setting.isEnabled, false);
+    set(Setting.allowsPlainText, true);
+    await phone.savePassword('one', 'hunter2');
+    final session = (await phone.connect())['one']!;
+    await session.safetyNumber();
+    set(Setting.account, 'ada');
+    phone.keyStore.isBroken = true;
+    final errors = <Object>[];
+    runZonedGuarded(session.setUp, (error, _) => errors.add(error));
+    await soon(() => errors.isNotEmpty);
+    phone.keyStore.isBroken = false;
+    session.connect();
+    await soon(
+      () => server.clients.lastOrNull?.heard.contains('CAP LS 302') ?? false,
+    );
+    expect(errors, [isStateError]);
+  });
+
+  test('a value that could not be read stays, and is read again', () async {
+    var isBroken = false;
+    var version = 1;
+    final live = LiveValue<int?>(
+      0,
+      () async => isBroken ? throw StateError('broken') : version,
+    )..markStale();
+    await live.until((it) => it == 1);
+    isBroken = true;
+    final errors = <Object>[];
+    runZonedGuarded(live.markStale, (error, _) => errors.add(error));
+    await soon(() => errors.isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(live.value, 1);
+    isBroken = false;
+    version = 2;
+    live.markStale();
+    await live.until((it) => it == 2);
   });
 
   test('checks every link when the network changes', () async {

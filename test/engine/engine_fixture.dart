@@ -31,11 +31,16 @@ final class LockableKeyStore extends TestFlutterSecureStoragePlatform {
 
   bool isLocked = false;
 
+  /// It then fails in a way that nobody expects.
+  bool isBroken = false;
+
   /// The names we were asked for.
   final List<String> asked = [];
 
-  Future<T> _ifOpen<T>(Future<T> Function() act) async =>
-      isLocked ? throw PlatformException(code: 'locked') : await act();
+  Future<T> _ifOpen<T>(Future<T> Function() act) async {
+    if (isBroken) throw StateError('broken');
+    return isLocked ? throw PlatformException(code: 'locked') : await act();
+  }
 
   @override
   Future<String?> read({

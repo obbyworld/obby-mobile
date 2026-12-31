@@ -7,6 +7,7 @@ import 'package:obby_client/obby_client.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -336,7 +337,7 @@ final class Session {
       _values.of(setting, server: server);
 
   void _inOrder(FutureOr<void> Function() act) {
-    if (!_isClosed) _calls = _calls.then((_) => act());
+    if (!_isClosed) _calls = inOrder(_calls, act);
   }
 
   void _post(WorkerCall call) => _inOrder(() => _call(call));
@@ -544,7 +545,7 @@ final class Session {
     if (password != null) {
       _saveSecret(SecretId(server, .accountPassword), password);
     }
-    _savingSecrets = _savingSecrets.then((_) {
+    _savingSecrets = inOrder(_savingSecrets, () {
       if (!_isClosed) andThen();
     });
   }
@@ -553,7 +554,7 @@ final class Session {
       _changeSecrets(() => _secrets.save(id, secret, replaceLost: true));
 
   void _changeSecrets(Future<void> Function() change) =>
-      _savingSecrets = _savingSecrets.then((_) async {
+      _savingSecrets = inOrder(_savingSecrets, () async {
         try {
           await change();
         } on SecretException {

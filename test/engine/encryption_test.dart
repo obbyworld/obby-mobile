@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -219,6 +220,28 @@ void main() {
     phone.networkChanges.add(null);
     await session.keys.until((keys) => keys == .ready);
     expect((await phone.secrets.read(_keysId))!.reveal(), contains('bob'));
+    expect(phone.keysAreChanging, isFalse);
+  });
+
+  test('stores the next keys after one went wrong', () async {
+    final phone = await Phone.start()
+      ..addServer('one', port: 6667);
+    final keys = EncryptionKeys('one', phone.values, phone.secrets);
+    SavedKeys saved(String peer) => SavedKeys(
+      version: 1,
+      peers: [SavedPeer(nick: peer, verified: false, encrypted: true)],
+    );
+    phone.keyStore.isBroken = true;
+    final errors = <Object>[];
+    runZonedGuarded(
+      () => keys.change(saved('bob')),
+      (error, _) => errors.add(error),
+    );
+    await soon(() => errors.isNotEmpty);
+    phone.keyStore.isBroken = false;
+    keys.change(saved('carol'));
+    await keys.close();
+    expect((await phone.secrets.read(_keysId))!.reveal(), contains('carol'));
     expect(phone.keysAreChanging, isFalse);
   });
 

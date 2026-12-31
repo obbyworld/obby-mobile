@@ -41,13 +41,17 @@ final class LiveValue<T> extends ValueNotifier<T> {
   Future<void> _readAgain() async {
     _isReading = true;
     _isStale = false;
-    final fresh = await _read();
-    SchedulerBinding.instance.scheduleFrameCallback((_) {
-      _isReading = false;
-      if (_isDisposed) return;
-      if (fresh is T) value = fresh;
-      _readIfNeeded();
-    });
+    var next = value;
+    try {
+      if (await _read() case final T fresh) next = fresh;
+    } finally {
+      SchedulerBinding.instance.scheduleFrameCallback((_) {
+        _isReading = false;
+        if (_isDisposed) return;
+        value = next;
+        _readIfNeeded();
+      });
+    }
   }
 
   @override

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart' hide Secret;
+import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -124,7 +125,8 @@ final class EncryptionKeys {
       status.value = .changeRefused;
       return false;
     });
-    _storing = noted;
+    // The caller hears of an error.
+    _storing = noted.then((_) {}, onError: (_) {});
     return noted;
   }
 
@@ -135,7 +137,7 @@ final class EncryptionKeys {
   }
 
   /// The engine is done with the command, and has reported any change.
-  void onCommandDone() => _storing = _storing.then((_) {
+  void onCommandDone() => _storing = inOrder(_storing, () {
     if (_isNewestStored) _mark.value = '';
   });
 
@@ -166,7 +168,7 @@ final class EncryptionKeys {
 
   void _store() {
     final keys = _newest!;
-    _storing = _storing.then((_) async {
+    _storing = inOrder(_storing, () async {
       if (!identical(keys, _newest)) return;
       await _isMarked(_hashOf(keys));
       try {
