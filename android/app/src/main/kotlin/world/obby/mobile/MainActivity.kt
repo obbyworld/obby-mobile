@@ -34,7 +34,9 @@ class MainActivity : FlutterActivity() {
         engine ?: FlutterEngine(applicationContext, flutterEngineFlags.toTypedArray()).also {
             EventChannel(it.dartExecutor.binaryMessenger, "world.obby.mobile/links")
                 .setStreamHandler(links)
-            Downloads(applicationContext, it.dartExecutor.binaryMessenger)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Downloads(applicationContext, it.dartExecutor.binaryMessenger)
+            }
             PlayingNow(applicationContext, it.dartExecutor.binaryMessenger)
             OngoingCall(it.dartExecutor.binaryMessenger)
             smallWindow = SmallWindow(it.dartExecutor.binaryMessenger)

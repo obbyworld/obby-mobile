@@ -23,5 +23,6 @@ Future<void> main() async {
           : const Stream.empty(),
     ),
   );
+  unawaited(findDownloads());
   unawaited(deleteHandedOver());
 }
