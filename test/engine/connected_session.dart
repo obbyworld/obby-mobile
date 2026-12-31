@@ -14,6 +14,7 @@ Future<(Phone, Session)> connectedSession(
   String? account,
   String modes = '',
   bool isSecure = false,
+  bool hasLink = false,
   List<NamedMode> offeredModes = const [],
   List<Capability> caps = const [],
   List<Bot> bots = const [],
@@ -66,7 +67,9 @@ Future<(Phone, Session)> connectedSession(
       switch (call) {
         case SetUp():
           engine = call.engine;
-          session.handle(LinkChanged(engine, isSecure: isSecure));
+          if (hasLink) {
+            session.handle(LinkChanged(engine, isSecure: isSecure));
+          }
         case Read<ClientState>(:final answer):
           answer.send(state());
         case Read(:final answer):

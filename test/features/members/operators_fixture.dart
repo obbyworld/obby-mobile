@@ -30,6 +30,7 @@ final class Bots {
       () => connectedSession(
         tester,
         isSecure: isSecure,
+        hasLink: true,
         modes: isOperator ? 'io' : 'i',
         bots: all._bots,
         onSend: all._answer,
