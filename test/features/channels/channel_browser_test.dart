@@ -61,6 +61,25 @@ void main() {
     directory.dispose();
   });
 
+  testWidgets('a refused list ends the waiting at once', (tester) async {
+    late final ChannelDirectory directory;
+    await tester.runAsync(() async {
+      final (_, session) = await connectedSession(
+        tester,
+        onSend: (command) => [
+          const ObbyEventChannelListFailed(
+            reason: SendFailureRefused(code: '421', text: 'Unknown command'),
+          ),
+        ],
+      );
+      directory = ChannelDirectory(session)..load();
+      expect(directory.isLoading, isTrue);
+      await pumpEventQueue();
+    });
+    expect((directory.isLoading, directory.hasFailed), (false, true));
+    directory.dispose();
+  });
+
   Future<void> open(
     WidgetTester tester, {
     List<ListedChannel> channels = _channels,

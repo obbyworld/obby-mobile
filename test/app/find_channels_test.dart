@@ -7,6 +7,7 @@ import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/channels/chat_rows.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
 
 import '../engine/engine_fixture.dart';
@@ -117,6 +118,22 @@ void main() {
     await findChannels(tester);
     await tester.untilShown('Joined');
     expect(lists(server), hasLength(1));
+    await tester.leave();
+  });
+
+  testWidgets('a refused list is no problem of the server', (tester) async {
+    final server = await ScriptedServer.start(
+      answer: (client, line) => line.startsWith('WHO '),
+    );
+    await tester.open(await phoneOn(server.port));
+    await tester.until(() => hasJoined(server, '#tea'));
+    await findChannels(tester);
+    await tester.untilShown('Could not load the channels');
+    server.clients.last.say(':irc.test NOTICE maya :Restart at noon');
+    NoticesRow row() =>
+        tester.widget(find.byType(NoticesRow, skipOffstage: false));
+    await tester.until(() => row().isNew);
+    expect(row().hasAlerts, isFalse);
     await tester.leave();
   });
 

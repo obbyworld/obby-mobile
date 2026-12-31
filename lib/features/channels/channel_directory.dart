@@ -115,8 +115,7 @@ final class ChannelDirectory extends ChangeNotifier {
       _hasFailed = false;
       notifyListeners();
       if (isTyped) onTyped?.call();
-    } else if (event case ObbyEventServerReply(command: 'LIST', severity: .fail)
-        when isLoading) {
+    } else if (event is ObbyEventChannelListFailed && _asked > 0) {
       _asked--;
       _fail();
     }
