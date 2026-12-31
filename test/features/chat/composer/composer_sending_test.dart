@@ -407,6 +407,33 @@ void main() {
         });
       }
 
+      testWidgets('waits with a file and an answer until the lock closes', (
+        tester,
+      ) async {
+        final it = await ComposerFixture.start(tester);
+        Future<void> lockIs(EncryptionState encryption) => it.know(
+          fileHosts: const ['https://files.example.test/put'],
+          targets: [targetOf('bob', encryption: encryption)],
+        );
+        await lockIs(lost);
+        await it.show(chat: 'bob');
+        it.answering.value = messageOf('bob', 'where?');
+        await tester.pump();
+        await it.attach({'a.txt': 'secret'.codeUnits}, to: 'bob');
+        await tester.tap(it.sendButton);
+        await tester.pump();
+        expect(find.text(_later), findsOne);
+        expect(it.session.outbox.to('bob'), isEmpty);
+        await untilAsked(it);
+        await lockIs(
+          const EncryptionStateEstablished(verified: false, peerClosed: false),
+        );
+        expect(it.session.outbox.to('bob'), hasLength(1));
+        expect(it.session.outbox.problemIn('bob'), isNull);
+        expect(it.answering.value, isNull);
+        await it.leave();
+      });
+
       testWidgets('gets a file from the open chat only after another tap', (
         tester,
       ) async {
