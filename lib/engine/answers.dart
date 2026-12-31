@@ -99,9 +99,10 @@ extension Answers on Session {
       (id) => CommandSetTopic(id: id, channel: channel, topic: topic),
       about: [channel, 'TOPIC'],
       hasHappened: () async {
-        final now = (await readTarget(channel))?.topic;
+        final now = await readTarget(channel);
         // A server can cut it.
-        return (now ?? '') == topic || now != before;
+        return now != null &&
+            ((now.topic ?? '') == topic || now.topic != before);
       },
     );
   }
@@ -131,7 +132,7 @@ extension Answers on Session {
     required Future<bool> Function() hasHappened,
   }) async {
     final answer = await _ending(make, about);
-    return state.value.confirmsCommands || answer.event == null
+    return state.value.confirmsCommands
         ? answer
         : (worked: await hasHappened(), event: answer.event);
   }
