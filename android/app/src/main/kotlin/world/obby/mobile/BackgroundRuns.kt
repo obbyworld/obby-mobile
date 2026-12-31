@@ -11,6 +11,9 @@ import android.os.PersistableBundle
 import io.flutter.plugin.common.MethodChannel
 import kotlin.random.Random
 
+private const val TRIES = "tries"
+private const val MOST_TRIES = 3
+
 /**
  * Asks the system for a while with network, which an app without a window does not have. Each
  * [press] has a job of its own, so that a second one does not replace the first.
@@ -21,7 +24,10 @@ fun Context.runInBackground(press: PersistableBundle) {
         JobInfo.Builder(Random.nextInt(), ComponentName(this, BackgroundJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setExtras(press)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val tries = press.getInt(TRIES)
+    if (tries > 0) {
+        job.setMinimumLatency(tries * 30_000L)
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (jobs.schedule(job.setExpedited(true).build()) == JobScheduler.RESULT_SUCCESS) return
         // We used up what the system gives each app for a day, so this one can wait.
         job.setExpedited(false)
@@ -42,18 +48,28 @@ class BackgroundJob : JobService() {
                     "answer" to press.getString("answer"),
                 ),
                 object : MethodChannel.Result {
-                    override fun success(result: Any?) = jobFinished(params, result == false)
+                    override fun success(result: Any?) = finish(params, isDone = result != false)
 
                     // An answer may have left before the error, so we never repeat it.
                     override fun error(code: String, message: String?, details: Any?) =
-                        jobFinished(params, false)
+                        finish(params, isDone = true)
 
-                    override fun notImplemented() = jobFinished(params, false)
+                    override fun notImplemented() = finish(params, isDone = true)
                 },
             )
         return true
     }
 
-    // Dart goes on for a moment and keeps an answer it cannot send. A second run would repeat it.
-    override fun onStopJob(params: JobParameters) = params.extras.getString("answer") == null
+    private fun finish(params: JobParameters, isDone: Boolean) {
+        jobFinished(params, false)
+        // Dart goes on after the system stopped us, and then the second run has nothing to do.
+        applicationContext.getSystemService(JobScheduler::class.java).cancel(params.jobId)
+        val tries = params.extras.getInt(TRIES) + 1
+        if (isDone || tries == MOST_TRIES) return
+        params.extras.putInt(TRIES, tries)
+        applicationContext.runInBackground(params.extras)
+    }
+
+    // The app can end before Dart is done. Dart knows the press by its id and does nothing twice.
+    override fun onStopJob(params: JobParameters) = true
 }
