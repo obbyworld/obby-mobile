@@ -12,6 +12,7 @@ class WordListRow extends SettingRow {
     super.group,
     this.setting,
     super.title, {
+    required this.typed,
     super.about,
     super.words,
     this.read = _trimmed,
@@ -19,6 +20,9 @@ class WordListRow extends SettingRow {
   });
 
   final Setting<List<String>> setting;
+
+  /// What is not added yet.
+  final TextEditingController typed;
 
   /// What the reader means with the text, or null when it makes no sense, and
   /// then we show [invalid].
@@ -41,7 +45,6 @@ class _WordList extends StatefulWidget {
 }
 
 class _WordListState extends State<_WordList> {
-  final _typed = TextEditingController();
   final _focus = FocusNode();
   late final ValueNotifier<List<String>> _list = context.read<ValueStore>().of(
     widget.row.setting,
@@ -50,14 +53,14 @@ class _WordListState extends State<_WordList> {
 
   @override
   void dispose() {
-    _typed.dispose();
     _focus.dispose();
     super.dispose();
   }
 
   void _add() {
-    if (_typed.text.trim().isEmpty) return;
-    final word = widget.row.read(_typed.text);
+    final typed = widget.row.typed;
+    if (typed.text.trim().isEmpty) return;
+    final word = widget.row.read(typed.text);
     final isKnown = _list.value.any(
       (known) => known.toLowerCase() == word?.toLowerCase(),
     );
@@ -70,7 +73,7 @@ class _WordListState extends State<_WordList> {
     );
     if (_error == null) {
       _list.value = [..._list.value, word!];
-      _typed.clear();
+      typed.clear();
     }
     _focus.requestFocus();
   }
@@ -84,7 +87,7 @@ class _WordListState extends State<_WordList> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: TextField(
-            controller: _typed,
+            controller: widget.row.typed,
             focusNode: _focus,
             autocorrect: false,
             maxLength: 200,

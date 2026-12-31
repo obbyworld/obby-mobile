@@ -14,6 +14,7 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/avatar/person_name.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
+import 'package:obby_mobile/ui/strips/action_strip.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:obby_mobile/ui/theme/readable_color.dart';
@@ -48,7 +49,13 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _isSaving = false;
 
   Session get _session => widget.session;
-  ClientState get _state => _session.state.value;
+
+  /// How it was when we were last connected, so the reader can type on while
+  /// we are not.
+  late ClientState _state = _session.state.value;
+
+  bool get _isConnected =>
+      _session.state.value.phase == ConnectionPhase.registered;
 
   ValueNotifier<String> _saved(Setting<String> setting) =>
       _values.of(setting, server: _session.server);
@@ -74,11 +81,14 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// Another device of ours can change what the reader did not touch here.
   void _refresh() {
-    for (final field in ProfileField.values) {
-      final value = _valueOf(field);
-      final text = _texts[field]!;
-      if (text.text == (_known[field] ?? '')) text.text = value;
-      _known[field] = value;
+    if (_isConnected || _known.isEmpty) {
+      _state = _session.state.value;
+      for (final field in ProfileField.values) {
+        final value = _valueOf(field).trim();
+        final text = _texts[field]!;
+        if (text.text == (_known[field] ?? '')) text.text = value;
+        _known[field] = value;
+      }
     }
     if (mounted) setState(() {});
   }
@@ -142,13 +152,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _askToLeave() async {
-    final l10n = L10n.of(context);
-    final isSure = await confirmDestructive(
-      context,
-      title: l10n.profileDiscardTitle,
-      action: l10n.profileDiscard,
-    );
-    if (isSure && mounted) Navigator.pop(context);
+    if (await askToDiscard(context) && mounted) Navigator.pop(context);
   }
 
   @override
@@ -162,13 +166,12 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _page(BuildContext context) {
     final l10n = L10n.of(context);
-    final isConnected = _state.phase == ConnectionPhase.registered;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.profileEdit),
         actions: [
           TextButton(
-            onPressed: isConnected && !_isSaving && _edited.isNotEmpty
+            onPressed: _isConnected && !_isSaving && _edited.isNotEmpty
                 ? () => unawaited(_save())
                 : null,
             child: Text(l10n.channelsSave),
@@ -204,6 +207,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   List<Widget> _fields(L10n l10n) => [
+    if (!_isConnected) ActionStrip(l10n.profileOffline),
     _preview(),
     _field(
       ProfileField.nick,
@@ -211,13 +215,13 @@ class _ProfilePageState extends State<ProfilePage> {
       about: l10n.profileNickAbout,
       isTechnical: true,
     ),
-    if (metadataIn(_state) == null)
+    if (metadataIn(_state) == null && _isConnected)
       ListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(l10n.profileUnavailable),
         subtitle: Text(l10n.profileUnavailableAbout),
       )
-    else ...[
+    else if (metadataIn(_state) != null) ...[
       _field(ProfileField.displayName, label: l10n.profileDisplayName),
       _field(ProfileField.pronouns, label: l10n.profilePronouns),
       _field(

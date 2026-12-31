@@ -67,7 +67,7 @@ void main() {
 
     await openHistoryGroup(tester);
     await tester.tapText('Clear history');
-    expect(shows('Delete every message of every server'), isTrue);
+    expect(shows('Delete all messages'), isTrue);
     await tester.tapText('Cancel');
     expect(isOnDisk(folders, 'zanzibar'), isTrue);
 
@@ -92,6 +92,23 @@ void main() {
     expect(mark(ChatRow, '2'), findsOne);
     await tester.leave();
     expect(isOnDisk(folders, 'zanzibar'), isFalse);
+  });
+
+  testWidgets('clears after the phone turned with the question open', (
+    tester,
+  ) async {
+    final (server, _, folders) = await openTea(tester);
+    server.clients.last.say(':ada!u@h PRIVMSG #tea :zanzibar');
+    await tester.until(() => isOnDisk(folders, 'zanzibar'));
+    await openHistoryGroup(tester);
+    await tester.tapText('Clear history');
+    final view = tester.view;
+    view.physicalSize = view.physicalSize.flipped;
+    addTearDown(view.resetPhysicalSize);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tapText('Clear history', of: FilledButton);
+    await tester.until(() => !isOnDisk(folders, 'zanzibar'));
+    await tester.leave();
   });
 
   testWidgets('without the setting nothing new is saved', (tester) async {

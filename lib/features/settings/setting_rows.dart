@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart' show ThemeMode;
+import 'package:material_ui/material_ui.dart'
+    show TextEditingController, ThemeMode;
 import 'package:obby_mobile/data/net/gate.dart' show MediaLevel;
 import 'package:obby_mobile/data/settings/ignore_list.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -11,8 +12,13 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 
 /// Every row, in the order of the page.
-List<SettingRow> settingRows(L10n l10n, Connections? connections) => [
-  for (final setting in Setting.values) ?_rowOf(setting, l10n, connections),
+List<SettingRow> settingRows(
+  L10n l10n,
+  Connections? connections, {
+  required TextEditingController Function(Setting<Object> setting) typedIn,
+}) => [
+  for (final setting in Setting.values)
+    ?_rowOf(setting, l10n, connections, typedIn),
   if (connections != null)
     HistoryRow(
       .history,
@@ -33,6 +39,7 @@ SettingRow? _rowOf(
   Setting<Object> setting,
   L10n l10n,
   Connections? connections,
+  TextEditingController Function(Setting<Object> setting) typedIn,
 ) => switch (setting) {
   .theme => ChoiceRow(
     .appearance,
@@ -66,13 +73,13 @@ SettingRow? _rowOf(
     .mentions,
     Setting.highlightMentions,
     l10n.settingsHighlight,
-    about: l10n.settingsHighlightAbout,
     words: 'ping nick',
   ),
   .mentionWords => WordListRow(
     .mentions,
     Setting.mentionWords,
     l10n.settingsMentionWords,
+    typed: typedIn(setting),
     about: l10n.settingsMentionWordsAbout,
     words: 'keyword ping alert',
   ),
@@ -107,14 +114,12 @@ SettingRow? _rowOf(
     .events,
     Setting.showEvents,
     l10n.settingsShowEvents,
-    about: l10n.settingsShowEventsAbout,
     words: 'system activity noise',
   ),
   .showNickChanges => ToggleRow(
     .events,
     Setting.showNickChanges,
     l10n.settingsShowNicks,
-    about: l10n.settingsShowNicksAbout,
     words: 'rename nickname',
     needs: Setting.showEvents,
   ),
@@ -122,7 +127,6 @@ SettingRow? _rowOf(
     .events,
     Setting.showJoinsParts,
     l10n.settingsShowJoins,
-    about: l10n.settingsShowJoinsAbout,
     words: 'enter leave',
     needs: Setting.showEvents,
   ),
@@ -130,7 +134,6 @@ SettingRow? _rowOf(
     .events,
     Setting.showQuits,
     l10n.settingsShowQuits,
-    about: l10n.settingsShowQuitsAbout,
     words: 'leave',
     needs: Setting.showEvents,
   ),
@@ -138,7 +141,6 @@ SettingRow? _rowOf(
     .events,
     Setting.showKicks,
     l10n.settingsShowKicks,
-    about: l10n.settingsShowKicksAbout,
     words: 'ban remove',
     needs: Setting.showEvents,
   ),
@@ -161,6 +163,7 @@ SettingRow? _rowOf(
     .privacy,
     Setting.ignoreList,
     l10n.settingsIgnoreList,
+    typed: typedIn(setting),
     about: l10n.settingsIgnoreAbout,
     words: 'block mute hide filter person',
     read: ignorePatternOf,
@@ -203,7 +206,6 @@ SettingRow? _rowOf(
     l10n.settingsHistoryLimit,
     about: l10n.settingsHistoryLimitAbout,
     words: 'storage size space',
-    needs: Setting.keepHistory,
     describe: (size) => (name: _sizeText(size, l10n), about: ''),
     confirm: (context, size) async {
       await connections?.measureHistory();

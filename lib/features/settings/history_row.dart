@@ -38,15 +38,16 @@ class _SavedHistoryState extends State<_SavedHistory> {
 
   Future<void> _clear() async {
     final l10n = L10n.of(context);
+    final connections = widget.row.connections;
     final isSure = await confirmDestructive(
       context,
       title: l10n.settingsClearHistoryTitle,
       message: l10n.settingsClearHistoryAbout,
       action: l10n.settingsClearHistory,
     );
-    if (!isSure || !mounted) return;
-    setState(() => _isClearing = true);
-    final isDone = await widget.row.connections.clearHistory();
+    if (!isSure) return;
+    if (mounted) setState(() => _isClearing = true);
+    final isDone = await connections.clearHistory();
     if (!mounted) return;
     setState(() {
       _isClearing = false;

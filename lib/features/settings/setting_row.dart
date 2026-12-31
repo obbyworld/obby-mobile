@@ -118,6 +118,8 @@ class ChoiceRow<T extends Object> extends SettingRow {
   );
 
   Future<void> _choose(BuildContext context, ValueNotifier<T> value) async {
+    // This row can be gone when the reader answers.
+    final lasting = Navigator.of(context, rootNavigator: true).context;
     final chosen = await showObbySheet<T>(
       context,
       title: title,
@@ -149,8 +151,8 @@ class ChoiceRow<T extends Object> extends SettingRow {
         ),
       ),
     );
-    if (chosen == null || !context.mounted) return;
-    if (await confirm?.call(context, chosen) ?? true) value.value = chosen;
+    if (chosen == null || !lasting.mounted) return;
+    if (await confirm?.call(lasting, chosen) ?? true) value.value = chosen;
   }
 }
 

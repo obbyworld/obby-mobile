@@ -108,6 +108,43 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('a space from the server is no edit', (tester) async {
+    final server = await ScriptedServer.start(
+      offers: 'draft/metadata-2',
+      answer: (client, line) {
+        if (line.startsWith('METADATA') && line.contains('LIST')) {
+          client.say(
+            ':irc.test 761 ${client.nick} ${client.nick} status * :at sea ',
+          );
+          return true;
+        }
+        return answerProfile(client, line);
+      },
+    );
+    await tester.open(await phoneOn(server.port));
+    await openProfile(tester);
+    final save = find.widgetWithText(TextButton, 'Save');
+    expect(tester.widget<TextButton>(save).enabled, isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.until(() => find.byType(ProfilePage).evaluate().isEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('says why nothing can be saved', (tester) async {
+    final server = await ScriptedServer.start(
+      offers: 'draft/metadata-2',
+      answer: answerProfile,
+    );
+    await tester.open(await phoneOn(server.port));
+    await openProfile(tester);
+    await type(tester, 'Status', 'ashore');
+    await server.stop();
+    await tester.untilShown('Connect to the server to save your changes');
+    expect(find.text('Extended profile unavailable'), findsNothing);
+    expect(field('Status'), findsOne);
+    await tester.leave();
+  });
+
   testWidgets('a refusal shows at its field, and the rest is saved', (
     tester,
   ) async {

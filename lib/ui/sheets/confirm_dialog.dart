@@ -20,6 +20,16 @@ Future<bool> confirmDestructive(
     ) ??
     false;
 
+/// Asks before what the reader typed is lost.
+Future<bool> askToDiscard(BuildContext context) {
+  final l10n = L10n.of(context);
+  return confirmDestructive(
+    context,
+    title: l10n.profileDiscardTitle,
+    action: l10n.profileDiscard,
+  );
+}
+
 /// Asks a question with two answers, and gives back null when the reader goes
 /// back. It goes away together with the sheet that asks, by the same name.
 Future<bool?> askEither(
