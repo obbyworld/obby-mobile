@@ -98,6 +98,13 @@ void main() {
     expect(location(await pumpDemo(tester)), '/');
   });
 
+  test('a release may use the network', () {
+    expect(
+      File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+      contains('"android.permission.INTERNET"'),
+    );
+  });
+
   test('the platforms leave links to us', () {
     expect(
       File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
