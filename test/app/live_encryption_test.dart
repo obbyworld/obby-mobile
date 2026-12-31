@@ -430,6 +430,31 @@ void main() {
     await leave(tester);
   });
 
+  testWidgets('a chat closes after the disk refused to encrypt it', (
+    tester,
+  ) async {
+    final (_, iris) = await open(tester);
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    final MapEntry(key: session, value: news) = startup.news.entries.single;
+    TargetSummary? chat() => session.targets.value
+        .where((target) => target.name == 'iris')
+        .firstOrNull;
+    expect(await tester.draw(iris.say('maya', 'hello')), isNull);
+    await tester.until(() => chat() != null);
+    final blocker = Directory('${folders.values.path}.new')..createSync();
+    session.send(
+      const CommandEncryption(nick: 'iris', action: EncryptionActionStart()),
+    );
+    await tester.until(
+      () => session.encryptionRequests.value['iris']?.isRefused ?? false,
+    );
+    blocker.deleteSync();
+    news.closeChat(chat()!);
+    await tester.until(() => chat() == null);
+    expect(session.encryptionRequests.value, isEmpty);
+    await leave(tester);
+  });
+
   testWidgets('the lock stays beside the text while the header has no room', (
     tester,
   ) async {

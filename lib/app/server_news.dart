@@ -109,6 +109,9 @@ final class ServerNews {
   /// Until somebody writes again, or the reader opens the chat.
   void closeChat(TargetSummary target) {
     final id = _session.fold(target.name);
+    if (_session.encryptionRequests.value[id]?.isRefused ?? false) {
+      _session.giveUpEncrypting(target.name);
+    }
     // The clock of the server decides what comes later.
     _closingOf(id).value = max(1, _newestMs(target, _savedOf(id)));
   }
