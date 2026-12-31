@@ -42,6 +42,7 @@ final class CameraWatch {
         unawaited(_comeBack());
       // A small window over other apps.
       case .inactive:
+        break;
       case .hidden || .paused || .detached:
         _picture.isOutOfSight = true;
     }
@@ -51,7 +52,10 @@ final class CameraWatch {
     // Android closes a camera that another app takes, and iOS starts it again.
     final isClosed = _picture.isTaken && defaultTargetPlatform == .android;
     if (!_picture.isOutOfSight && !isClosed) return;
-    final isFree = _picture.wish != .camera || await CallPhone.awaitCamera();
+    final isFree =
+        _picture.wish != .camera ||
+        _picture.isTooLate ||
+        await CallPhone.awaitCamera();
     if (WidgetsBinding.instance.lifecycleState != .resumed) return;
     if (!isFree && _picture.wish == .camera) _picture.giveUp();
     _picture.isOutOfSight = false;

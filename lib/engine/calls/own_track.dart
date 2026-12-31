@@ -61,10 +61,12 @@ final class OwnTrack {
   set wish(CaptureSource? wish) {
     if (wish == _wish) return;
     _wish = wish;
+    _deadline = null;
     _change();
   }
 
-  void captureAgain() => _change();
+  /// Without a tap, so only while it is not too late.
+  void captureAgain() => isTooLate ? giveUp() : _change();
 
   /// The reader has seen why it does not run.
   void forgetProblem() => _now.value = _nothing;
@@ -92,8 +94,6 @@ final class OwnTrack {
     _isTaken = isTaken;
     if (_now.value case (:final source?, state: .on || .taken, :final stream?)
         when source != .screen) {
-      // The clock of the timer stands still while the phone sleeps.
-      final isTooLate = _deadline?.isBefore(clock.now()) ?? false;
       isTooLate ? giveUp() : _send(source, stream);
     }
   }
@@ -106,13 +106,22 @@ final class OwnTrack {
   set isOutOfSight(bool isOutOfSight) {
     if (isOutOfSight == _isOutOfSight) return;
     _isOutOfSight = isOutOfSight;
-    if (_wish == .camera) _change();
+    if (_wish != .camera) return;
+    if (isOutOfSight) {
+      _deadline ??= clock.now().add(patience);
+      _change();
+    } else {
+      captureAgain();
+    }
   }
 
   Timer? _giveUp;
 
-  /// Until when we wait for what was taken.
+  /// Until when it may go on without a tap, while it is taken or away.
   DateTime? _deadline;
+
+  /// The clock of a timer stands still while the phone sleeps.
+  bool get isTooLate => _deadline?.isBefore(clock.now()) ?? false;
 
   /// What the others may think we send.
   CaptureSource? _told;
@@ -130,7 +139,6 @@ final class OwnTrack {
 
   void _stop() {
     _giveUp?.cancel();
-    _deadline = null;
     if (_stream case final stream?) _drop(stream);
     _stream = null;
   }
@@ -171,7 +179,7 @@ final class OwnTrack {
     final isTaken = _isTaken && source != .screen;
     stream.getTracks().single.enabled = !isTaken;
     _giveUp?.cancel();
-    _deadline = isTaken ? clock.now().add(patience) : null;
+    _deadline = isTaken ? _deadline ?? clock.now().add(patience) : null;
     if (isTaken) _giveUp = Timer(patience, giveUp);
     _now.value = (
       source: source,
@@ -187,7 +195,7 @@ final class OwnTrack {
   void _fail(CaptureState state) {
     final source = _wish;
     _stop();
-    _wish = null;
+    _wish = _deadline = null;
     _now.value = (source: source, state: state, stream: null);
     if (_told case final told?) _tell(told, .off);
   }

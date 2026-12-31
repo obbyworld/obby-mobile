@@ -456,6 +456,7 @@ final class Call {
         case .taken || .away:
           wasTaken = true;
         case .starting:
+          break;
         case .on:
           if (_comesBack || wasTaken) CallPhone.playReturn();
           _comesBack = wasTaken = false;
@@ -477,6 +478,7 @@ final class Call {
     switch (reason) {
       // We know, and it may be the call before this one.
       case CallEndLeft():
+        break;
       case CallEndDisconnected():
         _stop();
       // The media server drops those whose connection to it breaks.
