@@ -9,7 +9,7 @@ import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 
-enum VoiceProblem { notAllowed, failed, tooLong, encrypted, noRoom }
+enum VoiceProblem { notAllowed, failed, tooLong, noRoom }
 
 /// Records the voice messages of one chat. Whatever ends a recording, it goes
 /// into the draft, unless the reader discards it.
@@ -116,13 +116,6 @@ final class VoiceMessage extends ChangeNotifier {
   }
 
   Future<void> discard() async => await _take()?.stop();
-
-  /// Deletes it, since the chat no longer takes files.
-  void refuse() {
-    if (!_isWanted) return;
-    unawaited(discard());
-    _onProblem(.encrypted);
-  }
 
   Future<void> finish() => _finish(_recording);
 

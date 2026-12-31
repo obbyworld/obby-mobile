@@ -266,28 +266,39 @@ void main() {
     expect(microphone.alive, 0);
   });
 
-  testWidgets('it is deleted when the chat becomes encrypted', (tester) async {
-    final it = await start(tester);
-    await it.show(chat: 'bob');
-    Future<void> become(EncryptionState encryption) => it.know(
-      fileHosts: _host,
-      targets: [targetOf('bob', encryption: encryption)],
-    );
-    await tester.tap(record);
-    await it.hearFromEngine();
-    await hear(tester, it);
-    await become(const EncryptionStateOfferReceived());
-    expect(microphone.isOn, isTrue);
-    await become(const EncryptionStateNegotiating());
-    await it.hearFromEngine();
-    expect(microphone.isOn, isFalse);
-    expect(microphone.alive, 0);
-    expect(
-      find.text('Recording deleted. End encryption to record voice messages'),
-      findsOne,
-    );
-    expect(it.drafts.read(server, 'bob').isEmpty, isTrue);
-  });
+  for (final encryption in const [
+    EncryptionStateKeyChanged(),
+    EncryptionStateNegotiating(),
+  ]) {
+    testWidgets('it is a draft when the chat gets ${encryption.runtimeType}', (
+      tester,
+    ) async {
+      final it = await start(tester);
+      await it.show(chat: 'bob');
+      Future<void> become(EncryptionState encryption) => it.know(
+        fileHosts: _host,
+        targets: [targetOf('bob', encryption: encryption)],
+      );
+      await tester.tap(record);
+      await it.hearFromEngine();
+      await hear(tester, it);
+      await become(const EncryptionStateOfferReceived());
+      expect(microphone.isOn, isTrue);
+      await become(encryption);
+      Draft draft() => it.drafts.read(server, 'bob');
+      while (draft().attachments.isEmpty) {
+        await it.hearFromEngine();
+      }
+      expect(microphone.isOn, isFalse);
+      expect(microphone.alive, 0);
+      expect(
+        it.drafts.fileOf(draft().attachments.single).readAsBytesSync(),
+        FakeRecorder.frame,
+      );
+      expect(it.sent, isEmpty);
+      expect(it.session.outbox.to('bob'), isEmpty);
+    });
+  }
 
   testWidgets('it is a draft when the reader leaves the chat', (tester) async {
     final it = await start(tester);

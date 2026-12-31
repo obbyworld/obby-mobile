@@ -182,7 +182,7 @@ void main() {
       await it.know(phase: .disconnected, targets: [], fileHosts: _host);
       await tester.tap(it.sendButton);
       await tester.pump();
-      expect(find.text('Sends when connected'), findsOne);
+      expect(find.text('Sends when the chat is ready'), findsOne);
     }
 
     await it.attach({'cat.png': onePixelPng, 'notes.txt': _words});

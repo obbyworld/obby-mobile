@@ -216,8 +216,8 @@ class _ComposerState extends State<Composer> {
   DateTime _heldUntil = clock.now();
   Timer? _heldLong;
 
-  /// Whether the chat was encrypted, or about to be, while we held it.
-  bool _isHeldSecret = false;
+  /// Whether the chat was encrypted, or about to be, when we last looked.
+  bool _wasSecret = false;
 
   Session get _session => widget.session;
   Outbox get _outbox => _session.outbox;
@@ -247,6 +247,7 @@ class _ComposerState extends State<Composer> {
     widget.answering.addListener(_onAnswering);
     widget.line.addListener(_onLine);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onLine());
+    _wasSecret = _isSecret;
     _changes.addListener(_onState);
     _target.addListener(_onState);
     if (draft.answered?.msgid case final msgid?) {
@@ -419,7 +420,6 @@ class _ComposerState extends State<Composer> {
         .notAllowed => texts.voiceNotAllowed,
         .failed => texts.voiceFailed,
         .tooLong => texts.voiceTooLong,
-        .encrypted => texts.voiceEncrypted,
         .noRoom => texts.voiceNoRoom,
       },
     );
@@ -643,25 +643,26 @@ class _ComposerState extends State<Composer> {
 
   void _onState() {
     _problem.value = _findProblem();
-    if (_isSecret) _voice.refuse();
+    final isSecret = _isSecret;
+    if (isSecret && !_wasSecret) unawaited(_voice.finish());
     _sendHeld();
+    _wasSecret = isSecret;
   }
 
   void _hold() {
     _heldLong?.cancel();
     _heldLong = Timer(_patience, () => setState(() {}));
     _heldUntil = clock.now().add(_patience);
-    _isHeldSecret = _isSecret;
+    _wasSecret = _isSecret;
     setState(() => _isHeld = true);
   }
 
   void _sendHeld() {
     if (!_isHeld) return;
-    if (_isHeldSecret && !_isSecret) {
+    if (_wasSecret && !_isSecret) {
       // Without encryption, the reader decides again.
       return setState(() => _isHeld = false);
     }
-    _isHeldSecret = _isSecret;
     if (_goesOutLater && _problem.value == null && !_awaitsLock) _send();
   }
 

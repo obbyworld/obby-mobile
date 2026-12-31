@@ -6,7 +6,7 @@ import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
 
 import 'composer_fixture.dart';
 
-const _later = 'Sends when connected';
+const _later = 'Sends when the chat is ready';
 
 void main() {
   testWidgets('a slow tap sends as well', (tester) async {
