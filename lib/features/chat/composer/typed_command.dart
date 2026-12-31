@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/styled_text.dart';
 
@@ -31,18 +32,18 @@ final class TypedCommand {
     'quote',
   };
 
-  static final _line = RegExp(r'^\s*/(?!/)(\S*)\s*(.*)$', dotAll: true);
+  static final _line = RegExp(r'^\s*/(\S*)\s*(.*)$', dotAll: true);
   static final _start = RegExp(r'\s*/(?!/)\S*');
   static final _space = RegExp(r'\s+');
   static final _breaks = RegExp(r'[\r\n]+');
 
-  /// Null when [text] is a message. A comment, which starts with `//`, is one.
+  /// Null when [text] is a message.
   static TypedCommand? read(String text) => switch (_line.firstMatch(text)) {
-    final match? => TypedCommand._(
+    final match? when isCommand(text) => TypedCommand._(
       match[1]!.toLowerCase(),
       match[2]!.trimRight(),
     ),
-    null => null,
+    _ => null,
   };
 
   /// Where the name of the command ends, or 0 when [text] is a message.

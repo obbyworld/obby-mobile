@@ -12,6 +12,7 @@ import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/media_rules.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/file_host_token.dart';
 import 'package:obby_mobile/engine/saying.dart';
@@ -400,7 +401,7 @@ final class Outbox extends ChangeNotifier {
 
   Future<void> _deliver(Outgoing message) async {
     final attachments = message._draft.attachments;
-    if (message._stopped.isCompleted) return;
+    if (message._stopped.isCompleted) await message._stopped.future;
     await _ready(message);
     if (await check(attachments) case final problem?) throw _Stopped(problem);
     for (final (index, attachment) in attachments.indexed) {
@@ -409,12 +410,12 @@ final class Outbox extends ChangeNotifier {
       _addresses[attachment] = await _upload(message, index);
     }
     await _ready(message);
-    if (message._stopped.isCompleted) return;
+    if (message._stopped.isCompleted) await message._stopped.future;
     _session.send(
       _session.say(
         message._chat,
         [
-          if (message._draft.text.isNotEmpty) message._draft.text,
+          if (message._draft.text.isNotEmpty) messageOf(message._draft.text),
           for (final attachment in attachments) _addresses[attachment]!,
         ].join(' '),
         answered: message._draft.answered,

@@ -12,12 +12,11 @@ import 'package:obby_mobile/data/media/cleaning/clean_file.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
+import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/attach_sheet.dart';
 import 'package:obby_mobile/features/chat/composer/file_problem_text.dart';
-import 'package:obby_mobile/features/chat/composer/styled_text.dart';
-import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -45,12 +44,11 @@ Future<void> takeShared(
   if (files.isNotEmpty) {
     unawaited(session.outbox.attach(chat, _named(files)));
   }
-  final text = _asMessage(shared.text);
-  if (text.isNotEmpty) {
+  if (shared.text.isNotEmpty) {
     drafts.add(
       session.server,
       session.fold(chat),
-      Draft(text: text),
+      Draft(text: typedAs(shared.text)),
       isKept: await session.isKept(chat),
     );
   }
@@ -68,11 +66,6 @@ List<ReceivedFile> _named(List<ReceivedFile> files) {
   };
   return [for (final file in files) named[file.file] ?? file];
 }
-
-/// Another app never writes a command. With a second slash it is a comment.
-String _asMessage(String text) => TypedCommand.read(withoutCodes(text)) == null
-    ? text
-    : text.replaceFirst('/', '//');
 
 /// The chats of every server, in the order of the lists that show them.
 class _Chats extends StatefulWidget {

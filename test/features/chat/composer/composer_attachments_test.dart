@@ -243,17 +243,40 @@ void main() {
     );
   });
 
-  testWidgets('a text joins a command, and the caret stays in it', (
-    tester,
-  ) async {
+  testWidgets('a text waits until the command is sent', (tester) async {
     final it = await start(tester);
     await it.focus();
-    await it.keyboardSays('/join #a-long-name');
-    it.drafts.add(server, '#garden', const Draft(text: 'hi'), isKept: true);
+    void share(String text) =>
+        it.drafts.add(server, '#garden', Draft(text: text), isKept: true);
+
+    await it.keyboardSays('/msg bob hi');
+    share('for the garden');
+    share('and more');
     await it.hearFromEngine();
-    expect(it.text, '/join #a-long-name\nhi');
-    expect(it.value.selection.baseOffset, '/join #a-long-name'.length);
-    // The draft can also become shorter.
+    expect(it.text, '/msg bob hi');
+    await it.leave();
+    await it.show();
+    await it.focus();
+    expect(it.text, '/msg bob hi');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(it.sent.single.target, 'bob');
+    expect(it.sent.single.text, 'hi');
+    expect(it.text, 'for the garden\nand more');
+
+    await it.keyboardSays('/join');
+    share('//behind');
+    await it.hearFromEngine();
+    await it.keyboardSays('join');
+    await tester.pump();
+    expect(it.text, 'join\n/behind');
+    expect(it.value.selection.baseOffset, 'join'.length);
+  });
+
+  testWidgets('the caret stays in a draft that got shorter', (tester) async {
+    final it = await start(tester);
+    await it.focus();
+    await it.keyboardSays('a long text');
     it.drafts
       ..hold(server, '#garden', const Draft())
       ..add(server, '#garden', const Draft(text: 'x'), isKept: true);

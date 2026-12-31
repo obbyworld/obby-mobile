@@ -438,11 +438,12 @@ void main() {
       await it.renameChannel('#garden', '#park');
       await tester.pumpAndSettle();
       expect(_fields, findsWidgets);
-      expect(it.drafts.read(server, '#park').text, '/roll 20 luck\nbefore');
+      expect(it.drafts.read(server, '#park').later, 'before');
       await tester.sendKeyEvent(.escape);
       await tester.pumpAndSettle();
       expect(_fields, findsNothing);
-      expect(it.text, '/roll 20 luck\nbefore');
+      expect(it.text, '/roll 20 luck');
+      expect(it.drafts.read(server, '#park').later, 'before');
       await it.hearFromEngine();
       await tester.pumpAndSettle();
     });
@@ -541,7 +542,7 @@ void main() {
     await it.hearFromEngine();
     expect(find.byType(BotForm), findsOne);
     expect(find.text('20'), findsOne);
-    expect(it.drafts.read(server, '#garden').text, '/roll 20\nfrom elsewhere');
+    expect(it.drafts.read(server, '#garden').later, 'from elsewhere');
     await tester.tap(it.sendButton);
     await tester.pump();
     await tester.pump();
@@ -557,6 +558,9 @@ void main() {
     await tester.sendKeyEvent(.escape);
     await tester.pump();
     await tester.pump();
-    expect(it.text, '/roll\nfrom elsewhere');
+    expect(it.text, '/roll');
+    await it.keyboardSays('');
+    await tester.pump();
+    expect(it.text, 'from elsewhere');
   });
 }

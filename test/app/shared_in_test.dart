@@ -172,7 +172,7 @@ void main() {
     );
     expect(
       draftIn(tester, 'two', '#sand').text,
-      allOf(contains('//raw QUIT'), contains(' //oper ada')),
+      allOf(contains('//raw QUIT'), contains('\n'), contains(' /oper ada')),
     );
     await tester.leave();
   });

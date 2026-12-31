@@ -13,6 +13,7 @@ import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/engine/saying.dart';
@@ -150,6 +151,9 @@ class _ComposerState extends State<Composer> {
   /// What we answer, also when we cannot show that message.
   Answered? _answered;
 
+  /// What joined the draft while a command or a form is in the field.
+  String _later = '';
+
   /// The files that go out with the next message.
   List<String> _attachments = const [];
 
@@ -180,6 +184,7 @@ class _ComposerState extends State<Composer> {
     _text.readRaw(draft.text);
     _direction = directionOfText(_text.text);
     _isCommand = TypedCommand.read(_text.text) != null;
+    _later = draft.later;
     _answered = draft.answered;
     _attachments = draft.attachments;
     _drafts.changes.addListener(_onDraftChanged);
@@ -347,10 +352,8 @@ class _ComposerState extends State<Composer> {
   /// before ours.
   void _readDraft() {
     final draft = _drafts.read(_session.server, _session.fold(_chat));
-    final form = _call == null ? null : '${_call!.line}\n';
-    if (form != null && draft.text.startsWith(form)) {
-      _text.readRaw(draft.text.substring(form.length));
-    } else if (draft.text != _draft.text) {
+    _later = draft.later;
+    if (draft.text != _draft.text) {
       if (_call != null) _cancelCall();
       final TextEditingValue(text: typed, selection: caret) = _text.value;
       _text.readRaw(draft.text);
@@ -374,6 +377,7 @@ class _ComposerState extends State<Composer> {
   String get _raw => _text.raw(plainUntil: TypedCommand.endOfName(_text.text));
 
   void _onText() {
+    _takeLater();
     _holdDraft();
     final direction = directionOfText(_text.text);
     final isCommand = TypedCommand.read(_text.text) != null;
@@ -385,6 +389,22 @@ class _ComposerState extends State<Composer> {
       _direction = direction;
       _isCommand = isCommand;
     });
+  }
+
+  /// Puts what waited for the end of a command behind what is in the field.
+  void _takeLater() {
+    if (_later.isEmpty || _call != null || isCommand(_text.text)) return;
+    final TextSelection(:baseOffset, :extentOffset) = _text.selection;
+    final hasWords = _text.text.isNotEmpty;
+    final words = joinTyped([_raw, _later]);
+    _later = '';
+    _text.readRaw(words);
+    if (hasWords && baseOffset >= 0) {
+      _text.selection = TextSelection(
+        baseOffset: baseOffset,
+        extentOffset: extentOffset,
+      );
+    }
   }
 
   /// An open keyboard goes on as it was opened, so we open it again when the
@@ -482,10 +502,12 @@ class _ComposerState extends State<Composer> {
     if (!mounted || line == null) return;
     if (_session.fold(line.chat) != _session.fold(_chat)) return;
     widget.line.value = null;
-    final Draft(text: written) = _draft;
-    if (written.trim().isNotEmpty && !canHoldSecret(written)) {
-      SentTexts.add(_session, _chat, written);
+    for (final written in [_later, _draft.text]) {
+      if (written.trim().isNotEmpty && !canHoldSecret(written)) {
+        SentTexts.add(_session, _chat, written);
+      }
     }
+    _later = '';
     if (_call case final call?) {
       _leaveCall();
       WidgetsBinding.instance.addPostFrameCallback((_) => call.dispose());
@@ -545,8 +567,8 @@ class _ComposerState extends State<Composer> {
       };
 
   Draft get _draft => Draft(
-    // What joins the draft while a form is open waits in the field behind it.
-    text: [?_call?.line, if (_call == null || _raw.isNotEmpty) _raw].join('\n'),
+    text: _call?.line ?? _raw,
+    later: _later,
     answered: _answered,
     attachments: _attachments,
   );
@@ -654,6 +676,7 @@ class _ComposerState extends State<Composer> {
   /// Takes the [command] out of the field, and asks for what the bot needs.
   void _startCall(OfferedCommand offered, TypedCommand command) {
     final call = BotCall(offered, rest: withoutCodes(command.rest));
+    _call = call;
     _text.clear();
     if (call.takesPassword) _forgetTyped();
     _completion.close();
@@ -661,7 +684,6 @@ class _ComposerState extends State<Composer> {
     for (final field in call.fields.values) {
       field.text.addListener(_holdDraft);
     }
-    setState(() => _call = call);
     _holdDraft();
     _dropNotice();
   }
@@ -682,13 +704,14 @@ class _ComposerState extends State<Composer> {
   void _cancelCall() {
     final call = _call!;
     _leftCall = call.offered.typed;
-    _text.readRaw(_draft.text);
+    _text.readRaw(call.line);
     _leaveCall();
     WidgetsBinding.instance.addPostFrameCallback((_) => call.dispose());
   }
 
   void _leaveCall() {
     setState(() => _call = null);
+    _takeLater();
     _dropNotice();
     _keepDraft();
     WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
@@ -699,6 +722,7 @@ class _ComposerState extends State<Composer> {
   void _forgetTyped() {
     final before = _text;
     final text = StyledText()
+      ..readRaw(before.raw())
       ..value = before.value
       ..addListener(_onText);
     before
@@ -726,7 +750,9 @@ class _ComposerState extends State<Composer> {
                     _session.say(_chat, text, answered: _answered, kind: kind),
               ) ??
               (
-                commands: [_session.say(_chat, text, answered: _answered)],
+                commands: [
+                  _session.say(_chat, messageOf(text), answered: _answered),
+                ],
                 missing: null,
               );
     if (missing != null) {

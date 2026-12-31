@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
 
 import 'composer_fixture.dart';
 
@@ -36,10 +38,18 @@ void main() {
       expect(it.text, text);
     }
     expect(it.commands, isEmpty);
-    await it.keyboardSays('// is how a comment starts');
-    await tester.tap(it.sendButton);
-    await tester.pump();
-    expect(it.sent.single.text, '// is how a comment starts');
+    for (final (typed, sent) in [
+      ('//etc/hosts', '/etc/hosts'),
+      ('///x', '//x'),
+      (' //raw QUIT', ' /raw QUIT'),
+    ]) {
+      await it.keyboardSays(typed);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      expect(it.sent.last.text, sent);
+      expect(SentTexts.of(it.session, '#garden').first, typed);
+    }
+    expect(it.commands.whereType<CommandSendRawLine>(), isEmpty);
   });
 
   testWidgets('sends a reply as a message where tags are missing', (

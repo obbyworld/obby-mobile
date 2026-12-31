@@ -452,6 +452,23 @@ void main() {
     await session.outbox.attach(chat, [(file: file, name: null)]);
   }
 
+  test('a message that begins with a slash stays one', () async {
+    await start();
+    session.outbox.send(
+      '#tea',
+      Draft(text: '//raw QUIT', attachments: [await attach('a.png')]),
+      isKept: true,
+    );
+    session.outbox.cancel(session.outbox.to('#tea').single);
+    await soon(() => inTea().text == '//raw QUIT');
+    final back = inTea();
+    drafts.write('one', '#tea', const Draft(), isKept: true);
+    session.outbox.send('#tea', back, isKept: true);
+    await soon(() => session.outbox.to('#tea').isEmpty);
+    await soon(() => heard().isNotEmpty);
+    expect(heard().single, contains(' :/raw QUIT http'));
+  });
+
   test('files for a chat that takes none stay in its draft', () async {
     await start(isLoggedIn: false);
     await attachTo('#tea');

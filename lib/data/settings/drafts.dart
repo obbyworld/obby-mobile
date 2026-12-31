@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_file.dart';
@@ -7,6 +8,7 @@ import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:path/path.dart' as p;
 
@@ -41,6 +43,7 @@ final class Drafts {
     final draft = _unsaved[(server, chat)] ?? _saved(server, chat);
     return Draft(
       text: draft.text,
+      later: draft.later,
       answered: draft.answered,
       attachments: [
         for (final attachment in draft.attachments)
@@ -142,8 +145,14 @@ final class Drafts {
   static Draft _merged(Draft older, Draft newer) {
     final isOlderForAll = older.answered?.readers == null;
     final isNewerForAll = newer.answered?.readers == null;
+    final command = [newer.text, older.text].firstWhereOrNull(isCommand);
+    final words = joinTyped([
+      for (final text in [older.text, older.later, newer.text, newer.later])
+        if (!isCommand(text)) text,
+    ]);
     return Draft(
-      text: _joined(older.text, newer.text),
+      text: command ?? words,
+      later: command == null ? '' : words,
       answered: isOlderForAll && !isNewerForAll
           ? newer.answered
           : older.answered ?? newer.answered,
@@ -239,20 +248,11 @@ final class Drafts {
       _put(
         server,
         place,
-        Draft(text: draft.text, answered: draft.answered),
+        Draft(text: draft.text, later: draft.later, answered: draft.answered),
         isKept: !_unsaved.containsKey((server, place)),
       );
     }
     _changes.value++;
-  }
-
-  /// A command with a password would go to the chat if a text came before it,
-  /// and to somebody else if another command did.
-  static String _joined(String older, String newer) {
-    bool isCommand(String text) => text.startsWith(RegExp(r'\s*/(?!/)'));
-    if (older.isEmpty || isCommand(older) && isCommand(newer)) return newer;
-    if (newer.isEmpty) return older;
-    return isCommand(newer) ? '$newer\n$older' : '$older\n$newer';
   }
 
   /// Moves a file in here that was copied for us, cleans it, and returns

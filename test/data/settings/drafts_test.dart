@@ -187,15 +187,17 @@ void main() {
   });
 
   for (final (typed, more, both) in [
-    ('/join #cake', 'a text', '/join #cake\na text'),
-    ('words', '//etc/hosts', 'words\n//etc/hosts'),
-    ('// a comment', 'a text', '// a comment\na text'),
+    ('/join #cake', 'a text', (text: '/join #cake', later: 'a text')),
+    ('words', '//etc/hosts', (text: 'words\n/etc/hosts', later: '')),
+    ('//etc/hosts', 'a text', (text: '//etc/hosts\na text', later: '')),
+    ('/away', '//etc/hosts', (text: '/away', later: '//etc/hosts')),
   ]) {
     test('$more goes behind $typed', () {
       drafts
         ..hold('home', '#tea', Draft(text: typed))
         ..add('home', '#tea', Draft(text: more), isKept: true);
-      expect(drafts.read('home', '#tea').text, both);
+      final Draft(:text, :later) = drafts.read('home', '#tea');
+      expect((text: text, later: later), both);
     });
   }
 
@@ -224,11 +226,11 @@ void main() {
     }
 
     for (final (written, there, both) in [
-      ('new', 'old', 'old\nnew'),
-      ('/oper ada x', 'old', '/oper ada x\nold'),
-      ('new', '/msg carol x', '/msg carol x\nnew'),
-      ('/msg carol x', '/oper ada x', '/msg carol x'),
-      ('', '/oper ada x', '/oper ada x'),
+      ('new', 'old', (text: 'old\nnew', later: '')),
+      ('/oper ada x', 'old', (text: '/oper ada x', later: 'old')),
+      ('new', '/msg carol x', (text: '/msg carol x', later: 'new')),
+      ('/msg carol x', '/oper ada x', (text: '/msg carol x', later: '')),
+      ('', '/oper ada x', (text: '/oper ada x', later: '')),
     ]) {
       for (final (now, before) in [('#new', '#old'), ('#old', '#new')]) {
         test('joins $written in $now with $there', () {
@@ -236,7 +238,8 @@ void main() {
             ..hold('home', before, Draft(text: there))
             ..hold('home', now, Draft(text: written));
           rename('#old', '#new');
-          expect(drafts.read('home', '#new').text, both);
+          final Draft(:text, :later) = drafts.read('home', '#new');
+          expect((text: text, later: later), both);
           expect(drafts.read('home', '#old').isEmpty, isTrue);
         });
       }
