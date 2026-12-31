@@ -8,6 +8,7 @@ import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
 import 'package:obby_mobile/features/media/player/mini_player.dart';
 import 'package:obby_mobile/features/media/player/sound_row.dart';
@@ -73,6 +74,63 @@ void main() {
     expect(find.byType(ChatPicture), findsOne);
     expect(find.byType(SmallPicture), findsOne);
     expect(asked, unorderedEquals(['/a.png', '/pack.json', '/wave.png']));
+    await tester.leave();
+  });
+
+  testWidgets('a quote of an ignored person shows no text and no picture', (
+    tester,
+  ) async {
+    final host = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => host.close(force: true));
+    host.defaultResponseHeaders.clear();
+    host.listen((request) {
+      request.response.add(onePixelPng);
+      unawaited(request.response.close());
+    });
+    final files = 'http://127.0.0.1:${host.port}';
+    final tea = HistoryServer()..add(1);
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: (client, line) {
+        if (line.startsWith('USER')) {
+          client.say(':irc.test 005 maya draft/FILEHOST=$files :are supported');
+        }
+        return tea.answer(client, line);
+      },
+    );
+    final folders = await phoneOn(
+      server.port,
+      change: (values) =>
+          values.of(Setting.openChat, server: 'one').value = '#tea',
+    );
+    final values = await tester.open(folders);
+    final ignored = values.of(Setting.ignoreList);
+    await tester.until(() => hasJoined(server, '#tea'));
+    server.clients.last
+      ..say('@msgid=p :eve!u@bad.example PRIVMSG #tea :look $files/a.png')
+      ..say('@msgid=r;+draft/reply=p :bob!u@h PRIVMSG #tea :nice');
+
+    final quote = find.byType(ReplyQuote);
+    final picture = find.descendant(
+      of: quote,
+      matching: find.byType(SmallPicture),
+    );
+    Finder says(String text) => find.descendant(
+      of: quote,
+      matching: find.textContaining(text, findRichText: true),
+    );
+    for (final pattern in ['eve!*@*', '*!*@bad.example']) {
+      await tester.until(() => picture.evaluate().isNotEmpty);
+      expect(says('look'), findsOne);
+      expect(says('eve'), findsOne);
+      ignored.value = [pattern];
+      await tester.until(() => find.byType(ChatPicture).evaluate().isEmpty);
+      expect(quote, findsOne);
+      expect(picture, findsNothing);
+      expect(says('look'), findsNothing);
+      expect(says('eve'), findsNothing);
+      ignored.value = [];
+    }
     await tester.leave();
   });
 
