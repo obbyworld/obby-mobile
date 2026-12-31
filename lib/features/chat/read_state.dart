@@ -73,9 +73,8 @@ final class ReadState extends ChangeNotifier {
 
   Future<void> refresh() async {
     final asked = ++_asked;
-    final unread = await _timeline.firstUnread();
+    final place = await _timeline.firstUnread();
     if (_isDisposed || asked != _asked) return;
-    final place = _startsNow ? null : unread;
     if (place == null) _hasMissed = false;
     if (place == _firstUnread) return;
     _firstUnread = place;
@@ -100,10 +99,6 @@ final class ReadState extends ChangeNotifier {
       .firstOrNull;
 
   ReadMarker get _marker => _target?.readMarker ?? const ReadMarkerNotTold();
-
-  /// What was said in a channel before we first read it is not new to us.
-  bool get _startsNow =>
-      _marker is ReadMarkerNeverRead && (_target?.isChannel ?? false);
 
   bool get _mayHearMore {
     final ClientState(:caps, :me) = _session.state.value;
