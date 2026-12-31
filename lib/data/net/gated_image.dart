@@ -161,8 +161,10 @@ final class GatedImage extends ImageProvider<GatedImage> {
       SynchronousFuture(this);
 
   @override
-  ImageStreamCompleter loadImage(GatedImage key, ImageDecoderCallback decode) =>
-      _GatedCompleter(_Load(key));
+  ImageStreamCompleter loadImage(GatedImage key, ImageDecoderCallback decode) {
+    gate.onDecode(url, key);
+    return _GatedCompleter(_Load(key));
+  }
 
   @override
   bool operator ==(Object other) =>

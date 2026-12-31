@@ -11,6 +11,7 @@ import 'dart:ui' show Size;
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show ImageProvider, PaintingBinding;
 import 'package:obby_client/obby_client.dart' show EncryptedFile, ObbyClient;
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/host_name.dart';

@@ -275,7 +275,10 @@ void main() {
     await rig.until(tester, () => rig.players.isPlaying);
     expect(rig.kept, hasLength(3));
     await tester.pumpWidget(const SizedBox());
+    final decoded = PaintingBinding.instance.imageCache;
+    expect(decoded.currentSize, 2);
     rig.chat.close();
+    expect(decoded.currentSize, 1);
     expect(rig.player.playable, isNull);
     await rig.until(tester, () => rig.kept.length == 1);
   });

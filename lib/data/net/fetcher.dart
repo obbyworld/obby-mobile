@@ -63,6 +63,9 @@ final class Gate {
   final _running = <MediaKey, _Transfer>{};
   final _failures = <TrustedUrl, _RememberedFailure>{};
 
+  /// The pictures in the memory that have to go with their chat.
+  final _decoded = <ImageProvider, TrustedUrl>{};
+
   // Connections are kept per permission, so one that was opened to a private
   // address is never reused for a chat that may not reach it.
   late final HttpClient _publicClient = _newClient(allowsPrivate: false);
@@ -125,8 +128,31 @@ final class Gate {
   /// The reader tapped [url] again.
   void askAgain(TrustedUrl url) => _failures.remove(url);
 
+  /// Tells that the image cache gets [picture], which is what [url] shows.
+  void onDecode(TrustedUrl url, ImageProvider picture) {
+    if (url._context.chat != null) _decoded[picture] = url;
+  }
+
+  void _dropDecoded(bool Function(MediaKey key) isMeant) =>
+      _decoded.removeWhere((picture, url) {
+        if (!isMeant(url._key)) return false;
+        PaintingBinding.instance.imageCache.evict(picture);
+        return true;
+      });
+
+  /// Deletes what the last run could not. It would wait for the first load
+  /// otherwise.
+  Future<void> deleteLeftovers() async {
+    try {
+      await _cache.isReady;
+    } on FileSystemException {
+      // The first load says so.
+    }
+  }
+
   /// Deletes what [server] made us load.
   Future<void> forgetServer(String server) async {
+    _dropDecoded((key) => key.server == server);
     await _stopAll((key) => key.server == server);
     _failures.removeWhere((url, _) => url._context.server == server);
     await _cache.forget(server);
@@ -134,7 +160,9 @@ final class Gate {
 
   /// Deletes what a chat [GateContext.untilClosed] made us load.
   Future<void> forgetChat(String server, String chat) async {
-    await _stopAll((key) => key.server == server && key.chat == chat);
+    bool isMeant(MediaKey key) => key.server == server && key.chat == chat;
+    _dropDecoded(isMeant);
+    await _stopAll(isMeant);
     await _cache.forget(server, chat: chat);
   }
 

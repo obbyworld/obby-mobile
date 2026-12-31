@@ -103,6 +103,7 @@ final class Startup extends ChangeNotifier {
     if (_problem == StartProblem.failed) dismissProblem();
     // The chat that opened a picker still asks for what it gave.
     if (!_isPicking) unawaited(deletePickerCopies());
+    unawaited(gate.deleteLeftovers());
     try {
       final secrets = _secrets ??= await SecretStore.open(
         _folders.secretNames,

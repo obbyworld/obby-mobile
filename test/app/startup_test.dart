@@ -62,6 +62,17 @@ void main() {
     expect(startup.values.of(Setting.servers).value, isEmpty);
   });
 
+  test('what a chat left behind goes when the app starts', () async {
+    final folders = newFolders();
+    final server = Directory('${folders.noBackup.path}/media/server');
+    final left = File('${server.path}/chat/secret.png')
+      ..createSync(recursive: true);
+    final kept = File('${server.path}/open.png')..createSync();
+    await start(folders);
+    await soon(() => !left.parent.existsSync());
+    expect(kept.existsSync(), isTrue);
+  });
+
   test('a history we cannot open can be tried again', () async {
     final folders = newFolders();
     final inTheWay = File(folders.noBackup.path)..writeAsStringSync('');
