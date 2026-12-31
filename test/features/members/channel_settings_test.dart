@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/channel_modes.dart';
 import 'package:obby_mobile/features/members/channel_settings/channel_settings_page.dart';
+import 'package:obby_mobile/features/members/channel_settings/mask_list_page.dart';
 
 import 'channel_settings_fixture.dart';
 import 'members_fixture.dart';
@@ -252,12 +253,14 @@ void main() {
     expect(find.text('No bans yet, add one above'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'cafe.example.org');
     await tester.pump();
+    expect(find.text('Hits ada, bob'), findsNothing, reason: 'still typing');
+    await tester.pump(MaskReachView.wait);
     expect(find.text('Hits ada, bob'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '~country:DE');
-    await tester.pump();
+    await tester.pump(MaskReachView.wait);
     expect(find.text('May hit others here too'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'zoe');
-    await tester.pump();
+    await tester.pump(MaskReachView.wait);
     expect(find.text('Hits nobody here now'), findsOneWidget);
     await press(tester, find.widgetWithText(FilledButton, 'Add ban'));
     expect(room.lists['b']!.single.mask, 'zoe!*@*');

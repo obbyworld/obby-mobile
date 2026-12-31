@@ -69,9 +69,6 @@ class MaskListPage extends StatefulWidget {
 
 class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
   final _typed = TextEditingController();
-  late final ValueListenable<List<Member>> _members = widget.session.membersOf(
-    widget.channel,
-  );
   late final ExtendedBans _bans = widget.session.state.value.extendedBans;
 
   /// Null until the server told them.
@@ -191,18 +188,7 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
                 (mask ?? '').isEmpty ? l10n.profileRequired : null,
           ),
           if (_isOfBans)
-            ListenableBuilder(
-              listenable: Listenable.merge([_typed, _members]),
-              builder: (context, _) => _typed.text.isEmpty
-                  ? const SizedBox.shrink()
-                  : _Reach(
-                      reachOf(
-                        wholeMask(_typed.text),
-                        _members.value,
-                        widget.session.matches,
-                      ),
-                    ),
-            ),
+            MaskReachView(widget.session, widget.channel, typed: _typed),
           if (_masks?.isEmpty ?? false) Text(words.empty),
         ],
       ),
@@ -295,13 +281,56 @@ String _durationOf(int minutes, L10n l10n) => switch (minutes) {
 };
 
 /// Whom a ban would keep out of those who are here.
-class _Reach extends StatelessWidget {
-  const new(this.reach);
+class MaskReachView extends StatefulWidget {
+  const new(this.session, this.channel, {required this.typed, super.key});
 
-  final MaskReach? reach;
+  final Session session;
+  final String channel;
+  final TextEditingController typed;
+
+  /// How long nobody types before we go through all the members.
+  static const wait = Duration(milliseconds: 200);
+
+  @override
+  State<MaskReachView> createState() => _MaskReachViewState();
+}
+
+class _MaskReachViewState extends State<MaskReachView> {
+  late final ValueListenable<List<Member>> _members = widget.session.membersOf(
+    widget.channel,
+  );
+  late final _sources = Listenable.merge([widget.typed, _members]);
+  Timer? _waiting;
+  ({MaskReach? reach})? _found;
+
+  @override
+  void initState() {
+    super.initState();
+    _sources.addListener(_onChange);
+  }
+
+  @override
+  void dispose() {
+    _waiting?.cancel();
+    _sources.removeListener(_onChange);
+    super.dispose();
+  }
+
+  void _onChange() {
+    _waiting?.cancel();
+    if (widget.typed.text.isEmpty) return setState(() => _found = null);
+    _waiting = Timer(MaskReachView.wait, () {
+      final mask = wholeMask(widget.typed.text);
+      final reach = reachOf(mask, _members.value, widget.session.matches);
+      setState(() => _found = (reach: reach));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final found = _found;
+    if (found == null) return const SizedBox.shrink();
+    final (:reach) = found;
     final hits = reach?.hits ?? const [];
     final l10n = L10n.of(context);
     final ThemeData(:textTheme, :colorScheme) = Theme.of(context);
