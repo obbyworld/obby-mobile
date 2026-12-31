@@ -150,6 +150,7 @@ class SuggestionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = ObbyColors.of(context);
+    final Suggestion(:title, :detail) = suggestion;
     return Semantics(
       button: true,
       selected: isChosen,
@@ -160,26 +161,33 @@ class SuggestionRow extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              spacing: 12,
-              children: [
-                for (final (words, style) in [
-                  (suggestion.title, text.labelLarge!.mono),
-                  (
-                    suggestion.detail,
-                    suggestion.title.isEmpty ? text.bodyMedium : text.bodySmall,
-                  ),
-                ])
-                  if (words.isNotEmpty)
-                    Flexible(
+            child: LayoutBuilder(
+              builder: (context, box) => Row(
+                spacing: 12,
+                children: [
+                  if (title.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: box.maxWidth / (detail.isEmpty ? 1 : 2),
+                      ),
                       child: Text(
-                        words,
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: style,
+                        style: text.labelLarge!.mono,
                       ),
                     ),
-              ],
+                  if (detail.isNotEmpty)
+                    Flexible(
+                      child: Text(
+                        detail,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: title.isEmpty ? text.bodyMedium : text.bodySmall,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
