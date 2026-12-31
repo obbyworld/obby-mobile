@@ -41,7 +41,7 @@ void main() {
       });
       return true;
     }
-    return line.startsWith('WHO ');
+    return false;
   }
 
   testWidgets('what the server says to us alone is in its notices', (
@@ -104,7 +104,6 @@ void main() {
   testWidgets('a command that has no screen shows its answer', (tester) async {
     final server = await ScriptedServer.start(
       answer: (client, line) {
-        if (line.startsWith('WHO ')) return true;
         if (line != 'info') return false;
         client
           ..say(':irc.test 371 maya :|  Made by hand  |')

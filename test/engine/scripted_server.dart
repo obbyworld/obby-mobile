@@ -173,6 +173,8 @@ final class ScriptedClient {
         say(':irc.test 366 $nick ${params.first} :End');
       case 'MODE' when params.length == 1:
         say(':irc.test 324 $nick ${params.first} +nt');
+      case 'WHO':
+        say(':irc.test 315 $nick ${params.first} :End');
       case 'WHOIS' when params.first == nick:
         say(':irc.test 318 $nick $nick :End');
       case 'PING':
