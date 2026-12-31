@@ -27,6 +27,7 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 import '../../../tool/demo/fake_players.dart';
 import '../../../tool/demo/messages.dart';
 import '../../../tool/leak_chat/canary.dart';
+import '../../let_work.dart';
 
 const files = 'https://files.example.test';
 const stranger = 'https://stranger.example.test';
@@ -231,16 +232,8 @@ final class MediaRig {
     );
   }
 
-  /// Lets the network and the disk work until [isRight].
-  Future<void> until(WidgetTester tester, bool Function() isRight) async {
-    for (var round = 0; !isRight() && round < 400; round++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await tester.pump(const Duration(milliseconds: 5));
-    }
-    expect(isRight(), isTrue);
-  }
+  Future<void> until(WidgetTester tester, bool Function() isRight) =>
+      tester.letWorkUntil(isRight);
 
   /// Waits for [count] pictures on the screen.
   Future<void> pictures(WidgetTester tester, int count) => until(

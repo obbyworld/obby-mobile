@@ -13,6 +13,7 @@ import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 
 import '../../../tool/leak_chat/canary.dart';
+import '../../let_work.dart';
 import 'sample_files.dart';
 
 void main() {
@@ -74,16 +75,6 @@ void main() {
     expect(canary.requests, hasLength(1));
   });
 
-  Future<void> until(WidgetTester tester, bool Function() isRight) async {
-    for (var round = 0; !isRight() && round < 200; round++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await tester.pump(const Duration(milliseconds: 5));
-    }
-    expect(isRight(), isTrue);
-  }
-
   testWidgets('a picture that left the screen is no longer loaded', (
     tester,
   ) async {
@@ -100,7 +91,7 @@ void main() {
       ),
     );
     await tester.pumpWidget(show(2));
-    await until(tester, () => canary.requests.isNotEmpty);
+    await tester.letWorkUntil(() => canary.requests.isNotEmpty);
     await tester.pumpWidget(show(1));
     expect(cache.containsKey(image()), isTrue);
     await tester.pumpWidget(show(0));
@@ -108,7 +99,7 @@ void main() {
 
     // Asking again takes a new request, so the first one was given up.
     await tester.pumpWidget(show(1));
-    await until(tester, () => canary.requests.length == 2);
+    await tester.letWorkUntil(() => canary.requests.length == 2);
     hold.complete();
     expect(tester.takeException(), isNull);
   });
@@ -231,7 +222,7 @@ void main() {
       canary.answer = (request) => request.response.add(bytes);
       for (var round = 0; round < 5; round++) {
         await tester.pumpWidget(Image(image: image()));
-        await until(tester, () => alive.isNotEmpty);
+        await tester.letWorkUntil(() => alive.isNotEmpty);
         await tester.pump();
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -240,7 +231,7 @@ void main() {
         PaintingBinding.instance.imageCache.clear();
         // The cache gives them back after the next frame.
         tester.binding.scheduleFrame();
-        await until(tester, () => alive.isEmpty);
+        await tester.letWorkUntil(() => alive.isEmpty);
       }
       gate.close();
       await tester.pump(const Duration(seconds: 20));
@@ -261,19 +252,19 @@ void main() {
     final stream = image().resolve(ImageConfiguration.empty)
       ..addListener(listener);
     final kept = stream.completer!.keepAlive();
-    await until(tester, () => shown > 0);
+    await tester.letWorkUntil(() => shown > 0);
     for (var round = 0; round < 10; round++) {
       stream
         ..removeListener(listener)
         ..addListener(listener);
       final before = shown;
-      await until(tester, () => shown > before);
+      await tester.letWorkUntil(() => shown > before);
     }
     stream.removeListener(listener);
     kept.dispose();
     PaintingBinding.instance.imageCache.clear();
     tester.binding.scheduleFrame();
-    await until(tester, () => alive.isEmpty);
+    await tester.letWorkUntil(() => alive.isEmpty);
     gate.close();
     await tester.pump(const Duration(seconds: 20));
   });

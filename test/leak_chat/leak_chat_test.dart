@@ -30,6 +30,7 @@ import '../../tool/leak_chat/leak_chat.dart';
 import '../../tool/leak_chat/leak_messages.dart';
 import '../../tool/leak_chat/network_watch.dart';
 import '../data/net/sample_files.dart';
+import '../let_work.dart';
 
 const _fileHost = 'https://files.example.test';
 
@@ -97,12 +98,10 @@ void main() {
     }
   }
 
-  Future<void> hearSomething(WidgetTester tester) async {
-    for (var round = 0; canary.requests.isEmpty && round < 100; round++) {
-      await settle(tester);
-    }
-    expect(canary.requests, isNotEmpty);
-  }
+  Future<void> hearSomething(WidgetTester tester) => tester.letWorkUntil(
+    () => canary.requests.isNotEmpty,
+    step: const Duration(milliseconds: 200),
+  );
 
   Future<void> stopLoading(WidgetTester tester) async {
     gate.close();
@@ -327,10 +326,7 @@ void main() {
     bool hasPack() => folder
         .listSync(recursive: true)
         .any((it) => it.path.endsWith('.json') && it.path.contains('/cache/'));
-    for (var round = 0; !hasPack() && round < 100; round++) {
-      await settle(tester);
-    }
-    expect(hasPack(), isTrue);
+    await tester.letWorkUntil(hasPack, step: const Duration(milliseconds: 200));
     await settle(tester);
     expect(canary.requests.map((it) => it.path), ['/pack.json']);
     expect(canary.lookups, ['files.example.test']);
