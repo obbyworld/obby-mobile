@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
@@ -9,6 +8,7 @@ import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
+import 'package:obby_mobile/app/shell/person_menu.dart';
 import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
@@ -21,7 +21,6 @@ import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/topic_sheet.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/while_visible.dart';
-import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 import 'package:provider/provider.dart';
 
 /// The open chat, or a greeting while there is none.
@@ -119,7 +118,7 @@ class _Chat extends StatelessWidget {
       emoji: media?.emoji,
       onClosed: media?.close,
       avatars: _picture,
-      onPerson: (nick) => _showPerson(context, nick),
+      onPerson: (nick) => showPersonMenu(context, shell, session, nick),
       onIrcLink: (link) => openServerLink(context, shell, link),
       onOpen: _open,
       goal: shell.goal,
@@ -145,6 +144,9 @@ class _Chat extends StatelessWidget {
       id: id,
       phase: phaseOf(startup, server),
       onSearch: session == null ? null : () => shell.openSide(SidePane.search),
+      onMembers: session != null && target.isChannel
+          ? () => shell.openSide(SidePane.members)
+          : null,
       pictures: _picture,
       onTap: session == null
           ? null
@@ -160,7 +162,7 @@ class _Chat extends StatelessWidget {
                 },
               ),
             )
-          : () => _showPerson(context, chat),
+          : () => showPersonMenu(context, shell, session, chat),
     );
   }
 
@@ -175,31 +177,6 @@ class _Chat extends StatelessWidget {
   );
 
   void _open(String chat) => shell.openChat(server: server, chat: chat);
-
-  void _showPerson(BuildContext context, String nick) {
-    final l10n = L10n.of(context);
-    unawaited(
-      showRowSheet(
-        context,
-        title: shownName(nick),
-        actions: [
-          RowAction(
-            label: l10n.channelsOpenPrivateChat,
-            icon: Icons.chat_bubble_outline_rounded,
-            onPressed: () => _open(nick),
-          ),
-          RowAction(
-            label: l10n.channelsCopyNickname,
-            icon: Icons.copy_rounded,
-            onPressed: () => _copy(nick),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _copy(String text) =>
-      unawaited(Clipboard.setData(ClipboardData(text: text)));
 }
 
 /// What there is to open while no chat is: the channels of a server, or the

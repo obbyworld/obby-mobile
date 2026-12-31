@@ -5,22 +5,17 @@ import 'package:obby_mobile/features/channels/chat_facts.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:obby_mobile/ui/reorder/reorder_row.dart';
+import 'package:obby_mobile/ui/row_height.dart';
 
 /// The height of every kind of row, worked out from the text size alone.
 @immutable
 final class ChannelListMetrics {
   factory of(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final scaler = MediaQuery.textScalerOf(context);
-    double line(TextStyle? style) =>
-        scaler.scale(style!.fontSize!) * style.height!;
-    double row(double content) => (content + 2 * _padding)
-        .clamp(kMinInteractiveDimension, double.infinity)
-        .ceilToDouble();
     return ChannelListMetrics._(
-      oneLine: row(line(text.titleMedium)),
-      twoLines: row(line(text.titleMedium) + line(text.bodySmall)),
-      header: row(line(text.titleSmall)),
+      oneLine: rowHeightOf(context, [text.titleMedium]),
+      twoLines: rowHeightOf(context, [text.titleMedium, text.bodySmall]),
+      header: rowHeightOf(context, [text.titleSmall]),
     );
   }
 
@@ -29,8 +24,6 @@ final class ChannelListMetrics {
     required this.twoLines,
     required this.header,
   });
-
-  static const _padding = 6.0;
 
   final double oneLine;
   final double twoLines;

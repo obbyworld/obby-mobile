@@ -1,13 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
-import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/avatar/person_name.dart';
 import 'package:obby_mobile/ui/message_text/one_line.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
-import 'package:obby_mobile/ui/theme/readable_color.dart';
-
-final _hexColor = RegExp(r'^#?([0-9a-fA-F]{6})$');
 
 /// Who wrote a message, with what the server knows about them now.
 @immutable
@@ -55,18 +52,12 @@ final class MessageAuthor {
   bool get isBot => _person?.bot == true || _message.tags.containsKey('bot');
   bool get isOperator => _person?.operator == true;
 
-  TextStyle styleOf(BuildContext context) {
-    final chosen = _hexColor.firstMatch(metadata['color'] ?? '')?[1];
-    final colors = ObbyColors.of(context);
-    return Theme.of(context).textTheme.titleMedium!.mono.copyWith(
-      color: readableOn(
-        chosen == null
-            ? Color.lerp(ObbyColors.identityOf(id), colors.text, 0.3)!
-            : Color(0xFF000000 | int.parse(chosen, radix: 16)),
-        colors.chat,
-      ),
-    );
-  }
+  TextStyle styleOf(BuildContext context) => nameStyleOf(
+    context,
+    id: id,
+    chose: metadata['color'],
+    surface: ObbyColors.of(context).chat,
+  );
 }
 
 /// The name inside a sentence, which it cannot turn around.
@@ -108,10 +99,6 @@ class AuthorLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    final colors = ObbyColors.of(context);
-    Widget badge(IconData icon, String label) =>
-        Icon(icon, size: 16, color: colors.muted, semanticLabel: label);
     return GestureDetector(
       excludeFromSemantics: true,
       onTap: onPerson,
@@ -125,11 +112,12 @@ class AuthorLine extends StatelessWidget {
               author.nick,
               style: Theme.of(context).textTheme.bodySmall!.mono,
             ),
-          if (author.isVerified)
-            badge(Icons.verified_outlined, l10n.chatVerified),
-          if (author.isBot) badge(Icons.smart_toy_outlined, l10n.chatBot),
-          if (author.isOperator)
-            badge(Icons.shield_outlined, l10n.chatOperator),
+          if (author.isVerified || author.isBot || author.isOperator)
+            PersonBadges(
+              isVerified: author.isVerified,
+              isBot: author.isBot,
+              isOperator: author.isOperator,
+            ),
           MessageTime(time),
         ],
       ),

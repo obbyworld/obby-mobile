@@ -11,9 +11,14 @@ enum SidePane { members, profile, bot, search }
 /// The selected chat and the visible pane are separate: a chat stays selected
 /// while the list is on screen. [panes] knows which pane that is.
 class ShellState extends ChangeNotifier {
-  new({required TickerProvider vsync}) : panes = PaneController(vsync: vsync);
+  new({required TickerProvider vsync, this._hasMembers = _never})
+    : panes = PaneController(vsync: vsync);
 
   final PaneController panes;
+
+  /// Whether a chat has a member list, which is then at its side.
+  final bool Function(String server, String chat) _hasMembers;
+  static bool _never(String server, String chat) => false;
 
   /// Null while Home is open.
   String? get server => _server;
@@ -27,6 +32,16 @@ class ShellState extends ChangeNotifier {
   SidePane? get side => _side;
   SidePane? _side;
 
+  /// Whether the reader wants the members beside a channel.
+  bool _showsMembers = true;
+
+  SidePane? get _usualSide => switch ((_server, _chat)) {
+    (final server?, final chat?)
+        when _showsMembers && _hasMembers(server, chat) =>
+      .members,
+    _ => null,
+  };
+
   double get listWidth => _listWidth;
   double _listWidth = PaneLayout.minListWidth;
   set listWidth(double width) {
@@ -39,7 +54,7 @@ class ShellState extends ChangeNotifier {
     if (server == _server) return;
     _server = server;
     _chat = chat;
-    _side = null;
+    _side = _usualSide;
     notifyListeners();
   }
 
@@ -52,7 +67,6 @@ class ShellState extends ChangeNotifier {
   /// The message to go to in the open chat, until it is on the way.
   final goal = ValueNotifier<SearchHit?>(null);
 
-  /// Leave [side] out for a chat that has no member list.
   void openChat({
     required String server,
     required String chat,
@@ -63,7 +77,7 @@ class ShellState extends ChangeNotifier {
     if (server != _server || chat != _chat) {
       _server = server;
       _chat = chat;
-      _side = side;
+      _side = side ?? _usualSide;
       notifyListeners();
     }
     panes.show(Pane.chat);
@@ -76,7 +90,8 @@ class ShellState extends ChangeNotifier {
   }
 
   void closeSide() {
-    _side = null;
+    if (_side == .members) _showsMembers = false;
+    _side = _usualSide;
     notifyListeners();
     panes.show(Pane.chat);
   }
@@ -89,6 +104,7 @@ class ShellState extends ChangeNotifier {
   }
 
   void openSide(SidePane side) {
+    if (side == .members) _showsMembers = true;
     _side = side;
     notifyListeners();
     panes.show(Pane.side);
