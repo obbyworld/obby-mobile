@@ -10,7 +10,7 @@ const Map<String, EncryptionState> encryptionStates = {
   'offered': EncryptionStateOfferReceived(),
   'unverified': EncryptionStateEstablished(verified: false, peerClosed: false),
   'verified': EncryptionStateEstablished(verified: true, peerClosed: false),
-  'closed': EncryptionStateEstablished(verified: true, peerClosed: true),
+  'closed': EncryptionStateEstablished(verified: false, peerClosed: true),
   'changed': EncryptionStateKeyChanged(previousSafetyNumber: oldNumber),
   'stopped': EncryptionStateStopped(reason: EncryptionProblem.sessionLost),
 };

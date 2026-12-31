@@ -67,6 +67,7 @@ class EncryptionDetails extends StatelessWidget {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
     final name = isolated(nick);
+    final numbers = _numbers(l10n);
     final choices = isBlockedBy(keys)
         ? const <EncryptionChoice>[]
         : encryptionChoices(
@@ -100,11 +101,10 @@ class EncryptionDetails extends StatelessWidget {
             EncryptionStateEstablished() ||
             EncryptionStateStopped() => l10n.encryptionAbout(name),
           }),
-          for (final (label, number) in _numbers(l10n))
+          for (final (label, number) in numbers)
             if (number != null) _Fingerprint(label, number),
-          if (theirNumber != null && ourNumber != null)
-            if (_numbers(l10n).isNotEmpty)
-              Text(l10n.encryptionProof, style: text.bodySmall),
+          if (numbers.isNotEmpty && theirNumber != null && ourNumber != null)
+            Text(l10n.encryptionProof, style: text.bodySmall),
           Text(l10n.encryptionVisible, style: text.bodySmall),
           Column(
             crossAxisAlignment: .stretch,

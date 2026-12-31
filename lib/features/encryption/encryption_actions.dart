@@ -64,8 +64,9 @@ List<EncryptionChoice> encryptionChoices(
       choice(l10n.encryptionDecline, const EncryptionActionReject()),
     ],
     EncryptionStateEstablished(:final verified, :final peerClosed) => [
-      if (peerClosed) start,
-      if (!verified && theirNumber != null)
+      if (peerClosed)
+        start
+      else if (!verified && theirNumber != null)
         choice(
           l10n.encryptionMarkVerified,
           EncryptionActionMarkVerified(safetyNumber: theirNumber),
