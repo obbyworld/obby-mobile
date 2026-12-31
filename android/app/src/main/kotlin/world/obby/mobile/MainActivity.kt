@@ -28,6 +28,7 @@ class MainActivity : FlutterActivity() {
         val links = LinkStream()
         var isHidden = false
         lateinit var smallWindow: SmallWindow
+        lateinit var ongoingCall: OngoingCall
     }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
@@ -36,7 +37,7 @@ class MainActivity : FlutterActivity() {
                 .setStreamHandler(links)
             Downloads(applicationContext, it.dartExecutor.binaryMessenger)
             PlayingNow(applicationContext, it.dartExecutor.binaryMessenger)
-            OngoingCall(applicationContext, it.dartExecutor.binaryMessenger)
+            ongoingCall = OngoingCall(applicationContext, it.dartExecutor.binaryMessenger)
             smallWindow = SmallWindow(it.dartExecutor.binaryMessenger)
             engine = it
         }
@@ -46,6 +47,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         applyHiding()
         smallWindow.attach(this)
+        ongoingCall.attach(window)
         if (savedInstanceState == null) links.take(intent)
     }
 
@@ -56,6 +58,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         smallWindow.detach(this)
+        ongoingCall.detach(window)
         super.onDestroy()
     }
 

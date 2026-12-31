@@ -266,7 +266,19 @@ class _StageState extends State<_Stage> {
     _call.sound.now,
     _call.picture.now,
   ]);
-  void _readCallers() => _callers.value = callersOf(_call);
+  void _readCallers() {
+    _callers.value = callersOf(_call);
+    _watchPictures();
+  }
+
+  bool _hasPictures = false;
+
+  void _watchPictures() {
+    final hasPictures = _callers.value.any((it) => it.picture != null);
+    if (hasPictures == _hasPictures) return;
+    _hasPictures = hasPictures;
+    CallPhone.keepScreenOn(isOn: hasPictures);
+  }
 
   /// Builds [context] again when what it [reads] changes.
   T _follow<T>(BuildContext context, T Function(List<Caller> all) reads) =>
@@ -276,6 +288,7 @@ class _StageState extends State<_Stage> {
   void initState() {
     super.initState();
     _sources.addListener(_readCallers);
+    _watchPictures();
     _events = _call.session.events.expand((events) => events).listen((event) {
       if (event case ObbyEventVoice(
         signal: VoiceSignalReact(:final member?, :final emoji),
@@ -292,6 +305,7 @@ class _StageState extends State<_Stage> {
     unawaited(_events.cancel());
     _sources.removeListener(_readCallers);
     _callers.dispose();
+    if (_hasPictures) CallPhone.keepScreenOn(isOn: false);
     for (final reaction in _reactions.values) {
       reaction.over.cancel();
     }

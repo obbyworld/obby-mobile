@@ -112,6 +112,24 @@ void main() {
     expect(stage.shownByPhone, containsPair('title', 'Sprachanruf'));
   });
 
+  testWidgets('the phone stays on while the page shows a picture', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    Iterable<Object?> asked() => stage.toldPhone
+        .where((it) => it.method == 'keepScreenOn')
+        .map((it) => it.arguments);
+    await stage.joinAndConnect();
+    await stage.show([caller('ada', video: .on)]);
+    await openCall(tester, stage);
+    expect(asked(), isEmpty);
+    await stage.showPicturesOf(['ada']);
+    expect(asked(), [true]);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(asked(), [true, false]);
+  });
+
   testWidgets('sharing the screen shows wherever the reader goes', (
     tester,
   ) async {

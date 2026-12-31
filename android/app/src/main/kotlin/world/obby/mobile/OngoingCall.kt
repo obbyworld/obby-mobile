@@ -19,6 +19,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.view.Window
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.core.content.ContextCompat
 import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
 import com.cloudwebrtc.webrtc.GetUserMediaImpl
@@ -43,8 +45,10 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     private val awake = lock(PowerManager.PARTIAL_WAKE_LOCK)
     private val darkAtTheEar = lock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)
     private val sound = Sound()
+    private var window: Window? = null
+    private var keepsScreenOn = false
     private var isShown = false
-    private var hasLostFocus = false
+    private var isHeld = false
     private var isSilenced = false
     private var sharesScreen = false
     private lateinit var shown: MethodCall
@@ -57,6 +61,10 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
                 "hide" -> hide()
                 "playThrough" -> playThrough(call.arguments as String)
                 "playReturn" -> playReturn()
+                "keepScreenOn" -> {
+                    keepsScreenOn = call.arguments as Boolean
+                    applyScreen()
+                }
                 "announceScreen" -> announceScreen()
                 "watchScreen" -> watchScreen(call.arguments as String)
                 else -> return@setMethodCallHandler result.notImplemented()
@@ -65,23 +73,39 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
+    fun attach(window: Window) {
+        this.window = window
+        applyScreen()
+    }
+
+    fun detach(window: Window) {
+        if (this.window === window) this.window = null
+    }
+
+    private fun applyScreen() {
+        window?.setFlags(if (keepsScreenOn) FLAG_KEEP_SCREEN_ON else 0, FLAG_KEEP_SCREEN_ON)
+    }
+
     /** The audio of the plugin, which stays ours while a lost call comes back. */
     private inner class Sound : AudioSwitchManager(context) {
         init {
             audioDeviceChangeListener = { devices, used -> onDevices(devices, used) }
             audioFocusChangeListener =
                 AudioManager.OnAudioFocusChangeListener { change ->
-                    hasLostFocus = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-                    FlutterWebRTCPlugin.sharedSingleton.audioDeviceModule?.setSpeakerMute(
-                        hasLostFocus
-                    )
-                    onMicrophone()
+                    hold(change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
                 }
         }
 
         override fun stop() {
             if (!isShown) super.stop()
         }
+    }
+
+    /** Neither side of our call takes part while a phone call rings or runs. */
+    private fun hold(isHeld: Boolean) {
+        this.isHeld = isHeld
+        FlutterWebRTCPlugin.sharedSingleton.audioDeviceModule?.setSpeakerMute(isHeld)
+        onMicrophone()
     }
 
     private val receiver =
@@ -167,8 +191,7 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         darkAtTheEar.release()
         sharesScreen = false
         isSilenced = false
-        hasLostFocus = false
-        onMicrophone()
+        hold(false)
     }
 
     private fun typesOf(isCameraOn: Boolean): Int {
@@ -204,12 +227,7 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         return builder.build()
     }
 
-    // Before Android 10 the system does not say that it silenced us.
-    private fun onMicrophone() =
-        channel.invokeMethod(
-            "microphoneTaken",
-            isSilenced || hasLostFocus && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q,
-        )
+    private fun onMicrophone() = channel.invokeMethod("microphoneTaken", isHeld || isSilenced)
 
     private fun recorder(): AudioRecord? {
         val module = FlutterWebRTCPlugin.sharedSingleton.audioDeviceModule ?: return null

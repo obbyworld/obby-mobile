@@ -35,6 +35,10 @@ final class CallPhone {
   /// A short sound that tells the reader that the others hear them again.
   static void playReturn() => unawaited(_channel.invokeMethod('playReturn'));
 
+  /// The phone goes dark by itself while nobody touches it.
+  static void keepScreenOn({required bool isOn}) =>
+      unawaited(_channel.invokeMethod('keepScreenOn', isOn));
+
   /// iOS shares the screen from a second app inside of ours, which we lack.
   static bool get canShareScreen => defaultTargetPlatform == .android;
 
