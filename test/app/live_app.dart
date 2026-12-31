@@ -55,6 +55,7 @@ extension LiveApp on WidgetTester {
     Stream<String> links = const Stream.empty(),
     Stream<Shared> shared = const Stream.empty(),
     Stream<NotifiedChat> pressedChats = const Stream.empty(),
+    bool hasWindow = true,
   }) async {
     await pumpWidget(
       offlineApp(
@@ -62,6 +63,7 @@ extension LiveApp on WidgetTester {
         links: links,
         shared: shared,
         pressedChats: pressedChats,
+        hasWindow: hasWindow,
       ),
     );
     return state<ObbyAppState>(find.byType(ObbyApp)).startup!.values;

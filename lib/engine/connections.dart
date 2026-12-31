@@ -211,11 +211,13 @@ final class Connections {
 
     _ruleSettings.addListener(_sendRules);
     _values.of(Setting.historyLimitMb).addListener(_trim);
-    _lifecycle = AppLifecycleListener(onResume: _checkLinks);
-    _networkChanges = networkChanges.listen((_) => _checkLinks());
+    _lifecycle = AppLifecycleListener(onResume: wake);
+    _networkChanges = networkChanges.listen((_) => wake());
   }
 
-  void _checkLinks() {
+  /// Connects at once where the link is gone, after we slept or moved to
+  /// another network.
+  void wake() {
     _worker.send(const CheckLinks());
     for (final session in _sessions.value) {
       // The key store answers after the first unlock of the phone.

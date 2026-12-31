@@ -478,6 +478,9 @@ final class Session {
   /// The bots that the engine knows right now, or null when nobody can tell.
   Future<List<Bot>?> readBots() async => (await _read(_stateOf))?.bots;
 
+  /// The same for the connection. [state] follows with the next frame.
+  Future<ClientState?> readState() => _read(_stateOf);
+
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
 

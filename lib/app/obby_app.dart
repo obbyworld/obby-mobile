@@ -20,6 +20,7 @@ import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shared_in.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/background_runs.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
@@ -47,6 +48,7 @@ class ObbyApp extends StatefulWidget {
     this.shared = const Stream.empty(),
     this.pressedChats = const Stream.empty(),
     this.gateNetwork = const GateNetwork(),
+    this.hasWindow = true,
     super.key,
   });
 
@@ -62,6 +64,9 @@ class ObbyApp extends StatefulWidget {
   /// The chats whose notification the reader presses.
   final Stream<NotifiedChat> pressedChats;
   final GateNetwork gateNetwork;
+
+  /// Whether we start in front of the reader, and not for a background run.
+  final bool hasWindow;
 
   @override
   State<ObbyApp> createState() => ObbyAppState();
@@ -137,6 +142,8 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     ],
   );
 
+  late final AppLifecycleListener _lifecycle;
+  late bool _hasWindow = widget.hasWindow;
   late final StreamSubscription<String> _links;
   ServerLink? _link;
   late final StreamSubscription<Shared> _shares;
@@ -148,6 +155,13 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     _start();
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
+    unawaited(
+      onBackgroundRun((run) async {
+        if (_startup == null) _start();
+        return await _startup?.runInBackground(run) ?? false;
+      }),
+    );
     _links = widget.links.listen((text) {
       if (ChatLink.parse(text) case final ServerLink link) {
         _link = link;
@@ -163,6 +177,18 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       _pressed = chat;
       _openWaiting();
     });
+  }
+
+  void _onLifecycle(AppLifecycleState state) {
+    if (_hasWindow || state != .resumed && state != .inactive) return;
+    setState(() => _hasWindow = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openWaiting());
+    // The system can refuse what we need while it is locked.
+    if (_startup == null) {
+      _start();
+    } else if (_startup!.connections == null) {
+      unawaited(_startup!.run());
+    }
   }
 
   /// What another app hands us can start the app, and then it waits for the
@@ -198,6 +224,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     unawaited(_presses.cancel());
     unawaited(_links.cancel());
     unawaited(_shares.cancel());
@@ -264,6 +291,8 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    // A chat that nobody sees must not be marked as read.
+    if (!_hasWindow) return const SizedBox.shrink();
     final startup = _startup;
     Widget app(ThemeMode mode) => MaterialApp.router(
       title: 'Obby',

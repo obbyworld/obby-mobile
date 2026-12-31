@@ -32,24 +32,35 @@ final class NotifiedChat {
   String get _tag => jsonEncode([server, chat]);
 }
 
-/// Shows [messages], the oldest first. The phone makes a sound with [isNews].
-/// Without it, a notification that the reader wiped away does not come back.
+/// Shows [messages], the oldest first, and a [note] of ours after them. The
+/// phone makes a sound with [isNews]. Without it, a notification that the
+/// reader wiped away does not come back.
 ///
 /// [hidden] is all that a locked phone says, besides the [network].
 Future<void> showNotification(
   NotifiedChat chat, {
   required List<NotifiedMessage> messages,
+  required String? note,
+  required String me,
   required String? channel,
   required String network,
   required String hidden,
   required String kind,
+  required String answer,
+  required String markRead,
+  required bool isEncrypted,
   required bool isNews,
 }) => _channel.invokeMethod('show', {
   'tag': chat._tag,
+  'note': note,
+  'me': me,
   'channel': channel,
   'network': network,
   'hidden': hidden,
   'kind': kind,
+  'answer': answer,
+  'markRead': markRead,
+  'isEncrypted': isEncrypted,
   'isNews': isNews,
   'messages': [
     for (final (:sender, :text, :timeMs) in messages)

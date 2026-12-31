@@ -22,7 +22,7 @@ void main() {
       onSetUp: (id) => engine = id,
     );
     phone.values.of(Setting.showNotifications).value = true;
-    final notifier = ChatNotifier(session, phone.values, [
+    final notifier = ChatNotifier(session, phone.values, phone.openDrafts(), [
       phone.disk.read,
       phone.memory.read,
     ], isLookingAt: (_, _) => false);

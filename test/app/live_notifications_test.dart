@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/data/system_notifications.dart';
@@ -21,9 +22,17 @@ void main() {
 
   setUp(() => FlutterSecureStoragePlatform.instance = LockableKeyStore());
 
-  Future<ScriptedServer> serverWith(HistoryServer tea) => ScriptedServer.start(
+  Future<ScriptedServer> serverWith(
+    HistoryServer tea, {
+    Set<ScriptedClient> lost = const {},
+  }) => ScriptedServer.start(
     offers: '${HistoryServer.offers} draft/read-marker draft/message-redaction',
     answer: (client, line) {
+      if (lost.contains(client)) return true;
+      if (line.split(' ') case [final label, 'WHOIS', final nick]) {
+        client.say('$label :irc.test 318 $nick $nick :End');
+        return true;
+      }
       if (line.contains('JOIN')) {
         client
           ..say(':irc.test 900 maya maya!u@h maya :You are now logged in')
@@ -63,6 +72,7 @@ void main() {
     ScriptedServer server, {
     void Function(ValueStore values)? change,
     Stream<NotifiedChat> pressedChats = const Stream.empty(),
+    bool hasWindow = true,
   }) async {
     final values = await tester.open(
       await phoneOn(
@@ -73,6 +83,7 @@ void main() {
         },
       ),
       pressedChats: pressedChats,
+      hasWindow: hasWindow,
     );
     await tester.until(() => hasJoined(server, '#tea'));
     return values;
@@ -86,7 +97,8 @@ void main() {
     await openOn(tester, server);
     say(server, 'are **you**\u202e here?');
     await tester.until(() => shade.shown.isNotEmpty);
-    final (:channel, :network, :hidden, :says) = shade.shown[_bob]!;
+    final (:channel, :network, :hidden, :says, note: _, isEncrypted: _) =
+        shade.shown[_bob]!;
     expect(says, ['bob: are you here?']);
     expect(channel, isNull);
     expect(network, 'Tea House');
@@ -182,6 +194,8 @@ void main() {
       network: '',
       hidden: '',
       says: ['bob: read long ago'],
+      note: null,
+      isEncrypted: false,
     );
     shade.shown.addAll({_bob: left, '["two","bob"]': left, 'other': left});
     final tea = HistoryServer();
@@ -201,6 +215,126 @@ void main() {
     await tester.until(() => !shade.shown.containsKey(_bob));
     expect(shade.shown.keys, ['["two","bob"]', 'other']);
     expect(shade.sounds, 0);
+    await tester.leave();
+  });
+
+  List<String> heard(ScriptedServer server, String command) => [
+    for (final line in server.clients.last.heard)
+      if (line.contains('$command ')) line.split('$command ').last,
+  ];
+
+  /// Without those that only ask.
+  Iterable<String> marked(ScriptedServer server) =>
+      heard(server, 'MARKREAD').where((mark) => mark.contains('timestamp='));
+
+  testWidgets('an answer goes out and marks the chat as read', (tester) async {
+    final shade = NotificationShade(tester);
+    final server = await serverWith(HistoryServer());
+    await openOn(tester, server);
+    say(server, 'maya: tea?', to: '#tea');
+    say(server, 'with milk', to: '#tea');
+    await tester.until(() => shade.shown.isNotEmpty);
+    final run = shade.run({
+      'what': 'answer',
+      'tag': _tea,
+      'text': '//yes please',
+      'isEncrypted': 'false',
+    });
+    await tester.until(() => shade.shown.isEmpty);
+    expect(await run, isTrue);
+    expect(heard(server, 'PRIVMSG'), ['#tea :/yes please']);
+    expect(marked(server), [contains('2026-04-01T00:00:02')]);
+
+    say(server, 'more?');
+    await tester.until(() => shade.shown.isNotEmpty);
+    expect(await shade.run({'what': 'markRead', 'tag': _bob}), isTrue);
+    expect(shade.shown, isEmpty);
+    expect(marked(server), hasLength(2));
+    await tester.leave();
+  });
+
+  testWidgets('an answer goes out over a new link when the old one is gone', (
+    tester,
+  ) async {
+    final shade = NotificationShade(tester);
+    final lost = <ScriptedClient>{};
+    final server = await serverWith(HistoryServer(), lost: lost);
+    await openOn(tester, server);
+    say(server, 'maya: tea?', to: '#tea');
+    await tester.until(() => shade.shown.isNotEmpty);
+    lost.add(server.clients.single);
+    final run = shade.run({
+      'what': 'answer',
+      'tag': _tea,
+      'text': 'yes',
+      'isEncrypted': 'false',
+    });
+    expect(await run, isTrue);
+    expect(server.clients, hasLength(2));
+    expect(server.clients.first.heard.join(), isNot(contains('PRIVMSG')));
+    expect(heard(server, 'PRIVMSG'), ['#tea yes']);
+    await tester.leave();
+  });
+
+  testWidgets('an answer that has to wait stays in the draft', (tester) async {
+    final shade = NotificationShade(tester);
+    final server = await serverWith(HistoryServer());
+    final values = await openOn(tester, server);
+    say(server, 'hello');
+    await tester.until(() => shade.shown.isNotEmpty);
+    final drafts = tester
+        .state<ObbyAppState>(find.byType(ObbyApp))
+        .startup!
+        .drafts;
+    for (final (text, isEncrypted) in [
+      ('they encrypt and we would not', true),
+      ('/msg NickServ identify secret', false),
+    ]) {
+      final run = shade.run({
+        'what': 'answer',
+        'tag': _bob,
+        'text': text,
+        'isEncrypted': '$isEncrypted',
+      });
+      expect(await run, isTrue);
+      expect(shade.shown[_bob]!.note, 'Not sent');
+      expect(shade.shown[_bob]!.says, ['bob: hello']);
+      expect(shade.shown[_bob]!.isEncrypted, isEncrypted);
+      expect(drafts.read('one', 'bob').text, contains(text));
+    }
+    expect(heard(server, 'PRIVMSG'), isEmpty);
+    await tester.leave();
+    expect('${values.file.content}', isNot(contains('secret')));
+  });
+
+  testWidgets('a run without a window leaves the open chat unread', (
+    tester,
+  ) async {
+    final shade = NotificationShade(tester);
+    final server = await serverWith(HistoryServer());
+    await openOn(
+      tester,
+      server,
+      hasWindow: false,
+      change: (values) =>
+          values.of(Setting.openChat, server: 'one').value = 'bob',
+    );
+    say(server, 'hello');
+    await tester.until(() => shade.shown.isNotEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    expect(said('hello'), findsNothing);
+    expect(marked(server), isEmpty);
+    addTearDown(
+      () => tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      ),
+    );
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.until(() => said('hello').evaluate().isNotEmpty);
+    await tester.until(() => shade.shown.isEmpty);
     await tester.leave();
   });
 

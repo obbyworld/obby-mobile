@@ -16,12 +16,14 @@ ObbyApp offlineApp(
   Stream<String> links = const Stream.empty(),
   Stream<Shared> shared = const Stream.empty(),
   Stream<NotifiedChat> pressedChats = const Stream.empty(),
+  bool hasWindow = true,
 }) => ObbyApp(
   folders,
   gateNetwork: _offline,
   links: links,
   shared: shared,
   pressedChats: pressedChats,
+  hasWindow: hasWindow,
 );
 
 final _offline = GateNetwork(

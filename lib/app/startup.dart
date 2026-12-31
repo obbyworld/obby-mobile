@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/app/bouncer_networks.dart';
 import 'package:obby_mobile/app/chat_notifier.dart';
 import 'package:obby_mobile/app/server_news.dart';
+import 'package:obby_mobile/data/background_runs.dart';
 import 'package:obby_mobile/data/db/history_database.dart'
     show HistoryTooNewException;
 import 'package:obby_mobile/data/db/history_reader.dart';
@@ -105,8 +106,12 @@ final class Startup extends ChangeNotifier {
   HistoryStore? _memory;
   HistoryStore? _disk;
 
+  Future<void>? _running;
+
   /// Can be repeated after it failed.
-  Future<void> run() async {
+  Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
+
+  Future<void> _run() async {
     if (_problem == StartProblem.failed) dismissProblem();
     // The chat that opened a picker still asks for what it gave.
     if (!_isPicking) unawaited(deletePickerCopies());
@@ -143,6 +148,21 @@ final class Startup extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Does what the system woke us for. Returns false when it has to wait.
+  Future<bool> runInBackground(BackgroundRun run) async {
+    if (connections == null) await this.run();
+    final notifier = notifierOf(run.about.server);
+    if (notifier == null) return connections != null;
+    connections!.wake();
+    switch (run) {
+      case AnswerChat(:final about, :final text, :final isEncrypted):
+        await notifier.answer(about.chat, text, isEncrypted: isEncrypted);
+        return true;
+      case MarkChatRead(:final about):
+        return await notifier.markRead(about.chat);
+    }
+  }
+
   bool get _isPicking => values.servers.any(
     (server) => values
         .chatsOf(server)
@@ -170,6 +190,7 @@ final class Startup extends ChangeNotifier {
       _notifiers[session] ??= ChatNotifier(
         session,
         values,
+        drafts,
         histories,
         isLookingAt: _isLookingAt,
       );

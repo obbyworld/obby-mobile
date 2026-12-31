@@ -11,11 +11,17 @@ import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/servers.dart';
+import 'package:obby_mobile/data/settings/chat_state.dart';
+import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/data/system_notifications.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart' show ifReadable;
+import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/engine/without_window.dart';
+import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
 /// Whether the reader has this chat in front of them.
@@ -29,6 +35,7 @@ final class ChatNotifier {
   new(
     this._session,
     this._values,
+    this._drafts,
     this._histories, {
     required this._isLookingAt,
   }) {
@@ -40,6 +47,7 @@ final class ChatNotifier {
 
   final Session _session;
   final ValueStore _values;
+  final Drafts _drafts;
   final List<HistoryReader> _histories;
   final IsLookingAt _isLookingAt;
   late final StreamSubscription<void> _changes;
@@ -52,6 +60,9 @@ final class ChatNotifier {
   /// earlier run left.
   final Map<CaseFolded, List<NotifiedMessage>> _shown = {};
   final Set<ValueNotifier<bool>> _mutes = {};
+
+  /// Why the last answer to a chat did not go out.
+  final Map<CaseFolded, String> _notes = {};
 
   /// The chats to look at again, and what just came there.
   final Map<CaseFolded, Set<int>> _waiting = {};
@@ -95,12 +106,21 @@ final class ChatNotifier {
     if (_isDisposed) return;
     if (unread.isEmpty) {
       _shown.remove(chat);
+      _notes.remove(chat);
       if (shown != null) await removeNotification(NotifiedChat(_server, chat));
       return;
     }
     final isNews = news.contains(unread.last.id);
     if (shown == null && (!isNews || _isLookingAt(_session, chat))) return;
+    await _show(chat, unread, isNews: isNews);
+  }
 
+  Future<void> _show(
+    CaseFolded chat,
+    List<SavedMessage> unread, {
+    required bool isNews,
+    bool isEncrypted = false,
+  }) async {
     final l10n = phoneL10n();
     final parser = MessageParser(
       linkLabel: ChatLink.labelOf,
@@ -119,17 +139,84 @@ final class ChatNotifier {
           timeMs: key.timeMs,
         ),
     ];
-    if (listEquals(messages, shown)) return;
+    if (!isNews && listEquals(messages, _shown[chat])) return;
     _shown[chat] = messages;
     await showNotification(
       NotifiedChat(_server, chat),
       messages: messages,
+      note: _notes[chat],
+      me: shownName(_values.of(Setting.nick, server: _server).value),
       channel: _session.isChannel(chat) ? shownName(await _nameOf(chat)) : null,
       network: shownName(nameOfServer(_values, _server)),
       hidden: l10n.notificationNew,
       kind: l10n.notificationKind,
+      answer: l10n.chatReply,
+      markRead: l10n.channelsMarkRead,
+      isEncrypted:
+          isEncrypted ||
+          unread.any((saved) => saved.message.encryption != null),
       isNews: isNews,
     );
+  }
+
+  /// Marks all of the chat as read. Returns false while the server is out of
+  /// reach.
+  Future<bool> markRead(CaseFolded chat) async {
+    if (!await _session.untilOpen(chat)) return false;
+    final newest = await _newestUnread(chat, weight: 1, limit: 1);
+    if (newest.isEmpty) return true;
+    _session.send(
+      CommandMarkRead(target: chat, atMs: newest.single.place.timeMs),
+    );
+    await _session.settle();
+    return true;
+  }
+
+  /// Says [text] in the chat, which is then read. When it does not go out, the
+  /// chat keeps it and the notification tells. When [isEncrypted], the reader
+  /// answered to something encrypted.
+  Future<void> answer(
+    CaseFolded chat,
+    String text, {
+    required bool isEncrypted,
+  }) async {
+    final l10n = phoneL10n();
+    final isSaid =
+        TypedCommand.read(text) == null &&
+        await _session.untilOpen(chat) &&
+        await _session.mayAnswer(chat, isEncrypted: isEncrypted);
+    if (!isSaid) {
+      _drafts.add(
+        _server,
+        chat,
+        Draft(text: text),
+        isKept: !canHoldSecret(text) && await _session.isKept(chat),
+      );
+      return await _tell(chat, l10n.chatNotSent, isEncrypted: isEncrypted);
+    }
+    final ended = await _session.sendAndHear(
+      _session.say(await _nameOf(chat), messageOf(text), answered: null),
+    );
+    if (ended is ObbyEventSendConfirmed) {
+      _notes.remove(chat);
+      await markRead(chat);
+      return;
+    }
+    await _tell(
+      chat,
+      ended == null ? l10n.chatNotConfirmed : l10n.chatNotSent,
+      isEncrypted: isEncrypted,
+    );
+  }
+
+  Future<void> _tell(
+    CaseFolded chat,
+    String note, {
+    required bool isEncrypted,
+  }) async {
+    _notes[chat] = note;
+    final unread = await _unreadIn(chat);
+    await _show(chat, unread, isNews: true, isEncrypted: isEncrypted);
   }
 
   /// What the reader wants to hear of in this chat, the oldest first. In a
@@ -140,20 +227,24 @@ final class ChatNotifier {
     if (!_values.of(Setting.showNotifications).value || isMuted.value) {
       return const [];
     }
-    final isChannel = _session.isChannel(chat);
-    final weight = !isChannel
+    final weight = !_session.isChannel(chat)
         ? 1
         : _values.of(Setting.highlightMentions).value
         ? 2
         : 3;
+    return await _newestUnread(chat, weight: weight, limit: _mostShown);
+  }
+
+  /// The oldest first.
+  Future<List<SavedMessage>> _newestUnread(
+    CaseFolded chat, {
+    required int weight,
+    required int limit,
+  }) async {
     final found = [
       for (final history in _histories)
         ?await ifReadable(
-          history.unread(
-            _session.keyOf(chat),
-            weight: weight,
-            limit: _mostShown,
-          ),
+          history.unread(_session.keyOf(chat), weight: weight, limit: limit),
         ),
     ];
     final readMs = found.map((it) => it.readMs).nonNulls.maxOrNull;
@@ -165,7 +256,7 @@ final class ChatNotifier {
     // Until we know what was read, only what we heard ourselves is new in a
     // channel.
     bool isNew(SavedMessage saved) => switch (readMs) {
-      null => !isChannel || !saved.message.historical,
+      null => !_session.isChannel(chat) || !saved.message.historical,
       final readMs => saved.place.timeMs > readMs,
     };
     final newest = all
@@ -174,7 +265,7 @@ final class ChatNotifier {
           (saved) => saved.place,
           (a, b) => a.timeMs == b.timeMs ? b.id - a.id : b.timeMs - a.timeMs,
         );
-    return newest.take(_mostShown).toList().reversed.toList();
+    return newest.take(limit).toList().reversed.toList();
   }
 
   /// We only have the folded name, while the server and our list know how it is

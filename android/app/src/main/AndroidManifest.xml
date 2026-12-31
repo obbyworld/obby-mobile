@@ -97,6 +97,13 @@
             android:name=".CallService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|microphone|camera|mediaProjection" />
+        <receiver
+            android:name=".PressReceiver"
+            android:exported="false" />
+        <service
+            android:name=".BackgroundJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Lets other apps read the picture we put on the clipboard. -->
         <provider
             android:name=".ClipboardPictures"
