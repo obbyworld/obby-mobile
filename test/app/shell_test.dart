@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,6 +67,40 @@ void main() {
     expect(demo.shell.panes.pane, Pane.list);
     expect(demo.shell.chat, '#flutter');
     expect(await tester.binding.handlePopRoute(), isFalse);
+  });
+
+  testWidgets('back stays ours after a sheet over the chat', (tester) async {
+    Object? isOurs;
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          isOurs = call.arguments;
+        }
+        return null;
+      });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final demo = await pumpDemo(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    demo.shell.openChat(server: 'Libera', chat: '#flutter');
+    await tester.pumpAndSettle();
+    expect(isOurs, isTrue);
+
+    showObbySheet<void>(
+      tester.element(find.byType(AppShell)),
+      child: const Text('a sheet'),
+    ).ignore();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('a sheet'), findsNothing);
+    expect(isOurs, isTrue);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(demo.shell.panes.pane, Pane.list);
+    expect(isOurs, isFalse);
   });
 
   testWidgets('a screen shows what it was opened for', (tester) async {

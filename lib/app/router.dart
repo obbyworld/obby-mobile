@@ -24,7 +24,9 @@ GoRouter obbyRouter({
   routes: [
     ShellRoute(
       navigatorKey: insideFrame,
-      builder: (_, _, child) => frame(child),
+      // The outer navigator tells the system whether back is for us, and it
+      // knows nothing about the panes without this.
+      builder: (_, _, child) => NavigatorPopHandler(child: frame(child)),
       routes: [GoRoute(path: '/', builder: (_, _) => shell, routes: screens)],
     ),
     ...aboveFrame,
