@@ -11,7 +11,6 @@ import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/settings/media_rules.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
-import 'package:obby_mobile/engine/encrypted_files.dart';
 
 /// A file that may load, and how often the reader asked for it.
 typedef AllowedMedia = ({TrustedUrl url, int tries});
@@ -94,10 +93,10 @@ final class ServerMedia extends ChangeNotifier {
     final asked = _asked[(chat: chat, address: link.address, file: file)];
     final context = _contextOf(chat, file);
     if (context == null) return null;
-    final (use, seal) = _useOf(link, file);
+    final use = _useOf(link, file);
     final decision = asked == null
-        ? decide(link, use, context, seal: seal)
-        : allowOnce(asked.link, use, context, seal: seal);
+        ? decide(link, use, context, file: file)
+        : allowOnce(asked.link, use, context, file: file);
     return switch (decision) {
       LoadIt(:final url) => (url: url, tries: asked?.tries ?? 0),
       ShowLink() => null,
@@ -117,8 +116,8 @@ final class ServerMedia extends ChangeNotifier {
     if (context == null) return null;
     final target = movedTo ?? link;
     final key = (chat: chat, address: link.address, file: file);
-    final (use, seal) = _useOf(link, file);
-    return switch (allowOnce(target, use, context, seal: seal)) {
+    final use = _useOf(link, file);
+    return switch (allowOnce(target, use, context, file: file)) {
       LoadIt(:final url) => () {
         _asked[key] = (link: target, tries: (_asked[key]?.tries ?? 0) + 1);
         gate.askAgain(url);
@@ -133,18 +132,17 @@ final class ServerMedia extends ChangeNotifier {
   GateContext? _contextOf(CaseFolded chat, EncryptedFile? file) =>
       file == null ? _contextIn(chat) : _context.untilClosed(chat);
 
-  static (MediaUse, Seal?) _useOf(ChatLink link, EncryptedFile? file) {
+  static MediaUse _useOf(ChatLink link, EncryptedFile? file) {
     final kind = switch ((file, link)) {
       (final file?, _) => kindOf(file),
       (null, WebLink(:final namedKind)) => namedKind,
       _ => null,
     };
-    final use = switch (kind) {
-      .audio || .video => MediaUse.media,
-      .document || .data when file != null => MediaUse.file,
-      _ => MediaUse.picture,
+    return switch (kind) {
+      .audio || .video => .media,
+      .document || .data when file != null => .file,
+      _ => .picture,
     };
-    return (use, file == null ? null : sealOf(file));
   }
 
   TrustedUrl? previewImageAt(CaseFolded chat, String address) =>

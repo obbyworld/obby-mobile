@@ -113,20 +113,6 @@ final class GateContext {
       uri.host == typedHost || _isDevelopmentHost(uri);
 }
 
-/// What the bytes at an address have to go through before they are a file.
-@immutable
-final class Seal {
-  const new(this.id, {required this.mostBytes, required this.open});
-
-  /// Tells one seal from another.
-  final String id;
-  final int mostBytes;
-
-  /// Returns the file, or null when the bytes are not what the sender sealed.
-  /// It runs in an isolate of its own.
-  final Uint8List? Function(Uint8List sealed) open;
-}
-
 /// An address the gate agreed to contact. Only [decide] and [allowOnce] make
 /// one, and only a [Gate] can read what is inside.
 @immutable
@@ -161,19 +147,24 @@ final class _RemoteUrl extends TrustedUrl {
     this.uri,
     super._use,
     super._context, {
-    this.seal,
+    this.file,
     this.isGranted = false,
   }) : super._();
 
   final Uri uri;
-  final Seal? seal;
+
+  /// What is there, when only its readers can open it.
+  final EncryptedFile? file;
 
   /// The reader tapped this one address, which counts for one request.
   @override
   final bool isGranted;
 
   @override
-  String get _address => seal == null ? '$uri' : '$uri ${seal!.id}';
+  String get _address => switch (file) {
+    EncryptedFile(:final key, :final nonce) => '$uri $key $nonce',
+    null => '$uri',
+  };
 }
 
 /// A picture that came inside an emoji pack.
@@ -216,14 +207,14 @@ GateDecision decide(
   ChatLink link,
   MediaUse use,
   GateContext context, {
-  Seal? seal,
+  EncryptedFile? file,
 }) {
   if (link is! WebLink || !_isSafe(link, context)) {
     return ShowLink(LinkReason.unsafeAddress);
   }
   final uri = link.contactUri;
   return context.level >= _neededLevel(uri, use, context)
-      ? LoadIt(_RemoteUrl(uri, use, context, seal: seal))
+      ? LoadIt(_RemoteUrl(uri, use, context, file: file))
       : ShowLink(LinkReason.level);
 }
 
@@ -239,13 +230,13 @@ GateDecision allowOnce(
   ChatLink link,
   MediaUse use,
   GateContext context, {
-  Seal? seal,
+  EncryptedFile? file,
 }) {
   if (link is! WebLink || !_isSafe(link, context)) {
     return ShowLink(LinkReason.unsafeAddress);
   }
   return LoadIt(
-    _RemoteUrl(link.contactUri, use, context, seal: seal, isGranted: true),
+    _RemoteUrl(link.contactUri, use, context, file: file, isGranted: true),
   );
 }
 
