@@ -130,6 +130,58 @@ TargetSummary savedTarget(String name) => TargetSummary(
   encryption: const EncryptionStateNone(),
 );
 
+/// A bot with a command for all, one between us and the bot, and one that would
+/// do something else.
+Future<Server> weatherBot(WidgetTester tester) => serverWith(
+  tester,
+  somePeople,
+  person: const Person(
+    nick: 'Weather',
+    bot: true,
+    operator: false,
+    metadata: {},
+  ),
+  bots: const [
+    Bot(
+      nick: 'weather',
+      network: true,
+      fromConfig: false,
+      commands: [
+        BotCommand(
+          name: 'forecast',
+          description: 'Tells how the weather of the next days will be',
+          public: true,
+          private: false,
+          pm: false,
+          options: [
+            BotOption(name: 'city', kind: .text, required: true, choices: []),
+            BotOption(
+              name: 'days',
+              kind: .integer,
+              required: false,
+              choices: [],
+            ),
+          ],
+        ),
+        BotCommand(
+          name: 'warn',
+          public: false,
+          private: true,
+          pm: false,
+          options: [],
+        ),
+        BotCommand(
+          name: 'raw QUIT',
+          public: true,
+          private: false,
+          pm: false,
+          options: [],
+        ),
+      ],
+    ),
+  ],
+);
+
 typedef Server = ({Session session, void Function(ModelChange change) change});
 
 /// A server whose engine knows only [people], all in one channel. [onSend] says
@@ -143,6 +195,7 @@ Future<Server> serverWith(
   List<NamedMode> offeredModes = const [],
   Person? person,
   List<TargetSummary> targets = const [],
+  List<Bot> bots = const [],
   List<ObbyEvent> Function(Command command)? onSend,
 }) async {
   final changes = <ModelChange>[];
@@ -153,6 +206,7 @@ Future<Server> serverWith(
       caps: [for (final name in caps) Capability(name: name)],
       account: account,
       offeredModes: offeredModes,
+      bots: bots,
       onRead: (call) => switch (call) {
         Read<List<Member>>() => people,
         Read<Person>() => person,

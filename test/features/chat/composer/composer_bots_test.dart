@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/features/chat/composer/bot_form.dart';
+import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
 
 import 'composer_fixture.dart';
 
@@ -118,6 +119,40 @@ void main() {
     expect(find.text('/away_game'), findsNothing);
     await it.says('/sta');
     expect(find.text('/stats'), findsNothing);
+  });
+
+  testWidgets('writes a command that was picked elsewhere', (tester) async {
+    final it = await _start(tester);
+    await it.keyboardSays('see you soon');
+    it.line.value = (chat: '#other', text: '/ping@dice ');
+    await it.hearFromEngine();
+    expect(it.text, 'see you soon');
+
+    it.line.value = (chat: '#Garden', text: '/ping@dice ');
+    await it.hearFromEngine();
+    expect(it.line.value, isNull);
+    expect(it.text, '/ping@dice ');
+    await tester.tap(it.sendButton);
+    await it.hearFromEngine();
+    expect(it.runs.single, containsPair('name', 'ping'));
+
+    // It takes the place of a form, and what was written comes back.
+    it.line.value = (chat: '#garden', text: '/tell@dice ');
+    await it.hearFromEngine();
+    expect(_fields, findsOne);
+    it.line.value = (chat: '#garden', text: '/roll@dice ');
+    await it.hearFromEngine();
+    expect(_fields, findsExactly(3));
+    expect(SentTexts.of(it.session, '#garden'), contains('see you soon'));
+  });
+
+  testWidgets('never offers a line that a bot wrote', (tester) async {
+    final it = await _start(tester);
+    final names = ['raw QUIT', 'raw\u00a0QUIT', 'raw\nQUIT', 'rawer'];
+    await it.know(bots: [_bot('dice', names.map(_command).toList())]);
+    await it.says('/ra');
+    expect(find.textContaining('/raw'), findsOne);
+    expect(find.text('/rawer'), findsOne);
   });
 
   testWidgets('offers a command that comes while we type', (tester) async {

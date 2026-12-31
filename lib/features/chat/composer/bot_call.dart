@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/engine/usable_commands.dart';
 
 /// A bot command as the reader types it.
 typedef OfferedCommand = ({String typed, Bot bot, BotCommand command});
@@ -18,7 +19,7 @@ List<OfferedCommand> offeredBy(
   return [
     for (final bot in bots)
       if (isHere(bot.nick))
-        for (final command in bot.commands)
+        for (final command in bot.usableCommands)
           if (isInChannel ? command.public || command.private : command.pm)
             (
               typed: names.add(command.name.toLowerCase())

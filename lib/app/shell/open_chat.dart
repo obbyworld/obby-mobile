@@ -161,6 +161,7 @@ class _Chat extends StatelessWidget {
       onIrcLink: (link) => openServerLink(context, shell, link),
       onOpen: _open,
       goal: shell.goal,
+      line: shell.line,
       onShowNotices: () => _open(ChannelListModel.noticesId),
       channelAction: (channel) =>
           () => openChannel(shell, session, channel),

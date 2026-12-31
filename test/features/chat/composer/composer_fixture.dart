@@ -126,6 +126,7 @@ final class ComposerFixture {
   final Session session;
   final List<WorkerCall> _calls;
   final ValueNotifier<ChatMessage?> answering = ValueNotifier(null);
+  final ValueNotifier<({String chat, String text})?> line = ValueNotifier(null);
 
   /// The chats that the composer opened.
   final List<String> opened = [];
@@ -292,6 +293,7 @@ final class ComposerFixture {
                         session: session,
                         chat: chat,
                         answering: answering,
+                        line: line,
                         quote: (message) =>
                             ReplyQuote(message, demoScope(), onTap: () {}),
                         onOpen: opened.add,

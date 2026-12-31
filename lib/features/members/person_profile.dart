@@ -6,6 +6,8 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/engine/usable_commands.dart';
+import 'package:obby_mobile/features/members/bot_commands.dart';
 import 'package:obby_mobile/features/members/member_row.dart';
 import 'package:obby_mobile/features/members/whois_facts.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
@@ -27,6 +29,7 @@ class PersonProfile extends StatefulWidget {
     required this.actionsFor,
     required this.onChannel,
     required this.onLink,
+    required this.runnerOf,
     super.key,
   });
 
@@ -38,6 +41,10 @@ class PersonProfile extends StatefulWidget {
 
   /// Asks the reader before an address opens.
   final ValueChanged<String> onLink;
+
+  /// Writes a command of the bot [nick] for the reader to send, or null where
+  /// it does not run.
+  final VoidCallback? Function(String nick, BotCommand command) runnerOf;
 
   @override
   State<PersonProfile> createState() => _PersonProfileState();
@@ -159,7 +166,7 @@ class _PersonProfileState extends State<PersonProfile> {
   );
 
   Widget _buildAll(BuildContext context) {
-    final ClientState(:me, :phase) = _session.state.value;
+    final ClientState(:me, :phase, :bots) = _session.state.value;
     final person = _person.value;
     final whois = _whois;
     final isOwn = _isSame(me.nick);
@@ -205,6 +212,12 @@ class _PersonProfileState extends State<PersonProfile> {
               ),
             ),
         for (final action in widget.actionsFor(_nick)) ActionTile(action),
+        for (final Bot(:nick, usableCommands: commands) in bots)
+          if (_isSame(nick) && commands.isNotEmpty)
+            BotCommands(
+              commands,
+              runnerOf: (command) => widget.runnerOf(nick, command),
+            ),
         const Divider(height: 16),
         PersonFacts(
           person: person,

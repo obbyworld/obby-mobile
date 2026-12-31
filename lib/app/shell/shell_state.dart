@@ -3,7 +3,7 @@ import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/ui/panes/pane_controller.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
 
-enum SidePane { members, profile, bot, search }
+enum SidePane { members, profile, search }
 
 /// What is open. Every window size draws the same state, so a resize changes
 /// nothing here.
@@ -82,13 +82,18 @@ class ShellState extends ChangeNotifier {
   /// The message to go to in the open chat, until it is on the way.
   final goal = ValueNotifier<SearchHit?>(null);
 
+  /// What to write in the open chat, for the reader to send.
+  final line = ValueNotifier<({String chat, String text})?>(null);
+
   void openChat({
     required String server,
     required String chat,
     SidePane? side,
     SearchHit? goal,
+    String? line,
   }) {
     this.goal.value = goal;
+    this.line.value = line == null ? null : (chat: chat, text: line);
     if (server != _server || chat != _chat) {
       _server = server;
       _chat = chat;
@@ -145,6 +150,7 @@ class ShellState extends ChangeNotifier {
   @override
   void dispose() {
     goal.dispose();
+    line.dispose();
     panes.dispose();
     super.dispose();
   }

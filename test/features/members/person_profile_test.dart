@@ -49,6 +49,22 @@ void main() {
     expect(find.text('Reads all day'), findsOneWidget);
   });
 
+  testWidgets('says what a bot can do, and where', (tester) async {
+    final ran = <String>[];
+    await openProfile(
+      tester,
+      await weatherBot(tester),
+      nick: 'Weather',
+      runnerOf: (nick, command) =>
+          command.public ? () => ran.add('$nick ${command.name}') : null,
+    );
+    await tester.tap(find.text('/forecast <city> [days]'));
+    await tester.tap(find.text('/warn'));
+    expect(ran, ['weather forecast']);
+    expect(find.text('Open a channel with this bot to run it'), findsOneWidget);
+    expect(find.textContaining('QUIT'), findsNothing);
+  });
+
   testWidgets('only an address of the web is a link', (tester) async {
     for (final homepage in [
       'javascript:alert(1)',
