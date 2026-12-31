@@ -258,26 +258,41 @@ final class Drafts {
   /// Moves a file in here that was copied for us, cleans it, and returns
   /// what to keep in the draft. Without a [name] it goes by the one it has.
   ///
-  /// Throws an [UncleanFile], or a [FileSystemException] without enough room.
+  /// Throws a [FileSystemException] without enough room.
   Future<String> attach(File picked, {String? name}) async {
     await _attachments.create(recursive: true);
     final folder = await _attachments.createTemp();
     String pathOf(String name, MediaFormat? format) =>
         p.join(folder.path, safeFileName(name, format));
-    File? clean;
+    var isDone = false;
     try {
       final file = await _move(
         picked,
         pathOf(name ?? p.basename(picked.path), null),
       );
-      final format = await cleanFile(file);
-      clean = await file.rename(pathOf(p.basename(file.path), format));
+      // iOS moves the folders of an app when it is updated.
+      var attachment = p.relative(file.path, from: _attachments.path);
+      try {
+        final format = await cleanFile(file);
+        final clean = await file.rename(pathOf(p.basename(file.path), format));
+        final name = '$_cleanFolder${p.basename(folder.path)}';
+        await folder.rename(p.join(_attachments.path, name));
+        attachment = p.join(name, p.basename(clean.path));
+      } on UncleanFile {
+        // The reader can still save it, since it can be the only copy.
+      }
+      isDone = true;
+      return attachment;
     } finally {
-      if (clean == null) await folder.delete(recursive: true);
+      if (!isDone) await folder.delete(recursive: true);
     }
-    // iOS moves the folders of an app when it is updated.
-    return p.relative(clean.path, from: _attachments.path);
   }
+
+  /// How the folders start whose file tells nothing about the reader.
+  static const _cleanFolder = 'clean-';
+
+  /// Whether [attachment] may leave the phone.
+  bool isClean(String attachment) => attachment.startsWith(_cleanFolder);
 
   static Future<File> _move(File picked, String path) async {
     try {

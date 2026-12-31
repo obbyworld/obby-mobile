@@ -9,6 +9,7 @@ import 'package:mime/mime.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_mp4.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_picture.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_webm.dart';
+import 'package:obby_mobile/data/media/cleaning/film.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
 
@@ -22,7 +23,8 @@ const int _largestPicture = 64 << 20;
 /// upright, since only its metadata said so, and one that most apps cannot open
 /// comes out as JPEG.
 ///
-/// Throws an [UncleanFile] for a picture or a film that we do not understand.
+/// Throws an [UncleanFile] for a picture or a film that we do not understand,
+/// which then stays as it was.
 Future<MediaFormat?> cleanFile(File copy) async {
   final head = await _headOf(copy);
   final format = MediaFormat.detect(head);
@@ -83,12 +85,12 @@ Future<MediaFormat> _redraw(File copy) async {
   throw const UncleanFile();
 }
 
-Future<bool> _edit(File copy, bool Function(RandomAccessFile film) clean) {
+Future<bool> _edit(File copy, bool Function(Film film) clean) {
   final path = copy.path;
   return _besideUi(() {
     final film = File(path).openSync(mode: FileMode.append);
     try {
-      return clean(film);
+      return clean(Film(film, isTrial: true)) && clean(Film(film));
     } finally {
       film.closeSync();
     }

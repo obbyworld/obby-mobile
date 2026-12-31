@@ -1,7 +1,6 @@
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:obby_mobile/data/media/cleaning/blank.dart';
+import 'package:obby_mobile/data/media/cleaning/film.dart';
 
 const _segment = 0x18538067;
 const _info = 0x1549a966;
@@ -36,14 +35,13 @@ const _mostParts = 5000000;
 /// Overwrites what the WebM or Matroska [film] says about its recorder, and
 /// returns false when we do not understand it. Each part keeps its size and its
 /// place.
-bool cleanWebm(RandomAccessFile film) {
-  final length = film.lengthSync();
+bool cleanWebm(Film film) {
+  final Film(:length) = film;
   var hasTracks = false;
   var at = 0;
   for (var count = 0; at < length; count++) {
     if (count == _mostParts) return false;
-    film.setPositionSync(at);
-    final head = film.readSync(12);
+    final head = film.read(at, 12);
     final id = _numberIn(head, 0, isId: true);
     final size = id == null ? null : _numberIn(head, id.length);
     // Nothing but the end of a recording that was cut off.
@@ -64,14 +62,13 @@ bool cleanWebm(RandomAccessFile film) {
     if (_metadata.contains(id.value) || _writers.contains(id.value)) {
       if (end > length) return false;
       if (_writers.contains(id.value)) {
-        blank(film, start, end);
+        film.blank(start, end);
       } else {
         _overwrite(film, at, start, end);
       }
     } else if (id.value == _trackKind) {
-      film.setPositionSync(start);
       // Pictures and sound. Others can tell the place second by second.
-      if (film.readByteSync() case 1 || 2) {
+      if (film.read(start, 1) case [1 || 2]) {
       } else {
         return false;
       }
@@ -82,23 +79,21 @@ bool cleanWebm(RandomAccessFile film) {
 }
 
 /// Makes the part from [at] to [end] one that every reader leaves out.
-void _overwrite(RandomAccessFile film, int at, int start, int end) {
-  film.setPositionSync(at);
+void _overwrite(Film film, int at, int start, int end) {
   final length = start - at;
   // One byte for the kind, and the others for the size, with as many zeros in
   // front as that takes.
   final head = Uint8List(length.clamp(2, 9))..[0] = _void;
-  blank(film, start, end);
-  film.setPositionSync(at);
   var size = end - at - head.length;
   for (var i = head.length - 1; i > 0; i--) {
     head[i] = size & 0xff;
     size >>= 8;
   }
   head[1] |= 1 << (9 - head.length);
-  film.writeFromSync(head);
-  // The rest of a longer head is part of what is left out.
-  blank(film, at + head.length, start);
+  film
+    ..write(at, head)
+    // The rest of a longer head is part of what is left out.
+    ..blank(at + head.length, end);
 }
 
 /// A number of up to eight bytes. The zeros in front of its first bit tell how

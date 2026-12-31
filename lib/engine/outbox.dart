@@ -5,7 +5,6 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mime/mime.dart';
 import 'package:obby_client/types.dart';
-import 'package:obby_mobile/data/media/cleaning/clean_file.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
@@ -232,8 +231,8 @@ final class Outbox extends ChangeNotifier {
     },
   );
 
-  /// What the host has against these files, as far as it tells before it gets
-  /// them.
+  /// Why these files cannot go out, as far as we and the host can tell before
+  /// it gets them.
   Future<FileProblem?> check(Iterable<String> attachments) async =>
       _against(await _limits, attachments);
 
@@ -245,6 +244,7 @@ final class Outbox extends ChangeNotifier {
   FileProblem? _against(HostLimits limits, Iterable<String> attachments) {
     final (:mostBytes, :endings) = limits;
     for (final attachment in attachments) {
+      if (!_drafts.isClean(attachment)) return OtherFileProblem.unclean;
       final ending = p
           .extension(attachment)
           .toLowerCase()
@@ -295,8 +295,8 @@ final class Outbox extends ChangeNotifier {
       final isKept = await _session.isKept(preparing.chat);
       final isWanted = _preparing.contains(preparing);
       final to = _session.fold(preparing.chat);
-      // One that the host does not take can be the only copy of a new photo, so
-      // the reader decides about it.
+      // One that cannot go out can be the only copy of a new photo, so the
+      // reader decides about it.
       if (attachment != null && isWanted) {
         _drafts.add(
           _server,
@@ -324,8 +324,6 @@ final class Outbox extends ChangeNotifier {
     try {
       attachment = await _drafts.attach(file, name: name);
       problem = _against(await limits, [attachment]);
-    } on UncleanFile {
-      problem = OtherFileProblem.unclean;
     } on FileSystemException catch (error) {
       problem = error.osError?.errorCode == _diskIsFull
           ? OtherFileProblem.noRoom

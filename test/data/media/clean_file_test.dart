@@ -8,6 +8,7 @@ import 'package:obby_mobile/data/media/cleaning/clean_file.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_mp4.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_picture.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_webm.dart';
+import 'package:obby_mobile/data/media/cleaning/film.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 
 import '../net/sample_files.dart';
@@ -111,6 +112,18 @@ void main() {
     expect(film.contains('wave'), isTrue);
   });
 
+  test('a sound keeps the times where it starts and ends', () async {
+    final before = _sample('voice.m4a');
+    final edits = latin1.decode(before).indexOf('elst');
+    expect(edits, isPositive);
+    final file = put(before);
+    await cleanFile(file);
+    expect(
+      file.readAsBytesSync().sublist(edits, edits + 24),
+      before.sublist(edits, edits + 24),
+    );
+  });
+
   test('what a camera wrote between the pictures goes', () async {
     final before = _sample('film.mp4');
     final end = latin1.decode(before).indexOf('moov') - 4;
@@ -210,10 +223,9 @@ void main() {
   ]) {
     test('$what is refused', () async {
       mockRedraw(null);
-      await expectLater(
-        cleanFile(put(bytes, name)),
-        throwsA(isA<UncleanFile>()),
-      );
+      final file = put(bytes, name);
+      await expectLater(cleanFile(file), throwsA(isA<UncleanFile>()));
+      expect(file.readAsBytesSync(), bytes);
     });
   }
 
@@ -266,9 +278,9 @@ void main() {
         film
           ..setPositionSync(0)
           ..writeFromSync(file);
-        clean(film);
+        final isClean = clean(Film(film, isTrial: true));
+        expect(clean(Film(film)), isClean);
         expect(film.lengthSync(), whole.length);
-        film.truncateSync(whole.length);
       }
     });
   }

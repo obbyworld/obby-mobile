@@ -414,10 +414,25 @@ void main() {
       expect(inTea().text, 'look');
       expect(inTea().attachments.map((it) => it.split('/').last), [
         'a.txt',
+        'b.jpg',
         'c.txt',
       ]);
     },
   );
+
+  test('a file that we cannot clean goes nowhere', () async {
+    await start();
+    final files = [
+      await attach('a.png'),
+      await attach('b.jpg', content: [1]),
+    ];
+    session.outbox.send('#tea', Draft(attachments: files), isKept: true);
+    await settled();
+    expect(session.outbox.problemIn('#tea'), OtherFileProblem.unclean);
+    expect(inTea().attachments, files);
+    expect(uploaded, isEmpty);
+    expect(heard(), isEmpty);
+  });
 
   test('files for a chat that takes none are deleted', () async {
     await start(isLoggedIn: false);

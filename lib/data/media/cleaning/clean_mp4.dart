@@ -1,9 +1,8 @@
-import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
-import 'package:obby_mobile/data/media/cleaning/blank.dart';
+import 'package:obby_mobile/data/media/cleaning/film.dart';
 
 /// The index of a film. One of three hours has about 10 MB.
 const int _largestIndex = 64 << 20;
@@ -50,8 +49,8 @@ Uint8List _name(int type) =>
 ///
 /// The film of an iPhone is a MOV, which many hosts and browsers refuse. It
 /// comes out as MP4 when MP4 can hold its sound.
-bool cleanMp4(RandomAccessFile film) {
-  final length = film.lengthSync();
+bool cleanMp4(Film film) {
+  final Film(:length) = film;
   final media = <_Range>[];
   _Index? main;
   var isInPieces = false;
@@ -59,16 +58,14 @@ bool cleanMp4(RandomAccessFile film) {
   var at = 0;
   for (var count = 0; at < length; count++) {
     if (count == _mostBoxes || length - at < 8) return false;
-    film.setPositionSync(at);
-    final head = film.readSync(16);
+    final head = film.read(at, 16);
     final box = _boxAt(ByteData.sublistView(head), 0, length - at);
     if (box == null) return false;
     final (:type, :start, :end) = box;
     if (!_outerParts.contains(type)) {
       film
-        ..setPositionSync(at + 4)
-        ..writeFromSync(_name(_free));
-      blank(film, at + start, at + end);
+        ..write(at + 4, _name(_free))
+        ..blank(at + start, at + end);
     } else if (type == _type('ftyp')) {
       brands = (from: at + start, to: at + end);
     } else if (type == _type('mdat')) {
@@ -76,15 +73,12 @@ bool cleanMp4(RandomAccessFile film) {
     } else if (type == _moov || type == _moof) {
       final isMain = type == _moov;
       if (isMain && main != null || end - start > _largestIndex) return false;
-      film.setPositionSync(at + start);
-      final index = film.readSync(end - start);
+      final index = film.read(at + start, end - start);
       if (index.length < end - start) return false;
       final found = _cleanIndex(index);
       if (found == null) return false;
       isMain ? main = found : isInPieces = true;
-      film
-        ..setPositionSync(at + start)
-        ..writeFromSync(index);
+      film.write(at + start, index);
     }
     at += end;
   }
@@ -97,11 +91,7 @@ bool cleanMp4(RandomAccessFile film) {
 
 /// Overwrites what lies in [media] and is not [shown]: the tracks that we hid,
 /// and what some cameras write between the pictures without telling.
-void _blankAround(
-  RandomAccessFile film,
-  List<_Range> media,
-  List<_Range> shown,
-) {
+void _blankAround(Film film, List<_Range> media, List<_Range> shown) {
   shown.sortBy<num>((it) => it.from);
   var next = 0;
   for (final box in media) {
@@ -112,22 +102,21 @@ void _blankAround(
       final (:from, :to) = next < shown.length
           ? shown[next]
           : (from: box.to, to: box.to);
-      blank(film, at, min(from, box.to));
+      film.blank(at, min(from, box.to));
       at = from < box.to ? to : box.to;
     }
   }
 }
 
-void _nameMp4(RandomAccessFile film, _Range brands) {
+void _nameMp4(Film film, _Range brands) {
   const longest = 1 << 10;
   if (brands.to - brands.from > longest) return;
-  film.setPositionSync(brands.from);
-  final names = ByteData.sublistView(film.readSync(brands.to - brands.from));
+  final names = ByteData.sublistView(
+    film.read(brands.from, brands.to - brands.from),
+  );
   for (var at = 0; at + 4 <= names.lengthInBytes; at += 4) {
     if (names.getUint32(at) == _type('qt  ')) {
-      film
-        ..setPositionSync(brands.from + at)
-        ..writeFromSync(_name(_type('mp42')));
+      film.write(brands.from + at, _name(_type('mp42')));
     }
   }
 }

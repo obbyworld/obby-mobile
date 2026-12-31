@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obby_mobile/data/media/cleaning/clean_file.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -167,12 +166,18 @@ void main() {
     expect(isOnDisk('content of'), isFalse);
   });
 
-  test('a file that is refused leaves nothing behind', () async {
-    final picture = picked('cat.jpg');
-    await expectLater(drafts.attach(picture), throwsA(isA<UncleanFile>()));
-    expect(isOnDisk('content of'), isFalse);
-    expect(picture.existsSync(), isFalse);
-  });
+  test(
+    'a file that we cannot clean stays whole, and is no clean one',
+    () async {
+      final picture = picked('cat.jpg');
+      final before = picture.readAsBytesSync();
+      final attachment = await drafts.attach(picture);
+      expect(drafts.isClean(attachment), isFalse);
+      expect(drafts.fileOf(attachment).path, endsWith('/cat.jpg'));
+      expect(drafts.fileOf(attachment).readAsBytesSync(), before);
+      expect(drafts.isClean(await drafts.attach(picked('a.txt'))), isTrue);
+    },
+  );
 
   test('a photo gets our name, and the ending of what it is', () async {
     final photo = File('${picker.path}/IMG_20260102.heic')
