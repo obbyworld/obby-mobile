@@ -7,8 +7,11 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
+import 'package:obby_mobile/features/media/player/sound_row.dart';
+import 'package:obby_mobile/features/media/player/video_box.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -18,12 +21,15 @@ import 'live_app.dart';
 
 const _messages = 500;
 const _pictures = 200;
+const _players = 100;
 
 /// Scrolls through a chat of [_messages] of which [_pictures] are photos of 12
-/// megapixels, and through one of text alone. Run it with
+/// megapixels and [_players] sounds and videos, and through one of text alone.
+/// It counts what is built and loaded, which is the same on a busy machine.
+/// Run it with
 /// `flutter test test/app/media_benchmark.dart`.
 void main() {
-  LiveTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = _CountingBinding();
 
   setUp(() => FlutterSecureStoragePlatform.instance = LockableKeyStore());
 
@@ -41,7 +47,9 @@ void main() {
       addTearDown(() => host.close(force: true));
       host.defaultResponseHeaders.clear();
       var served = 0;
+      final asked = <String>[];
       host.listen((request) {
+        asked.add(request.uri.path);
         final photo = photos[served++ % photos.length];
         request.response
           ..contentLength = photo.length
@@ -60,6 +68,18 @@ void main() {
             time: time,
             nick: nick,
             text: '$files/$i.jpg',
+          );
+        }
+      }
+      if (hasPictures) {
+        for (var i = 0; i < _players; i++) {
+          final at = 1 + i * _messages ~/ _players;
+          final (:id, :time, :nick, text: _) = tea.said[at];
+          tea.said[at] = (
+            id: id,
+            time: time,
+            nick: nick,
+            text: '$files/$i.${i.isEven ? 'mp3' : 'mp4'}',
           );
         }
       }
@@ -102,6 +122,18 @@ void main() {
         );
       }
 
+      final built = <Type, int>{};
+      final rebuilt = <Type, int>{};
+      final known = Expando<bool>();
+      final rows = <Object>{};
+      debugOnRebuildDirtyWidget = (element, _) {
+        final counts = known[element] ?? false ? rebuilt : built;
+        known[element] = true;
+        final Element(:widget) = element;
+        if (widget is ChatRow) rows.add(widget.line.id);
+        counts[widget.runtimeType] = (counts[widget.runtimeType] ?? 0) + 1;
+      };
+      binding.loaded = 0;
       SchedulerBinding.instance.addTimingsCallback(onFrames);
       var flings = 0;
       while (find.textContaining('beginning').evaluate().isEmpty) {
@@ -111,6 +143,20 @@ void main() {
       }
       await tester.pump(const Duration(seconds: 2));
       SchedulerBinding.instance.removeTimingsCallback(onFrames);
+      debugOnRebuildDirtyWidget = null;
+      String most(Map<Type, int> counts) =>
+          (counts.entries.toList()..sort((a, b) => b.value - a.value))
+              .take(12)
+              .map((it) => '${it.key} ${it.value}')
+              .join(', ');
+      debugPrint(
+        'pictures loaded: ${binding.loaded}; '
+        'rows built ${built[ChatRow]}, again ${rebuilt[ChatRow]}; '
+        'pictures built ${built[ChatPicture]}, again ${rebuilt[ChatPicture]}; '
+        'sounds built ${built[SoundRow]}, again ${rebuilt[SoundRow]}; '
+        'videos built ${built[VideoBox]}, again ${rebuilt[VideoBox]}\n'
+        'built again: ${most(rebuilt)}',
+      );
 
       final times = [
         for (final frame in frames) frame.buildDuration.inMicroseconds / 1000,
@@ -127,9 +173,36 @@ void main() {
         'screen; memory from ${mb(startMemory)} to at most ${mb(mostMemory)} '
         'MB, of which decoded pictures at most ${mb(mostCached)} MB',
       );
+      debugPrint(
+        '${asked.toSet().length} photos asked for, ${rows.length} rows seen',
+      );
       await tester.leave();
     }, timeout: const Timeout(Duration(minutes: 5)));
   }
+}
+
+/// Counts the pictures that are loaded and decoded.
+class _CountingBinding extends LiveTestWidgetsFlutterBinding {
+  int loaded = 0;
+
+  @override
+  ImageCache createImageCache() => _CountingCache(() => loaded++);
+}
+
+class _CountingCache extends ImageCache {
+  new(this._onLoad);
+
+  final VoidCallback _onLoad;
+
+  @override
+  ImageStreamCompleter? putIfAbsent(
+    Object key,
+    ImageStreamCompleter Function() loader, {
+    ImageErrorListener? onError,
+  }) => super.putIfAbsent(key, () {
+    _onLoad();
+    return loader();
+  }, onError: onError);
 }
 
 /// A JPEG with noise in it, so that it is as large as one from a camera.
