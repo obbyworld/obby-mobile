@@ -13,6 +13,7 @@ import 'package:obby_mobile/engine/worker_calls.dart';
 import '../data/db/history_fixture.dart';
 import '../engine/connected_session.dart';
 import '../engine/engine_fixture.dart';
+import '../features/chat/composer/composer_fixture.dart' show targetOf;
 import 'live_app.dart';
 import 'notification_shade.dart';
 
@@ -29,6 +30,10 @@ final class _Stage {
   /// Of whoever is bob now.
   String? account;
 
+  /// Whether the engine lets us save the chats.
+  bool isKept = true;
+  DateTime now = DateTime(2026);
+
   /// How the server ends each message, or null for no answer at all.
   ObbyEvent? Function(int id) onSend = (id) => ObbyEventSendConfirmed(id: id);
 
@@ -40,14 +45,27 @@ final class _Stage {
 
   ValueStore get values => phone.values;
 
-  static Future<_Stage> open(WidgetTester tester) async {
+  /// The phone still shows the notification of [left] from an earlier run.
+  static Future<_Stage> open(WidgetTester tester, {String? left}) async {
     final stage = _Stage()..shade = NotificationShade(tester);
+    if (left != null) {
+      stage.shade.shown[_bob] = (
+        channel: null,
+        network: '',
+        hidden: '',
+        says: const ['bob: from before'],
+        note: 'Not sent',
+        about: left,
+        canAnswer: true,
+      );
+    }
     final (phone, session) = await connectedSession(
       tester,
       onSetUp: (id) => stage.engine = id,
       onSend: stage._answer,
       onRead: (call) => switch (call) {
-        Read<bool>() => true,
+        Read<bool>() => stage.isKept,
+        Read<List<TargetSummary>>() => [targetOf('#rules', mayWrite: false)],
         Read<Person>() => Person(
           nick: 'bob',
           account: stage.account,
@@ -69,8 +87,9 @@ final class _Stage {
       phone.values,
       stage.drafts,
       [phone.disk.read, phone.memory.read],
-      {},
+      ShownNotifications(),
       isLookingAt: (_, _) => false,
+      now: () => stage.now,
     );
     onPress(notifier.press);
     addTearDown(() {
@@ -112,7 +131,7 @@ void main() {
     // The other end stopped to encrypt, and the disk keeps the chat again.
     expect(await stage.shade.press(_bob, answer: 'my secret'), isTrue);
     expect(stage.sent, isEmpty);
-    expect(shown[_bob]!.note, 'Not sent');
+    expect(shown[_bob]!.note, 'Not sent. Open the chat and write it again');
     expect(shown[_bob]!.says, ['bob: New message']);
     expect(stage.drafts.read('one', 'bob').text, 'my secret');
     await stage.values.file.save();
@@ -208,19 +227,100 @@ void main() {
   testWidgets('a flood stays small and quiet', (tester) async {
     final stage = await _Stage.open(tester);
     final shade = stage.shade;
+    await stage.hear(said('hi', at: 1, own: true));
     for (final at in [1000, 2000, 3000, 7000]) {
+      stage.now = stage.now.add(const Duration(seconds: 2));
       await stage.hear(said('$at', at: 60000 + at));
       await tester.until(
         () => shade.shown[_bob]?.says.lastOrNull == 'bob: $at',
       );
     }
     expect(shade.sounds, 2);
+    await stage.hear(said('hi', at: 90000, mentionsMe: true), chat: '#tea');
+    await tester.until(() => shade.shown.length == 2);
     for (var chat = 0; chat < 20; chat++) {
       await stage.hear(said('hi', at: 90000, by: 'b$chat'), chat: 'b$chat');
       await tester.until(() => shade.shown.containsKey('["one","b$chat"]'));
     }
     await tester.until(() => shade.shown.length == 20);
-    expect(shade.shown, isNot(contains(_bob)));
+    expect(shade.shown, contains(_bob));
+    expect(shade.shown, contains('["one","#tea"]'));
+    expect(shade.shown, isNot(contains('["one","b0"]')));
+    expect(shade.sounds, 2);
+  });
+
+  testWidgets('one from an earlier run stays until the chat is read', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester, left: '["one","bob",5,true,null]');
+    final shown = stage.shade.shown;
+    stage.isKept = false;
+    await stage.hear(said('hello', at: 9, by: 'eve'), chat: 'eve');
+    await tester.until(() => shown.length == 2);
+    await stage.shade.press('["one","eve"]');
+    expect(shown[_bob]!.says, ['bob: from before']);
+    expect(shown[_bob]!.note, 'Not sent');
+
+    final bob = stage.session.keyOf('bob');
+    await stage.phone.memory.write.markRead(bob, 5);
+    stage.session.handle(
+      HistorySaved(stage.engine, [
+        (chat: bob, added: const [], edited: const []),
+      ], null),
+    );
+    await tester.until(() => !shown.containsKey(_bob));
+  });
+
+  testWidgets('one from an earlier run goes when a saved chat has no news', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester, left: '["one","bob",5,false,null]');
+    await tester.until(() => stage.shade.shown.isEmpty);
+  });
+
+  testWidgets('a press that the system runs twice answers once', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    await stage.hear(said('tea?', at: 5));
+    await tester.until(() => stage.shade.shown.isNotEmpty);
+    Future<List<bool>> twice(String answer) => [
+      for (var run = 0; run < 2; run++)
+        stage.shade.press(_bob, answer: answer, id: answer),
+    ].wait;
+    await twice('/away');
+    expect(stage.drafts.read('one', 'bob').text, '/away');
+    await twice('yes');
+    expect(stage.sent, ['yes']);
+  });
+
+  testWidgets('a chat where we may not write is marked as read', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    const rules = '["one","#rules"]';
+    await stage.hear(said('hi', at: 5, mentionsMe: true), chat: '#rules');
+    await tester.until(() => stage.shade.shown.isNotEmpty);
+    expect(await stage.shade.press(rules), isTrue);
+    expect(stage.marked, [5]);
+  });
+
+  testWidgets('an answer that nobody saves stays beside its note', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    final shown = stage.shade.shown;
+    stage.values.of(Setting.keepHistory).value = false;
+    await stage.hear(said('tea?', at: 5, account: 'bob'));
+    await tester.until(() => shown.isNotEmpty);
+    stage.account = 'eve';
+    await stage.shade.press(_bob, answer: 'to bob');
+    expect(shown[_bob]!.says, ['bob: tea?', 'me: to bob']);
+    expect(shown[_bob]!.note, 'Not sent');
+    await stage.hear(said('hello?', at: 9));
+    await tester.until(() => shown[_bob]!.says.length == 3);
+    expect(shown[_bob]!.says.last, 'me: to bob');
+    expect(shown[_bob]!.note, 'Not sent');
   });
 
   testWidgets('a notification follows a new name', (tester) async {

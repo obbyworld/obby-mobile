@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.PersistableBundle
 import android.provider.Settings
 import androidx.core.app.NotificationChannelCompat
@@ -42,7 +43,10 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
                     "show" -> show(call)
                     "remove" -> manager.cancel(call.arguments as String, ID)
                     "openSettings" -> openSettings(call.arguments as String)
-                    "shown" -> return@setMethodCallHandler result.success(shown())
+                    "shown" ->
+                        return@setMethodCallHandler result.success(
+                            shown().mapNotNull { it.notification.extras.getString(ABOUT) }
+                        )
                     "isAllowed" ->
                         return@setMethodCallHandler result.success(
                             manager.areNotificationsEnabled()
@@ -62,13 +66,13 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
         if (this.activity === activity) this.activity = null
     }
 
-    private fun shown() = manager.activeNotifications.filter { it.id == ID }.mapNotNull { it.tag }
+    private fun shown() = manager.activeNotifications.filter { it.id == ID }
 
     private fun show(call: MethodCall) {
         fun text(name: String): String? = call.argument<String>(name)
         fun has(name: String) = call.argument<Boolean>(name)!!
         val tag = text("tag")!!
-        if (!has("isNews") && tag !in shown()) return
+        if (!has("isNews") && shown().none { it.tag == tag }) return
         createChannel(text("kind")!!)
         val style =
             NotificationCompat.MessagingStyle(person(text("me")!!))
@@ -90,6 +94,7 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
         val notification =
             builder()
                 .setStyle(style)
+                .addExtras(Bundle().apply { putString(ABOUT, text("about")) })
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)

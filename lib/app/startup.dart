@@ -92,7 +92,7 @@ final class Startup extends ChangeNotifier {
   Map<Session, ServerNews> get news => _news;
   final Map<Session, ServerNews> _news = {};
   final Map<Session, ChatNotifier> _notifiers = {};
-  final Map<NotifiedChat, NotifiedText> _notified = {};
+  final ShownNotifications _notified = ShownNotifications();
 
   ChatNotifier? notifierOf(String server) => _notifiers[connections?[server]];
 

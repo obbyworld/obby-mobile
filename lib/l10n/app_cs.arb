@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} je registrována. Pro její použití se přihlaste",
   "notificationKind": "Zprávy",
   "notificationNew": "Nová zpráva",
+  "notificationWriteAgain": "Neodesláno. Otevřete chat a napište to znovu",
   "operatorLogIn": "Přihlásit se jako operátor",
   "operatorName": "Jméno operátora",
   "operatorNameRequired": "Zadejte jméno operátora",

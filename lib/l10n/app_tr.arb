@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} kayıtlı. Kullanmak için giriş yapın",
   "notificationKind": "Mesajlar",
   "notificationNew": "Yeni mesaj",
+  "notificationWriteAgain": "Gönderilmedi. Sohbeti açıp yeniden yazın",
   "operatorLogIn": "Operatör olarak giriş yap",
   "operatorName": "Operatör adı",
   "operatorNameRequired": "Operatör adını girin",

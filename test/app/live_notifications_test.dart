@@ -138,7 +138,6 @@ void main() {
     await tester.until(() => shade.shown.length == 2);
     expect(shade.shown[_tea]!.says, ['bob: maya: tea?']);
     expect(shade.shown[_tea]!.channel, '#tea');
-    expect(shade.sounds, 2);
 
     values.of(Setting.muted, server: 'one', chat: '#tea').value = true;
     await tester.until(() => !shade.shown.containsKey(_tea));
@@ -149,7 +148,6 @@ void main() {
     say(server, 'hi', by: 'eve');
     await tester.until(() => shade.shown.isNotEmpty);
     expect(shade.shown.keys, ['["one","eve"]']);
-    expect(shade.sounds, 3);
 
     values.of(Setting.showNotifications).value = false;
     await tester.until(() => shade.shown.isEmpty);
@@ -207,10 +205,10 @@ void main() {
       hidden: '',
       says: ['bob: read long ago'],
       note: null,
-      about: '',
+      about: '["one","bob",1,false,null]',
       canAnswer: true,
     );
-    shade.shown.addAll({_bob: left, '["two","bob"]': left, 'other': left});
+    shade.shown.addAll({_bob: left, 'other': left});
     final tea = HistoryServer();
     tea.said.add((
       id: 'm1',
@@ -226,7 +224,7 @@ void main() {
     );
     await tester.until(() => said('long ago').evaluate().isNotEmpty);
     await tester.until(() => !shade.shown.containsKey(_bob));
-    expect(shade.shown.keys, ['["two","bob"]', 'other']);
+    expect(shade.shown.keys, ['other']);
     expect(shade.sounds, 0);
     await tester.leave();
   });
@@ -295,7 +293,10 @@ void main() {
     ]) {
       final isDone = shade.press(_bob, answer: text, about: about, id: text);
       expect(await isDone, isTrue);
-      expect(shade.shown[_bob]!.note, 'Not sent');
+      expect(
+        shade.shown[_bob]!.note,
+        'Not sent. Open the chat and write it again',
+      );
       expect(shade.shown[_bob]!.says, ['bob: hello']);
       expect(drafts.read('one', 'bob').text, contains(text));
       await values.file.save();

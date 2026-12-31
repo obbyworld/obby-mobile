@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} este înregistrat. Autentifică-te ca să îl folosești",
   "notificationKind": "Mesaje",
   "notificationNew": "Mesaj nou",
+  "notificationWriteAgain": "Netrimis. Deschide conversația și scrie din nou",
   "operatorLogIn": "Autentifică-te ca operator",
   "operatorName": "Nume de operator",
   "operatorNameRequired": "Introdu numele de operator",

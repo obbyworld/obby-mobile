@@ -86,6 +86,12 @@ final class HistoryReader {
     return (readMs: row.readMs, messages: messages);
   }
 
+  /// Whether the reader ever wrote in this chat, as far as it is saved.
+  Future<bool> hasOwnMessage(ChatKey chat) async {
+    final row = await _db.findChat(chat);
+    return row != null && await _db.hasOwnMessage(row.id).getSingle();
+  }
+
   /// The read position and the gaps of a chat, or null when it is not here.
   Future<({int? readMs, List<HistoryGap> gaps})?> about(ChatKey chat) async {
     final row = await _db.findChat(chat);

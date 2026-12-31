@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} は登録済みです。使うにはログインしてください",
   "notificationKind": "メッセージ",
   "notificationNew": "新しいメッセージ",
+  "notificationWriteAgain": "送信できませんでした。チャットを開いて、もう一度書いてください",
   "operatorLogIn": "オペレーターとしてログイン",
   "operatorName": "オペレーター名",
   "operatorNameRequired": "オペレーター名を入力してください",

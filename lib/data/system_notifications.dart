@@ -46,6 +46,25 @@ typedef Press = ({
   String? answer,
 });
 
+/// What a notification is about, for the next run.
+({NotifiedChat chat, int shownMs, bool wasEncrypted, String? account})?
+_aboutOf(String about) => switch (_decoded(about)) {
+  [
+    final String server,
+    final String chat,
+    final int shownMs,
+    final bool wasEncrypted,
+    final String? account,
+  ] =>
+    (
+      chat: (server: server, chat: chat),
+      shownMs: shownMs,
+      wasEncrypted: wasEncrypted,
+      account: account,
+    ),
+  _ => null,
+};
+
 Press? _pressOf(Object? call) => switch (call) {
   {
     'id': final String id,
@@ -53,24 +72,17 @@ Press? _pressOf(Object? call) => switch (call) {
     'pressedMs': final int pressedMs,
     'answer': final String? answer,
   } =>
-    switch (_decoded(about)) {
-      [
-        final String server,
-        final String chat,
-        final int shownMs,
-        final bool wasEncrypted,
-        final String? account,
-      ] =>
-        (
-          id: id,
-          about: (server: server, chat: chat),
-          time: DateTime.fromMillisecondsSinceEpoch(pressedMs),
-          shownMs: shownMs,
-          wasEncrypted: wasEncrypted,
-          account: account,
-          answer: answer,
-        ),
-      _ => null,
+    switch (_aboutOf(about)) {
+      (:final chat, :final shownMs, :final wasEncrypted, :final account)? => (
+        id: id,
+        about: chat,
+        time: DateTime.fromMillisecondsSinceEpoch(pressedMs),
+        shownMs: shownMs,
+        wasEncrypted: wasEncrypted,
+        account: account,
+        answer: answer,
+      ),
+      null => null,
     },
   _ => null,
 };
@@ -136,12 +148,15 @@ Future<void> showNotification(
 Future<void> removeNotification(NotifiedChat about) =>
     _channel.invokeMethod('remove', _tagOf(about));
 
-/// Those on the screen, which can be from an earlier run of the app.
-Future<List<NotifiedChat>> shownNotifications() async => [
-  for (final tag
+/// Those on the screen, which can be from an earlier run of the app, with the
+/// time of the last message in each.
+Future<Map<NotifiedChat, int>> shownNotifications() async => {
+  for (final about
       in await _channel.invokeListMethod<String>('shown') ?? const <String>[])
-    ?_chatOf(tag),
-];
+    if (_aboutOf(about)
+        case (:final chat, :final shownMs, wasEncrypted: _, account: _)?)
+      chat: shownMs,
+};
 
 /// The chats whose notification the reader presses, which can start the app.
 Stream<NotifiedChat> get pressedChats =>

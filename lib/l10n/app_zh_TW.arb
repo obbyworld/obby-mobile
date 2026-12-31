@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} 已註冊。請登入後使用",
   "notificationKind": "訊息",
   "notificationNew": "新訊息",
+  "notificationWriteAgain": "未傳送。請開啟聊天重新寫一次",
   "operatorLogIn": "以管理員身分登入",
   "operatorName": "管理員名稱",
   "operatorNameRequired": "請輸入管理員名稱",

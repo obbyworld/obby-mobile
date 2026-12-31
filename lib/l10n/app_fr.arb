@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} est enregistré. Connectez-vous à votre compte pour l’utiliser",
   "notificationKind": "Messages",
   "notificationNew": "Nouveau message",
+  "notificationWriteAgain": "Non envoyé. Ouvrez la discussion et écrivez-le à nouveau",
   "operatorLogIn": "Se connecter comme opérateur",
   "operatorName": "Nom d’opérateur",
   "operatorNameRequired": "Saisissez le nom d’opérateur",

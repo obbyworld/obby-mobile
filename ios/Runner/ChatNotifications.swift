@@ -30,7 +30,7 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
         center.removeDeliveredNotifications(withIdentifiers: [tag])
         result(nil)
       case ("shown", _):
-        self.withShown { result($0) }
+        self.withShown { result($0.compactMap { $0.content.userInfo["about"] }) }
       case ("isAllowed", _):
         center.getNotificationSettings { settings in
           let isAllowed = settings.authorizationStatus == .authorized
@@ -49,10 +49,10 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
   }
 
-  private func withShown(_ act: @escaping ([String]) -> Void) {
+  private func withShown(_ act: @escaping ([UNNotificationRequest]) -> Void) {
     center.getDeliveredNotifications { shown in
-      let tags = shown.map(\.request.identifier)
-      DispatchQueue.main.async { act(tags) }
+      let requests = shown.map(\.request)
+      DispatchQueue.main.async { act(requests) }
     }
   }
 
@@ -62,11 +62,14 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
     let messages = call["messages"] as? [[String: Any]] ?? []
     var lines = messages.map { message in
       let text = message["text"] as? String ?? ""
-      return channel == nil ? text : "\(message["sender"] as? String ?? ""): \(text)"
+      // Nobody stands for the reader.
+      let sender = message["sender"] as? String
+      return channel == nil && sender != nil ? text : "\(sender ?? call["me"] ?? ""): \(text)"
     }
     if let note = call["note"] as? String { lines.append(note) }
     let content = UNMutableNotificationContent()
-    content.title = channel ?? messages.last?["sender"] as? String ?? text("network")
+    content.title =
+      channel ?? messages.compactMap { $0["sender"] as? String }.last ?? text("network")
     content.subtitle = text("network")
     content.body = lines.joined(separator: "\n")
     content.threadIdentifier = text("tag")
@@ -92,7 +95,9 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
     center.setNotificationCategories(Set(Offer.allCases.map(category)))
     let request = UNNotificationRequest(identifier: text("tag"), content: content, trigger: nil)
     if call["isNews"] as? Bool == true { return center.add(request) }
-    withShown { if $0.contains(request.identifier) { self.center.add(request) } }
+    withShown { shown in
+      if shown.contains(where: { $0.identifier == request.identifier }) { self.center.add(request) }
+    }
   }
 
   // Dart knows which chat the reader looks at, so whatever it shows is for them.

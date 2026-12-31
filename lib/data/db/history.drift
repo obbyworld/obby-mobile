@@ -154,6 +154,10 @@ newestRowId: SELECT max(id) FROM messages;
 
 messagesAddedAfter: SELECT * FROM messages WHERE id > :id AND chat = :chat ORDER BY time_ms, id;
 
+hasOwnMessage: SELECT EXISTS (
+  SELECT 1 FROM messages WHERE chat = :chat AND json_extract(message, '$.own')
+);
+
 knownRange: SELECT min(time_ms) AS oldest_ms, max(time_ms) AS newest_ms
   FROM messages WHERE chat = :chat;
 

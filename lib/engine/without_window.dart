@@ -5,16 +5,18 @@ import 'package:obby_mobile/engine/session.dart';
 /// For a run without a window, where no frames come and so the live values of a
 /// session stand still.
 extension WithoutWindow on Session {
-  /// Ends when [chat] takes messages, or with false after [patience].
+  /// Ends when we are in [chat], or with false after [patience]. With [toWrite]
+  /// it also has to take our messages.
   Future<bool> untilOpen(
     String chat, {
+    bool toWrite = true,
     Duration patience = const Duration(seconds: 15),
   }) async {
     final waited = Stopwatch()..start();
     var isAlive = false;
     while (true) {
       isAlive = isAlive || await _isAnswering();
-      if (isAlive && await _isOpen(chat)) return true;
+      if (isAlive && await _isOpen(chat, toWrite: toWrite)) return true;
       if (waited.elapsed > patience) return false;
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
@@ -38,10 +40,12 @@ extension WithoutWindow on Session {
     return answer != null;
   }
 
-  Future<bool> _isOpen(String chat) async {
-    if (!isChannel(chat)) return keys.value != .loading;
+  Future<bool> _isOpen(String chat, {required bool toWrite}) async {
+    if (!isChannel(chat)) return !toWrite || keys.value != .loading;
     final channel = await readTarget(chat);
-    return channel != null && channel.memberCount > 0 && channel.mayWrite;
+    return channel != null &&
+        channel.memberCount > 0 &&
+        (!toWrite || channel.mayWrite);
   }
 
   /// Whether a message to [chat] would leave as the reader expects it. They saw

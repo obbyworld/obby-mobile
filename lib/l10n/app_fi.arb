@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} on rekisteröity. Kirjaudu sisään käyttääksesi sitä",
   "notificationKind": "Viestit",
   "notificationNew": "Uusi viesti",
+  "notificationWriteAgain": "Ei lähetetty. Avaa keskustelu ja kirjoita se uudelleen",
   "operatorLogIn": "Kirjaudu operaattorina",
   "operatorName": "Operaattorin nimi",
   "operatorNameRequired": "Anna operaattorin nimi",

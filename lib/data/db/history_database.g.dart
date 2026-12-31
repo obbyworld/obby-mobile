@@ -2591,6 +2591,14 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     ).asyncMap(this.messages.mapFromRow);
   }
 
+  Selectable<bool> hasOwnMessage(int chat) {
+    return customSelect(
+      'SELECT EXISTS (SELECT 1 AS _c1 FROM messages WHERE chat = ?1 AND json_extract(message, \'\$.own\')) AS _c0',
+      variables: [Variable<int>(chat)],
+      readsFrom: {this.messages},
+    ).map((QueryRow row) => row.read<bool>('_c0'));
+  }
+
   Selectable<KnownRangeResult> knownRange(int chat) {
     return customSelect(
       'SELECT min(time_ms) AS oldest_ms, max(time_ms) AS newest_ms FROM messages WHERE chat = ?1',

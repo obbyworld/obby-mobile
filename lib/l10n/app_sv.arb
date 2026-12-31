@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} är registrerat. Logga in för att använda det",
   "notificationKind": "Meddelanden",
   "notificationNew": "Nytt meddelande",
+  "notificationWriteAgain": "Inte skickat. Öppna chatten och skriv det igen",
   "operatorLogIn": "Logga in som operatör",
   "operatorName": "Operatörsnamn",
   "operatorNameRequired": "Ange operatörsnamnet",

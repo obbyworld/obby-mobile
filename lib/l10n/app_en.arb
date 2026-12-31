@@ -1109,6 +1109,7 @@
   },
   "notificationKind": "Messages",
   "notificationNew": "New message",
+  "notificationWriteAgain": "Not sent. Open the chat and write it again",
   "operatorLogIn": "Log in as operator",
   "operatorName": "Operator name",
   "operatorNameRequired": "Enter the operator name",

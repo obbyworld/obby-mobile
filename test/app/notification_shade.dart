@@ -25,6 +25,9 @@ final class NotificationShade {
   final WidgetTester _tester;
   bool allows;
 
+  /// The phone tells only after this whether it allows them.
+  Future<void> isAsked = Future.value();
+
   /// What is on the screen, by its tag.
   final Map<String, Notified> shown = {};
 
@@ -61,12 +64,15 @@ final class NotificationShade {
 
   Future<Object?> _answer(MethodCall call) async {
     switch (call.method) {
-      case 'allow' || 'isAllowed':
+      case 'allow':
+        return allows;
+      case 'isAllowed':
+        await isAsked;
         return allows;
       case 'openSettings':
         opened.add(call.arguments as String);
       case 'shown':
-        return shown.keys.toList();
+        return [for (final one in shown.values) one.about];
       case 'remove':
         shown.remove(call.arguments);
       case 'show':

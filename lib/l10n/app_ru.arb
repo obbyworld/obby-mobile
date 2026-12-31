@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} зарегистрирован. Войдите, чтобы использовать его",
   "notificationKind": "Сообщения",
   "notificationNew": "Новое сообщение",
+  "notificationWriteAgain": "Не отправлено. Откройте чат и напишите это снова",
   "operatorLogIn": "Войти как оператор",
   "operatorName": "Имя оператора",
   "operatorNameRequired": "Введите имя оператора",

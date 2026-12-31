@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} 닉네임은 등록되어 있습니다. 쓰려면 로그인하세요",
   "notificationKind": "메시지",
   "notificationNew": "새 메시지",
+  "notificationWriteAgain": "전송되지 않음. 대화를 열고 다시 써 주세요",
   "operatorLogIn": "운영자로 로그인",
   "operatorName": "운영자 이름",
   "operatorNameRequired": "운영자 이름을 입력하세요",

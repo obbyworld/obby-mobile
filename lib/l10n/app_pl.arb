@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} jest zarejestrowany. Zaloguj się, aby go używać",
   "notificationKind": "Wiadomości",
   "notificationNew": "Nowa wiadomość",
+  "notificationWriteAgain": "Nie wysłano. Otwórz czat i napisz to ponownie",
   "operatorLogIn": "Zaloguj się jako operator",
   "operatorName": "Nazwa operatora",
   "operatorNameRequired": "Podaj nazwę operatora",

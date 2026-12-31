@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} está registrado. Entre para usá-lo",
   "notificationKind": "Mensagens",
   "notificationNew": "Nova mensagem",
+  "notificationWriteAgain": "Não enviado. Abra a conversa e escreva de novo",
   "operatorLogIn": "Entrar como operador",
   "operatorName": "Nome de operador",
   "operatorNameRequired": "Digite o nome de operador",

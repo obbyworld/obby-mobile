@@ -608,6 +608,7 @@
   "nickRegistered": "{nick} 已注册。请登录后使用",
   "notificationKind": "消息",
   "notificationNew": "新消息",
+  "notificationWriteAgain": "未发送。请打开聊天重新写一遍",
   "operatorLogIn": "以管理员身份登录",
   "operatorName": "管理员名称",
   "operatorNameRequired": "请输入管理员名称",
