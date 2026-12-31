@@ -37,6 +37,7 @@ final class ServerNews {
       ..markStale()
       ..addListener(_count);
     _session.targets.addListener(_count);
+    _session.encryptionRequests.addListener(_count);
     _ignoreList.addListener(_count);
     _highlights.addListener(_count);
     _session.state.addListener(_keepPicture);
@@ -151,6 +152,7 @@ final class ServerNews {
     unawaited(_saves.cancel());
     unawaited(_events.cancel());
     _session.targets.removeListener(_count);
+    _session.encryptionRequests.removeListener(_count);
     _ignoreList.removeListener(_count);
     _highlights.removeListener(_count);
     _session.state.removeListener(_keepPicture);
@@ -212,9 +214,7 @@ final class ServerNews {
     for (final target in _session.targets.value) {
       final id = _session.fold(target.name);
       final isClosed = _isClosed(target, id, saved[id]);
-      if (isClosed) {
-        _session.send(CommandForgetConversation(nick: target.name));
-      }
+      if (isClosed) unawaited(_forget(target.name));
       if (isClosed || !target.isChannel && _session.ignores(target.name)) {
         closed.add(id);
         continue;
@@ -228,13 +228,26 @@ final class ServerNews {
     _addUp();
   }
 
+  /// Encryption can have begun since the last frame, and it would go with the
+  /// chat.
+  Future<void> _forget(String nick) async {
+    final target = await _session.readTarget(nick);
+    if (target == null) return;
+    final id = _session.fold(nick);
+    if (!_isClosed(target, id, _savedOf(id))) return;
+    _session.send(CommandForgetConversation(nick: nick));
+  }
+
+  /// A closed chat that is encrypted, or about to be, opens again.
   bool _isClosed(TargetSummary target, CaseFolded id, ChatSummary? saved) {
-    if (target.isChannel || target.encryption is! EncryptionStateNone) {
-      return false;
-    }
+    if (target.isChannel) return false;
     final closing = _closingOf(id);
     if (closing.value == 0) return false;
-    if (_newestMs(target, saved) <= closing.value) return true;
+    if (target.encryption is EncryptionStateNone &&
+        !_session.encryptionRequests.value.containsKey(id) &&
+        _newestMs(target, saved) <= closing.value) {
+      return true;
+    }
     closing.value = 0;
     return false;
   }
