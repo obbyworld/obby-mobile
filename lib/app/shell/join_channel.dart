@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/server_news.dart';
@@ -21,16 +22,24 @@ import 'package:provider/provider.dart';
 
 /// Joins them now, or once the server lets us in.
 Future<void> joinChannels(Session session, List<String> channels) async {
-  if (session.state.value.phase != ConnectionPhase.registered) {
-    final welcome = await session.events.firstWhere(
-      (events) => events.any((event) => event is ObbyEventRegistered),
-      orElse: () => const [],
-    );
-    if (welcome.isEmpty) return;
-  }
+  await _untilLetIn(session.state);
   for (final channel in channels) {
     session.send(CommandJoin(channel: channel));
   }
+}
+
+/// The state follows a moment after the event, so we never wait for the event.
+Future<void> _untilLetIn(ValueListenable<ClientState> state) {
+  final isLetIn = Completer<void>();
+  void check() {
+    if (state.value.phase != ConnectionPhase.registered) return;
+    state.removeListener(check);
+    isLetIn.complete();
+  }
+
+  state.addListener(check);
+  check();
+  return isLetIn.future;
 }
 
 /// Shows a channel, and joins it when we are not in it.

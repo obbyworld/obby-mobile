@@ -1,7 +1,9 @@
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
@@ -49,6 +51,33 @@ void main() {
     await tester.tap(find.byType(NetworkHeader));
     await tester.tapText('Find channels');
   }
+
+  testWidgets('a channel opened just as the server lets us in is joined', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start(answer: _answer);
+    await tester.open(await phoneOn(server.port, channels: const []));
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    await tester.until(() => startup.connections?['one'] != null);
+    final session = startup.connections!['one']!;
+    bool isIn() => session.state.value.phase == ConnectionPhase.registered;
+    await tester.until(isIn);
+    session.disconnect();
+    await tester.until(() => !isIn());
+
+    var wasIn = true;
+    final joins = session.events
+        .firstWhere((events) => events.any((it) => it is ObbyEventRegistered))
+        .then((_) {
+          wasIn = isIn();
+          return joinChannels(session, ['#tea']);
+        });
+    session.connect();
+    await tester.until(() => hasJoined(server, '#tea'));
+    await joins;
+    expect(wasIn, isFalse, reason: 'the state comes after the event');
+    await tester.leave();
+  });
 
   testWidgets('a reader finds a channel in the list and joins it', (
     tester,
