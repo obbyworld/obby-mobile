@@ -69,7 +69,12 @@ final class Call {
       _onEvents,
       onDone: () => _end(const CallEndQuit()),
     );
-    _join();
+    if (_isInChannel) {
+      _join();
+    } else {
+      _startWaiting();
+      session.send(CommandJoin(channel: channel));
+    }
   }
 
   /// How long a lost call comes back without a tap.
@@ -150,6 +155,9 @@ final class Call {
     _say(const VoiceSignalJoin());
   }
 
+  bool get _isInChannel =>
+      session.targets.value.any((target) => _isHere(target.name));
+
   void _startWaiting() {
     if (_deadline != null) return;
     _deadline = clock.now().add(patience);
@@ -175,10 +183,20 @@ final class Call {
         case ObbyEventModelChanged(
               change: ModelChangeChannelJoined(channel: final where),
             )
-            when _isHere(where) && _phase.value is CallReturning:
-          _return();
+            when _isHere(where):
+          _onChannelJoined();
         default:
       }
+    }
+  }
+
+  void _onChannelJoined() {
+    switch (_phase.value) {
+      case CallReturning():
+        _return();
+      case CallJoining():
+        _join();
+      case CallNeedsConsent() || CallRunning() || CallOver():
     }
   }
 

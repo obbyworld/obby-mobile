@@ -31,7 +31,7 @@ class SuggestionList extends StatefulWidget {
 class _SuggestionListState extends State<SuggestionList> {
   static const _mostShown = 5.5;
 
-  final _overlay = OverlayPortalController()..show();
+  final _overlay = OverlayPortalController();
   final _place = LayerLink();
   final _scroll = ScrollController();
   double _rowHeight = kMinInteractiveDimension;
@@ -42,14 +42,27 @@ class _SuggestionListState extends State<SuggestionList> {
   @override
   void initState() {
     super.initState();
-    _completion.addListener(_showChosen);
+    _completion
+      ..addListener(_showChosen)
+      ..addListener(_toggle);
+    widget.focus.addListener(_toggle);
   }
 
   @override
   void dispose() {
-    _completion.removeListener(_showChosen);
+    _completion
+      ..removeListener(_showChosen)
+      ..removeListener(_toggle);
+    widget.focus.removeListener(_toggle);
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// While it waits below another page, a new window size would break it.
+  void _toggle() {
+    final isWanted = _completion.isOpen && widget.focus.hasFocus;
+    if (isWanted == _overlay.isShowing) return;
+    isWanted ? _overlay.show() : _overlay.hide();
   }
 
   void _showChosen() {
@@ -70,10 +83,8 @@ class _SuggestionListState extends State<SuggestionList> {
       child: OverlayPortal.overlayChildLayoutBuilder(
         controller: _overlay,
         overlayChildBuilder: (context, layout) => ListenableBuilder(
-          listenable: Listenable.merge([_completion, widget.focus]),
-          builder: (context, _) => _completion.isOpen && widget.focus.hasFocus
-              ? _buildList(context, layout)
-              : const SizedBox.shrink(),
+          listenable: _completion,
+          builder: (context, _) => _buildList(context, layout),
         ),
         child: widget.child,
       ),

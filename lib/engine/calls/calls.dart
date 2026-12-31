@@ -14,6 +14,20 @@ final class Calls {
   ValueListenable<Call?> get current => _current;
   final ValueNotifier<Call?> _current = ValueNotifier(null);
 
+  /// Whether there is a call to join in [channel] besides [current].
+  bool canJoin(Session session, TargetSummary channel) {
+    final id = session.fold(channel.name);
+    final ClientState(:phase, :caps) = session.state.value;
+    final call = current.value;
+    return channel.callKind != null &&
+        phase == .registered &&
+        caps.any((cap) => cap.name == 'obsidianirc/voice') &&
+        session.targets.value.any((it) => session.fold(it.name) == id) &&
+        (call == null ||
+            call.session != session ||
+            session.fold(call.channel) != id);
+  }
+
   void join(Session session, String channel) {
     leave();
     _current.value = Call(session, channel, _values);

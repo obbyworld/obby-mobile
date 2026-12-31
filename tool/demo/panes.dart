@@ -30,6 +30,7 @@ class PanesDemoState extends State<PanesDemo>
         ..openChat(server: 'Libera', chat: '#general', side: SidePane.members)
         ..panes.show(Pane.list);
   late final GoRouter router = obbyRouter(
+    frame: (child) => child,
     shell: AppShell(
       state: shell,
       list: _DemoList(shell),

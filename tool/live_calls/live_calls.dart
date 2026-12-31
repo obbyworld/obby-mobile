@@ -65,7 +65,7 @@ void main() {
       final heard = await person.newBytes('inbound-rtp', 'audio');
       expect(heard.where((it) => it > 0), hasLength(people.length - 1));
     }
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('a call comes back after the network was away', () async {
     final channel = _newChannel();

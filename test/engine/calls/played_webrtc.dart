@@ -35,6 +35,13 @@ final class PlayedWebRtc {
   final Map<String, String> _trackOfSender = {};
   final List<String> descriptions = [];
 
+  /// Who sends us a picture.
+  final List<String> _pictureOf = [];
+
+  /// The places on the screen that draw a picture now.
+  final Set<int> drawn = {};
+  int _lastTexture = 0;
+
   /// Fails to capture with this.
   String? refusal;
 
@@ -53,6 +60,47 @@ final class PlayedWebRtc {
     'event': 'peerConnectionState',
     'state': state,
   });
+
+  /// These people send a picture from now on. The server names them in its next
+  /// offer.
+  void sendPicturesOf(List<String> members) {
+    for (final member in members) {
+      _pictureOf.add(member);
+      _sinks[_connection]!.success({
+        'event': 'onAddStream',
+        'streamId': member,
+        'audioTracks': <Object>[],
+        'videoTracks': [_track('picture of $member', 'video')],
+      });
+    }
+  }
+
+  void _addTexture(int id) {
+    drawn.add(id);
+    _messenger.setMockStreamHandler(
+      EventChannel('FlutterWebRTC/Texture$id'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+  }
+
+  Map<String, Object?> _place(String id, String kind, {String mid = ''}) => {
+    'transceiverId': id,
+    'mid': mid,
+    'direction': 'sendrecv',
+    'sender': {
+      'senderId': id,
+      'ownsTrack': true,
+      'track': <Object?, Object?>{},
+      'rtpParameters': _parameters([
+        {'active': true},
+      ]),
+    },
+    'receiver': {
+      'receiverId': id,
+      'track': _track(mid.isEmpty ? 'others $kind' : id, kind),
+      'rtpParameters': _parameters(const []),
+    },
+  };
 
   int _lastId = 0;
 
@@ -105,24 +153,7 @@ final class PlayedWebRtc {
         return {'peerConnectionId': id};
       case 'addTransceiver':
         final kind = arguments['mediaType']! as String;
-        return {
-          'transceiverId': '$_connection $kind',
-          'mid': '',
-          'direction': 'sendrecv',
-          'sender': {
-            'senderId': '$_connection $kind',
-            'ownsTrack': true,
-            'track': <Object?, Object?>{},
-            'rtpParameters': _parameters([
-              {'active': true},
-            ]),
-          },
-          'receiver': {
-            'receiverId': '$_connection $kind',
-            'track': _track('others $kind', kind),
-            'rtpParameters': _parameters(const []),
-          },
-        };
+        return _place('$_connection $kind', kind);
       case 'getRtpReceiverCapabilities':
         return {
           'codecs': [
@@ -146,7 +177,18 @@ final class PlayedWebRtc {
         descriptions.add('${call.method} ${description['type']}');
         return null;
       case 'getTransceivers':
-        return {'transceivers': <Object>[]};
+        return {
+          'transceivers': [
+            for (final member in _pictureOf)
+              _place('picture of $member', 'video', mid: member),
+          ],
+        };
+      case 'createVideoRenderer':
+        _addTexture(++_lastTexture);
+        return {'textureId': _lastTexture};
+      case 'videoRendererDispose':
+        drawn.remove(arguments['textureId']);
+        return null;
       case 'rtpSenderReplaceTrack':
         _trackOfSender[arguments['rtpSenderId']! as String] =
             arguments['trackId'] as String? ?? '';

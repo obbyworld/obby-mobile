@@ -20,6 +20,7 @@ class ChatHeader extends StatelessWidget {
     this.onTap,
     this.onSearch,
     this.onMembers,
+    this.onCall,
     super.key,
   }) : title = '',
        icon = null;
@@ -33,7 +34,8 @@ class ChatHeader extends StatelessWidget {
       pictures = null,
       onTap = null,
       onSearch = null,
-      onMembers = null;
+      onMembers = null,
+      onCall = null;
 
   static bool _nobody(String nick) => false;
 
@@ -53,6 +55,9 @@ class ChatHeader extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onSearch;
   final VoidCallback? onMembers;
+
+  /// Joins the call of this channel.
+  final VoidCallback? onCall;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +105,7 @@ class ChatHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (onCall != null) _buildCall(context, target!),
           if (onSearch != null)
             IconButton(
               tooltip: L10n.of(context).searchMessages,
@@ -114,6 +120,18 @@ class ChatHeader extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCall(BuildContext context, TargetSummary channel) {
+    final l10n = L10n.of(context);
+    final name = titleOf(channel);
+    return IconButton.filled(
+      tooltip: channel.callKind == .stream
+          ? l10n.callsJoinStream(name)
+          : l10n.callsJoinVoice(name),
+      onPressed: onCall,
+      icon: const Icon(Icons.call_rounded),
     );
   }
 

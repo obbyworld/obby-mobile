@@ -24,7 +24,8 @@ enum CaptureState {
   failed,
 }
 
-/// What we capture, or tried to. The stream is there while it runs.
+/// What we capture, tried to, or will once there is a link. The stream is there
+/// while it runs.
 typedef Captured = ({
   CaptureSource? source,
   CaptureState state,
@@ -89,7 +90,7 @@ final class OwnTrack {
     _isDone = true;
     final (link, wish) = (_link, _wish);
     if (link == null) {
-      _now.value = _nothing;
+      _now.value = (source: wish, state: .off, stream: null);
       return;
     }
     try {
