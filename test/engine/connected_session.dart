@@ -66,6 +66,7 @@ Future<(Phone, Session)> connectedSession(
       switch (call) {
         case SetUp():
           engine = call.engine;
+          session.handle(LinkChanged(engine, isSecure: isSecure));
         case Read<ClientState>(:final answer):
           answer.send(state());
         case Read(:final answer):

@@ -71,6 +71,33 @@ void main() {
     expect(_logins(server), hasLength(2));
   });
 
+  test('a link stays open while the server asks for encryption', () async {
+    final server = await ScriptedServer.start(
+      offers: 'cap-notify',
+      answer: _answer,
+    );
+    final session = await _connect(server);
+    await session.untilRegistered();
+    server.clients.single
+      ..say(':irc.test CAP ada NEW :sts=port=6697')
+      ..say(':ada!u@h NICK eve');
+    await session.state.until((state) => state.me.nick == 'eve');
+    expect(session.isEncrypted, isFalse);
+    expect(
+      (await session.logInAsOperator('admin', 'right')).failure,
+      const SendFailureInsecureLink(),
+    );
+    await pumpEventQueue();
+    expect(server.clients, hasLength(1));
+    expect(_logins(server), isEmpty);
+    await server.stop();
+    await session.state.until((state) => state.phase == .disconnected);
+    expect(
+      (await session.logInAsOperator('admin', 'right')).failure,
+      const SendFailureDisconnected(),
+    );
+  });
+
   test('an operator logs in where the server asked for encryption', () async {
     final safe = await ScriptedServer.start(
       identity: newIdentity(),

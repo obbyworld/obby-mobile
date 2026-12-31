@@ -183,12 +183,14 @@ extension Answers on Session {
   /// The reader may let the password of their account go over an open link, and
   /// never this one.
   Future<Answer> logInAsOperator(String name, String password) async =>
-      isEncrypted
-      ? await _ended(
+      switch (isEncrypted) {
+        true => await _ended(
           (id) =>
               CommandLogInAsOperator(id: id, name: name, password: password),
-        )
-      : (worked: false, failure: const SendFailureInsecureLink());
+        ),
+        false => (worked: false, failure: const SendFailureInsecureLink()),
+        null => (worked: false, failure: const SendFailureDisconnected()),
+      };
 
   /// ObbyIRCd does not end its answer when it takes a running bot away, but it
   /// always says what became of the bot.

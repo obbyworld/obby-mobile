@@ -338,8 +338,11 @@ final class Session {
   /// refused.
   Future<void> get savedSecrets => _savingSecrets;
 
-  /// Whether nobody on the way can read what we send.
-  bool get isEncrypted => _endpoint.isSecure;
+  /// Whether nobody on the way can read what we send now, or null while there
+  /// is no link. The settings and the server can ask for another one before it
+  /// opens.
+  bool? get isEncrypted => _isEncrypted;
+  bool? _isEncrypted;
 
   bool get isOperator => state.value.me.modes.contains('o');
 
@@ -419,9 +422,15 @@ final class Session {
   /// What the engine before still reports is about another login.
   void _connectAnew() {
     _departures.value++;
-    _engines.add(newId());
+    _startEngine();
     _network = null;
     connect();
+  }
+
+  /// The one before no longer tells us about its link.
+  void _startEngine() {
+    _engines.add(newId());
+    _isEncrypted = null;
   }
 
   /// Leaves the server and stays away until [connect].
@@ -637,8 +646,9 @@ final class Session {
         _keys.onLoaded();
       case HistorySaved(:final changes):
         changes.forEach(_changes.add);
-      case LinkChanged(:final problem, :final address):
+      case LinkChanged(:final problem, :final address, :final isSecure):
         _address = address;
+        _isEncrypted = isSecure;
         _problem.value =
             problem ??
             switch (_problem.value) {
@@ -756,7 +766,7 @@ final class Session {
     if (network != _network) {
       _departures.value++;
       _network = network;
-      _engines.add(newId());
+      _startEngine();
       _stsPort = _stsDurationS = null;
     }
     _endpoint = Endpoint.of(_values, server, now: DateTime.now());

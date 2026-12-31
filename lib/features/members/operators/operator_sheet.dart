@@ -50,7 +50,7 @@ class _OperatorFormState extends State<_OperatorForm> with SheetForm, Asks {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    if (!widget.session.isEncrypted) {
+    if (widget.session.isEncrypted == false) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         child: FailureText(l10n.operatorNeedsEncryption),

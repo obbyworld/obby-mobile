@@ -984,14 +984,14 @@ class _ComposerState extends State<Composer> {
       setState(() => _notice = _noticeOfMissing(missing, '/${command!.name}'));
       return;
     }
-    if (!_session.isEncrypted && commands.any(isOperatorLogin)) {
-      setState(() => _notice = L10n.of(context).accountNotEncrypted);
-      return;
-    }
     final saysHere = command == null || command.name == 'me';
     final problem = _problem.value;
     if (problem == .notConnected || saysHere && problem != null) {
       return _hold();
+    }
+    if (_session.isEncrypted != true && commands.any(isOperatorLogin)) {
+      setState(() => _notice = L10n.of(context).accountNotEncrypted);
+      return;
     }
     _isHeld = false;
     if (_waitsForEncryption([
