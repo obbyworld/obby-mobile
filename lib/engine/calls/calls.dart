@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -13,6 +15,8 @@ final class Calls {
   /// It stays after it is over, until the reader has seen why.
   ValueListenable<Call?> get current => _current;
   final ValueNotifier<Call?> _current = ValueNotifier(null);
+
+  StreamSubscription<void>? _sessionOver;
 
   /// Whether there is a call to join in [channel] besides [current].
   bool canJoin(Session session, TargetSummary channel) {
@@ -30,6 +34,7 @@ final class Calls {
 
   void join(Session session, String channel) {
     leave();
+    _sessionOver = session.events.listen(null, onDone: leave);
     _current.value = Call(session, channel, _values);
   }
 
@@ -49,6 +54,7 @@ final class Calls {
   }
 
   void leave() {
+    unawaited(_sessionOver?.cancel());
     _current.value?.leave();
     _current.value = null;
   }

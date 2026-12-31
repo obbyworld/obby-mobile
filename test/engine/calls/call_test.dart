@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obby_client/types.dart';
+import 'package:obby_client/types.dart' hide Secret;
+import 'package:obby_mobile/data/secrets/secret.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
 import 'package:obby_mobile/engine/calls/own_track.dart';
 
@@ -157,6 +159,60 @@ void main() {
       expect(stage.webRtc.started, ['microphone', 'camera']);
     });
   }
+
+  final ways = <String, void Function(CallStage stage)>{
+    'another login': (stage) =>
+        stage.session.logIn(account: 'iris', password: 'pass'),
+    'a provider': (stage) => stage.session.signIn((
+      secret: const Secret('t0ken'),
+      issuer: 'https://login.example.org',
+      clientId: 'obby',
+      scopes: '',
+      provider: '',
+    )),
+    'a guest': (stage) => stage.session.goOnAsGuest(),
+    'recovery': (stage) => stage.session.recover(),
+    'another address': (stage) {
+      stage.phone.values.of(Setting.host, server: 'one').value =
+          'other.example.org';
+      stage.session.useSettings();
+    },
+    'an account of our own': (stage) {
+      stage.phone.values.of(Setting.account, server: 'one').value = 'maya';
+      stage.session.connect();
+    },
+    'turning the server off': (stage) => stage.session.disconnect(),
+    'removing the server': (stage) => unawaited(stage.session.close()),
+  };
+  for (final MapEntry(key: name, value: goAway) in ways.entries) {
+    for (final isLost in [false, true]) {
+      testWidgets('$name ends a call for good, lost before: $isLost', (
+        tester,
+      ) async {
+        final stage = await CallStage.start(tester);
+        await stage.joinAndConnect();
+        final call = stage.call..picture.wish = .camera;
+        await stage.settle();
+        if (isLost) await stage.hearEnd(const CallEndDisconnected());
+        await tester.runAsync(() async => goAway(stage));
+        await stage.settle();
+        expect(call.phase.value, isA<CallOver>());
+        expect(stage.webRtc.captured, isEmpty);
+        expect(stage.webRtc.closed, {'connection1'});
+        await stage.hearThatWeAreInTheChannel();
+        await tester.pump(const Duration(minutes: 5));
+        expect(stage.joins, hasLength(1));
+      });
+    }
+  }
+
+  testWidgets('a server is gone with its call', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await tester.runAsync(stage.session.close);
+    await stage.settle();
+    expect(stage.calls.current.value, isNull);
+  });
 
   testWidgets('a call comes back by itself after a short loss, as it was', (
     tester,

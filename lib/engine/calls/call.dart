@@ -65,10 +65,8 @@ final class Call {
     this.picture = OwnTrack(.RTCRtpMediaTypeVideo, _values, _say, wish: picture)
       ..now.addListener(_resizePicture);
     _speech = Speech(this.sound, _say);
-    _events = session.events.listen(
-      _onEvents,
-      onDone: () => _end(const CallEndQuit()),
-    );
+    _events = session.events.listen(_onEvents, onDone: _onDeparture);
+    session.departures.addListener(_onDeparture);
     if (_isInChannel) {
       _join();
     } else {
@@ -123,6 +121,8 @@ final class Call {
   Future<void> _steps = Future.value();
 
   void leave() => _end(const CallEndLeft());
+
+  void _onDeparture() => _end(const CallEndQuit());
 
   /// The reader agreed to what [CallNeedsConsent] asked.
   void consent() {
@@ -393,6 +393,7 @@ final class Call {
     _stopWaiting();
     _speech.stop();
     unawaited(_events.cancel());
+    session.departures.removeListener(_onDeparture);
     _say(const VoiceSignalLeave());
     _phase.value = CallOver(reason);
   }
