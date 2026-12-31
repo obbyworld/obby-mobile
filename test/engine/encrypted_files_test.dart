@@ -5,12 +5,14 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/obby_client.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/net/encryption_limits.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/outbox.dart';
+import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
 
 import '../../tool/leak_chat/canary.dart';
@@ -315,6 +317,35 @@ void main() {
     final [(text, file)] = await received(1);
     expect((text, file.name), ('our secret', 'my cat.png'));
     expect(uploaded['/1.obb']!.bytes, isNot(onePixelPng));
+  });
+
+  test('a file stays private when the lock ends just before it goes', () async {
+    final picture = await attach('a.png');
+    ada.outbox.send('bob', Draft(attachments: [picture]), isKept: false);
+    final [(_, file)] = await received(1);
+    await settled();
+    ada.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionEnd()),
+    );
+    await untilOpen(ada, 'bob');
+    final late = Saying(ada)
+        .say('bob', 'our secret', answered: null, file: file);
+    expect(late.encryptedOnly, isTrue);
+    ada.send(late);
+    PendingSend? failed;
+    await soon(() {
+      unawaited(
+        ada.timelineOf('bob').sends().then((all) => failed = all.singleOrNull),
+      );
+      return failed?.failure != null;
+    });
+    expect(failed!.failure, contains('not_encrypted'));
+    expect(failed!.isPrivate, isTrue);
+    expect(
+      server.clients.expand((it) => it.heard),
+      isNot(contains(contains('our secret'))),
+    );
+    expect(phone.hasOnDisk('our secret'), isFalse);
   });
 
   test('an encrypted file goes on after the connection was lost', () async {
