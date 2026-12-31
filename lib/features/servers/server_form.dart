@@ -18,6 +18,7 @@ import 'package:obby_mobile/features/servers/history_choice.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 import 'package:obby_mobile/ui/sheets/form_fields.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
@@ -75,7 +76,6 @@ class _ServerFormState extends State<ServerForm> with SheetForm {
   static const _plainPort = '6667';
 
   late final String _server = widget.saved?.id ?? '${Session.newId()}';
-  final _form = GlobalKey<FormState>();
   late final _host = TextEditingController(
     text: widget.link?.host ?? _savedAddress,
   );
@@ -186,10 +186,6 @@ class _ServerFormState extends State<ServerForm> with SheetForm {
       if (await secrets.hasAny(server, address: _oldAddress)) return true;
     }
     return false;
-  }
-
-  Future<void> _submit() async {
-    if (_form.currentState!.validate()) await once(_askAndSave);
   }
 
   Future<void> _askAndSave() async {
@@ -341,85 +337,68 @@ class _ServerFormState extends State<ServerForm> with SheetForm {
       color: ObbyColors.of(context).danger,
     );
     final warning = _isPlain ? Text(l10n.serverPlain, style: danger) : null;
-    return Form(
-      key: _form,
-      child: AutofillGroup(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              ...switch (widget.picked) {
-                final link? => [
-                  Text(
-                    '${link.host}:${link.port}',
-                    textDirection: TextDirection.ltr,
-                    style: text.bodySmall!.mono,
-                  ),
-                  ?warning,
-                ],
-                null => _addressFields(l10n, warning),
-              },
-              NetworkField(
-                _nick,
-                label: l10n.channelsNickname,
-                autofillHint: AutofillHints.nickname,
-                inputFormatters: [
-                  FilteringTextInputFormatter.deny(RegExp('[,!@*?:]')),
-                  LengthLimitingTextInputFormatter(64),
-                ],
-                validator: (nick) =>
-                    nick!.trim().isEmpty ? l10n.serverNickRequired : null,
-              ),
-              if (widget.link case final link?) ..._linkFields(l10n, link),
-              if (widget.saved == null)
-                SwitchField(
-                  l10n.serverLogIn,
-                  value: _logsIn,
-                  onChanged: (logsIn) => setState(() => _logsIn = logsIn),
-                ),
-              if (_logsIn) ...[
-                ListenableBuilder(
-                  listenable: _nick,
-                  builder: (context, _) => NetworkField(
-                    _account,
-                    label: l10n.serverAccount,
-                    hint: _nick.text,
-                    autofillHint: AutofillHints.username,
-                  ),
-                ),
-                PasswordField(_password, label: l10n.serverPassword),
-              ],
-              SwitchField(
-                l10n.serverUsePassword,
-                value: _usesServerPassword,
-                onChanged: (uses) => setState(() => _usesServerPassword = uses),
-              ),
-              if (_usesServerPassword)
-                PasswordField(
-                  _serverPassword,
-                  label: l10n.serverServerPassword,
-                  helper: widget.saved?.hasServerPassword ?? false
-                      ? l10n.serverPasswordKeep
-                      : l10n.serverPasswordHelp,
-                  isOptional: widget.saved?.hasServerPassword ?? false,
-                ),
-              if (_hasFailed)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(l10n.serverNotSaved, style: danger),
-                ),
-              FilledButton(
-                onPressed: isWaiting ? null : _submit,
-                child: Text(
-                  widget.saved == null ? l10n.serverConnect : l10n.channelsSave,
-                ),
-              ),
-            ],
-          ),
+    return SheetColumn(
+      action: widget.saved == null ? l10n.serverConnect : l10n.channelsSave,
+      isWaiting: isWaiting,
+      failure: _hasFailed ? l10n.serverNotSaved : null,
+      onSubmit: () => unawaited(once(_askAndSave)),
+      children: [
+        ...switch (widget.picked) {
+          final link? => [
+            Text(
+              '${link.host}:${link.port}',
+              textDirection: TextDirection.ltr,
+              style: text.bodySmall!.mono,
+            ),
+            ?warning,
+          ],
+          null => _addressFields(l10n, warning),
+        },
+        NetworkField(
+          _nick,
+          label: l10n.channelsNickname,
+          autofillHint: AutofillHints.nickname,
+          inputFormatters: [
+            FilteringTextInputFormatter.deny(RegExp('[,!@*?:]')),
+            LengthLimitingTextInputFormatter(64),
+          ],
+          validator: (nick) =>
+              nick!.trim().isEmpty ? l10n.serverNickRequired : null,
         ),
-      ),
+        if (widget.link case final link?) ..._linkFields(l10n, link),
+        if (widget.saved == null)
+          SwitchField(
+            l10n.serverLogIn,
+            value: _logsIn,
+            onChanged: (logsIn) => setState(() => _logsIn = logsIn),
+          ),
+        if (_logsIn) ...[
+          ListenableBuilder(
+            listenable: _nick,
+            builder: (context, _) => NetworkField(
+              _account,
+              label: l10n.serverAccount,
+              hint: _nick.text,
+              autofillHint: AutofillHints.username,
+            ),
+          ),
+          PasswordField(_password, label: l10n.serverPassword),
+        ],
+        SwitchField(
+          l10n.serverUsePassword,
+          value: _usesServerPassword,
+          onChanged: (uses) => setState(() => _usesServerPassword = uses),
+        ),
+        if (_usesServerPassword)
+          PasswordField(
+            _serverPassword,
+            label: l10n.serverServerPassword,
+            helper: widget.saved?.hasServerPassword ?? false
+                ? l10n.serverPasswordKeep
+                : l10n.serverPasswordHelp,
+            isOptional: widget.saved?.hasServerPassword ?? false,
+          ),
+      ],
     );
   }
 
