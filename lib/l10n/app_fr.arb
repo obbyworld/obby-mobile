@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} mention} other {{count} mentions}}",
   "unreadMessages": "Non lu",
   "voiceDiscard": "Supprimer",
-  "voiceFailed": "L'enregistrement n'a pas pu être réalisé",
+  "voiceEncrypted": "Enregistrement supprimé. Mettez fin au chiffrement pour enregistrer des messages vocaux",
+  "voiceFailed": "Réessayez l'enregistrement",
   "voiceNotAllowed": "Autorisez l'accès au microphone pour enregistrer du son",
   "voiceRecord": "Enregistrer un message vocal",
   "voiceStop": "Arrêter l'enregistrement",
-  "voiceTooLong": "Durée maximale d'enregistrement atteinte. Enregistrement arrêté : envoyez-le ou supprimez-le"
+  "voiceTooLong": "Envoyez l'enregistrement ou supprimez-le. Il a atteint la durée maximale"
 }

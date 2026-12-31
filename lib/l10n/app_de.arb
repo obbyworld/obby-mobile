@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} Erwähnung} other {{count} Erwähnungen}}",
   "unreadMessages": "Ungelesen",
   "voiceDiscard": "Verwerfen",
-  "voiceFailed": "Die Aufnahme konnte nicht erstellt werden",
+  "voiceEncrypted": "Aufnahme gelöscht. Beende die Verschlüsselung, um Sprachnachrichten aufzunehmen",
+  "voiceFailed": "Versuche die Aufnahme erneut",
   "voiceNotAllowed": "Erlaube den Mikrofonzugriff, um Ton aufzunehmen",
   "voiceRecord": "Sprachnachricht aufnehmen",
   "voiceStop": "Aufnahme beenden",
-  "voiceTooLong": "Die maximale Aufnahmelänge wurde erreicht. Sende die Aufnahme oder verwirf sie"
+  "voiceTooLong": "Sende die Aufnahme oder verwirf sie. Sie hat die maximale Länge erreicht"
 }

@@ -223,6 +223,29 @@ void main() {
     });
   }
 
+  testWidgets('it is deleted when the chat becomes encrypted', (tester) async {
+    final it = await start(tester);
+    await it.show(chat: 'bob');
+    Future<void> become(EncryptionState encryption) => it.know(
+      fileHosts: _host,
+      targets: [targetOf('bob', encryption: encryption)],
+    );
+    await tester.tap(record);
+    await it.hearFromEngine();
+    await hear(tester, it);
+    await become(const EncryptionStateOfferReceived());
+    expect(microphone.isOn, isTrue);
+    await become(const EncryptionStateNegotiating());
+    await it.hearFromEngine();
+    expect(microphone.isOn, isFalse);
+    expect(microphone.alive, 0);
+    expect(
+      find.text('Recording deleted. End encryption to record voice messages'),
+      findsOne,
+    );
+    expect(it.drafts.read(server, 'bob').isEmpty, isTrue);
+  });
+
   testWidgets('it is a draft when the reader leaves the chat', (tester) async {
     final it = await start(tester);
     await tester.tap(record);
@@ -241,7 +264,7 @@ void main() {
     await hear(tester, it, VoiceMessage.longest);
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.textContaining('Reached the maximum'), findsOne);
+    expect(find.textContaining('It reached the longest length'), findsOne);
     await expectPreview(tester, it);
   });
 
@@ -258,7 +281,7 @@ void main() {
       ..hasMicrophone = false;
     await tester.tap(record);
     await it.hearFromEngine();
-    expect(find.text('The recording could not be made'), findsOne);
+    expect(find.text('Try recording again'), findsOne);
     expect(microphone.alive, 0);
     expect(draftOf(it).isEmpty, isTrue);
   });

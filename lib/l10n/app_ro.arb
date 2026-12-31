@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} mențiune} few {{count} mențiuni} other {{count} de mențiuni}}",
   "unreadMessages": "Necitit",
   "voiceDiscard": "Renunță",
-  "voiceFailed": "Înregistrarea nu a putut fi realizată",
+  "voiceEncrypted": "Înregistrarea a fost ștearsă. Oprește criptarea pentru a înregistra mesaje vocale",
+  "voiceFailed": "Încearcă să înregistrezi din nou",
   "voiceNotAllowed": "Permite accesul la microfon pentru a înregistra sunet",
   "voiceRecord": "Înregistrează mesaj vocal",
   "voiceStop": "Oprește înregistrarea",
-  "voiceTooLong": "S-a atins durata maximă de înregistrare. Înregistrarea s-a oprit: trimite-o sau renunță la ea"
+  "voiceTooLong": "Trimite înregistrarea sau renunță la ea. A atins durata maximă"
 }

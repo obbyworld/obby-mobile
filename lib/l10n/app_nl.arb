@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} vermelding} other {{count} vermeldingen}}",
   "unreadMessages": "Ongelezen",
   "voiceDiscard": "Verwerpen",
-  "voiceFailed": "De opname kon niet worden gemaakt",
+  "voiceEncrypted": "Opname verwijderd. Beëindig de versleuteling om spraakberichten op te nemen",
+  "voiceFailed": "Probeer opnieuw op te nemen",
   "voiceNotAllowed": "Sta microfoontoegang toe om geluid op te nemen",
   "voiceRecord": "Spraakbericht opnemen",
   "voiceStop": "Opname stoppen",
-  "voiceTooLong": "Maximale opnameduur bereikt. Opname gestopt: verzend of verwerp hem"
+  "voiceTooLong": "Verzend de opname of verwerp hem. De maximale duur is bereikt"
 }

@@ -1425,9 +1425,10 @@
   },
   "unreadMessages": "Unread",
   "voiceDiscard": "Discard",
-  "voiceFailed": "The recording could not be made",
+  "voiceEncrypted": "Recording deleted. End encryption to record voice messages",
+  "voiceFailed": "Try recording again",
   "voiceNotAllowed": "Allow microphone access to record sound",
   "voiceRecord": "Record voice message",
   "voiceStop": "Stop recording",
-  "voiceTooLong": "Reached the maximum recording length. Recording stopped: send it, or discard it"
+  "voiceTooLong": "Send or discard the recording. It reached the longest length"
 }

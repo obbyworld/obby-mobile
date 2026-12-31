@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} menzione} other {{count} menzioni}}",
   "unreadMessages": "Non letto",
   "voiceDiscard": "Elimina",
-  "voiceFailed": "Non è stato possibile effettuare la registrazione",
+  "voiceEncrypted": "Registrazione eliminata. Termina la crittografia per registrare messaggi vocali",
+  "voiceFailed": "Prova a registrare di nuovo",
   "voiceNotAllowed": "Consenti l'accesso al microfono per registrare l'audio",
   "voiceRecord": "Registra messaggio vocale",
   "voiceStop": "Ferma registrazione",
-  "voiceTooLong": "Raggiunta la durata massima di registrazione. Registrazione interrotta: inviala o eliminala"
+  "voiceTooLong": "Invia la registrazione o eliminala. Ha raggiunto la durata massima"
 }

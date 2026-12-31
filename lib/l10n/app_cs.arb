@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} zmínka} few {{count} zmínky} other {{count} zmínek}}",
   "unreadMessages": "Nepřečtené",
   "voiceDiscard": "Zahodit",
-  "voiceFailed": "Nahrávku se nepodařilo pořídit",
+  "voiceEncrypted": "Nahrávka byla smazána. Chcete-li nahrávat hlasové zprávy, ukončete šifrování",
+  "voiceFailed": "Zkuste nahrávat znovu",
   "voiceNotAllowed": "Povolte přístup k mikrofonu pro nahrávání zvuku",
   "voiceRecord": "Nahrát hlasovou zprávu",
   "voiceStop": "Zastavit nahrávání",
-  "voiceTooLong": "Bylo dosaženo maximální délky nahrávky. Nahrávání bylo zastaveno: odešlete ji, nebo ji zahoďte"
+  "voiceTooLong": "Odešlete nahrávku, nebo ji zahoďte. Dosáhla maximální délky"
 }

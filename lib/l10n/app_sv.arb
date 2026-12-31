@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} omnämnande} other {{count} omnämnanden}}",
   "unreadMessages": "Oläst",
   "voiceDiscard": "Förkasta",
-  "voiceFailed": "Inspelningen kunde inte göras",
+  "voiceEncrypted": "Inspelningen togs bort. Avsluta krypteringen för att spela in röstmeddelanden",
+  "voiceFailed": "Försök spela in igen",
   "voiceNotAllowed": "Tillåt mikrofonåtkomst för att spela in ljud",
   "voiceRecord": "Spela in röstmeddelande",
   "voiceStop": "Stoppa inspelning",
-  "voiceTooLong": "Maximal inspelningslängd har nåtts. Inspelningen stoppades: skicka den eller förkasta den"
+  "voiceTooLong": "Skicka inspelningen eller förkasta den. Den har nått maximal längd"
 }

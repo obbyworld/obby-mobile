@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} bahsetme} other {{count} bahsetme}}",
   "unreadMessages": "Okunmadı",
   "voiceDiscard": "Sil",
-  "voiceFailed": "Kayıt yapılamadı",
+  "voiceEncrypted": "Kayıt silindi. Sesli mesaj kaydetmek için şifrelemeyi sonlandırın",
+  "voiceFailed": "Yeniden kaydetmeyi deneyin",
   "voiceNotAllowed": "Ses kaydetmek için mikrofon erişimine izin verin",
   "voiceRecord": "Sesli mesaj kaydet",
   "voiceStop": "Kaydı durdur",
-  "voiceTooLong": "Maksimum kayıt süresine ulaşıldı. Kayıt durduruldu: gönderebilirsin ya da silebilirsin"
+  "voiceTooLong": "Kaydı gönderin ya da silin. En uzun süreye ulaştı"
 }

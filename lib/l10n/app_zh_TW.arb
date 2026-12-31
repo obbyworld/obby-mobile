@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, other {{count} 則提及}}",
   "unreadMessages": "未讀",
   "voiceDiscard": "捨棄",
-  "voiceFailed": "無法完成錄音",
+  "voiceEncrypted": "錄音已刪除。請結束加密以錄製語音訊息",
+  "voiceFailed": "請重新錄音",
   "voiceNotAllowed": "允許存取麥克風以錄製聲音",
   "voiceRecord": "錄製語音訊息",
   "voiceStop": "停止錄音",
-  "voiceTooLong": "已達到最長錄製時間，錄製已停止：傳送或捨棄"
+  "voiceTooLong": "請傳送或捨棄錄音。已達到最長時間"
 }

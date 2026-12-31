@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} wzmianka} few {{count} wzmianki} many {{count} wzmianek} other {{count} wzmianki}}",
   "unreadMessages": "Nieprzeczytane",
   "voiceDiscard": "Odrzuć",
-  "voiceFailed": "Nie udało się wykonać nagrania",
+  "voiceEncrypted": "Nagranie usunięto. Zakończ szyfrowanie, aby nagrywać wiadomości głosowe",
+  "voiceFailed": "Spróbuj nagrać ponownie",
   "voiceNotAllowed": "Zezwól na dostęp do mikrofonu, aby nagrywać dźwięk",
   "voiceRecord": "Nagraj wiadomość głosową",
   "voiceStop": "Zatrzymaj nagrywanie",
-  "voiceTooLong": "Osiągnięto maksymalny czas nagrywania. Nagrywanie zatrzymane: wyślij nagranie lub je odrzuć"
+  "voiceTooLong": "Wyślij nagranie lub je odrzuć. Osiągnęło maksymalną długość"
 }

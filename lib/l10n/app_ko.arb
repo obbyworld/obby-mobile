@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, other {멘션 {count}개}}",
   "unreadMessages": "읽지 않음",
   "voiceDiscard": "삭제",
-  "voiceFailed": "녹음할 수 없습니다",
+  "voiceEncrypted": "녹음이 삭제되었습니다. 음성 메시지를 녹음하려면 암호화를 종료하세요",
+  "voiceFailed": "다시 녹음하세요",
   "voiceNotAllowed": "소리를 녹음하려면 마이크 접근을 허용하세요",
   "voiceRecord": "음성 메시지 녹음",
   "voiceStop": "녹음 중지",
-  "voiceTooLong": "최대 녹음 시간에 도달하여 녹음이 중지되었습니다. 보내거나 삭제하세요"
+  "voiceTooLong": "녹음을 보내거나 삭제하세요. 최대 길이에 도달했습니다"
 }

@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} maininta} other {{count} mainintaa}}",
   "unreadMessages": "Lukematta",
   "voiceDiscard": "Hylkää",
-  "voiceFailed": "Tallennusta ei voitu tehdä",
-  "voiceNotAllowed": "Salli mikrofonin käyttö äänen tallentamiseen",
+  "voiceEncrypted": "Nauhoitus poistettiin. Lopeta salaus, jos haluat nauhoittaa ääniviestejä",
+  "voiceFailed": "Yritä nauhoittaa uudelleen",
+  "voiceNotAllowed": "Salli mikrofonin käyttö äänen nauhoittamiseen",
   "voiceRecord": "Nauhoita ääniviesti",
   "voiceStop": "Lopeta nauhoitus",
-  "voiceTooLong": "Nauhoituksen enimmäispituus saavutettiin. Lähetä nauhoitus tai hylkää se"
+  "voiceTooLong": "Lähetä nauhoitus tai hylkää se. Se saavutti enimmäispituuden"
 }

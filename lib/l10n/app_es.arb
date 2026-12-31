@@ -831,9 +831,10 @@
   "unreadMentions": "{count, plural, one {{count} mención} other {{count} menciones}}",
   "unreadMessages": "No leído",
   "voiceDiscard": "Descartar",
-  "voiceFailed": "No se pudo realizar la grabación",
+  "voiceEncrypted": "Grabación eliminada. Termina el cifrado para grabar mensajes de voz",
+  "voiceFailed": "Intenta grabar de nuevo",
   "voiceNotAllowed": "Permite el acceso al micrófono para grabar sonido",
   "voiceRecord": "Grabar mensaje de voz",
   "voiceStop": "Detener grabación",
-  "voiceTooLong": "Se alcanzó la duración máxima de grabación. La grabación se detuvo: envíala o descártala"
+  "voiceTooLong": "Envía la grabación o descártala. Alcanzó la duración máxima"
 }

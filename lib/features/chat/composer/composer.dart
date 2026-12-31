@@ -418,6 +418,7 @@ class _ComposerState extends State<Composer> {
         .notAllowed => texts.voiceNotAllowed,
         .failed => texts.voiceFailed,
         .tooLong => texts.voiceTooLong,
+        .encrypted => texts.voiceEncrypted,
       },
     );
   }
@@ -640,6 +641,7 @@ class _ComposerState extends State<Composer> {
 
   void _onState() {
     _problem.value = _findProblem();
+    if (_isSecret) _voice.refuse();
     _sendHeld();
   }
 
@@ -665,8 +667,15 @@ class _ComposerState extends State<Composer> {
       _session.targetOf(_readers).value?.encryption ??
       const EncryptionStateNone();
 
-  bool get _isSecret =>
-      _encryption is! EncryptionStateNone || _waitsForEncryption([_readers]);
+  /// An offer of theirs changes nothing until the reader accepts it.
+  bool get _isSecret => switch (_encryption) {
+    EncryptionStateNone() ||
+    EncryptionStateOfferReceived() => _waitsForEncryption([_readers]),
+    EncryptionStateNegotiating() ||
+    EncryptionStateEstablished() ||
+    EncryptionStateKeyChanged() ||
+    EncryptionStateStopped() => true,
+  };
 
   /// Whether the engine would give a private message back to us now.
   bool get _awaitsLock =>
