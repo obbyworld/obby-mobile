@@ -4,17 +4,24 @@ import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
+import 'package:obby_mobile/engine/calls/spotlight.dart';
 import 'package:obby_mobile/engine/session.dart';
 
 /// The one call the reader can be in, whatever the server.
 final class Calls {
-  new(this._values);
+  new(this._values) {
+    phone = CallPhone(this);
+  }
 
   final ValueStore _values;
+  late final CallPhone phone;
 
   /// It stays after it is over, until the reader has seen why.
   ValueListenable<Call?> get current => _current;
   final ValueNotifier<Call?> _current = ValueNotifier(null);
+
+  late final ValueListenable<Spotlight?> spotlight = SpotlightFinder(_current);
 
   StreamSubscription<void>? _sessionOver;
 

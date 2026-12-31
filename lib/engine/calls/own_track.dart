@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/media_link.dart';
 
 enum CaptureSource { microphone, camera, screen }
@@ -19,6 +22,10 @@ enum CaptureState {
 
   /// The system gave it to someone else, so nothing leaves the phone.
   taken,
+
+  /// It waits for the reader to come back to the app, so nothing leaves the
+  /// phone.
+  away,
 
   /// The reader or the system does not allow it.
   denied,
@@ -54,8 +61,19 @@ final class OwnTrack {
   set wish(CaptureSource? wish) {
     if (wish == _wish) return;
     _wish = wish;
+    _deadline = null;
     _change();
   }
+
+  /// Whether the system may still have to ask the reader.
+  bool get isUndecided => switch (_now.value.state) {
+    .off => _wish != null,
+    .starting => true,
+    .on || .taken || .away || .denied || .failed => false,
+  };
+
+  /// Without a tap, so only while it is not too late.
+  void captureAgain() => isTooLate ? giveUp() : _change();
 
   /// The reader has seen why it does not run.
   void forgetProblem() => _now.value = _nothing;
@@ -83,12 +101,34 @@ final class OwnTrack {
     _isTaken = isTaken;
     if (_now.value case (:final source?, state: .on || .taken, :final stream?)
         when source != .screen) {
-      _send(source, stream);
+      isTooLate ? giveUp() : _send(source, stream);
     }
   }
 
   bool _isTaken = false;
+
+  /// Whether nobody sees the app. Nothing films then.
+  bool get isOutOfSight => _isOutOfSight;
+  bool _isOutOfSight = false;
+  set isOutOfSight(bool isOutOfSight) {
+    if (isOutOfSight == _isOutOfSight) return;
+    _isOutOfSight = isOutOfSight;
+    if (_wish != .camera) return;
+    if (isOutOfSight) {
+      _deadline ??= clock.now().add(patience);
+      _change();
+    } else {
+      captureAgain();
+    }
+  }
+
   Timer? _giveUp;
+
+  /// Until when it may go on without a tap, while it is taken or away.
+  DateTime? _deadline;
+
+  /// The clock of a timer stands still while the phone sleeps.
+  bool get isTooLate => _deadline?.isBefore(clock.now()) ?? false;
 
   /// What the others may think we send.
   CaptureSource? _told;
@@ -121,9 +161,10 @@ final class OwnTrack {
     try {
       await link.send(_kind, null);
       if (!_isDone) return;
-      if (_told case final told? when told != wish) _tell(told, .off);
-      if (wish == null) {
-        _now.value = _nothing;
+      final isAway = _isOutOfSight && wish == .camera;
+      if (_told case final told? when told != wish || isAway) _tell(told, .off);
+      if (wish == null || isAway) {
+        _now.value = (source: wish, state: isAway ? .away : .off, stream: null);
         return;
       }
       _now.value = (source: wish, state: .starting, stream: null);
@@ -145,7 +186,8 @@ final class OwnTrack {
     final isTaken = _isTaken && source != .screen;
     stream.getTracks().single.enabled = !isTaken;
     _giveUp?.cancel();
-    if (isTaken) _giveUp = Timer(patience, () => _fail(.failed));
+    _deadline = isTaken ? _deadline ?? clock.now().add(patience) : null;
+    if (isTaken) _giveUp = Timer(patience, giveUp);
     _now.value = (
       source: source,
       state: isTaken ? .taken : .on,
@@ -154,12 +196,22 @@ final class OwnTrack {
     _tell(source, isTaken ? .off : .on);
   }
 
+  /// The reader has to turn it on again.
+  void giveUp() => _fail(.failed);
+
   void _fail(CaptureState state) {
     final source = _wish;
     _stop();
-    _wish = null;
+    _wish = _deadline = null;
     _now.value = (source: source, state: state, stream: null);
     if (_told case final told?) _tell(told, .off);
+    if (_link case final link?) {
+      _steps = inOrder(
+        _steps,
+        // The connection may be over by then.
+        () => link.send(_kind, null).onError((_, _) {}, test: isMediaFailure),
+      );
+    }
   }
 
   static void _drop(MediaStream stream) {
@@ -170,13 +222,7 @@ final class OwnTrack {
   }
 
   Future<MediaStream> _capture(CaptureSource source) => switch (source) {
-    .microphone => navigator.mediaDevices.getUserMedia({
-      'audio': {
-        'echoCancellation': _values.of(Setting.echoCancellation).value,
-        'noiseSuppression': _values.of(Setting.noiseSuppression).value,
-        'autoGainControl': _values.of(Setting.autoGain).value,
-      },
-    }),
+    .microphone => _captureMicrophone(),
     .camera => navigator.mediaDevices.getUserMedia({
       'video': {
         'facingMode': switch (_values.of(Setting.cameraFacing).value) {
@@ -188,8 +234,39 @@ final class OwnTrack {
         'frameRate': 30,
       },
     }),
-    .screen => navigator.mediaDevices.getDisplayMedia({'video': true}),
+    .screen => _captureScreen(),
   };
+
+  Future<MediaStream> _captureMicrophone() async {
+    final stream = await navigator.mediaDevices.getUserMedia({
+      'audio': {
+        'echoCancellation': _values.of(Setting.echoCancellation).value,
+        'noiseSuppression': _values.of(Setting.noiseSuppression).value,
+        'autoGainControl': _values.of(Setting.autoGain).value,
+      },
+    });
+    await CallPhone.prepareMicrophone();
+    return stream;
+  }
+
+  Future<MediaStream> _captureScreen() async {
+    final isAllowed = await Helper.requestCapturePermission();
+    // The call may be over by the time the reader answers.
+    if (!isAllowed || !_isDone) {
+      throw PlatformException(code: 'NotAllowedError');
+    }
+    await CallPhone.announceScreen();
+    final stream = await navigator.mediaDevices.getDisplayMedia({
+      'video': true,
+    });
+    try {
+      await CallPhone.watchScreen(stream.getTracks().single.id!);
+    } on PlatformException {
+      _drop(stream);
+      rethrow;
+    }
+    return stream;
+  }
 
   void _tell(CaptureSource source, OnOff state) {
     _told = state == .on ? source : null;

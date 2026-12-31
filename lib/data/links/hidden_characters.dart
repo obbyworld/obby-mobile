@@ -48,6 +48,11 @@ String? displayNameIn(Map<String, String> metadata) =>
       final name => name,
     };
 
+/// What we call the channel [name], which has this [metadata].
+String channelTitle(String name, Map<String, String> metadata) =>
+    displayNameIn(metadata) ??
+    shownName(name.replaceFirst(RegExp(r'^[#^$](?=.)'), ''));
+
 String _replaceHidden(String text, String mark) {
   final joiners = {
     for (final match in _visibleJoiner.allMatches(text)) match.start,

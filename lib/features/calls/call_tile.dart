@@ -57,6 +57,7 @@ class CallTile extends StatelessWidget {
             ?_spokenMic(l10n),
             if (isSpeaking) l10n.callsSpeaking,
             if (caller.isHandUp) l10n.callsHandUp,
+            if (caller.isScreen) l10n.callsShareScreen,
             ?reaction,
           ].join(', '),
           button: onTap != null,
@@ -183,6 +184,8 @@ class _Plate extends StatelessWidget {
           children: [
             if (caller.isHandUp)
               Icon(Icons.back_hand_rounded, size: 16, color: colors.accent),
+            if (caller.isScreen)
+              Icon(Icons.screen_share_rounded, size: 16, color: colors.ok),
             if (caller.isPublisher)
               ?switch (caller.mic) {
                 OnOff.on => Icon(Icons.mic_rounded, size: 16, color: colors.ok),

@@ -8,9 +8,11 @@ String? whyOver(L10n l10n, CallEnd reason) => switch (reason) {
   CallEndLeft() => null,
   CallEndParted() || CallEndNotInChannel() => l10n.callsParted,
   CallEndKicked() => l10n.callsKicked,
-  CallEndQuit() || CallEndDisconnected() || CallEndRemoved() => l10n.callsLost,
+  CallEndQuit() ||
+  CallEndDisconnected() ||
+  CallEndRemoved() ||
+  CallEndNickChanged() => l10n.callsLost,
   CallEndChannelRenamed(:final to) => l10n.callsRenamed(shownName(to)),
-  CallEndNickChanged() => l10n.callsNickChanged,
   CallEndRefused(error: 'room_full') => l10n.callsFull,
   CallEndRefused() => l10n.callsRefused,
   CallEndUnanswered() => l10n.callsUnanswered,
@@ -18,8 +20,20 @@ String? whyOver(L10n l10n, CallEnd reason) => switch (reason) {
   CallEndTakenOver() => l10n.callsTakenOver,
 };
 
-/// How far a call is, on one line.
-String statusOf(L10n l10n, Call call) => switch (call.phase.value) {
+Map<String, String> _metadataOf(Call call) =>
+    call.session.targetOf(call.channel).value?.channelMetadata ?? const {};
+
+/// The channel, as the lists of chats call it.
+String titleOf(Call call) => channelTitle(call.channel, _metadataOf(call));
+
+/// How far a call is, on one line, after the real name of a channel that calls
+/// itself something else.
+String statusOf(L10n l10n, Call call) => [
+  if (displayNameIn(_metadataOf(call)) != null) shownName(call.channel),
+  _phaseOf(l10n, call),
+].join(' · ');
+
+String _phaseOf(L10n l10n, Call call) => switch (call.phase.value) {
   CallJoining() => l10n.channelsConnecting,
   CallNeedsConsent() => l10n.callsJoin,
   CallRunning() => l10n.channelsInCall(

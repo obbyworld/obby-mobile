@@ -1,19 +1,16 @@
 package world.obby.mobile
 
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -78,7 +75,11 @@ class PlayingNow(private val context: Context, messenger: BinaryMessenger) {
         if (isVideo) return
         if (isPlaying) wakeLock.acquire() else wakeLock.release()
         try {
-            PlayingService.show(context, notification(session, call, isPlaying))
+            PlayingService.show(
+                context,
+                notification(session, call, isPlaying),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            )
         } catch (_: IllegalStateException) {
             tell("pause")
             hide()
@@ -161,19 +162,10 @@ class PlayingNow(private val context: Context, messenger: BinaryMessenger) {
         val turn =
             if (isPlaying) button(android.R.drawable.ic_media_pause, call.argument("pause"), PAUSE)
             else button(android.R.drawable.ic_media_play, call.argument("play"), PLAY)
-        return builder(call.argument("kind")!!)
-            .setSmallIcon(R.drawable.ic_notification)
+        return context
+            .notificationIn(CHANNEL, call.argument("kind")!!)
             .setContentTitle(call.argument("title"))
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    context,
-                    0,
-                    context.packageManager.getLaunchIntentForPackage(context.packageName),
-                    PendingIntent.FLAG_IMMUTABLE,
-                )
-            )
-            .setDeleteIntent(press(STOP))
-            .setShowWhen(false)
+            .setDeleteIntent(context.press(STOP))
             .addAction(turn)
             .addAction(
                 button(android.R.drawable.ic_menu_close_clear_cancel, call.argument("stop"), STOP)
@@ -186,28 +178,11 @@ class PlayingNow(private val context: Context, messenger: BinaryMessenger) {
             .build()
     }
 
-    private fun builder(kind: String): Notification.Builder {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            @Suppress("DEPRECATION")
-            return Notification.Builder(context)
-        }
-        context
-            .getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(
-                NotificationChannel(CHANNEL, kind, NotificationManager.IMPORTANCE_LOW)
-            )
-        return Notification.Builder(context, CHANNEL)
-    }
-
     private fun button(icon: Int, label: String?, action: String) =
-        Notification.Action.Builder(Icon.createWithResource(context, icon), label, press(action))
+        Notification.Action.Builder(
+                Icon.createWithResource(context, icon),
+                label,
+                context.press(action),
+            )
             .build()
-
-    private fun press(action: String) =
-        PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(action).setPackage(context.packageName),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
 }

@@ -26,6 +26,8 @@ android {
         versionName = flutter.versionName
     }
 
+    testBuildType = "release"
+
     buildTypes {
         release {
             // Signing with the debug keys for now, so `flutter run --release` works.
@@ -38,6 +40,14 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // OngoingCall steers the sound of the plugin for calls, which brings both to the app. Take the
+    // versions of its build.gradle.
+    compileOnly("io.github.webrtc-sdk:android:150.7871.10")
+    compileOnly("com.github.davidliu:audioswitch:039a35aefab7747c557242fa216c9ea11743b604")
+    testImplementation("junit:junit:4.13.2")
 }
 
 flutter {

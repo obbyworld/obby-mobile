@@ -65,15 +65,128 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('without the permission the page says what to do', (
+  testWidgets('the reader chooses where the sound comes out', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    final button = find.byTooltip('Sound output');
+    Map<String, Object> device(String route, {bool isUsed = false}) => {
+      'route': route,
+      'name': route == 'bluetooth' ? 'Buds' : '',
+      'isUsed': isUsed,
+    };
+    await stage.hearPhone('devices', [device('speaker', isUsed: true)]);
+    await tester.pump();
+    expect(button, findsNothing);
+    await stage.hearPhone('devices', [
+      device('speaker', isUsed: true),
+      device('earpiece'),
+    ]);
+    await tester.pump();
+    await tester.tap(button);
+    expect(stage.toldPhone.last.arguments, 'earpiece');
+    await stage.hearPhone('devices', [
+      device('speaker'),
+      device('earpiece', isUsed: true),
+      device('bluetooth'),
+    ]);
+    await tester.pump();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buds'));
+    await tester.pumpAndSettle();
+    expect(stage.toldPhone.last.arguments, 'bluetooth');
+  });
+
+  testWidgets('the phone shows the call in the language of the reader', (
     tester,
   ) async {
     final stage = await CallStage.start(tester);
-    stage.webRtc.refusal = 'NotAllowedError';
+    await openCall(
+      tester,
+      stage,
+      isPageOpen: false,
+      look: const Look(locale: Locale('de')),
+    );
+    await stage.join();
+    expect(stage.shownByPhone, containsPair('title', 'Sprachanruf'));
+  });
+
+  testWidgets('the phone stays on while the page shows a picture', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    Iterable<Object?> asked() => stage.toldPhone
+        .where((it) => it.method == 'keepScreenOn')
+        .map((it) => it.arguments);
+    await stage.joinAndConnect();
+    await stage.show([caller('ada', video: .on)]);
+    await openCall(tester, stage);
+    expect(asked(), isEmpty);
+    await stage.showPicturesOf(['ada']);
+    expect(asked(), [true]);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(asked(), [true, false]);
+  });
+
+  testWidgets('sharing the screen shows wherever the reader goes', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
     await openCall(tester, stage);
-    expect(find.text('Allow microphone access in settings to talk'), findsOne);
-    expect(inTile('maya', Icons.mic_off_rounded), findsOne);
+    final button = find.byTooltip('Share screen');
+    await tester.tap(button);
+    await stage.settle();
+    await tester.pump();
+    expect(stage.webRtc.sent, contains('screen'));
+    expect(find.byIcon(Icons.screen_share_rounded), findsNWidgets(2));
+    expect(find.byType(PictureView), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await stage.settle();
+    await tester.pump();
+    expect(stage.webRtc.sent, {'microphone'});
+    expect(button, findsNothing);
+  });
+
+  testWidgets('there is no way to share the screen where we cannot', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    expect(find.byTooltip('Share screen'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets(
+    'without the permission the page says what to do and leads there',
+    (tester) async {
+      final stage = await CallStage.start(tester);
+      stage.webRtc.refusal = 'NotAllowedError';
+      await stage.joinAndConnect();
+      await openCall(tester, stage);
+      expect(
+        find.text('Allow microphone access in settings to talk'),
+        findsOne,
+      );
+      expect(inTile('maya', Icons.mic_off_rounded), findsOne);
+      await tester.tap(find.text('Open settings'));
+      expect(stage.toldPhone.last.method, 'openSettings');
+    },
+  );
+
+  testWidgets('a camera that fails has nothing to set', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    stage.webRtc.refusal = 'NotReadableError';
+    stage.call.picture.wish = .camera;
+    await stage.settle();
+    expect(find.byTooltip('Close'), findsOne);
+    expect(find.text('Open settings'), findsNothing);
   });
 
   testWidgets('only pictures on the screen are drawn', (tester) async {
@@ -129,6 +242,19 @@ void main() {
     expect(find.byType(CallTile), findsNWidgets(3));
   });
 
+  testWidgets('a channel that calls itself something else shows both names', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(
+      tester,
+      metadata: const {'display-name': 'Tea time'},
+    );
+    await stage.joinAndConnect();
+    await openCall(tester, stage, isPageOpen: false);
+    expect(find.text('Tea time'), findsOne);
+    expect(find.textContaining('^talk · '), findsOne);
+  });
+
   testWidgets('leaving the page keeps the call, and the bar leaves it', (
     tester,
   ) async {
@@ -141,7 +267,7 @@ void main() {
     await tester.tap(find.byTooltip('Microphone'));
     await stage.settle();
     expect(stage.webRtc.sent, isEmpty);
-    await tester.tap(find.text(callChannel));
+    await tester.tap(find.text('talk'));
     await tester.pumpAndSettle();
     expect(find.text('Another chat'), findsNothing);
     await tester.tap(find.byTooltip('Back'));
@@ -149,7 +275,7 @@ void main() {
     await tester.tap(find.byTooltip('Leave call'));
     await tester.pumpAndSettle();
     expect(stage.calls.current.value, isNull);
-    expect(find.text(callChannel), findsNothing);
+    expect(find.text('talk'), findsNothing);
   });
 
   testWidgets('leaving on the bar while the page closes keeps the chat', (
@@ -220,7 +346,7 @@ void main() {
     expect(note, findsNothing);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(callChannel));
+    await tester.tap(find.text('talk'));
     await tester.pumpAndSettle();
     await stage.hearEnd(const CallEndDisconnected());
     await stage.hearThatWeAreInTheChannel();
@@ -332,13 +458,10 @@ void main() {
     await stage.joinAndConnect();
     await openCall(tester, stage, isPageOpen: false);
     await stage.hearEnd(const CallEndKicked(by: 'ada'));
-    expect(
-      find.text('$callChannel: You were removed from the channel'),
-      findsOne,
-    );
+    expect(find.text('talk: You were removed from the channel'), findsOne);
     await tester.tap(find.byTooltip('Close'));
     await tester.pump();
-    expect(find.textContaining(callChannel), findsNothing);
+    expect(find.textContaining('talk'), findsNothing);
   });
 
   testWidgets('who only watches has no microphone and can raise a hand', (
@@ -400,6 +523,10 @@ void main() {
   ) async {
     final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
+    await stage.hearPhone('devices', [
+      {'route': 'speaker', 'name': '', 'isUsed': true},
+      {'route': 'earpiece', 'name': '', 'isUsed': false},
+    ]);
     for (final size in const [Size(320, 568), Size(568, 320)]) {
       await openCall(tester, stage, look: Look(size: size, textScale: 2));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

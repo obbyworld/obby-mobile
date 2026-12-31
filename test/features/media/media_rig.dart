@@ -11,6 +11,7 @@ import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/spotlight.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
@@ -79,6 +80,8 @@ final class MediaRig {
   late final ServerMedia media;
   final MediaPlayer player = MediaPlayer();
   final players = FakePlayers();
+
+  final ValueNotifier<Spotlight?> call = ValueNotifier(null);
 
   /// The messages the reader went to from the mini player.
   final shown = <Playable>[];
@@ -150,6 +153,8 @@ final class MediaRig {
           textDirection: direction,
           child: SmallWindow(
             player,
+            call: call,
+            callBuilder: (_) => const Text('call'),
             child: SystemControls(player, child: child!),
           ),
         ),

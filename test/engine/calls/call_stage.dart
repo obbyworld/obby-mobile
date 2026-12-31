@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -42,13 +45,19 @@ final class CallStage {
     String relay = callRelay,
     bool hasRelay = true,
     VoiceRole role = .publisher,
+    Map<String, String> metadata = const {},
   }) async {
     final stage = CallStage._(tester, PlayedWebRtc());
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('world.obby.mobile/call'),
       (call) async {
-        stage.toldPhone.add(call.method);
-        return null;
+        stage.toldPhone.add(call);
+        if (call.method == stage.phoneFailsAt) {
+          throw PlatformException(code: call.method);
+        }
+        return call.method == 'awaitCamera'
+            ? await stage.cameraIsFree?.future
+            : null;
       },
     );
     stage
@@ -64,7 +73,8 @@ final class CallStage {
         onCall: () => stage._room,
         onRead: (call) => switch (call) {
           Read<List<TargetSummary>>() => [
-            for (final channel in stage.channels) sampleTarget(channel),
+            for (final channel in stage.channels)
+              sampleTarget(channel, metadata: metadata),
           ],
           _ => null,
         },
@@ -93,7 +103,29 @@ final class CallStage {
   final List<VoiceSignal> said = [];
 
   /// What the system half of the app was asked to do.
-  final List<String> toldPhone = [];
+  final List<MethodCall> toldPhone = [];
+
+  /// Holds the answer back whether we may open the camera again.
+  Completer<bool>? cameraIsFree;
+
+  /// What it cannot do.
+  String? phoneFailsAt;
+
+  Map<Object?, Object?> get shownByPhone =>
+      toldPhone.last.arguments as Map<Object?, Object?>;
+
+  /// How often we heard that the others hear us again.
+  int get returnSounds =>
+      toldPhone.where((it) => it.method == 'playReturn').length;
+
+  Future<void> hearPhone(String method, [Object? arguments]) =>
+      _tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'world.obby.mobile/call',
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall(method, arguments),
+        ),
+        null,
+      );
   List<ObbyEvent> _news = [];
 
   /// Where we are.
@@ -139,6 +171,16 @@ final class CallStage {
     await _tester.runAsync(
       () async => session.send(const CommandRequestCallOffer(channel: '')),
     );
+    await settle();
+  }
+
+  Future<void> sendToBackground() =>
+      hearLifecycle(const [.inactive, .hidden, .paused]);
+  Future<void> bringBack() =>
+      hearLifecycle(const [.hidden, .inactive, .resumed]);
+
+  Future<void> hearLifecycle(List<AppLifecycleState> states) async {
+    states.forEach(_tester.binding.handleAppLifecycleStateChanged);
     await settle();
   }
 

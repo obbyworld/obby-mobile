@@ -107,7 +107,8 @@ final class Cable {
 
   final ServerSocket _server;
   final int _target;
-  final List<Socket> _ends = [];
+  final List<({Socket near, Socket far})> _links = [];
+  final Set<Socket> _lost = {};
   int joins = 0;
 
   int get port => _server.port;
@@ -115,18 +116,39 @@ final class Cable {
   Future<void> _join(Socket near) async {
     joins++;
     final far = await Socket.connect('127.0.0.1', _target);
-    _ends.addAll([near, far]);
+    _links.add((near: near, far: far));
     for (final (from, to) in [(near, far), (far, near)]) {
       to.done.ignore();
-      from.listen(to.add, onDone: to.destroy, onError: (Object _) {});
+      from.listen(
+        (bytes) => _lost.contains(near) ? null : to.add(bytes),
+        onDone: () => _lost.contains(near) ? null : to.destroy(),
+        onError: (Object _) {},
+      );
     }
   }
 
   void cut() {
-    for (final end in _ends) {
-      end.destroy();
+    for (final (:near, :far) in _links) {
+      near.destroy();
+      far.destroy();
     }
-    _ends.clear();
+    _links.clear();
+  }
+
+  /// Cuts only our side, as a change of network does. The server keeps what it
+  /// had until the test calls what this returns.
+  void Function() lose() {
+    final links = [..._links];
+    _links.clear();
+    for (final (:near, far: _) in links) {
+      _lost.add(near);
+      near.destroy();
+    }
+    return () {
+      for (final (near: _, :far) in links) {
+        far.destroy();
+      }
+    };
   }
 
   Future<void> remove() async {

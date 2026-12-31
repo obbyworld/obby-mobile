@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
         var isHidden = false
         lateinit var smallWindow: SmallWindow
         lateinit var received: ReceivedFiles
+        lateinit var ongoingCall: OngoingCall
     }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
@@ -41,7 +42,7 @@ class MainActivity : FlutterActivity() {
             Pictures(it.dartExecutor.binaryMessenger)
             received = ReceivedFiles(applicationContext, it.dartExecutor.binaryMessenger)
             PlayingNow(applicationContext, it.dartExecutor.binaryMessenger)
-            OngoingCall(it.dartExecutor.binaryMessenger)
+            ongoingCall = OngoingCall(applicationContext, it.dartExecutor.binaryMessenger)
             smallWindow = SmallWindow(it.dartExecutor.binaryMessenger)
             engine = it
         }
@@ -51,6 +52,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         applyHiding()
         smallWindow.attach(this)
+        ongoingCall.attach(this)
         if (savedInstanceState == null) open(intent)
     }
 
@@ -66,7 +68,17 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         smallWindow.detach(this)
+        ongoingCall.detach(this)
         super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        ongoingCall.onPermission()
     }
 
     override fun onUserLeaveHint() {

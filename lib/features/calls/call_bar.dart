@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/features/calls/call_controls.dart';
@@ -11,7 +10,7 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 /// Puts the call the reader is in above everything else they open.
-class CallFrame extends StatelessWidget {
+class CallFrame extends StatefulWidget {
   const new(this.calls, {required this.onOpen, required this.child, super.key});
 
   final Calls calls;
@@ -21,8 +20,25 @@ class CallFrame extends StatelessWidget {
   final Widget child;
 
   @override
+  State<CallFrame> createState() => _CallFrameState();
+}
+
+class _CallFrameState extends State<CallFrame> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final l10n = L10n.of(context);
+    widget.calls.phone.words = (
+      title: l10n.callsVoiceCall,
+      leave: l10n.callsLeave,
+      camera: l10n.callsCameraOn,
+      screen: l10n.callsScreenOn,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: calls.current,
+    valueListenable: widget.calls.current,
     builder: (context, call, _) => Material(
       child: Column(
         children: [
@@ -31,14 +47,14 @@ class CallFrame extends StatelessWidget {
               color: ObbyColors.of(context).raised,
               child: SafeArea(
                 bottom: false,
-                child: _CallBar(calls, call, onOpen),
+                child: _CallBar(widget.calls, call, widget.onOpen),
               ),
             ),
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
               removeTop: call != null,
-              child: child,
+              child: widget.child,
             ),
           ),
         ],
@@ -63,7 +79,7 @@ class _CallBar extends StatelessWidget {
     ]),
     builder: (context, _) {
       final l10n = L10n.of(context);
-      final channel = shownName(call.channel);
+      final channel = titleOf(call);
       if (call.phase.value case CallOver(:final reason)) {
         return Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -111,6 +127,7 @@ class _CallBar extends StatelessWidget {
           ),
           for (final button in [
             if (call.picture.wish == .camera) CameraButton(call.picture),
+            if (call.picture.wish == .screen) ScreenButton(call.picture),
             if (call.isPublisher.value) MicrophoneButton(call.sound),
           ])
             SizedBox.square(dimension: kMinInteractiveDimension, child: button),

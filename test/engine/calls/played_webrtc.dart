@@ -48,6 +48,12 @@ final class PlayedWebRtc {
   /// Fails to capture with this.
   String? refusal;
 
+  /// What the reader answers when the system asks for the screen.
+  bool maySeeScreen = true;
+
+  /// Holds that answer back.
+  Completer<void>? screenQuestion;
+
   /// Refuses every description of the server.
   bool isStubborn = false;
 
@@ -55,16 +61,35 @@ final class PlayedWebRtc {
   Completer<void>? question;
   double loudness = 0;
 
+  /// Whether the microphone gives us sound, which also silence is.
+  bool hasSound = true;
+  double _soundLength = 0;
+
   /// How many pictures the camera gave us.
   int pictureCount = 0;
 
   final Set<String> _silenced = {};
 
+  /// The places that may send.
+  final Set<String> _active = {};
+
+  /// Whether WebRTC records. It does so for a place that may send, also when
+  /// that place has no track.
+  bool get records =>
+      hasOpenConnection && _active.contains('$_connection audio');
+
   /// What reaches the server now.
   Set<String> get sent => {
-    for (final track in _trackOfSender.values)
-      if (!_silenced.contains(track)) ?captured[track],
+    for (final MapEntry(key: sender, value: track) in _trackOfSender.entries)
+      if (_active.contains(sender) && !_silenced.contains(track))
+        ?captured[track],
   };
+
+  void _setActive(String sender, Object? settings, String encodings) {
+    final all = (settings! as Map<Object?, Object?>)[encodings]! as List;
+    final isActive = (all.single as Map<Object?, Object?>)['active']! as bool;
+    isActive ? _active.add(sender) : _active.remove(sender);
+  }
 
   bool get hasOpenConnection => !closed.contains(_connection);
 
@@ -106,7 +131,7 @@ final class PlayedWebRtc {
       'ownsTrack': true,
       'track': <Object?, Object?>{},
       'rtpParameters': _parameters([
-        {'active': true},
+        {'active': _active.contains(id)},
       ]),
     },
     'receiver': {
@@ -168,7 +193,9 @@ final class PlayedWebRtc {
         return {'peerConnectionId': id};
       case 'addTransceiver':
         final kind = arguments['mediaType']! as String;
-        return _place('$_connection $kind', kind);
+        final id = '$_connection $kind';
+        _setActive(id, arguments['transceiverInit'], 'sendEncodings');
+        return _place(id, kind);
       case 'getRtpReceiverCapabilities':
         return {
           'codecs': [
@@ -212,6 +239,8 @@ final class PlayedWebRtc {
             arguments['trackId'] as String? ?? '';
         return null;
       case 'rtpSenderSetParameters':
+        final id = arguments['rtpSenderId']! as String;
+        _setActive(id, arguments['parameters'], 'encodings');
         return {'result': true};
       case 'getStats':
         return {
@@ -220,13 +249,20 @@ final class PlayedWebRtc {
               'id': '1',
               'type': 'media-source',
               'timestamp': 1.0,
-              'values': {'audioLevel': loudness, 'frames': pictureCount},
+              'values': {
+                'audioLevel': loudness,
+                'totalSamplesDuration': _soundLength += hasSound ? 0.01 : 0,
+                'frames': pictureCount,
+              },
             },
           ],
         };
       case 'getUserMedia':
         final wanted = arguments['constraints']! as Map<Object?, Object?>;
         return await _capture(wanted['video'] is Map ? 'camera' : 'microphone');
+      case 'requestCapturePermission':
+        await screenQuestion?.future;
+        return maySeeScreen;
       case 'getDisplayMedia':
         return await _capture('screen');
       case 'mediaStreamTrackSetEnable':

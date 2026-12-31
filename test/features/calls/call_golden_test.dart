@@ -36,6 +36,10 @@ void main() {
     testWidgets('call $name', (tester) async {
       final stage = await CallStage.start(tester);
       await stage.joinAndConnect();
+      await stage.hearPhone('devices', [
+        {'route': 'speaker', 'name': '', 'isUsed': true},
+        {'route': 'earpiece', 'name': '', 'isUsed': false},
+      ]);
       await openCall(tester, stage, look: look);
       await stage.show(group);
       await stage.hearSignal(

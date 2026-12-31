@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/camera_watch.dart';
 import 'package:obby_mobile/engine/calls/media_link.dart';
 import 'package:obby_mobile/engine/calls/own_track.dart';
@@ -66,7 +66,7 @@ final class Call {
     this.sound = OwnTrack(.RTCRtpMediaTypeAudio, _values, _say, wish: sound);
     this.picture = OwnTrack(.RTCRtpMediaTypeVideo, _values, _say, wish: picture)
       ..now.addListener(_resizePicture);
-    CameraWatch(this.picture);
+    _cameraWatch = CameraWatch(this.picture);
     _speech = Speech(this.sound, _say);
     _announce(this.sound);
     _announce(this.picture);
@@ -97,6 +97,7 @@ final class Call {
   late final OwnTrack sound;
   late final OwnTrack picture;
   late final Speech _speech;
+  late final CameraWatch _cameraWatch;
 
   ValueListenable<CallPhase> get phase => _phase;
   final ValueNotifier<CallPhase> _phase = ValueNotifier(const CallJoining());
@@ -137,8 +138,6 @@ final class Call {
 
   /// Whether what we capture next goes to the others without a tap.
   bool _comesBack = false;
-
-  static const _phone = OptionalMethodChannel('world.obby.mobile/call');
 
   /// Changes whenever the connection ends, so that the work for it stops.
   Object _round = Object();
@@ -453,14 +452,19 @@ final class Call {
 
   /// Plays a sound when [track] goes to the others again without a tap.
   void _announce(OwnTrack track) {
-    var before = track.now.value.state;
+    var wasTaken = false;
     track.now.addListener(() {
-      final state = track.now.value.state;
-      if (state == .on && (_comesBack || before == .taken)) {
-        _comesBack = false;
-        unawaited(_phone.invokeMethod('playReturn'));
+      switch (track.now.value.state) {
+        case .taken || .away:
+          wasTaken = true;
+        case .starting:
+          break;
+        case .on:
+          if (_comesBack || wasTaken) CallPhone.playReturn();
+          _comesBack = wasTaken = false;
+        case .off || .denied || .failed:
+          wasTaken = false;
       }
-      before = state;
     });
   }
 
@@ -476,16 +480,17 @@ final class Call {
     switch (reason) {
       // We know, and it may be the call before this one.
       case CallEndLeft():
+        break;
       case CallEndDisconnected():
         _stop();
-      // The media server drops those whose connection to it breaks.
-      case CallEndRemoved():
+      // The media server drops those whose connection to it breaks. It knows us
+      // only by the nick that we joined with.
+      case CallEndRemoved() || CallEndNickChanged():
         _return();
       case CallEndParted() ||
           CallEndKicked() ||
           CallEndQuit() ||
           CallEndChannelRenamed() ||
-          CallEndNickChanged() ||
           CallEndRefused() ||
           CallEndUnanswered() ||
           CallEndNotInChannel() ||
@@ -509,9 +514,10 @@ final class Call {
 
   /// Captures and sends nothing from now on, until the call is back.
   void _stop() {
-    _hangUp();
     _startWaiting();
-    if (!_isTooLate()) _phase.value = const CallReturning();
+    if (_isTooLate()) return;
+    _phase.value = const CallReturning();
+    _hangUp();
   }
 
   void _end(CallEnd reason) {
@@ -519,6 +525,7 @@ final class Call {
     _hangUp();
     _stopWaiting();
     _speech.stop();
+    _cameraWatch.stop();
     unawaited(_events.cancel());
     session.departures.removeListener(_onDeparture);
     _say(const VoiceSignalLeave());

@@ -77,7 +77,8 @@ final class MediaLink {
       kind: kind,
       init: RTCRtpTransceiverInit(
         direction: .SendRecv,
-        sendEncodings: [RTCRtpEncoding()],
+        // WebRTC records and sends for an active place, also without a track.
+        sendEncodings: [RTCRtpEncoding(active: kind == .RTCRtpMediaTypeVideo)],
       ),
     );
     final known = await getRtpReceiverCapabilities(
@@ -158,9 +159,17 @@ final class MediaLink {
   );
 
   /// Sends this track, or nothing at all.
-  Future<void> send(RTCRtpMediaType kind, MediaStreamTrack? track) =>
-      (kind == .RTCRtpMediaTypeAudio ? _microphone : _picture).sender
-          .replaceTrack(track);
+  Future<void> send(RTCRtpMediaType kind, MediaStreamTrack? track) async {
+    final isSound = kind == .RTCRtpMediaTypeAudio;
+    final sender = (isSound ? _microphone : _picture).sender;
+    await sender.replaceTrack(track);
+    if (!isSound) return;
+    final parameters = sender.parameters;
+    parameters.encodings!.single.active = track != null;
+    if (!await sender.setParameters(parameters)) {
+      throw PlatformException(code: 'setParameters');
+    }
+  }
 
   Future<void> resizePicture(PictureSize size) {
     final sender = _picture.sender;
@@ -174,17 +183,24 @@ final class MediaLink {
 
   Future<List<StatsReport>> statistics() => _connection.getStats();
 
-  /// How loud our microphone is right now, from 0 to 1.
-  Future<double> loudness() async =>
-      (await _measure(_microphone, 'audioLevel'))?.toDouble() ?? 0;
+  /// How loud our microphone is right now, from 0 to 1, and how many seconds of
+  /// sound it has given us. Silence is sound too.
+  Future<({num loudness, num length})> listen() async {
+    final values = await _measure(_microphone);
+    return (
+      loudness: values['audioLevel'] as num? ?? 0,
+      length: values['totalSamplesDuration'] as num? ?? 0,
+    );
+  }
 
   /// How many pictures our camera has given us, or null while we do not know.
-  Future<num?> countPictures() => _measure(_picture, 'frames');
+  Future<num?> countPictures() async =>
+      (await _measure(_picture))['frames'] as num?;
 
-  Future<num?> _measure(RTCRtpTransceiver place, String what) async {
+  Future<Map<Object?, Object?>> _measure(RTCRtpTransceiver place) async {
     final reports = await place.sender.getStats();
     final source = reports.firstWhereOrNull((it) => it.type == 'media-source');
-    return source?.values[what] as num?;
+    return source?.values ?? const {};
   }
 
   Future<void> close() {

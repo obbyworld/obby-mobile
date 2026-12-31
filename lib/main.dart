@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/app/obby_app.dart';
@@ -9,9 +10,11 @@ import 'package:obby_mobile/data/media/hand_over.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
+import 'package:obby_mobile/data/system_log.dart';
 
 Future<void> main() async {
   installNetworkGuard();
+  if (Platform.isAndroid && !kDebugMode) logOnlyErrors();
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
     ObbyApp(

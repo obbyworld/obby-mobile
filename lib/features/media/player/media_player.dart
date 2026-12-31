@@ -89,11 +89,23 @@ final class MediaPlayer extends ChangeNotifier {
   /// Whether the message of [playable] is on the screen, with its own controls.
   final ValueNotifier<bool> isInSight = ValueNotifier(false);
 
+  /// Whether something else needs the quiet, such as a call. What plays then
+  /// waits until the reader starts it again.
+  bool get isBlocked => _isBlocked;
+  bool _isBlocked = false;
+  set isBlocked(bool isBlocked) {
+    if (isBlocked == _isBlocked) return;
+    _isBlocked = isBlocked;
+    if (isBlocked) state is PlayLoading ? stop() : pause();
+    notifyListeners();
+  }
+
   PlayState? stateOf(Playable playable) =>
       playable == _playable ? _state : null;
 
   /// Plays [playable] from its start, in place of what plays now.
   Future<void> play(Playable playable) async {
+    if (isBlocked) return;
     stop();
     _playable = playable;
     // The reader tapped it, so it is there.
@@ -187,6 +199,7 @@ final class MediaPlayer extends ChangeNotifier {
   }
 
   void resume() {
+    if (isBlocked) return;
     _shouldPlay = true;
     unawaited(_video?.play());
   }

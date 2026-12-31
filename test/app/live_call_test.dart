@@ -60,8 +60,8 @@ void main() {
     );
     expect(joinButton, findsNothing);
 
-    await tester.tap(find.text('^talk').first);
-    await tester.tap(find.text('^talk').first);
+    await tester.tap(find.text('Connecting'));
+    await tester.tap(find.text('Connecting'));
     await tester.until(() => find.byType(ChatHeader).evaluate().isEmpty);
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byTooltip('Back'));

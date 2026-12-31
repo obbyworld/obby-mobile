@@ -7,6 +7,7 @@ import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/calls/own_track.dart';
 import 'package:obby_mobile/features/calls/call_controls.dart';
@@ -108,6 +109,7 @@ class _CallPageState extends State<CallPage> {
       CallJoining() || CallRunning() || CallReturning() => _Stage(
         key: ValueKey(call),
         call,
+        phone: widget.calls.phone,
         pictures: widget.picturesOf(call.session.server),
         onLeave: widget.calls.leave,
       ),
@@ -116,9 +118,10 @@ class _CallPageState extends State<CallPage> {
 }
 
 class _Header extends StatelessWidget {
-  const new(this.call);
+  const new(this.call, {this.action});
 
   final Call call;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -136,10 +139,7 @@ class _Header extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: OneLine(
-                  shownName(call.channel),
-                  style: text.titleMedium!.mono,
-                ),
+                child: OneLine(titleOf(call), style: text.titleMedium!.mono),
               ),
               if (call.phase.value
                   case CallJoining() || CallRunning() || CallReturning())
@@ -156,6 +156,7 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        ?action,
       ],
     );
   }
@@ -223,12 +224,14 @@ class _Question extends StatelessWidget {
 class _Stage extends StatefulWidget {
   const new(
     this.call, {
+    required this.phone,
     required this.pictures,
     required this.onLeave,
     super.key,
   });
 
   final Call call;
+  final CallPhone phone;
   final AvatarBuilder pictures;
   final VoidCallback onLeave;
 
@@ -260,7 +263,19 @@ class _StageState extends State<_Stage> {
     _call.sound.now,
     _call.picture.now,
   ]);
-  void _readCallers() => _callers.value = callersOf(_call);
+  void _readCallers() {
+    _callers.value = callersOf(_call);
+    _watchPictures();
+  }
+
+  bool _hasPictures = false;
+
+  void _watchPictures() {
+    final hasPictures = _callers.value.any((it) => it.picture != null);
+    if (hasPictures == _hasPictures) return;
+    _hasPictures = hasPictures;
+    CallPhone.keepScreenOn(isOn: hasPictures);
+  }
 
   /// Builds [context] again when what it [reads] changes.
   T _follow<T>(BuildContext context, T Function(List<Caller> all) reads) =>
@@ -270,6 +285,7 @@ class _StageState extends State<_Stage> {
   void initState() {
     super.initState();
     _sources.addListener(_readCallers);
+    _watchPictures();
     _events = _call.session.events.expand((events) => events).listen((event) {
       if (event case ObbyEventVoice(
         signal: VoiceSignalReact(:final member?, :final emoji),
@@ -286,6 +302,7 @@ class _StageState extends State<_Stage> {
     unawaited(_events.cancel());
     _sources.removeListener(_readCallers);
     _callers.dispose();
+    if (_hasPictures) CallPhone.keepScreenOn(isOn: false);
     for (final reaction in _reactions.values) {
       reaction.over.cancel();
     }
@@ -385,7 +402,7 @@ class _StageState extends State<_Stage> {
         );
         final people = Column(
           children: [
-            _Header(_call),
+            Builder(builder: _buildHeader),
             const SizedBox(height: 8),
             Expanded(child: Builder(builder: _buildPeople)),
             ConstrainedBox(
@@ -414,6 +431,19 @@ class _StageState extends State<_Stage> {
     ),
   );
 
+  Widget _buildHeader(BuildContext context) {
+    final isPublisher = _follow(context, (all) => all.last.isPublisher);
+    return _Header(
+      _call,
+      action: isPublisher && CallPhone.canShareScreen
+          ? SizedBox.square(
+              dimension: kMinInteractiveDimension,
+              child: ScreenButton(_call.picture),
+            )
+          : null,
+    );
+  }
+
   Widget _buildControls(BuildContext context, Axis axis) {
     final (:id, :isHandUp, :isPublisher) = _follow(
       context,
@@ -428,6 +458,7 @@ class _StageState extends State<_Stage> {
       axis: axis,
       sound: isPublisher ? _call.sound : null,
       picture: isPublisher ? _call.picture : null,
+      phone: widget.phone,
       isHandUp: isHandUp,
       onRaiseHand: isRunning ? () => _call.raiseHand(isUp: !isHandUp) : null,
       onReact: isRunning ? () => unawaited(_react(id)) : null,
@@ -555,14 +586,19 @@ class _Problem extends StatelessWidget {
     valueListenable: track.now,
     builder: (context, now, _) {
       final l10n = L10n.of(context);
-      final isSound = now.source == .microphone;
-      final text = switch (now.state) {
-        .denied =>
-          isSound ? l10n.callsMicrophoneDenied : l10n.callsCameraDenied,
-        .failed =>
-          isSound ? l10n.callsMicrophoneFailed : l10n.callsCameraFailed,
-        .taken => isSound ? l10n.callsMicrophoneTaken : l10n.callsCameraTaken,
-        .off || .starting || .on => null,
+      final text = switch ((now.source, now.state)) {
+        (.microphone, .denied) => l10n.callsMicrophoneDenied,
+        (.microphone, .failed) => l10n.callsMicrophoneFailed,
+        (.microphone, .taken) => l10n.callsMicrophoneTaken,
+        (.camera, .denied) => l10n.callsCameraDenied,
+        (.camera, .failed) => l10n.callsCameraFailed,
+        (.camera, .taken) => l10n.callsCameraTaken,
+        (.screen, .failed) => l10n.callsScreenFailed,
+        // The reader has just said no.
+        (.screen, .denied) => null,
+        (.screen, .taken) ||
+        (null, _) ||
+        (_, .off || .starting || .on || .away) => null,
       };
       return text == null
           ? const SizedBox.shrink()
@@ -570,6 +606,8 @@ class _Problem extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: ActionStrip(
                 text,
+                action: now.state == .denied ? l10n.callsOpenSettings : null,
+                onAction: CallPhone.openSettings,
                 onDismiss: now.state == .taken ? null : track.forgetProblem,
               ),
             );

@@ -73,7 +73,7 @@ class _SystemControlsState extends State<SystemControls> {
 
   void _tell() {
     final value = _video?.value;
-    if (value == null) {
+    if (value == null || _player.isBlocked) {
       if (_told != null) unawaited(_channel.invokeMethod('hide'));
       _told = null;
       return;
