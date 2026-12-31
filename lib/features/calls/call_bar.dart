@@ -32,6 +32,8 @@ class _CallFrameState extends State<CallFrame> {
     widget.calls.phone.words = (
       title: l10n.callsVoiceCall,
       leave: l10n.callsLeave,
+      camera: l10n.callsCameraOn,
+      screen: l10n.callsScreenOn,
     );
   }
 

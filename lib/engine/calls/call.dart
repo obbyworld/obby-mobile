@@ -66,7 +66,7 @@ final class Call {
     this.sound = OwnTrack(.RTCRtpMediaTypeAudio, _values, _say, wish: sound);
     this.picture = OwnTrack(.RTCRtpMediaTypeVideo, _values, _say, wish: picture)
       ..now.addListener(_resizePicture);
-    CameraWatch(this.picture);
+    _cameraWatch = CameraWatch(this.picture);
     _speech = Speech(this.sound, _say);
     _announce(this.sound);
     _announce(this.picture);
@@ -97,6 +97,7 @@ final class Call {
   late final OwnTrack sound;
   late final OwnTrack picture;
   late final Speech _speech;
+  late final CameraWatch _cameraWatch;
 
   ValueListenable<CallPhase> get phase => _phase;
   final ValueNotifier<CallPhase> _phase = ValueNotifier(const CallJoining());
@@ -452,7 +453,7 @@ final class Call {
     var wasTaken = false;
     track.now.addListener(() {
       switch (track.now.value.state) {
-        case .taken:
+        case .taken || .away:
           wasTaken = true;
         case .starting:
         case .on:
@@ -519,6 +520,7 @@ final class Call {
     _hangUp();
     _stopWaiting();
     _speech.stop();
+    _cameraWatch.stop();
     unawaited(_events.cancel());
     session.departures.removeListener(_onDeparture);
     _say(const VoiceSignalLeave());

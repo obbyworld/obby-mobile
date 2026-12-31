@@ -27,6 +27,7 @@ void main() {
     expect(stage.shownByPhone.keys, {
       'title',
       'leave',
+      'status',
       'isMicrophoneOn',
       'isCameraOn',
       'sharesScreen',
@@ -135,6 +136,30 @@ void main() {
     await stage.settle();
     expect(stage.webRtc.sent, contains('camera'));
     stage.calls.leave();
+  });
+
+  testWidgets('the phone says what the others see', (tester) async {
+    final stage = await CallStage.start(tester);
+    stage.calls.phone.words = (
+      title: 'Voice call',
+      leave: 'Leave call',
+      camera: 'Camera is on',
+      screen: 'You are sharing your screen',
+    );
+    await stage.joinAndConnect();
+    expect(stage.shownByPhone, containsPair('status', null));
+    stage.call.picture.wish = .camera;
+    await stage.settle();
+    expect(stage.shownByPhone, containsPair('status', 'Camera is on'));
+    await stage.sendToBackground();
+    expect(stage.shownByPhone, containsPair('status', null));
+    await stage.bringBack();
+    stage.call.picture.wish = .screen;
+    await stage.settle();
+    expect(
+      stage.shownByPhone,
+      containsPair('status', 'You are sharing your screen'),
+    );
   });
 
   testWidgets('leaving from the lock screen leaves', (tester) async {

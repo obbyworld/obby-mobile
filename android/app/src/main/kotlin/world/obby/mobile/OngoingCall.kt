@@ -1,6 +1,7 @@
 package world.obby.mobile
 
 import android.Manifest
+import android.app.Activity
 import android.app.Notification
 import android.app.Person
 import android.content.BroadcastReceiver
@@ -10,6 +11,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioRecordingConfiguration
@@ -19,7 +22,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.view.Window
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.core.content.ContextCompat
 import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
@@ -32,6 +34,8 @@ import io.flutter.plugin.common.MethodChannel
 
 private const val CHANNEL = "call"
 const val LEAVE = "world.obby.mobile.LEAVE"
+private const val NOTIFICATIONS = 1
+private const val CAMERA_PATIENCE_MS = 30_000L
 private const val RETURN_VOLUME = 60
 private const val RETURN_MS = 400
 
@@ -44,10 +48,11 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     private val awake = lock(PowerManager.PARTIAL_WAKE_LOCK)
     private val darkAtTheEar = lock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)
     private val sound = Sound()
-    private var window: Window? = null
+    private var activity: Activity? = null
     private var keepsScreenOn = false
     private var isShown = false
     private var isHeld = false
+    private var isThroughEarpiece = false
     private var isSilenced = false
     private var sharesScreen = false
     private lateinit var shown: MethodCall
@@ -64,6 +69,7 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
                     keepsScreenOn = call.arguments as Boolean
                     applyScreen()
                 }
+                "awaitCamera" -> return@setMethodCallHandler awaitCamera(result)
                 "announceScreen" -> announceScreen()
                 "watchScreen" -> watchScreen(call.arguments as String)
                 else -> return@setMethodCallHandler result.notImplemented()
@@ -72,17 +78,23 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    fun attach(window: Window) {
-        this.window = window
+    fun attach(activity: Activity) {
+        this.activity = activity
         applyScreen()
     }
 
-    fun detach(window: Window) {
-        if (this.window === window) this.window = null
+    fun detach(activity: Activity) {
+        if (this.activity === activity) this.activity = null
+    }
+
+    /** Shows what Android kept back until now. */
+    fun onPermission() {
+        if (isShown) update()
     }
 
     private fun applyScreen() {
-        window?.setFlags(if (keepsScreenOn) FLAG_KEEP_SCREEN_ON else 0, FLAG_KEEP_SCREEN_ON)
+        val flag = if (keepsScreenOn) FLAG_KEEP_SCREEN_ON else 0
+        activity?.window?.setFlags(flag, FLAG_KEEP_SCREEN_ON)
     }
 
     /** The audio of the plugin, which stays ours while a lost call comes back. */
@@ -92,7 +104,23 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
             audioFocusChangeListener =
                 AudioManager.OnAudioFocusChangeListener { change ->
                     hold(change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+                    if (change == AudioManager.AUDIOFOCUS_LOSS) askAgain()
                 }
+        }
+
+        // Who lost it for good hears nothing of a phone call. The other app plays on, more quietly.
+        private fun askAgain() {
+            @Suppress("DEPRECATION")
+            audio.requestAudioFocus(
+                audioFocusChangeListener,
+                AudioManager.STREAM_VOICE_CALL,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
+            )
+        }
+
+        // The plugin starts it also when the reader allows the microphone after the call.
+        override fun start() {
+            if (isShown) super.start()
         }
 
         override fun stop() {
@@ -129,6 +157,46 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
             override fun onStop() = channel.invokeMethod("screenStopped", null)
         }
 
+    /**
+     * Answers whether no app uses a camera, once that is so or after [CAMERA_PATIENCE_MS]. The
+     * plugin blocks the main thread until the camera gives a picture, and forever when another app
+     * takes it before that.
+     */
+    private fun awaitCamera(result: MethodChannel.Result) {
+        val cameras = context.getSystemService(CameraManager::class.java)
+        val used =
+            try {
+                cameras.cameraIdList.toMutableSet()
+            } catch (_: CameraAccessException) {
+                return result.success(false)
+            }
+        object : CameraManager.AvailabilityCallback(), Runnable {
+            private var isAnswered = false
+
+            init {
+                cameras.registerAvailabilityCallback(this, handler)
+                handler.postDelayed(this, CAMERA_PATIENCE_MS)
+            }
+
+            override fun onCameraAvailable(id: String) {
+                used -= id
+                if (used.isEmpty()) run()
+            }
+
+            override fun onCameraUnavailable(id: String) {
+                used += id
+            }
+
+            override fun run() {
+                if (isAnswered) return
+                isAnswered = true
+                cameras.unregisterAvailabilityCallback(this)
+                handler.removeCallbacks(this)
+                result.success(used.isEmpty())
+            }
+        }
+    }
+
     private fun announceScreen() {
         if (!isShown) return
         sharesScreen = true
@@ -149,7 +217,9 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         sharesScreen = sharesScreen && call.argument("sharesScreen")!!
         if (!isShown) {
             isShown = true
+            askForNotifications()
             awake.acquire()
+            applyDarkness()
             ContextCompat.registerReceiver(
                 context,
                 receiver,
@@ -162,14 +232,18 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         update()
     }
 
+    /** Without them the reader cannot leave outside of the app. Only the first refusal counts. */
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        val activity = activity ?: return
+        if (may(permission) || activity.shouldShowRequestPermissionRationale(permission)) return
+        activity.requestPermissions(arrayOf(permission), NOTIFICATIONS)
+    }
+
     private fun update() {
-        val call = shown
         try {
-            CallService.show(
-                context,
-                notification(call.argument("title")!!, call.argument("leave")!!),
-                typesOf(isCameraOn = call.argument("isCameraOn")!!),
-            )
+            CallService.show(context, notification(), types())
         } catch (_: IllegalStateException) {
             // No window is open, so the call goes on for as long as the system lets us.
         } catch (_: SecurityException) {
@@ -185,22 +259,22 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         audio.unregisterAudioRecordingCallback(recordings)
         context.unregisterReceiver(receiver)
         awake.release()
-        darkAtTheEar.release()
+        applyDarkness()
         sharesScreen = false
         isSilenced = false
         hold(false)
     }
 
-    private fun typesOf(isCameraOn: Boolean): Int {
+    private fun types(): Int {
         var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         if (sharesScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return types
-        if (may(Manifest.permission.RECORD_AUDIO)) {
+        if (shown.argument("isMicrophoneOn")!! && may(Manifest.permission.RECORD_AUDIO)) {
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         }
-        if (isCameraOn && may(Manifest.permission.CAMERA)) {
+        if (shown.argument("isCameraOn")!! && may(Manifest.permission.CAMERA)) {
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
         }
         return types
@@ -209,14 +283,20 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     private fun may(permission: String) =
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    private fun notification(title: String, leave: String): Notification {
-        val builder = context.notificationIn(CHANNEL, title).setOngoing(true)
+    private fun notification(): Notification {
+        val title = shown.argument<String>("title")!!
+        val builder =
+            context
+                .notificationIn(CHANNEL, title)
+                .setOngoing(true)
+                .setContentText(shown.argument("status"))
         val end = context.press(LEAVE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val others = Person.Builder().setName(title).setImportant(true).build()
             builder.setStyle(Notification.CallStyle.forOngoingCall(others, end))
         } else {
             val icon = Icon.createWithResource(context, android.R.drawable.ic_menu_close_clear_cancel)
+            val leave = shown.argument<String>("leave")
             builder
                 .setContentTitle(title)
                 .addAction(Notification.Action.Builder(icon, leave, end).build())
@@ -232,8 +312,8 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private fun onDevices(devices: List<AudioDevice>, used: AudioDevice?) {
-        if (isShown && used is AudioDevice.Earpiece) darkAtTheEar.acquire()
-        else darkAtTheEar.release()
+        isThroughEarpiece = used is AudioDevice.Earpiece
+        applyDarkness()
         channel.invokeMethod(
             "devices",
             devices.map {
@@ -241,6 +321,9 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
             },
         )
     }
+
+    private fun applyDarkness() =
+        if (isShown && isThroughEarpiece) darkAtTheEar.acquire() else darkAtTheEar.release()
 
     private fun routeOf(device: AudioDevice) =
         when (device) {

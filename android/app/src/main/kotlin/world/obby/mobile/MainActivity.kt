@@ -47,7 +47,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         applyHiding()
         smallWindow.attach(this)
-        ongoingCall.attach(window)
+        ongoingCall.attach(this)
         if (savedInstanceState == null) links.take(intent)
     }
 
@@ -58,8 +58,17 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         smallWindow.detach(this)
-        ongoingCall.detach(window)
+        ongoingCall.detach(this)
         super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        ongoingCall.onPermission()
     }
 
     override fun onUserLeaveHint() {

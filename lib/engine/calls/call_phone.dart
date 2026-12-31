@@ -50,12 +50,22 @@ final class CallPhone {
   static Future<void> watchScreen(String trackId) =>
       _channel.invokeMethod('watchScreen', trackId);
 
+  /// Whether we may open the camera again, as soon as no app uses it. Android
+  /// hangs when two of them fight for it.
+  static Future<bool> awaitCamera() async =>
+      await _channel.invokeMethod<bool>('awaitCamera') ?? true;
+
   final Calls _calls;
   Call? _call;
   bool _isMicrophoneTaken = false;
 
   /// The words the phone shows, in the language of the reader.
-  ({String title, String leave}) words = (title: '', leave: '');
+  ({String title, String leave, String camera, String screen}) words = (
+    title: '',
+    leave: '',
+    camera: '',
+    screen: '',
+  );
 
   /// Empty where the phone alone decides.
   ValueListenable<List<SoundDevice>> get devices => _devices;
@@ -89,7 +99,12 @@ final class CallPhone {
           ? _channel.invokeMethod('show', {
               'title': words.title,
               'leave': words.leave,
-              'isMicrophoneOn': call!.sound.wish != null,
+              'status': switch (call!.picture.now.value) {
+                (source: .camera, state: .on, stream: _) => words.camera,
+                (source: .screen, state: .on, stream: _) => words.screen,
+                _ => null,
+              },
+              'isMicrophoneOn': call.sound.wish != null,
               'isCameraOn': call.picture.wish == .camera,
               'sharesScreen': call.picture.wish == .screen,
             })

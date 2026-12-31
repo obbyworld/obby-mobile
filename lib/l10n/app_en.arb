@@ -119,6 +119,7 @@
   "callsCamera": "Camera",
   "callsCameraDenied": "Allow camera access in settings to share video",
   "callsCameraFailed": "Turn the camera on to try again",
+  "callsCameraOn": "Camera is on",
   "callsCameraTaken": "The camera is in use elsewhere",
   "callsDemote": "Demote to viewer",
   "callsEarpiece": "Earpiece",
@@ -171,6 +172,7 @@
     }
   },
   "callsScreenFailed": "Share your screen again to retry",
+  "callsScreenOn": "You are sharing your screen",
   "callsShareScreen": "Share screen",
   "callsSoundOutput": "Sound output",
   "callsSpeaker": "Speaker",

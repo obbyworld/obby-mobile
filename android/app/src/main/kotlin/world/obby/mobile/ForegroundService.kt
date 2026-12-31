@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 
@@ -26,15 +27,16 @@ abstract class ForegroundService(private val state: State) : Service() {
          * does. Throws an [IllegalStateException] when no window is open and it does not run yet.
          */
         fun show(context: Context, notification: Notification, types: Int) {
-            val isSameKind = types == this.types
+            val running = running
             this.notification = notification
+            if (isWanted && running != null && types == this.types) {
+                context.getSystemService(NotificationManager::class.java).notify(id, notification)
+                return
+            }
+            running?.enter(types)
             this.types = types
             if (!isWanted) {
                 ContextCompat.startForegroundService(context, Intent(context, service))
-            } else if (isSameKind && running != null) {
-                context.getSystemService(NotificationManager::class.java).notify(id, notification)
-            } else {
-                running?.enter()
             }
             isWanted = true
         }
@@ -50,7 +52,13 @@ abstract class ForegroundService(private val state: State) : Service() {
     // Android ends the app when a service that it started never shows its notification, so we
     // show it also when all is over by now.
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        enter()
+        try {
+            enter(state.types)
+        } catch (_: SecurityException) {
+            // The phone took a permission back since we asked. Sound alone needs none.
+            state.types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            enter(state.types)
+        }
         state.running = this
         if (!state.isWanted) leave()
         return START_NOT_STICKY
@@ -60,8 +68,8 @@ abstract class ForegroundService(private val state: State) : Service() {
         sendBroadcast(Intent(state.onSwipedAway).setPackage(packageName))
     }
 
-    private fun enter() =
-        ServiceCompat.startForeground(this, state.id, state.notification, state.types)
+    private fun enter(types: Int) =
+        ServiceCompat.startForeground(this, state.id, state.notification, types)
 
     private fun leave() {
         state.running = null

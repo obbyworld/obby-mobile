@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -51,7 +54,9 @@ final class CallStage {
         if (call.method == stage.phoneFailsAt) {
           throw PlatformException(code: call.method);
         }
-        return null;
+        return call.method == 'awaitCamera'
+            ? await stage.cameraIsFree?.future
+            : null;
       },
     );
     stage
@@ -97,6 +102,9 @@ final class CallStage {
 
   /// What the system half of the app was asked to do.
   final List<MethodCall> toldPhone = [];
+
+  /// Holds the answer back whether we may open the camera again.
+  Completer<bool>? cameraIsFree;
 
   /// What it cannot do.
   String? phoneFailsAt;
@@ -161,6 +169,14 @@ final class CallStage {
     await _tester.runAsync(
       () async => session.send(const CommandRequestCallOffer(channel: '')),
     );
+    await settle();
+  }
+
+  Future<void> sendToBackground() => _go(const [.inactive, .hidden, .paused]);
+  Future<void> bringBack() => _go(const [.hidden, .inactive, .resumed]);
+
+  Future<void> _go(List<AppLifecycleState> states) async {
+    states.forEach(_tester.binding.handleAppLifecycleStateChanged);
     await settle();
   }
 

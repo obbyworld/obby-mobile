@@ -599,7 +599,9 @@ class _Problem extends StatelessWidget {
         (.screen, .failed) => l10n.callsScreenFailed,
         // The reader has just said no.
         (.screen, .denied) => null,
-        (.screen, .taken) || (null, _) || (_, .off || .starting || .on) => null,
+        (.screen, .taken) ||
+        (null, _) ||
+        (_, .off || .starting || .on || .away) => null,
       };
       return text == null
           ? const SizedBox.shrink()

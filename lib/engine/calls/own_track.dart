@@ -23,6 +23,10 @@ enum CaptureState {
   /// The system gave it to someone else, so nothing leaves the phone.
   taken,
 
+  /// It waits for the reader to come back to the app, so nothing leaves the
+  /// phone.
+  away,
+
   /// The reader or the system does not allow it.
   denied,
 
@@ -90,11 +94,21 @@ final class OwnTrack {
         when source != .screen) {
       // The clock of the timer stands still while the phone sleeps.
       final isTooLate = _deadline?.isBefore(clock.now()) ?? false;
-      isTooLate ? _fail(.failed) : _send(source, stream);
+      isTooLate ? giveUp() : _send(source, stream);
     }
   }
 
   bool _isTaken = false;
+
+  /// Whether nobody sees the app. Nothing films then.
+  bool get isOutOfSight => _isOutOfSight;
+  bool _isOutOfSight = false;
+  set isOutOfSight(bool isOutOfSight) {
+    if (isOutOfSight == _isOutOfSight) return;
+    _isOutOfSight = isOutOfSight;
+    if (_wish == .camera) _change();
+  }
+
   Timer? _giveUp;
 
   /// Until when we wait for what was taken.
@@ -132,9 +146,10 @@ final class OwnTrack {
     try {
       await link.send(_kind, null);
       if (!_isDone) return;
-      if (_told case final told? when told != wish) _tell(told, .off);
-      if (wish == null) {
-        _now.value = _nothing;
+      final isAway = _isOutOfSight && wish == .camera;
+      if (_told case final told? when told != wish || isAway) _tell(told, .off);
+      if (wish == null || isAway) {
+        _now.value = (source: wish, state: isAway ? .away : .off, stream: null);
         return;
       }
       _now.value = (source: wish, state: .starting, stream: null);
@@ -157,7 +172,7 @@ final class OwnTrack {
     stream.getTracks().single.enabled = !isTaken;
     _giveUp?.cancel();
     _deadline = isTaken ? clock.now().add(patience) : null;
-    if (isTaken) _giveUp = Timer(patience, () => _fail(.failed));
+    if (isTaken) _giveUp = Timer(patience, giveUp);
     _now.value = (
       source: source,
       state: isTaken ? .taken : .on,
@@ -165,6 +180,9 @@ final class OwnTrack {
     );
     _tell(source, isTaken ? .off : .on);
   }
+
+  /// The reader has to turn it on again.
+  void giveUp() => _fail(.failed);
 
   void _fail(CaptureState state) {
     final source = _wish;

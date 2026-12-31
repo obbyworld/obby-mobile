@@ -209,10 +209,6 @@ void main() {
     expect(picture.now.value.state, CaptureState.taken);
     const <AppLifecycleState>[
       .inactive,
-      .hidden,
-      .paused,
-      .hidden,
-      .inactive,
       .resumed,
     ].forEach(tester.binding.handleAppLifecycleStateChanged);
     await stage.settle();
@@ -220,6 +216,91 @@ void main() {
     expect(stage.webRtc.captured, hasLength(2));
     expect(stage.webRtc.sent, {'microphone', 'camera'});
     expect(stage.returnSounds, 1);
+    stage.calls.leave();
+  });
+
+  testWidgets('nothing films while the app is out of sight', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    final picture = stage.call.picture..wish = .camera;
+    await stage.settle();
+    await stage.sendToBackground();
+    expect(stage.webRtc.captured.values, {'microphone'});
+    expect(stage.webRtc.sent, {'microphone'});
+    expect(stage.said.last, const VoiceSignalVideo(state: .off));
+    expect(picture.now.value.state, CaptureState.away);
+    expect(picture.wish, CaptureSource.camera);
+
+    await stage.hearEnd(const CallEndRemoved());
+    await stage.connect();
+    expect(stage.phase, isA<CallRunning>());
+    expect(stage.webRtc.captured.values, {'microphone'});
+
+    await tester.pump(const Duration(minutes: 5));
+    final sounds = stage.returnSounds;
+    await stage.bringBack();
+    expect(stage.webRtc.sent, {'microphone', 'camera'});
+    expect(stage.said.last, const VoiceSignalVideo(state: .on));
+    expect(stage.returnSounds, sounds + 1);
+    stage.calls.leave();
+  });
+
+  testWidgets('the screen is shared on while the app is out of sight', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    stage.call.picture.wish = .screen;
+    await stage.settle();
+    await stage.sendToBackground();
+    await stage.bringBack();
+    expect(stage.webRtc.sent, {'microphone', 'screen'});
+    expect(stage.webRtc.started, ['microphone', 'screen']);
+  });
+
+  for (final isFree in [true, false]) {
+    testWidgets('the camera comes back only once it is free: $isFree', (
+      tester,
+    ) async {
+      final stage = await CallStage.start(tester);
+      await stage.joinAndConnect();
+      final picture = stage.call.picture..wish = .camera;
+      await stage.settle();
+      await stage.sendToBackground();
+      final answer = stage.cameraIsFree = Completer();
+      await stage.bringBack();
+      expect(picture.now.value.state, CaptureState.away);
+      answer.complete(isFree);
+      await stage.settle();
+      expect(
+        picture.now.value.state,
+        isFree ? CaptureState.on : CaptureState.failed,
+      );
+      stage.cameraIsFree = null;
+      picture.wish = null;
+      await stage.settle();
+      picture.wish = .camera;
+      await stage.settle();
+      expect(stage.webRtc.sent, {'microphone', 'camera'});
+      stage.calls.leave();
+    });
+  }
+
+  testWidgets('the camera stays off when the reader leaves again before it is '
+      'free', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    stage.call.picture.wish = .camera;
+    await stage.settle();
+    await stage.sendToBackground();
+    final answer = stage.cameraIsFree = Completer();
+    await stage.bringBack();
+    await stage.sendToBackground();
+    answer.complete(true);
+    await stage.settle();
+    expect(stage.webRtc.sent, {'microphone'});
+    await stage.bringBack();
+    expect(stage.webRtc.sent, {'microphone', 'camera'});
     stage.calls.leave();
   });
 
