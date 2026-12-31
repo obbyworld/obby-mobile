@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -42,7 +43,10 @@ void testMedia(
   rig.player.stop();
   await tester.pumpWidget(const SizedBox());
   rig.gate.close();
-  await tester.runAsync(() => rig.values.file.save());
+  // A write that the test began goes on only while we pump.
+  var isSaved = false;
+  unawaited(rig.values.file.save().then((_) => isSaved = true));
+  await rig.until(tester, () => isSaved);
   // The loads and connections that were open hold timers of up to a minute.
   await tester.pump(const Duration(minutes: 1));
   PaintingBinding.instance.imageCache.clear();
