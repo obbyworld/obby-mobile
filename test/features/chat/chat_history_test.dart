@@ -237,7 +237,7 @@ void main() {
     await session.say('bob', 'words');
     final heard = server.clients.single.heard;
     expect(heard.where((line) => line.contains('PRIVMSG bob secret')), isEmpty);
-    expect(history.sends.single.id, failed.id);
+    await soon(() => history.sends.singleOrNull?.id == failed.id);
     bool isOut() => heard.any((line) => line.contains('PRIVMSG bob secret'));
     await history.sendAgain(failed, mayBePlain: true);
     await soon(isOut);
