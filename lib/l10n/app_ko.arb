@@ -331,6 +331,7 @@
   "personIdle": "유휴",
   "personIp": "IP",
   "personModes": "모드",
+  "personMoreChannels": "{count, plural, other {외 채널 {count}개}}",
   "personNetwork": "네트워크",
   "personPronouns": "대명사",
   "personRealname": "실명",

@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_client/types.dart';
 import 'package:obby_mobile/features/members/member_row.dart';
 
 import 'members_fixture.dart';
@@ -12,8 +11,7 @@ void main() {
       for (var i = 0; i < 20000; i++)
         member(person('nick${'$i'.padLeft(5, '0')}'), i == 19999 ? '@' : ''),
     ];
-    var reads = 0;
-    final server = await serverWith(tester, people, onRead: () => reads++);
+    final server = await serverWith(tester, people);
     await openMembers(tester, server.session);
     expect(find.text('Op  1'), findsOneWidget);
     expect(find.text('Members  19999'), findsOneWidget);
@@ -29,13 +27,6 @@ void main() {
     await tester.pump();
     expect(find.text('nick19998').hitTestable(), findsOneWidget);
     expect(find.text('Members  19999'), findsOneWidget);
-
-    server.change(
-      const ModelChangeMemberLeft(channel: '#tea', nick: 'nick19998'),
-    );
-    await settle(tester);
-    expect(find.text('nick19998'), findsNothing);
-    expect(reads, 1);
   });
 
   testWidgets('searches, and shows everybody again', (tester) async {

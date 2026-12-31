@@ -519,6 +519,14 @@
   "personIdle": "Idle",
   "personIp": "IP",
   "personModes": "Modes",
+  "personMoreChannels": "{count, plural, one {And 1 more channel} other {And {count} more channels}}",
+  "@personMoreChannels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "personNetwork": "Network",
   "personPronouns": "Pronouns",
   "personRealname": "Real name",

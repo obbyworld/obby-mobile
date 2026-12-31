@@ -331,6 +331,7 @@
   "personIdle": "Boşta",
   "personIp": "IP",
   "personModes": "Modlar",
+  "personMoreChannels": "{count, plural, one {Ve 1 kanal daha} other {Ve {count} kanal daha}}",
   "personNetwork": "Ağ",
   "personPronouns": "Zamirler",
   "personRealname": "Gerçek ad",

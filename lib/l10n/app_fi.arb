@@ -331,6 +331,7 @@
   "personIdle": "Toimeton",
   "personIp": "IP",
   "personModes": "Tilat",
+  "personMoreChannels": "{count, plural, one {Ja 1 kanava lisää} other {Ja {count} kanavaa lisää}}",
   "personNetwork": "Verkko",
   "personPronouns": "Pronominit",
   "personRealname": "Oikea nimi",

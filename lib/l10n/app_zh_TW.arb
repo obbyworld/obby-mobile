@@ -331,6 +331,7 @@
   "personIdle": "閒置",
   "personIp": "IP",
   "personModes": "模式",
+  "personMoreChannels": "{count, plural, other {還有 {count} 個頻道}}",
   "personNetwork": "網路",
   "personPronouns": "代词",
   "personRealname": "真實姓名",

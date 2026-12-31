@@ -331,6 +331,7 @@
   "personIdle": "Inaktiv",
   "personIp": "IP",
   "personModes": "Lägen",
+  "personMoreChannels": "{count, plural, one {Och 1 kanal till} other {Och {count} kanaler till}}",
   "personNetwork": "Nätverk",
   "personPronouns": "Pronomen",
   "personRealname": "Riktigt namn",

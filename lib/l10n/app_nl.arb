@@ -331,6 +331,7 @@
   "personIdle": "Inactief",
   "personIp": "IP",
   "personModes": "Modi",
+  "personMoreChannels": "{count, plural, one {En nog 1 kanaal} other {En nog {count} kanalen}}",
   "personNetwork": "Netwerk",
   "personPronouns": "Voornaamwoorden",
   "personRealname": "Echte naam",

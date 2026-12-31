@@ -331,6 +331,7 @@
   "personIdle": "Не активен",
   "personIp": "IP",
   "personModes": "Режимы",
+  "personMoreChannels": "{count, plural, one {И ещё {count} канал} few {И ещё {count} канала} many {И ещё {count} каналов} other {И ещё {count} канала}}",
   "personNetwork": "Сеть",
   "personPronouns": "Местоимения",
   "personRealname": "Настоящее имя",

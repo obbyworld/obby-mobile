@@ -331,6 +331,7 @@
   "personIdle": "Inactiv",
   "personIp": "IP",
   "personModes": "Moduri",
+  "personMoreChannels": "{count, plural, one {Și încă 1 canal} few {Și încă {count} canale} other {Și încă {count} de canale}}",
   "personNetwork": "Rețea",
   "personPronouns": "Pronume",
   "personRealname": "Nume real",

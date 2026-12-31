@@ -331,6 +331,7 @@
   "personIdle": "Bezczynny",
   "personIp": "IP",
   "personModes": "Tryby",
+  "personMoreChannels": "{count, plural, one {I jeszcze 1 kanał} few {I jeszcze {count} kanały} many {I jeszcze {count} kanałów} other {I jeszcze {count} kanału}}",
   "personNetwork": "Sieć",
   "personPronouns": "Zaimki",
   "personRealname": "Prawdziwe imię",

@@ -66,6 +66,31 @@ void main() {
     }
   });
 
+  testWidgets('says how many channels it leaves out', (tester) async {
+    final server = await serverWith(
+      tester,
+      somePeople,
+      person: somePeople.first.person,
+      onSend: (command) => [
+        if (command is CommandWhois)
+          whoisEvent(
+            Whois(
+              nick: 'ada',
+              username: 'u',
+              channels: [for (var i = 0; i < 112; i++) '#$i'],
+              securityGroups: const [],
+              notes: const [],
+              sessions: const [],
+              complete: true,
+            ),
+          ),
+      ],
+    );
+    await openProfile(tester, server, nick: 'ada');
+    expect(find.byType(ActionChip), findsNWidgets(100));
+    expect(find.text('And 12 more channels'), findsOneWidget);
+  });
+
   test('finds the channel behind the ranks', () {
     String found(String entry) => channelIn(
       entry,

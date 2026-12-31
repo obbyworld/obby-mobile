@@ -331,6 +331,7 @@
   "personIdle": "アイドル",
   "personIp": "IP",
   "personModes": "モード",
+  "personMoreChannels": "{count, plural, other {ほか {count} 個のチャンネル}}",
   "personNetwork": "ネットワーク",
   "personPronouns": "代名詞",
   "personRealname": "本名",

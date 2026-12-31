@@ -331,6 +331,7 @@
   "personIdle": "Inactivo",
   "personIp": "IP",
   "personModes": "Modos",
+  "personMoreChannels": "{count, plural, one {Y 1 canal más} other {Y {count} canales más}}",
   "personNetwork": "Red",
   "personPronouns": "Pronombres",
   "personRealname": "Nombre real",

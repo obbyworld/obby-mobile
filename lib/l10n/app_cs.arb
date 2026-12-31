@@ -331,6 +331,7 @@
   "personIdle": "Nečinný",
   "personIp": "IP",
   "personModes": "Režimy",
+  "personMoreChannels": "{count, plural, one {A ještě 1 kanál} few {A ještě {count} kanály} other {A ještě {count} kanálů}}",
   "personNetwork": "Síť",
   "personPronouns": "Zájmena",
   "personRealname": "Skutečné jméno",
