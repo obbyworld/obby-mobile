@@ -707,14 +707,9 @@ class _ComposerState extends State<Composer> {
       const EncryptionStateNone();
 
   /// An offer of theirs changes nothing until the reader accepts it.
-  bool get _isSecret => switch (_encryption) {
-    EncryptionStateNone() ||
-    EncryptionStateOfferReceived() => _waitsForEncryption([_readers]),
-    EncryptionStateNegotiating() ||
-    EncryptionStateEstablished() ||
-    EncryptionStateKeyChanged() ||
-    EncryptionStateStopped() => true,
-  };
+  bool get _isSecret =>
+      _waitsForEncryption([_readers]) ||
+      (_session.targetOf(_readers).value?.isMeantEncrypted ?? false);
 
   /// Whether the engine would give a private message back to us now.
   bool get _awaitsLock =>
