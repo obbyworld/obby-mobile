@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
@@ -9,6 +12,8 @@ import 'package:obby_mobile/data/net/gated_image.dart';
 import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:pasteboard/pasteboard.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// What came of giving a picture to the system.
@@ -75,6 +80,9 @@ Future<HandOver> copyPicture(GatedFile picture) async {
     }
     if (png == null) return HandOver.failed;
     await Pasteboard.writeImage(png.buffer.asUint8List());
+    if (Platform.isAndroid) {
+      await deleteOldClips(await getTemporaryDirectory());
+    }
     return HandOver.done;
     // The engine throws a plain exception for what it cannot decode.
   } on Exception {
@@ -82,13 +90,59 @@ Future<HandOver> copyPicture(GatedFile picture) async {
   }
 }
 
+/// Deletes the copies that stayed behind because the system ended the app, or
+/// because the app we shared with was still reading.
+Future<void> deleteHandedOver() async {
+  await deleteCopies(Directory.systemTemp);
+  if (!Platform.isAndroid) return;
+  final caches = await getTemporaryDirectory();
+  await deleteCopies(caches);
+  await deleteOldClips(caches);
+}
+
+@visibleForTesting
+Future<void> deleteCopies(Directory folder) => _delete([
+  for (final entry in folder.listSync())
+    if (entry is Directory &&
+        (p.basename(entry.path).startsWith(_copyFolder) ||
+            p.basename(entry.path) == 'share_plus'))
+      entry,
+]);
+
+/// Android's clipboard only names the file of a picture and reads it at each
+/// paste, so the newest one has to stay.
+@visibleForTesting
+Future<void> deleteOldClips(Directory caches) {
+  final clips = [
+    for (final entry in caches.listSync())
+      if (entry is File && _clipName.hasMatch(p.basename(entry.path))) entry,
+  ]..sortBy((clip) => clip.statSync().modified);
+  return _delete(clips.take(max(clips.length - 1, 0)));
+}
+
+/// The clipboard plugin names its files like this.
+final _clipName = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.png$');
+
+Future<void> _delete(Iterable<FileSystemEntity> entries) async {
+  for (final entry in entries) {
+    try {
+      await entry.delete(recursive: true);
+    } on FileSystemException {
+      // The system clears these folders too, so it may be gone already.
+      continue;
+    }
+  }
+}
+
+const _copyFolder = 'hand_over';
+
 /// Apps show the name of the file they get, and ours are named by a hash.
 Future<void> _withNamedCopy(
   GatedFile picture,
   String name,
   Future<void> Function(String path) use,
 ) async {
-  final folder = await Directory.systemTemp.createTemp('hand_over');
+  final folder = await Directory.systemTemp.createTemp(_copyFolder);
   try {
     final copy = await picture.file.copy(
       '${folder.path}/${safeFileName(name, picture.format)}',
