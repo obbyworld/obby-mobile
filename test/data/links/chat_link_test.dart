@@ -124,6 +124,22 @@ void main() {
       }
       expect(server('ircs://maya@host/#tea?nick=x').hasPassword, isFalse);
     });
+
+    test('we make ourselves leads back to the channel', () {
+      ServerLink? link(String channel, {String host = 'irc.example'}) =>
+          ServerLink.to(channel, host: host, port: 6697, isSecure: true);
+      for (final channel in ['#tea', '&local', '#a/b?c', '#café', '#50%']) {
+        final made = server(link(channel)!.address);
+        expect(made.channels, [channel]);
+        expect(
+          (made.host, made.port, made.isSecure),
+          ('irc.example', 6697, true),
+        );
+      }
+      expect(server(link('#tea', host: '::1')!.address).host, '::1');
+      expect(link('^voice'), isNull);
+      expect(link('#tea', host: ''), isNull);
+    });
   });
 
   test('the address is what the confirmation shows and what opens', () {

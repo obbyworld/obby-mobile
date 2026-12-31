@@ -319,7 +319,7 @@ void main() {
     await write(tester, 'New password', 'correct');
     await write(tester, 'Confirm new password', 'other');
     await tester.tapText('Set new password');
-    await tester.untilShown("Passwords don't match.");
+    await tester.untilShown("Passwords don't match");
     await write(tester, 'Confirm new password', 'correct');
     await tester.tapText('Set new password');
     await tester.until(() => isLoggedIn(tester));

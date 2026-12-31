@@ -138,6 +138,9 @@ Future<Server> serverWith(
   WidgetTester tester,
   List<Member> people, {
   Map<String, String> isupport = const {'PREFIX': '(qaohv)~&@%+'},
+  List<String> caps = const ['draft/metadata-2'],
+  String? account,
+  List<NamedMode> offeredModes = const [],
   Person? person,
   List<TargetSummary> targets = const [],
   List<ObbyEvent> Function(Command command)? onSend,
@@ -147,7 +150,9 @@ Future<Server> serverWith(
     () => connectedSession(
       tester,
       isupport: isupport,
-      caps: const [Capability(name: 'draft/metadata-2')],
+      caps: [for (final name in caps) Capability(name: name)],
+      account: account,
+      offeredModes: offeredModes,
       onRead: (call) => switch (call) {
         Read<List<Member>>() => people,
         Read<Person>() => person,

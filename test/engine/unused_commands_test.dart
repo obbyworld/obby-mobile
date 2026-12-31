@@ -7,11 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// when a screen sends it.
 const _unused = {
   'CommandHistory',
-  'CommandSetNamedMode',
-  'CommandRequestModes',
-  'CommandListMasks',
   'CommandSubscribeMetadata',
-  'CommandRenameChannel',
   'CommandRedeemInviteCode',
   'CommandGenerateToken',
   'CommandRegisterPush',
@@ -48,8 +44,10 @@ void main() {
     };
     expect(commands, contains('CommandJoin'));
 
-    // The connections handle commands, and only the screens offer them.
+    // The connections handle commands, and only the screens offer them, some
+    // through what asks the server for them.
     final app = [
+      File('lib/engine/answers.dart').readAsStringSync(),
       for (final folder in ['lib/app', 'lib/features'])
         for (final file in Directory(
           folder,

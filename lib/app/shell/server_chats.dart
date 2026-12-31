@@ -9,6 +9,7 @@ import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/app/shell/account_sheets.dart';
 import 'package:obby_mobile/app/shell/bouncer_pane.dart';
+import 'package:obby_mobile/app/shell/channel_settings.dart';
 import 'package:obby_mobile/app/shell/edit_server.dart';
 import 'package:obby_mobile/app/shell/nick_strip.dart';
 import 'package:obby_mobile/app/shell/own_profile.dart';
@@ -326,13 +327,20 @@ class _ServerChatsState extends State<ServerChats> {
           icon: Icons.close_rounded,
           onPressed: () => _close(target),
         ),
-      if (target.isChannel && _session != null)
+      if (target.isChannel && _session != null) ...[
+        RowAction(
+          label: l10n.channelSettings,
+          icon: Icons.tune_rounded,
+          onPressed: () =>
+              openChannelSettings(context, widget.server, target.name),
+        ),
         RowAction(
           label: l10n.channelsLeave,
           icon: Icons.logout_rounded,
           isDanger: true,
           onPressed: () => _session?.send(CommandPart(channel: target.name)),
         ),
+      ],
     ];
   }
 

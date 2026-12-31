@@ -13,7 +13,7 @@ import 'package:obby_mobile/features/profile/profile_field.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/avatar/person_name.dart';
-import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
+import 'package:obby_mobile/ui/sheets/edit_page.dart';
 import 'package:obby_mobile/ui/strips/action_strip.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
@@ -151,58 +151,15 @@ class _ProfilePageState extends State<ProfilePage> {
     return null;
   }
 
-  Future<void> _askToLeave() async {
-    if (await askToDiscard(context) && mounted) Navigator.pop(context);
-  }
-
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: _edited.isEmpty,
-    onPopInvokedWithResult: (hasLeft, _) {
-      if (!hasLeft) unawaited(_askToLeave());
-    },
-    child: _page(context),
-  );
-
-  Widget _page(BuildContext context) {
+  Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.profileEdit),
-        actions: [
-          TextButton(
-            onPressed: _isConnected && !_isSaving && _edited.isNotEmpty
-                ? () => unawaited(_save())
-                : null,
-            child: Text(l10n.channelsSave),
-          ),
-          const SizedBox(width: 8),
-        ],
-        bottom: _isSaving
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(4),
-                child: LinearProgressIndicator(),
-              )
-            : null,
-      ),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(16),
-          child: Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 608),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: _fields(l10n),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return EditPage(
+      title: l10n.profileEdit,
+      isEdited: _edited.isNotEmpty,
+      isSaving: _isSaving,
+      onSave: _isConnected ? () => unawaited(_save()) : null,
+      children: _fields(l10n),
     );
   }
 

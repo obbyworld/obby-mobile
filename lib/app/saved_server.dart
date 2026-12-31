@@ -1,5 +1,6 @@
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -8,6 +9,21 @@ import 'package:obby_mobile/engine/session.dart';
 String nameOfServer(ValueStore values, String server) {
   final name = values.of(Setting.serverName, server: server).value;
   return name.isEmpty ? values.of(Setting.host, server: server).value : name;
+}
+
+/// The link that brings others to [channel], or null when only our own way
+/// leads there.
+ServerLink? linkTo(ValueStore values, String server, String channel) {
+  T of<T extends Object>(Setting<T> setting) =>
+      values.of(setting, server: server).value;
+  return of(Setting.bouncer).isEmpty && of(Setting.webSocketPath).isEmpty
+      ? ServerLink.to(
+          channel,
+          host: of(Setting.host),
+          port: of(Setting.port),
+          isSecure: of(Setting.isSecure),
+        )
+      : null;
 }
 
 /// The session of a server, and those of its networks when it is a bouncer.

@@ -5,6 +5,7 @@ import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/app/shell/bouncer_pane.dart';
+import 'package:obby_mobile/app/shell/channel_settings.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
@@ -177,8 +178,8 @@ class _Chat extends StatelessWidget {
           ? () => unawaited(
               showTopicSheet(
                 context,
-                session: session,
                 channel: target,
+                onSettings: () => openChannelSettings(context, server, chat),
                 onIrcLink: (link) {
                   Navigator.of(context, rootNavigator: true).pop();
                   openServerLink(context, shell, link);

@@ -239,6 +239,25 @@ final class ServerLink extends ChatLink {
     required this.hasPassword,
   }) : super._();
 
+  /// The link that brings others to [channel], or null when none can.
+  static ServerLink? to(
+    String channel, {
+    required String host,
+    required int port,
+    required bool isSecure,
+  }) {
+    final uri = Uri(
+      scheme: isSecure ? 'ircs' : 'irc',
+      host: asciiHost(host) ?? '',
+      port: port,
+      pathSegments: [channel],
+    );
+    return switch (ChatLink._server(uri, '$uri')) {
+      final link? when link.channels.firstOrNull == channel => link,
+      _ => null,
+    };
+  }
+
   final int port;
   final bool isSecure;
 

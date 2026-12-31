@@ -1,0 +1,305 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/engine/channel_modes.dart';
+import 'package:obby_mobile/features/members/channel_settings/channel_settings_page.dart';
+import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
+
+import 'channel_settings_fixture.dart';
+import 'members_fixture.dart';
+import 'moderation_fixture.dart';
+import 'people.dart';
+
+void main() {
+  Future<void> open(WidgetTester tester, TeaRoom room) async {
+    await openSheet(
+      tester,
+      (context) => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ChannelSettingsPage(
+            room.server.session,
+            '#tea',
+            pictureBuilder: (_, _, fallback) => fallback,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    room.server.sent.clear();
+  }
+
+  Future<void> press(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await settle(tester);
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String label) => find.widgetWithText(TextField, label);
+  final page = find.byType(ChannelSettingsPage);
+
+  testWidgets('sends only what changed, in one line, and closes', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(
+      tester,
+      modes: {'n': null, 't': null, 'k': 'old'},
+    );
+    await open(tester, room);
+    await tester.enterText(field('Topic'), 'Week\ntwo');
+    await tester.enterText(field('Client limit'), '20');
+    await tester.enterText(field('Channel key'), '');
+    await press(tester, find.text('Invite-only'));
+    await press(tester, find.text('Protected topic'));
+    await press(tester, find.text('10 seconds'));
+    await press(tester, find.byTooltip('Save'));
+    expect(room.server.takeSent(), [
+      const CommandSetMode(
+        target: '#tea',
+        modes: '-k+l+f+i-t',
+        args: ['old', '20', '[1t#d]:10'],
+      ).toJson(),
+      const CommandRequestModes(channel: '#tea').toJson(),
+      const CommandSetTopic(channel: '#tea', topic: 'Week two').toJson(),
+    ]);
+    expect(page, findsNothing);
+  });
+
+  testWidgets('a server with fewer modes for each line gets more lines', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester, isupport: {'MODES': '1'});
+    await open(tester, room);
+    await press(tester, find.text('Invite-only'));
+    await press(tester, find.text('Moderated'));
+    await press(tester, find.byTooltip('Save'));
+    expect(
+      [for (final it in room.server.sent.whereType<CommandSetMode>()) it.modes],
+      ['+i', '+m'],
+    );
+  });
+
+  testWidgets('shows a refusal at its field, and keeps the rest', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester);
+    room.refuses['l'] = refused('696', [
+      'maya',
+      '#Tea',
+      'l',
+      'x',
+      'Not a number',
+    ]);
+    await open(tester, room);
+    await tester.enterText(field('Client limit'), 'x');
+    await press(tester, find.text('Moderated'));
+    await tester.enterText(field('Channel name'), '#coffee');
+    await press(tester, find.byTooltip('Save'));
+    expect(find.text('The server refused: Not a number'), findsOneWidget);
+    expect(
+      room.server.sent.whereType<CommandRenameChannel>(),
+      isEmpty,
+      reason: 'the page is of the old name',
+    );
+
+    room.server.sent.clear();
+    await press(tester, find.byTooltip('Save'));
+    expect(
+      room.server.sent.whereType<CommandSetMode>(),
+      hasLength(1),
+      reason: 'the reader can try the same again',
+    );
+
+    room.refuses.clear();
+    room.server.sent.clear();
+    await tester.enterText(field('Client limit'), '5');
+    await press(tester, find.byTooltip('Save'));
+    expect(room.server.sent.whereType<CommandSetMode>().single.modes, '+l');
+    expect(
+      room.server.sent.whereType<CommandRenameChannel>().single.newName,
+      '#coffee',
+    );
+    expect(page, findsNothing);
+  });
+
+  testWidgets('a refused mode that is set all the same has worked', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester);
+    room.spells = (value) => value.replaceFirst('d]', 'd60]');
+    final answer = room.server.answers;
+    room.server.answers = (command) => [
+      if (command is CommandSetMode)
+        refused('482', ['maya', '#Tea', 'You are no channel operator']),
+      ...answer(command),
+    ];
+    await open(tester, room);
+    await press(tester, find.text('5 seconds'));
+    await press(tester, find.byTooltip('Save'));
+    expect(page, findsNothing);
+  });
+
+  testWidgets('a mode without a letter goes by its name', (tester) async {
+    final room = await TeaRoom.start(tester);
+    await open(tester, room);
+    await press(tester, find.text('Advanced'));
+    expect(find.textContaining('issecure'), findsNothing);
+    expect(find.text('Permanent channel'), findsNothing);
+    await press(tester, find.text('Mode example.org/quiet-hours'));
+    await press(tester, find.byTooltip('Save'));
+    final CommandSetNamedMode(:name, set: isSet) = room.server.sent
+        .whereType<CommandSetNamedMode>()
+        .single;
+    expect((name, isSet), ('example.org/quiet-hours', true));
+  });
+
+  testWidgets('what others change shows, but not over what is typed', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester);
+    await open(tester, room);
+    await tester.enterText(field('Client limit'), '20');
+    room.server.session
+      ..send(const CommandSetTopic(channel: '#tea', topic: 'Theirs'))
+      ..send(const CommandSetMode(target: '#tea', modes: '+l', args: ['7']));
+    await settle(tester);
+    expect(find.text('Theirs'), findsOneWidget);
+    expect(find.text('20'), findsOneWidget);
+  });
+
+  testWidgets('without a rank there is only what everybody may do', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester, rank: '+');
+    room.lists['b'] = [const ListedMask(mask: '*!*@bad.example')];
+    await open(tester, room);
+    expect(find.byType(TextField), findsNothing);
+    await press(tester, find.text('Bans'));
+    expect(find.text('*!*@bad.example'), findsOneWidget);
+    expect(find.byTooltip('Unban'), findsNothing);
+    expect(
+      find.text('Ask a channel operator to change this list'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('everybody may change a topic that is not protected', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester, rank: '', modes: {'n': null});
+    await open(tester, room);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(field('Topic'), 'Mine');
+    await press(tester, find.byTooltip('Save'));
+    expect(room.server.sent.whereType<CommandSetTopic>().single.topic, 'Mine');
+  });
+
+  testWidgets('takes a silence off, and puts it back', (tester) async {
+    final room = await TeaRoom.start(tester);
+    room.lists['b'] = [
+      const ListedMask(mask: '~quiet:ada!*@*', by: 'maya!u@h', setMs: 0),
+      const ListedMask(mask: 'bob!*@*'),
+    ];
+    await open(tester, room);
+    await press(tester, find.text('Bans'));
+    expect(find.text('Muted: ada'), findsOneWidget);
+    expect(find.text('Banned: bob'), findsOneWidget);
+    expect(find.byTooltip('Unban'), findsOneWidget);
+    await press(tester, find.byTooltip('Unmute'));
+    expect(room.lists['b']!.single.mask, 'bob!*@*');
+    expect(find.text('~quiet:ada!*@*'), findsNothing);
+    await press(tester, find.text('Undo'));
+    expect(room.lists['b'], hasLength(2));
+  });
+
+  testWidgets('puts a ban back after the reader left the page', (tester) async {
+    final room = await TeaRoom.start(tester);
+    room.lists['b'] = [const ListedMask(mask: 'bob!*@*')];
+    await open(tester, room);
+    await press(tester, find.text('Bans'));
+    await press(tester, find.byTooltip('Unban'));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    room.refuses['b'] = refused('478', ['maya', '#Tea', 'bob!*@*', 'Full']);
+    await press(tester, find.text('Undo'));
+    expect(find.text('The server refused: Full'), findsOneWidget);
+  });
+
+  testWidgets('says whom a typed ban hits, and sends all of it', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester);
+    await open(tester, room);
+    await press(tester, find.text('Bans'));
+    expect(find.text('No bans yet, add one above'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'cafe.example.org');
+    await tester.pump();
+    expect(find.text('Hits ada, bob'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '~country:DE');
+    await tester.pump();
+    expect(find.text('May hit others here too'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'zoe');
+    await tester.pump();
+    expect(find.text('Hits nobody here now'), findsOneWidget);
+    await press(tester, find.widgetWithText(FilledButton, 'Add ban'));
+    expect(room.lists['b']!.single.mask, 'zoe!*@*');
+    expect(find.text('zoe!*@*'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+  });
+
+  test('masks are completed and matched as servers do', () {
+    expect(wholeMask('ada'), 'ada!*@*');
+    expect(wholeMask('*@host'), '*!*@host');
+    expect(wholeMask('ada!u'), 'ada!u@*');
+    expect(wholeMask('10.0.0.*'), '*!*@10.0.0.*');
+    expect(wholeMask('2001:db8::1'), '*!*@2001:db8::1');
+    expect(wholeMask('~account:ada'), '~account:ada');
+    expect(wholeMask('m:ada!*@*'), 'm:ada!*@*');
+    expect(reachOf('m:ada!*@*', teaRoom), null);
+    expect(reachOf('A?A!*@*', teaRoom)!.hits, ['ada']);
+    final unknown = [
+      member(Person.fromJson({'nick': 'eve'})),
+    ];
+    expect(reachOf('*!*@bad.example', unknown)!.isSure, false);
+    expect(reachOf('zoe!*@*', unknown)!.isSure, true);
+  });
+
+  testWidgets('without named modes only the common letters have names', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(
+      tester,
+      isNamed: false,
+      isupport: {'CHANMODES': 'Ibe,k,fl,Cimnst', 'INVEX': '', 'EXCEPTS': ''},
+    );
+    expect(
+      {
+        for (final it in modesOf(room.server.session.state.value))
+          it.letter: it.name,
+      },
+      {
+        'I': 'invex',
+        'b': 'ban',
+        'e': 'banex',
+        'k': 'key',
+        'f': 'f',
+        'l': 'limit',
+        'C': 'C',
+        'i': 'inviteonly',
+        'm': 'moderated',
+        'n': 'noextmsg',
+        's': 'secret',
+        't': 'topiclock',
+      },
+    );
+    await open(tester, room);
+    expect(find.text('Slow mode'), findsNothing);
+    await press(tester, find.text('Advanced'));
+    expect(find.text('Mode +C'), findsOneWidget);
+  });
+}

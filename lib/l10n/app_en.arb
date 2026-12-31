@@ -30,9 +30,9 @@
   "accountNoAnswer": "The server did not answer. Try again",
   "accountNotEncrypted": "Not sent, since others on the way could read it. Encrypt the connection first",
   "accountNotOffered": "This server cannot do this. Ask its operators for help",
-  "accountPasswordSignsOut": "Your other devices are signed out when you change it.",
+  "accountPasswordSignsOut": "Your other devices are signed out when you change it",
   "accountPasswordUnsaved": "Your password could not be saved. You will need it again next time",
-  "accountPasswordsDiffer": "Passwords don't match.",
+  "accountPasswordsDiffer": "Passwords don't match",
   "accountRefused": "The server refused: {reason}",
   "@accountRefused": {
     "placeholders": {
@@ -42,7 +42,7 @@
     }
   },
   "accountRegister": "Register",
-  "accountRegisterNick": "Register {nick} as your account on this server.",
+  "accountRegisterNick": "Register {nick} as your account on this server",
   "@accountRegisterNick": {
     "placeholders": {
       "nick": {
@@ -71,7 +71,7 @@
   "bouncerNone": "Your bouncer doesn't have any networks yet. Add one to get started.",
   "bouncerPick": "Pick a network to join",
   "bouncerRemove": "Remove network",
-  "bouncerRemoves": "This removes the network from your bouncer and deletes its saved chat history.",
+  "bouncerRemoves": "This removes the network from your bouncer and deletes its saved chat history",
   "bouncerRemovesToo": "This also removes its networks: {names}",
   "@bouncerRemovesToo": {
     "placeholders": {
@@ -82,7 +82,7 @@
   },
   "bouncerUsername": "Username",
   "browseApply": "Apply and refresh",
-  "browseConnect": "Connect to the server to list its channels.",
+  "browseConnect": "Connect to the server to list its channels",
   "browseCreatedAfter": "Created after (min ago)",
   "browseCreatedBefore": "Created before (min ago)",
   "browseFailed": "Could not load the channels",
@@ -125,6 +125,201 @@
     }
   },
   "certificateValid": "Valid",
+  "channelFloodNormal": "Normal",
+  "channelFloodOff": "Off",
+  "channelFloodRelaxed": "Relaxed",
+  "channelFloodStrict": "Strict",
+  "channelFloodVeryRelaxed": "Very Relaxed",
+  "channelFloodVeryStrict": "Very Strict",
+  "channelMaskAccount": "whoever uses the account {account}",
+  "@channelMaskAccount": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "channelMaskAddress": "everyone with the address {address}",
+  "@channelMaskAddress": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "channelMaskBanned": "Banned: {who}",
+  "@channelMaskBanned": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "channelMaskExcepted": "Never banned: {who}",
+  "@channelMaskExcepted": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "channelMaskInvited": "Always invited: {who}",
+  "@channelMaskInvited": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "channelMaskMuted": "Muted: {who}",
+  "@channelMaskMuted": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "channelModeCensor": "Filter bad words",
+  "channelModeCensorAbout": "Replace bad words with <censored>",
+  "channelModeDelayJoin": "Delay joins",
+  "channelModeDelayJoinAbout": "Hide users who join until they send a message",
+  "channelModeFlood": "Flood parameters",
+  "channelModeFloodProfile": "Flood profile",
+  "channelModeHistory": "Channel history",
+  "channelModeHistoryAbout": "Record history as max-lines:max-minutes. Leave empty to disable.",
+  "channelModeInviteOnly": "Invite-only",
+  "channelModeInviteOnlyAbout": "Require an invite to join",
+  "channelModeKey": "Channel key",
+  "channelModeKeyAbout": "Set the password needed to join. Leave empty to remove the key.",
+  "channelModeLimit": "Client limit",
+  "channelModeLimitAbout": "Set the maximum number of users. Leave empty for no limit.",
+  "channelModeLink": "Channel link",
+  "channelModeLinkAbout": "Enter a channel to send users to when they cannot join this one. Leave empty to disable.",
+  "channelModeModerated": "Moderated",
+  "channelModeModeratedAbout": "Let only users with voice or higher speak",
+  "channelModeNoColor": "Block color codes",
+  "channelModeNoColorAbout": "Block messages containing mIRC color codes",
+  "channelModeNoCtcp": "No CTCPs",
+  "channelModeNoCtcpAbout": "Block CTCP commands in the channel",
+  "channelModeNoInvite": "No invites",
+  "channelModeNoInviteAbout": "Block the /INVITE command",
+  "channelModeNoKick": "No kicks",
+  "channelModeNoKickAbout": "Block kicks",
+  "channelModeNoKnock": "No knocks",
+  "channelModeNoKnockAbout": "Block the /KNOCK command",
+  "channelModeNoNickChange": "No nick changes",
+  "channelModeNoNickChangeAbout": "Block nickname changes",
+  "channelModeNoNotice": "No notices",
+  "channelModeNoNoticeAbout": "Block NOTICE",
+  "channelModeNoOutside": "No external messages",
+  "channelModeNoOutsideAbout": "Block messages from users outside the channel",
+  "channelModeOperOnly": "IRC operator only",
+  "channelModeOperOnlyAbout": "Let only IRC operators join. Only IRCops can set this.",
+  "channelModePermanent": "Permanent channel",
+  "channelModePermanentAbout": "Keep the channel after everyone leaves. Only IRCops can set this.",
+  "channelModePrivate": "Private channel",
+  "channelModePrivateAbout": "Mark the channel as private",
+  "channelModeRegisteredOnly": "Registered users only",
+  "channelModeRegisteredOnlyAbout": "Let only registered users (+r) join",
+  "channelModeRegisteredSpeak": "Registered nick required",
+  "channelModeRegisteredSpeakAbout": "Require a registered nickname (+r) to talk",
+  "channelModeSecret": "Secret",
+  "channelModeSecretAbout": "Hide the channel from LIST and NAMES",
+  "channelModeSecureOnly": "Secure connection required",
+  "channelModeSecureOnlyAbout": "Let only clients on secure connections (SSL/TLS) join",
+  "channelModeStripColor": "Strip color codes",
+  "channelModeStripColorAbout": "Strip mIRC color codes from messages",
+  "channelModeTopicLock": "Protected topic",
+  "channelModeTopicLockAbout": "Let only operators change the topic",
+  "channelSeconds": "{count, plural, one {{count} second} other {{count} seconds}}",
+  "@channelSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "channelSettings": "Channel settings",
+  "channelSettingsAccess": "Access control",
+  "channelSettingsAddBan": "Add ban",
+  "channelSettingsAddException": "Add exception",
+  "channelSettingsAddInvitation": "Add invitation",
+  "channelSettingsAdvanced": "Advanced",
+  "channelSettingsAskBan": "No bans yet, ask a channel operator to add one",
+  "channelSettingsAskException": "No exceptions yet, ask a channel operator to add one",
+  "channelSettingsAskInvitation": "No invitations yet, ask a channel operator to add one",
+  "channelSettingsBans": "Bans",
+  "channelSettingsBehavior": "Channel behavior",
+  "channelSettingsDisplayName": "Display name",
+  "channelSettingsEmoji": "Custom emoji pack",
+  "channelSettingsEmojiAbout": "Paste the address of an emoji pack. Leave empty to use the one of the server.",
+  "channelSettingsExceptions": "Exceptions",
+  "channelSettingsFilters": "Content filtering",
+  "channelSettingsFlood": "Flood protection",
+  "channelSettingsGeneral": "General",
+  "channelSettingsGone": "You are no longer in this channel",
+  "channelSettingsHits": "Hits {names}",
+  "@channelSettingsHits": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "channelSettingsHitsMore": "Hits {names} and {count} more",
+  "@channelSettingsHitsMore": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "channelSettingsHitsNobody": "Hits nobody here now",
+  "channelSettingsInvitations": "Invitations",
+  "channelSettingsMask": "Mask, such as nick!*@*",
+  "channelSettingsMode": "Mode {mode}",
+  "@channelSettingsMode": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "channelSettingsMuted": "Can read, but not write",
+  "channelSettingsName": "Channel name",
+  "channelSettingsNameAbout": "Rename this channel. Everyone sees the new name.",
+  "channelSettingsNoBans": "No bans yet, add one above",
+  "channelSettingsNoExceptions": "No exceptions yet, add one above",
+  "channelSettingsNoInvitations": "No invitations yet, add one above",
+  "channelSettingsNoLimit": "No limit",
+  "channelSettingsProperties": "Channel properties",
+  "channelSettingsReadOnly": "Ask a channel operator to change this list",
+  "channelSettingsRemove": "Remove",
+  "channelSettingsRemoved": "Removed {mask}",
+  "@channelSettingsRemoved": {
+    "placeholders": {
+      "mask": {
+        "type": "String"
+      }
+    }
+  },
+  "channelSettingsSetBy": "set by {nick}",
+  "@channelSettingsSetBy": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      }
+    }
+  },
+  "channelSettingsTopic": "Topic",
+  "channelSettingsUnban": "Unban",
+  "channelSettingsUnchanged": "The server did not change this",
+  "channelSettingsUnmute": "Unmute",
+  "channelSlowMode": "Slow mode",
+  "channelSlowModeAbout": "Let users without a rank write once in this time",
   "channelsAddChannel": "Add channel",
   "channelsAlerts": "Open Server Notices to see what went wrong",
   "channelsAway": "Away",
@@ -187,7 +382,6 @@
   "chatAddReactionOf": "Add reaction {emoji}",
   "chatBeginning": "This is the beginning of {chat}",
   "chatBot": "Bot",
-  "chatChangeTopic": "Change topic",
   "chatCopyLink": "Copy link",
   "chatDelete": "Delete",
   "chatDeleteQuestion": "Delete this message? This cannot be undone.",
@@ -329,7 +523,7 @@
   "composerUnknownBotCommand": "The bot does not offer this here",
   "composerWholeNumber": "Enter a whole number",
   "composerWithheldKeyChanged": "Message not sent: the encryption key changed. Verify the new key, or end encryption to send unencrypted.",
-  "composerWithheldKeysUnavailable": "Message not sent: this device could not read your encryption keys.",
+  "composerWithheldKeysUnavailable": "Message not sent: this device could not read your encryption keys",
   "composerWithheldNotEncryptable": "Message not sent: it could not be encrypted. Shorten it and try again.",
   "composerWithheldNotReady": "Message not sent: encryption isn't active yet. Wait for the lock to turn green, or end encryption to send unencrypted.",
   "composerYesOrNo": "Enter yes or no",
@@ -347,7 +541,7 @@
   "emojiSymbols": "Symbols",
   "emojiTravel": "Travel and places",
   "historyAskMove": "Move your saved chats?",
-  "historyAskMoveHelp": "Leave them, and they come back when you return to {place}.",
+  "historyAskMoveHelp": "Leave them, and they come back when you return to {place}",
   "@historyAskMoveHelp": {
     "placeholders": {
       "place": {
@@ -375,7 +569,7 @@
     }
   },
   "homeDiscover": "Discover the world of IRC with Obby",
-  "homePickChannel": "Select or add a channel to get started.",
+  "homePickChannel": "Select or add a channel to get started",
   "homeWelcome": "Welcome to {network}!",
   "@homeWelcome": {
     "placeholders": {
@@ -386,7 +580,7 @@
   },
   "inviteLinkCreate": "Create invite link",
   "inviteLinkDelete": "Delete invite link",
-  "inviteLinkDeleteQuestion": "Nobody can join {channel} with this link any more.",
+  "inviteLinkDeleteQuestion": "Nobody can join {channel} with this link any more",
   "@inviteLinkDeleteQuestion": {
     "placeholders": {
       "channel": {
@@ -394,6 +588,7 @@
       }
     }
   },
+  "inviteLinkOnlyCode": "This server gives only a code. Share the link to the channel instead.",
   "inviteLinks": "Invite links",
   "inviteSend": "Send invite",
   "inviteSent": "{nick} is invited to {channel}",
@@ -448,7 +643,7 @@
   },
   "loginAgain": "Log in again",
   "loginAsGuest": "Go on as a guest",
-  "loginCode": "Enter the 6-digit code from your authenticator app to finish signing in.",
+  "loginCode": "Enter the 6-digit code from your authenticator app to finish signing in",
   "loginFailed": "Sign-in failed. Try again",
   "loginLogIn": "Log in",
   "loginNotEncrypted": "Your password was not sent, since the connection is not encrypted",
@@ -731,7 +926,7 @@
   "profileStatusHint": "What are you up to?",
   "profileTooLong": "Use fewer characters, this is too long for the server",
   "profileUnavailable": "Extended profile unavailable",
-  "profileUnavailableAbout": "Use a server with IRCv3 METADATA to set your avatar, display name, and status.",
+  "profileUnavailableAbout": "Use a server with IRCv3 METADATA to set your avatar, display name, and status",
   "reorderMoreActions": "More actions",
   "reorderMoveDown": "Move down",
   "reorderMoveToFolder": "Move to folder",
@@ -775,7 +970,7 @@
   "serverEdit": "Edit connection",
   "serverEncrypt": "Encrypt the connection",
   "serverHidePassword": "Hide password",
-  "serverHistoryStays": "Add this network again to get its saved chat history back.",
+  "serverHistoryStays": "Add this network again to get its saved chat history back",
   "serverHost": "Server Host",
   "serverHostQuery": "Leave out the part from the question mark on",
   "serverHostRequired": "Server host is required",
@@ -792,7 +987,7 @@
   "serverPasswordKeep": "Leave blank to keep the stored credentials",
   "serverPasswordRequired": "Enter the password",
   "serverPlain": "Not encrypted. Others on the way can read everything you send",
-  "serverPlainPassword": "Others on the way can read it and use it.",
+  "serverPlainPassword": "Others on the way can read it and use it",
   "serverPort": "Port",
   "serverPortRequired": "Valid server port is required",
   "serverRealName": "Real name",
@@ -822,7 +1017,7 @@
       }
     }
   },
-  "serversNoneFound": "No servers found.",
+  "serversNoneFound": "No servers found",
   "serversOff": "{serverName}, turned off",
   "@serversOff": {
     "placeholders": {
@@ -903,11 +1098,11 @@
   "settingsMediaAll": "All Content",
   "settingsMediaAllAbout": "Preview all external media. Any URL can trigger a request to an unknown server.",
   "settingsMediaOff": "Off",
-  "settingsMediaOffAbout": "Turn off media previews.",
+  "settingsMediaOffAbout": "Turn off media previews",
   "settingsMediaSafe": "Safe",
   "settingsMediaSafeAbout": "Preview media from your server's trusted file host only. Make no requests to external services.",
   "settingsMediaTrusted": "Trusted Sources",
-  "settingsMediaTrustedAbout": "Also preview YouTube, Vimeo, SoundCloud, and similar known services.",
+  "settingsMediaTrustedAbout": "Also preview YouTube, Vimeo, SoundCloud, and similar known services",
   "settingsMegabytes": "{size} MB",
   "@settingsMegabytes": {
     "placeholders": {
@@ -995,18 +1190,18 @@
   },
   "twoFactorCertificate": "TLS certificate",
   "twoFactorDisable": "Disable 2FA",
-  "twoFactorDisableHelp": "Enter a 6-digit code from any of your authenticator apps to disable 2FA.",
+  "twoFactorDisableHelp": "Enter a 6-digit code from any of your authenticator apps to disable 2FA",
   "twoFactorEmpty": "Add an authenticator app to ask for a code at every login",
   "twoFactorEnable": "Ask for a code at every login",
-  "twoFactorEnterSecret": "Enter this secret in your authenticator app, then confirm with the 6-digit code it shows.",
+  "twoFactorEnterSecret": "Enter this secret in your authenticator app, then confirm with the 6-digit code it shows",
   "twoFactorLast": "Add another one or disable 2FA before you remove the last one",
   "twoFactorName": "Name, without spaces",
   "twoFactorNameRequired": "Enter a name",
   "twoFactorPasskey": "Passkey",
   "twoFactorProvider": "Linked login",
   "twoFactorRemove": "Remove",
-  "twoFactorRemoveHelp": "You can no longer log in with it.",
-  "twoFactorScan": "Scan this QR code with your authenticator app, then confirm with the 6-digit code it shows.",
+  "twoFactorRemoveHelp": "You can no longer log in with it",
+  "twoFactorScan": "Scan this QR code with your authenticator app, then confirm with the 6-digit code it shows",
   "twoFactorTitle": "Two-factor authentication",
   "unreadMentions": "{count, plural, one {{count} mention} other {{count} mentions}}",
   "@unreadMentions": {

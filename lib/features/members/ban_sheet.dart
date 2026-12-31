@@ -6,6 +6,7 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/answers.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/members/asks.dart';
+import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
 import 'package:obby_mobile/features/members/kick_sheet.dart';
 import 'package:obby_mobile/features/members/rights.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
@@ -278,14 +279,11 @@ class _Mask extends StatelessWidget {
   final List<String> others;
   final bool mayHitMore;
 
-  static const _most = 3;
-
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final style = Theme.of(context).textTheme.bodySmall!;
     final warning = style.copyWith(color: Theme.of(context).colorScheme.error);
-    final names = others.take(_most).map(shownName).join(', ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -295,12 +293,13 @@ class _Mask extends StatelessWidget {
           style: style.mono,
         ),
         if (others.isNotEmpty)
-          Text(
-            others.length > _most
-                ? l10n.moderationAlsoHitsMore(names, others.length - _most)
-                : l10n.moderationAlsoHits(names),
-            style: warning,
-          ),
+          Text(switch (firstNames(others)) {
+            (final names, 0) => l10n.moderationAlsoHits(names),
+            (final names, final more) => l10n.moderationAlsoHitsMore(
+              names,
+              more,
+            ),
+          }, style: warning),
         if (mayHitMore) Text(l10n.moderationMayHitMore, style: warning),
       ],
     );

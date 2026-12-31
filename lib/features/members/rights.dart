@@ -78,6 +78,22 @@ final class Rights {
   final List<Rank> ranks;
 }
 
+/// Whether [me] runs this channel. Servers differ in what a halfop may change,
+/// so we offer it and show what is refused.
+bool runsChannel(
+  List<Member> members,
+  String me, {
+  required Map<String, String?> isupport,
+  required CaseFolded Function(String nick) fold,
+}) {
+  final marks = memberIn(members, me, fold)?.prefixes ?? '';
+  return ranksOf(isupport['PREFIX']).any(
+    (rank) =>
+        const {'q', 'a', 'o', 'h'}.contains(rank.mode) &&
+        marks.contains(rank.mark),
+  );
+}
+
 Member? memberIn(
   List<Member> members,
   String nick,
@@ -114,6 +130,33 @@ Map<Reach, String> masksOf(
   };
 }
 
+/// Whom a mask on a list means, the other way round of [masksOf]. Null when it
+/// is of a kind that we do not know, or has a pattern in it.
+({Reach reach, String who})? readMask(
+  String mask,
+  Map<String, String?> isupport,
+) {
+  final prefix = RegExp.escape(isupport['EXTBAN']?.split(',').first ?? '');
+  final kinds = isupport['ACCOUNTEXTBAN']?.split(',').map(RegExp.escape);
+  final account = kinds == null
+      ? null
+      : RegExp('^$prefix(?:${kinds.join('|')}):(.+)\$').firstMatch(mask)?[1];
+  final parts = RegExp(r'^([^!]+)!\*@(.+)$').firstMatch(mask);
+  return switch ((account, parts?[1], parts?[2])) {
+    // ObbyIRCd takes 0 for everybody without an account.
+    (final who?, _, _) when who != '0' && _isExact(who) => (
+      reach: .account,
+      who: who,
+    ),
+    (_, '*', final who?) when _isExact(who.replaceAll(':', '')) => (
+      reach: .address,
+      who: who,
+    ),
+    (_, final who?, '*') when _isExact(who) => (reach: .nick, who: who),
+    _ => null,
+  };
+}
+
 /// What a server can do beside keeping somebody out for good. A server that
 /// does not know a kind of ban can take it for the name of somebody, and the
 /// ban does nothing.
@@ -140,6 +183,20 @@ final class BanKinds {
 
   /// What stands before the mask of somebody who may stay but not write.
   final String? silence;
+
+  /// Takes apart what [spell] puts together.
+  ({String mask, bool isSilence, int? minutes}) read(String spelled) {
+    final timed = isTimed
+        ? RegExp(r'^~(?:time|t):(\d+):').firstMatch(spelled)
+        : null;
+    final rest = spelled.substring(timed?.end ?? 0);
+    final isSilence = silence != null && rest.startsWith(silence!);
+    return (
+      mask: isSilence ? rest.substring(silence!.length) : rest,
+      isSilence: isSilence,
+      minutes: int.tryParse(timed?[1] ?? ''),
+    );
+  }
 
   String spell(String mask, {required bool isSilence, required int? minutes}) =>
       [

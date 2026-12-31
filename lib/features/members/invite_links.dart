@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/answers.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -19,25 +20,33 @@ bool offersInviteLinks(ClientState state) =>
     state.me.account != null &&
     state.caps.any((cap) => cap.name == 'obby.world/invitation');
 
-/// Our links that let people into [channel].
+/// The links that bring people to [channel].
 class InviteLinks extends StatefulWidget {
-  const new(this.session, this.channel, {super.key});
+  const new(this.session, this.channel, {required this.address, super.key});
 
   final Session session;
   final String channel;
+
+  /// The channel itself, which works on every server, or null.
+  final ServerLink? address;
 
   @override
   State<InviteLinks> createState() => _InviteLinksState();
 }
 
 class _InviteLinksState extends State<InviteLinks> with SheetForm, Asks {
-  List<Invitation>? _links;
+  List<Invitation> _links = const [];
+  late final bool _isOffered = offersInviteLinks(widget.session.state.value);
 
   @override
   void initState() {
     super.initState();
-    unawaited(_ask(const CommandListInviteLinks()));
+    if (_isOffered) unawaited(_ask(const CommandListInviteLinks()));
   }
+
+  /// A server without a web page for its invitations gives only their codes,
+  /// and nothing opens one.
+  static bool _opens(Invitation link) => ChatLink.parse(link.url) != null;
 
   /// The server tells all of our links after each change.
   Future<void> _ask(Command command) => attempt(() async {
@@ -84,19 +93,18 @@ class _InviteLinksState extends State<InviteLinks> with SheetForm, Asks {
             header: true,
             child: Text(l10n.inviteLinks, style: text.titleMedium),
           ),
-          for (final link in _links ?? const <Invitation>[])
+          if (widget.address case ServerLink(:final address, :final label))
             Row(
               children: [
-                Expanded(
-                  child: Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: OneLine(
-                      shownName(link.url),
-                      style: text.bodySmall!.mono,
-                    ),
-                  ),
-                ),
-                CopyButton(link.url),
+                Expanded(child: _LinkText(label)),
+                CopyButton(address),
+              ],
+            ),
+          for (final link in _links)
+            Row(
+              children: [
+                Expanded(child: _LinkText(shownName(link.url))),
+                if (_opens(link)) CopyButton(link.url),
                 IconButton(
                   tooltip: l10n.inviteLinkDelete,
                   onPressed: isWaiting ? null : () => _delete(link),
@@ -105,15 +113,31 @@ class _InviteLinksState extends State<InviteLinks> with SheetForm, Asks {
               ],
             ),
           if (failure case final failure?) FailureText(failure),
-          OutlinedButton.icon(
-            onPressed: isWaiting
-                ? null
-                : () => _ask(CommandCreateInviteLink(channel: widget.channel)),
-            icon: const Icon(Icons.add_link_rounded),
-            label: Text(l10n.inviteLinkCreate),
-          ),
+          if (!_links.every(_opens))
+            Text(l10n.inviteLinkOnlyCode, style: text.bodySmall)
+          else if (_isOffered)
+            OutlinedButton.icon(
+              onPressed: isWaiting
+                  ? null
+                  : () =>
+                        _ask(CommandCreateInviteLink(channel: widget.channel)),
+              icon: const Icon(Icons.add_link_rounded),
+              label: Text(l10n.inviteLinkCreate),
+            ),
         ],
       ),
     );
   }
+}
+
+class _LinkText extends StatelessWidget {
+  const new(this.link);
+
+  final String link;
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: OneLine(link, style: Theme.of(context).textTheme.bodySmall!.mono),
+  );
 }

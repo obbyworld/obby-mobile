@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/answers.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -14,22 +15,26 @@ import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
-/// Asks whom to invite to [channel].
-void showInviteSheet(BuildContext context, Session session, String channel) =>
-    unawaited(
-      showObbySheet(
-        context,
-        title: L10n.of(context).inviteTitle(shownName(channel)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _InviteForm(session, channel),
-            if (offersInviteLinks(session.state.value))
-              InviteLinks(session, channel),
-          ],
-        ),
-      ),
-    );
+/// Asks whom to invite to [channel], which others can reach at [address].
+void showInviteSheet(
+  BuildContext context,
+  Session session,
+  String channel, {
+  required ServerLink? address,
+}) => unawaited(
+  showObbySheet(
+    context,
+    title: L10n.of(context).inviteTitle(shownName(channel)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _InviteForm(session, channel),
+        if (address != null || offersInviteLinks(session.state.value))
+          InviteLinks(session, channel, address: address),
+      ],
+    ),
+  ),
+);
 
 class _InviteForm extends StatefulWidget {
   const new(this.session, this.channel);

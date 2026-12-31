@@ -7,6 +7,7 @@ import 'package:obby_mobile/app/router.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/app_shell.dart';
 import 'package:obby_mobile/app/shell/channel_members.dart';
+import 'package:obby_mobile/app/shell/channel_settings.dart';
 import 'package:obby_mobile/app/shell/chat_search.dart';
 import 'package:obby_mobile/app/shell/list_pane.dart';
 import 'package:obby_mobile/app/shell/open_chat.dart';
@@ -81,6 +82,13 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       GoRoute(
         path: 'profile/:server',
         builder: (_, state) => OwnProfile(state.pathParameters['server']!),
+      ),
+      GoRoute(
+        path: 'channel/:server/:channel',
+        builder: (_, state) => ChannelSettings(
+          state.pathParameters['server']!,
+          state.pathParameters['channel']!,
+        ),
       ),
     ],
   );

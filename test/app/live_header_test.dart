@@ -74,16 +74,19 @@ void main() {
     await tester.leave();
   });
 
-  testWidgets('an operator changes the topic', (tester) async {
+  testWidgets('the header leads to the settings of the channel', (
+    tester,
+  ) async {
     final server = await open(tester, rank: '@');
     await tester.until(() => inHeader('Week one').evaluate().isNotEmpty);
     await tester.tap(find.byType(ChatHeader));
-    await tester.untilShown('Change topic');
+    await tester.untilShown('Channel settings');
     expect(find.textContaining('Set by \u2068iris\u2069'), findsOneWidget);
-    await tester.tap(find.text('Change topic'));
-    await tester.untilShown('Save');
+    await tester.tap(find.text('Channel settings'));
+    await tester.untilShown('Protected topic');
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.enterText(find.byType(TextField).last, 'Week\ntwo');
+    await tester.enterText(find.widgetWithText(TextField, 'Topic'), 'Week two');
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.until(
       () => server.clients.last.heard.any((line) => line.startsWith('TOPIC')),
@@ -91,27 +94,6 @@ void main() {
     expect(server.clients.last.heard, contains('TOPIC #tea :Week two'));
     await tester.leave();
   });
-
-  for (final (rank, modes, may) in [
-    ('', '+nt', false),
-    ('+', '+nt', false),
-    ('', '+n', true),
-  ]) {
-    testWidgets('"$rank" in $modes ${may ? 'may' : 'may not'} change it', (
-      tester,
-    ) async {
-      await open(tester, rank: rank, modes: modes);
-      await tester.until(() => inHeader('Week one').evaluate().isNotEmpty);
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.byType(ChatHeader));
-      await tester.until(
-        () => find.textContaining('Set by').evaluate().isNotEmpty,
-      );
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Change topic'), may ? findsOneWidget : findsNothing);
-      await tester.leave();
-    });
-  }
 
   testWidgets('a private chat with a stranger has a name and a sheet', (
     tester,

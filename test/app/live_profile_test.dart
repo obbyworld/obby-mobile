@@ -267,6 +267,11 @@ void main() {
     await tester.tap(find.widgetWithText(MemberRow, 'maya').hitTestable());
     await tester.tapText('Edit profile');
     await tester.until(() => find.byType(ProfilePage).evaluate().isNotEmpty);
+    expect(
+      server.clients.last.heard.firstWhere((line) => line.contains(' SUB ')),
+      contains('draft/emoji'),
+      reason: 'a channel names its emoji pack there',
+    );
     await tester.leave();
   });
 }
