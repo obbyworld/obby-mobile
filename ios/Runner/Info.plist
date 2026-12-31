@@ -8,6 +8,23 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Obby</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Media</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.image</string>
+				<string>public.movie</string>
+				<string>public.audio</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -64,12 +81,16 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Show yourself to others in calls.</string>
+	<string>Show yourself to others in calls. Take photos and videos for your chats.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Talk to others in voice calls.</string>
+	<string>Talk to others in voice calls. Record sound for your chats.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save pictures from your chats to your photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose photos and videos for your chats.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

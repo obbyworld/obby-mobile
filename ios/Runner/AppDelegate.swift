@@ -33,6 +33,8 @@ import UniformTypeIdentifiers
     let messenger = engineBridge.applicationRegistrar.messenger()
     FlutterEventChannel(name: "world.obby.mobile/links", binaryMessenger: messenger)
       .setStreamHandler(LinkStream.shared)
+    Pictures.register(with: messenger)
+    ReceivedFiles.shared.register(with: messenger)
     playingNow = PlayingNow(messenger: messenger)
     smallWindow = SmallWindow(messenger: messenger)
     ongoingCall = OngoingCall(messenger: messenger)

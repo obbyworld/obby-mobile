@@ -16,6 +16,8 @@ final class GateTimes {
     this.silence = const Duration(seconds: 15),
     this.image = const Duration(seconds: 60),
     this.longMedia = const Duration(minutes: 10),
+    this.uploadSilence = const Duration(seconds: 60),
+    this.uploadAnswer = const Duration(minutes: 2),
     this.passingFailure = const Duration(seconds: 30),
     this.lastingFailure = const Duration(hours: 1),
   });
@@ -25,6 +27,12 @@ final class GateTimes {
   final Duration silence;
   final Duration image;
   final Duration longMedia;
+
+  /// A slow phone needs a while for each part.
+  final Duration uploadSilence;
+
+  /// The host may look at the whole file before it answers.
+  final Duration uploadAnswer;
 
   /// How long we leave an address alone after it failed.
   final Duration passingFailure;
@@ -251,11 +259,7 @@ final class Gate {
         return request;
       }),
     );
-    request
-      ..followRedirects = false
-      ..headers.set(HttpHeaders.userAgentHeader, 'Mozilla/5.0')
-      ..headers.set(HttpHeaders.acceptHeader, '*/*')
-      ..headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
+    _tellNothing(request);
     try {
       return await transfer.wait(request.close(), limit: times.firstByte);
     } on GateException {
@@ -455,3 +459,9 @@ typedef _RememberedFailure = ({
   Stopwatch age,
   Duration lasts,
 });
+
+void _tellNothing(HttpClientRequest request) => request
+  ..followRedirects = false
+  ..headers.set(HttpHeaders.userAgentHeader, 'Mozilla/5.0')
+  ..headers.set(HttpHeaders.acceptHeader, '*/*')
+  ..headers.set(HttpHeaders.acceptEncodingHeader, 'identity');

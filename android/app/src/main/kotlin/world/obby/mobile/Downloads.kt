@@ -14,6 +14,7 @@ import java.io.File
 import java.io.IOException
 
 /** Puts files into the downloads of the device, which needs no permission from Android 10 on. */
+@RequiresApi(Build.VERSION_CODES.Q)
 class Downloads(private val context: Context, messenger: BinaryMessenger) {
     init {
         MethodChannel(
@@ -23,19 +24,21 @@ class Downloads(private val context: Context, messenger: BinaryMessenger) {
                 messenger.makeBackgroundTaskQueue(),
             )
             .setMethodCallHandler { call, result ->
-                if (call.method != "save") return@setMethodCallHandler result.notImplemented()
-                result.success(
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                        save(
-                            File(call.argument<String>("path")!!),
-                            call.argument("name")!!,
-                            call.argument("mimeType")!!,
+                when (call.method) {
+                    "isOffered" -> result.success(true)
+                    "save" ->
+                        result.success(
+                            save(
+                                File(call.argument<String>("path")!!),
+                                call.argument("name")!!,
+                                call.argument("mimeType")!!,
+                            )
                         )
-                )
+                    else -> result.notImplemented()
+                }
             }
     }
 
-    @RequiresApi(Build.VERSION_CODES.Q)
     private fun save(file: File, name: String, mimeType: String): Boolean {
         val described =
             ContentValues().apply {

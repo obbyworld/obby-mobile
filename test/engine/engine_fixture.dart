@@ -113,10 +113,11 @@ final class Phone {
   final HistoryStore memory;
   final StreamController<void> networkChanges = StreamController.broadcast();
   late ValueStore values = ValueStore.open(File('${folder.path}/values.json'));
-  late final Gate gate = Gate(
-    cacheDirectory: Directory('${folder.path}/media'),
-  );
+  late Gate gate = Gate(cacheDirectory: Directory('${folder.path}/media'));
   Connections? _connections;
+
+  /// Those of the last [connect].
+  late Drafts drafts;
 
   void addServer(
     String id, {
@@ -157,7 +158,7 @@ final class Phone {
   Future<Connections> connect() async => _connections = await Connections.start(
     values: values,
     secrets: secrets,
-    drafts: openDrafts(),
+    drafts: drafts = openDrafts(),
     disk: disk,
     memory: memory,
     gate: gate,

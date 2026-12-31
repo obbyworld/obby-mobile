@@ -286,7 +286,9 @@ SettingRow? _rowOf(
   .openChat ||
   .scrollPosition ||
   .closedAtMs ||
-  .draft => null,
+  .picking ||
+  .draft ||
+  .outgoing => null,
 };
 
 String _sizeText(int megabytes, L10n l10n) => megabytes < 1000

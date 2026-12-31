@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -59,6 +60,7 @@ Future<void> compare(
   double textScale = 1,
   Locale locale = const Locale('en'),
   GateNetwork? network,
+  Stream<Shared> shared = const Stream.empty(),
   Future<void> Function()? before,
 }) async {
   tester.view
@@ -72,7 +74,7 @@ Future<void> compare(
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   await tester.pumpWidget(
     network == null
-        ? offlineApp(folders)
+        ? offlineApp(folders, shared: shared)
         : ObbyApp(folders, gateNetwork: network),
   );
   await before?.call();

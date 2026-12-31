@@ -9,6 +9,7 @@ import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/in_order.dart';
+import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -21,6 +22,7 @@ import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/live_target.dart';
 import 'package:obby_mobile/engine/live_value.dart';
+import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/engine/transport/login.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -43,6 +45,7 @@ final class Session {
     required this._drafts,
     required this._disk,
     required this._memory,
+    required this._gate,
   });
 
   final String server;
@@ -52,6 +55,10 @@ final class Session {
   final Drafts _drafts;
   final HistoryStore _disk;
   final HistoryStore _memory;
+  final Gate _gate;
+
+  /// The messages with files.
+  late final Outbox outbox = Outbox(this, _values, _drafts, _gate);
 
   /// How far the connection is, who we are and what the server can do. Without
   /// frames, as in the background, it stands still, while [events] go on.
@@ -407,17 +414,19 @@ final class Session {
 
   /// Leaves nothing on the disk of a private chat that the reader closed,
   /// unless something of it is saved. Returns whether that worked.
-  Future<bool> forgetClosedChat(CaseFolded chat) async =>
-      await ifReadable(
-        forgetChat(
-          server,
-          keyOf(chat),
-          disk: _disk,
-          drafts: _drafts,
-          values: _values,
-        ),
-      ) ??
-      false;
+  Future<bool> forgetClosedChat(CaseFolded chat) async {
+    await outbox.stop(chat);
+    return await ifReadable(
+          forgetChat(
+            server,
+            keyOf(chat),
+            disk: _disk,
+            drafts: _drafts,
+            values: _values,
+          ),
+        ) ??
+        false;
+  }
 
   /// What was said in a chat. It costs nothing until something is read.
   ChatTimeline timelineOf(String chat) => ChatTimeline(
@@ -547,6 +556,7 @@ final class Session {
   /// Leaves the server, and ends once all of it is saved.
   Future<void> close() async {
     _departures.value++;
+    await outbox.close();
     final left = _answerTo<Object>((done) => Remove(server, _quit, done));
     _isClosed = true;
     await left;

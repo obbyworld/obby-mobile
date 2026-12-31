@@ -28,13 +28,18 @@ class MainActivity : FlutterActivity() {
         val links = LinkStream()
         var isHidden = false
         lateinit var smallWindow: SmallWindow
+        lateinit var received: ReceivedFiles
     }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
         engine ?: FlutterEngine(applicationContext, flutterEngineFlags.toTypedArray()).also {
             EventChannel(it.dartExecutor.binaryMessenger, "world.obby.mobile/links")
                 .setStreamHandler(links)
-            Downloads(applicationContext, it.dartExecutor.binaryMessenger)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Downloads(applicationContext, it.dartExecutor.binaryMessenger)
+            }
+            Pictures(it.dartExecutor.binaryMessenger)
+            received = ReceivedFiles(applicationContext, it.dartExecutor.binaryMessenger)
             PlayingNow(applicationContext, it.dartExecutor.binaryMessenger)
             OngoingCall(it.dartExecutor.binaryMessenger)
             smallWindow = SmallWindow(it.dartExecutor.binaryMessenger)
@@ -46,12 +51,17 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         applyHiding()
         smallWindow.attach(this)
-        if (savedInstanceState == null) links.take(intent)
+        if (savedInstanceState == null) open(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        open(intent)
+    }
+
+    private fun open(intent: Intent) {
         links.take(intent)
+        received.take(intent)
     }
 
     override fun onDestroy() {

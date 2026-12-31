@@ -25,21 +25,7 @@ void openServerLink(BuildContext context, ShellState shell, ServerLink link) {
   final startup = context.read<Startup>();
   final server = _savedServerOf(startup.values, link, open: shell.server);
   final session = server == null ? null : startup.connections?[server];
-  // The newest link takes the place of the one before, and of what hides the
-  // chat it leads to, unless the reader has typed something there.
-  for (final pages in [
-    Navigator.of(context, rootNavigator: true),
-    Navigator.of(context),
-  ]) {
-    pages.popUntil(
-      (route) =>
-          route.isFirst ||
-          route.popDisposition == RoutePopDisposition.doNotPop ||
-          route is PopupRoute &&
-              route.settings.name != linkRoute &&
-              _holdsText(route),
-    );
-  }
+  closeWhatHidesChat(context);
   if (session == null) return addServer(context, shell, link: link);
 
   if (link.channels.isEmpty) {
@@ -65,6 +51,24 @@ bool _holdsText(PopupRoute<Object?> route) {
 
   route.subtreeContext?.visitChildElements(look);
   return holdsText;
+}
+
+/// What comes from outside takes the place of what came before it, and of what
+/// hides the chat it leads to, unless the reader has typed something there.
+void closeWhatHidesChat(BuildContext context) {
+  for (final pages in [
+    Navigator.of(context, rootNavigator: true),
+    Navigator.of(context),
+  ]) {
+    pages.popUntil(
+      (route) =>
+          route.isFirst ||
+          route.popDisposition == RoutePopDisposition.doNotPop ||
+          route is PopupRoute &&
+              route.settings.name != linkRoute &&
+              _holdsText(route),
+    );
+  }
 }
 
 /// Opens the first of [channels], after the reader agreed to join those that we

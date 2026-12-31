@@ -1,14 +1,19 @@
 @Tags(['golden'])
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
+import 'package:obby_mobile/features/chat/outgoing_strip.dart';
 
 import 'composer_fixture.dart';
 
+const _host = ['https://files.example.test/put'];
 const _small = Size(360, 800);
 const _side = Size(800, 360);
 const _tablet = Size(1180, 820);
@@ -283,4 +288,112 @@ void main() {
     await it.show(size: _small, messages: _messages);
     await compare(tester, 'phone_disconnected');
   });
+
+  Future<ComposerFixture> startWithFiles(WidgetTester tester) async {
+    final it = await start(tester);
+    await it.know(fileHosts: _host);
+    return it;
+  }
+
+  Future<void> addFiles(WidgetTester tester, ComposerFixture it) async {
+    const samples = 'test/data/media/samples';
+    await it.attach({
+      'photo-2026-01-02-101500.jpg': File('$samples/photo.jpg')
+          .readAsBytesSync(),
+      'seeds.txt': utf8.encode('beans'),
+      'film.mp4': File('$samples/film.mp4').readAsBytesSync(),
+    });
+    await tester.runAsync(
+      () => Future.wait([
+        for (final image in find.byType(Image).evaluate())
+          precacheImage((image.widget as Image).image, image),
+      ]),
+    );
+    await tester.pump();
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('files on a phone, ${brightness.name}', (tester) async {
+      final it = await startWithFiles(tester);
+      await it.show(size: _small, brightness: brightness, messages: _messages);
+      await it.focus();
+      await it.keyboardSays('What the garden looks like');
+      await addFiles(tester, it);
+      await compare(tester, 'phone_files_${brightness.name}');
+    });
+  }
+
+  testWidgets('files on a phone on its side', (tester) async {
+    final it = await startWithFiles(tester);
+    await it.show(size: _side, keyboard: 200, messages: _messages);
+    await addFiles(tester, it);
+    await compare(tester, 'phone_files_side');
+  });
+
+  testWidgets('files that came back, 200 % text, right to left', (
+    tester,
+  ) async {
+    final it = await startWithFiles(tester);
+    await it.show(
+      size: const Size(320, 640),
+      textScale: 2,
+      direction: TextDirection.rtl,
+      brightness: Brightness.light,
+      messages: _messages,
+    );
+    await addFiles(tester, it);
+    await tester.tap(it.sendButton);
+    await it.finishUploads();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await compare(tester, 'phone_files_large_text_rtl');
+  });
+
+  for (final (name, size, brightness, textScale, direction) in const [
+    ('phone_dark', _small, Brightness.dark, 1.0, TextDirection.ltr),
+    ('phone_light', _small, Brightness.light, 1.0, TextDirection.ltr),
+    ('side', _side, Brightness.dark, 1.0, TextDirection.ltr),
+    ('tablet', _tablet, Brightness.light, 1.0, TextDirection.ltr),
+    ('large_text_rtl', Size(320, 640), Brightness.dark, 2.0, TextDirection.rtl),
+  ]) {
+    testWidgets('files on their way, and more of them, $name', (tester) async {
+      final it = await start(tester);
+      // The files wait for a token that never comes.
+      await it.know(tokenHost: _host.single, account: 'ada');
+      final outbox = it.session.outbox;
+      await it.show(
+        size: size,
+        brightness: brightness,
+        textScale: textScale,
+        direction: direction,
+        messages: Column(
+          children: [
+            OutgoingStrip(outbox, '#garden'),
+            Expanded(child: _messages),
+          ],
+        ),
+      );
+      await it.attach({'seeds.txt': utf8.encode('beans')});
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      await addFiles(tester, it);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      for (final message in outbox.to('#garden')) {
+        (message.progress as ValueNotifier).value = 0.4;
+      }
+      await compare(tester, 'outgoing_$name');
+
+      await tester.tap(find.byTooltip('Attach'));
+      await tester.pumpAndSettle();
+      await compare(tester, 'attach_$name');
+      Navigator.of(tester.element(find.text('Take photo'))).pop();
+      await tester.pumpAndSettle();
+      outbox.to('#garden').forEach(outbox.cancel);
+      await it.finishUploads();
+      // The question for the token gives up.
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
 }

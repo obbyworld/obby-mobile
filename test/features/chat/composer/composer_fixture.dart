@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -58,6 +61,7 @@ TargetSummary targetOf(
   String name, {
   int memberCount = 1,
   bool mayWrite = true,
+  EncryptionState encryption = const EncryptionStateNone(),
 }) => TargetSummary(
   name: name,
   isChannel: name.startsWith('#'),
@@ -70,7 +74,7 @@ TargetSummary targetOf(
   mentions: 0,
   readMarker: const ReadMarkerNotTold(),
   typing: const [],
-  encryption: const EncryptionStateNone(),
+  encryption: encryption,
 );
 
 /// A composer whose engine we play: we see its commands and say what the engine
@@ -95,6 +99,12 @@ final class ComposerFixture {
     final values = ValueStore.open(File('${folder.path}/values.json'));
     values.of(Setting.servers).value = [server];
     final drafts = Drafts.open(values, Directory('${folder.path}/attachments'));
+    final gate = Gate(
+      cacheDirectory: Directory('${folder.path}/media'),
+      network: GateNetwork(
+        lookup: (_) => throw const SocketException('no network here'),
+      ),
+    );
     final calls = <WorkerCall>[];
     late final ComposerFixture fixture;
     final session = Session(
@@ -108,6 +118,7 @@ final class ComposerFixture {
       drafts: drafts,
       disk: history,
       memory: history,
+      gate: gate,
     );
     fixture = ComposerFixture._(tester, values, drafts, session, calls);
     addTearDown(
@@ -133,6 +144,9 @@ final class ComposerFixture {
 
   /// The people whose profile it opened.
   final List<String> lookedUp = [];
+
+  /// How often it asked for a login.
+  int logins = 0;
 
   late ClientState _state;
   late List<TargetSummary> _targets;
@@ -179,10 +193,19 @@ final class ComposerFixture {
     Map<String, String> metadata = const {},
     String? away,
     List<TargetSummary>? targets,
+    List<String> fileHosts = const [],
+    String? tokenHost,
+    String? account,
   }) async {
     _state = ClientState(
       phase: phase,
-      me: LocalUser(nick: 'ada', modes: '', metadata: metadata, away: away),
+      me: LocalUser(
+        nick: 'ada',
+        modes: '',
+        metadata: metadata,
+        away: away,
+        account: account,
+      ),
       caps: caps,
       can: Abilities(
         reply: canReply,
@@ -195,7 +218,11 @@ final class ComposerFixture {
       offeredModes: const [],
       commands: commands,
       bots: bots,
-      services: const Services(openFileHosts: [], tokenServices: {}),
+      services: Services(
+        fileHost: tokenHost,
+        openFileHosts: fileHosts,
+        tokenServices: const {},
+      ),
       watched: const [],
     );
     _targets = targets ?? [targetOf('#garden')];
@@ -213,9 +240,44 @@ final class ComposerFixture {
     Setting<T> setting,
     T value, {
     String? server,
+    String? chat,
   }) {
-    values.of(setting, server: server).value = value;
+    values.of(setting, server: server, chat: chat).value = value;
     return hearFromEngine();
+  }
+
+  /// Attaches files with these names and contents.
+  Future<void> attach(Map<String, List<int>> files) async {
+    startAttaching(files);
+    await finishAttaching();
+  }
+
+  Future<void> finishAttaching() async {
+    while (session.outbox.preparingFor('#garden') > 0) {
+      await hearFromEngine();
+    }
+    await hearFromEngine();
+  }
+
+  void startAttaching(Map<String, List<int>> files) {
+    final folder = Directory.systemTemp.createTempSync('picked');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    unawaited(
+      session.outbox.attach('#garden', [
+        for (final MapEntry(key: name, value: content) in files.entries)
+          (
+            file: File('${folder.path}/$name')..writeAsBytesSync(content),
+            name: null,
+          ),
+      ]),
+    );
+  }
+
+  /// Waits until every message with files is out, or a draft again.
+  Future<void> finishUploads() async {
+    while (session.outbox.to('#garden').isNotEmpty) {
+      await hearFromEngine();
+    }
   }
 
   /// The answers of the engine come from outside of the test's own clock.
@@ -298,6 +360,7 @@ final class ComposerFixture {
                             ReplyQuote(message, demoScope(), onTap: () {}),
                         onOpen: opened.add,
                         onPerson: lookedUp.add,
+                        onLogin: () => logins++,
                       ),
                     ),
                   ],

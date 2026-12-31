@@ -43,6 +43,7 @@ class ChatView extends StatefulWidget {
     required this.chat,
     required this.avatars,
     required this.onPerson,
+    required this.onLogin,
     required this.onIrcLink,
     required this.onOpen,
     required this.goal,
@@ -69,6 +70,7 @@ class ChatView extends StatefulWidget {
 
   final AvatarBuilder avatars;
   final ValueChanged<String> onPerson;
+  final VoidCallback onLogin;
   final ValueChanged<ServerLink> onIrcLink;
 
   /// What the server said to us alone.
@@ -589,6 +591,7 @@ class _ChatViewState extends State<ChatView> {
             onAsk: () => _sinceAsked
               ..reset()
               ..start(),
+            onLogin: widget.onLogin,
           ),
         ),
       ],

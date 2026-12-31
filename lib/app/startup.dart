@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/isolate.dart';
@@ -8,11 +9,13 @@ import 'package:obby_mobile/data/db/history_database.dart'
     show HistoryTooNewException;
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/media/hand_over.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/connections.dart';
@@ -88,6 +91,8 @@ final class Startup extends ChangeNotifier {
   /// Can be repeated after it failed.
   Future<void> run() async {
     if (_problem == StartProblem.failed) dismissProblem();
+    // The chat that opened a picker still asks for what it gave.
+    if (!_isPicking) unawaited(deletePickerCopies());
     try {
       final secrets = _secrets ??= await SecretStore.open(
         _folders.secretNames,
@@ -119,6 +124,15 @@ final class Startup extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  bool get _isPicking => values.servers.any(
+    (server) => values
+        .chatsOf(server)
+        .any(
+          (chat) =>
+              values.of(Setting.picking, server: server, chat: chat).value,
+        ),
+  );
 
   void _followSessions(Connections connections, List<HistoryReader> histories) {
     final sessions = connections.sessions.value;

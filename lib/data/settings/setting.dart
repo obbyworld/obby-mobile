@@ -140,8 +140,14 @@ enum Setting<T extends Object> {
   /// moment, or 0. A later message brings the chat back.
   closedAtMs<int>(0, scope: .chat),
 
+  /// The reader chooses files for this chat in another app.
+  picking<bool>(false, scope: .chat),
+
   /// Only for `Drafts`, which knows what may be saved.
-  draft<Draft>(Draft(), scope: .chat);
+  draft<Draft>(Draft(), scope: .chat),
+
+  /// The messages whose files are on their way, also only for `Drafts`.
+  outgoing<List<Draft>>([], scope: .chat);
 
   new(this.initial, {this.scope = SettingScope.app, this.options});
 
@@ -162,6 +168,9 @@ enum Setting<T extends Object> {
         options!.where((option) => (option as Enum).name == json).firstOrNull,
       List<String>() when json is List<Object?> => List<String>.unmodifiable(
         json.whereType<String>(),
+      ),
+      List<Draft>() when json is List<Object?> => List<Draft>.unmodifiable(
+        json.map(Draft.fromJson).nonNulls,
       ),
       ScrollPosition() => ScrollPosition.fromJson(json),
       Draft() => Draft.fromJson(json),

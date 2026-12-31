@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 
 /// Where the reader stopped in a chat.
@@ -39,15 +40,43 @@ typedef Answered = ({String? msgid, String? readers, bool isWhisper});
 /// What the reader wrote in a chat and has not sent.
 @immutable
 final class Draft {
-  const new({this.text = '', this.answered, this.attachments = const []});
+  const new({
+    this.text = '',
+    this.later = '',
+    this.answered,
+    this.attachments = const [],
+  });
 
   final String text;
+
+  /// What joined the draft while [text] is a command, which must not take it
+  /// along. A draft with a command never reaches the disk, and neither does
+  /// this.
+  final String later;
   final Answered? answered;
 
   /// What `Drafts.attach` returned for each file.
   final List<String> attachments;
 
-  bool get isEmpty => text.isEmpty && answered == null && attachments.isEmpty;
+  bool get isEmpty =>
+      text.isEmpty && later.isEmpty && answered == null && attachments.isEmpty;
+
+  /// The same draft after the person [from] changed their name to [to].
+  Draft renamed(
+    CaseFolded from,
+    String to,
+    CaseFolded Function(String name) fold,
+  ) => switch (answered) {
+    (:final msgid, :final readers?, :final isWhisper)
+        when fold(readers) == from =>
+      Draft(
+        text: text,
+        later: later,
+        answered: (msgid: msgid, readers: to, isWhisper: isWhisper),
+        attachments: attachments,
+      ),
+    _ => this,
+  };
 
   static Draft? fromJson(Object? json) => switch (json) {
     {

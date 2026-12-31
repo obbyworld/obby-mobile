@@ -76,6 +76,7 @@ Future<(Phone, Session)> connectedSession(
     drafts: phone.openDrafts(),
     disk: phone.disk,
     memory: phone.memory,
+    gate: phone.gate,
   );
   session.setUp();
   while (session.state.value.phase != ConnectionPhase.registered) {

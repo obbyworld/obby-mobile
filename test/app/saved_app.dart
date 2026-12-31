@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -12,7 +13,8 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 ObbyApp offlineApp(
   AppFolders folders, {
   Stream<String> links = const Stream.empty(),
-}) => ObbyApp(folders, gateNetwork: _offline, links: links);
+  Stream<Shared> shared = const Stream.empty(),
+}) => ObbyApp(folders, gateNetwork: _offline, links: links, shared: shared);
 
 final _offline = GateNetwork(
   lookup: (host) async => [

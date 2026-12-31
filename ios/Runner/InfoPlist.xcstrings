@@ -7,115 +7,115 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ukažte se ostatním v hovorech."
+            "value" : "Ukažte se ostatním v hovorech. Foťte a natáčejte videa do svých chatů."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeig dich anderen in Anrufen."
+            "value" : "Zeig dich anderen in Anrufen. Nimm Fotos und Videos für deine Chats auf."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show yourself to others in calls."
+            "value" : "Show yourself to others in calls. Take photos and videos for your chats."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muéstrate a otras personas en las llamadas."
+            "value" : "Muéstrate a otras personas en las llamadas. Haz fotos y vídeos para tus chats."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Näytä itsesi muille puheluissa."
+            "value" : "Näytä itsesi muille puheluissa. Ota kuvia ja videoita keskusteluihisi."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Montrez-vous aux autres dans les appels."
+            "value" : "Montrez-vous aux autres dans les appels. Prenez des photos et des vidéos pour vos discussions."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrati agli altri nelle chiamate."
+            "value" : "Mostrati agli altri nelle chiamate. Scatta foto e registra video per le tue chat."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通話でほかの人に自分の映像を見せるために使います。"
+            "value" : "通話でほかの人に自分の映像を見せるために使います。チャット用の写真や動画を撮影します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "통화에서 다른 사람에게 내 모습을 보여 주세요."
+            "value" : "통화에서 다른 사람에게 내 모습을 보여 주세요. 채팅에 보낼 사진과 동영상을 촬영합니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Laat jezelf aan anderen zien in oproepen."
+            "value" : "Laat jezelf aan anderen zien in oproepen. Maak foto's en video's voor je chats."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokaż się innym podczas połączeń."
+            "value" : "Pokaż się innym podczas połączeń. Rób zdjęcia i nagrywaj filmy do swoich czatów."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostre-se a outras pessoas nas chamadas."
+            "value" : "Mostre-se a outras pessoas nas chamadas. Tire fotos e grave vídeos para suas conversas."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arată-te celorlalți în apeluri."
+            "value" : "Arată-te celorlalți în apeluri. Fă fotografii și videoclipuri pentru conversațiile tale."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Покажитесь другим в звонках."
+            "value" : "Покажитесь другим в звонках. Снимайте фото и видео для своих чатов."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visa dig för andra i samtal."
+            "value" : "Visa dig för andra i samtal. Ta foton och spela in videor till dina chattar."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aramalarda kendinizi başkalarına gösterin."
+            "value" : "Aramalarda kendinizi başkalarına gösterin. Sohbetleriniz için fotoğraf ve video çekin."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Покажіться іншим у дзвінках."
+            "value" : "Покажіться іншим у дзвінках. Знімайте фото та відео для своїх чатів."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在通话中让他人看到你。"
+            "value" : "在通话中让他人看到你。为聊天拍摄照片和视频。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在通話中讓他人看到你。"
+            "value" : "在通話中讓他人看到你。為聊天拍攝照片和影片。"
           }
         }
       }
@@ -126,115 +126,115 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mluvte s ostatními v hlasových hovorech."
+            "value" : "Mluvte s ostatními v hlasových hovorech. Nahrávejte zvuk do svých chatů."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sprich mit anderen in Sprachanrufen."
+            "value" : "Sprich mit anderen in Sprachanrufen. Nimm Ton für deine Chats auf."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Talk to others in voice calls."
+            "value" : "Talk to others in voice calls. Record sound for your chats."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Habla con otras personas en las llamadas de voz."
+            "value" : "Habla con otras personas en las llamadas de voz. Graba sonido para tus chats."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puhu muiden kanssa äänipuheluissa."
+            "value" : "Puhu muiden kanssa äänipuheluissa. Tallenna ääntä keskusteluihisi."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parlez aux autres dans les appels vocaux."
+            "value" : "Parlez aux autres dans les appels vocaux. Enregistrez du son pour vos discussions."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parla con gli altri nelle chiamate vocali."
+            "value" : "Parla con gli altri nelle chiamate vocali. Registra audio per le tue chat."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音声通話でほかの人と話すために使います。"
+            "value" : "音声通話でほかの人と話すために使います。チャット用の音声を録音します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음성 통화에서 다른 사람과 이야기하세요."
+            "value" : "음성 통화에서 다른 사람과 이야기하세요. 채팅에 보낼 소리를 녹음합니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Praat met anderen in spraakoproepen."
+            "value" : "Praat met anderen in spraakoproepen. Neem geluid op voor je chats."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rozmawiaj z innymi podczas połączeń głosowych."
+            "value" : "Rozmawiaj z innymi podczas połączeń głosowych. Nagrywaj dźwięk do swoich czatów."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fale com outras pessoas em chamadas de voz."
+            "value" : "Fale com outras pessoas em chamadas de voz. Grave som para suas conversas."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorbește cu ceilalți în apeluri vocale."
+            "value" : "Vorbește cu ceilalți în apeluri vocale. Înregistrează sunet pentru conversațiile tale."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Говорите с другими в голосовых звонках."
+            "value" : "Говорите с другими в голосовых звонках. Записывайте звук для своих чатов."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prata med andra i röstsamtal."
+            "value" : "Prata med andra i röstsamtal. Spela in ljud till dina chattar."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sesli aramalarda başkalarıyla konuşun."
+            "value" : "Sesli aramalarda başkalarıyla konuşun. Sohbetleriniz için ses kaydedin."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Розмовляйте з іншими в голосових дзвінках."
+            "value" : "Розмовляйте з іншими в голосових дзвінках. Записуйте звук для своїх чатів."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在语音通话中与他人交谈。"
+            "value" : "在语音通话中与他人交谈。为聊天录制声音。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在語音通話中與他人交談。"
+            "value" : "在語音通話中與他人交談。為聊天錄製聲音。"
           }
         }
       }
@@ -354,6 +354,125 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將聊天中的圖片儲存到你的照片。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vybírejte fotky a videa do svých chatů."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle Fotos und Videos für deine Chats aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose photos and videos for your chats."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige fotos y vídeos para tus chats."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valitse kuvia ja videoita keskusteluihisi."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez des photos et des vidéos pour vos discussions."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli foto e video per le tue chat."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チャット用の写真や動画を選択します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "채팅에 보낼 사진과 동영상을 선택합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies foto's en video's voor je chats."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybieraj zdjęcia i filmy do swoich czatów."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha fotos e vídeos para suas conversas."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alege fotografii și videoclipuri pentru conversațiile tale."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбирайте фото и видео для своих чатов."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj foton och videor till dina chattar."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sohbetleriniz için fotoğraf ve video seçin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вибирайте фото та відео для своїх чатів."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为聊天选择照片和视频。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為聊天選擇照片和影片。"
           }
         }
       }

@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
-import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:mime/mime.dart';
+import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:path/path.dart' as p;
@@ -34,16 +35,32 @@ Future<HandOver> saveToPhotos(GatedFile media, String name) async {
   }
 }
 
-/// Only Android has a folder for them. The share sheet of iOS saves files.
-bool get hasDownloads => defaultTargetPlatform == TargetPlatform.android;
+/// Whether [saveToDownloads] works here, once [findDownloads] is done. Android
+/// offers it from version 10 on, and the share sheet of iOS saves files.
+bool get hasDownloads => _hasDownloads;
+bool _hasDownloads = false;
+
+Future<void> findDownloads() async =>
+    _hasDownloads = await _downloads.invokeMethod<bool>('isOffered') ?? false;
 
 /// Puts [media] into the downloads of the device.
-Future<HandOver> saveToDownloads(GatedFile media, String name) async {
+Future<HandOver> saveToDownloads(GatedFile media, String name) =>
+    _saveToDownloads(
+      media.file,
+      safeFileName(name, media.format),
+      media.format.mimeType,
+    );
+
+Future<HandOver> _saveToDownloads(
+  File file,
+  String name,
+  String mimeType,
+) async {
   try {
     final isSaved = await _downloads.invokeMethod<bool>('save', {
-      'path': media.file.path,
-      'name': safeFileName(name, media.format),
-      'mimeType': media.format.mimeType,
+      'path': file.path,
+      'name': name,
+      'mimeType': mimeType,
     });
     return isSaved! ? HandOver.done : HandOver.failed;
   } on PlatformException {
@@ -51,7 +68,7 @@ Future<HandOver> saveToDownloads(GatedFile media, String name) async {
   }
 }
 
-const _downloads = MethodChannel('world.obby.mobile/downloads');
+const _downloads = OptionalMethodChannel('world.obby.mobile/downloads');
 
 /// Lets the reader pick an app for [media]. A tablet points at [from].
 Future<HandOver> shareFile(
@@ -78,6 +95,26 @@ Future<HandOver> shareFile(
   }
 }
 
+/// Puts [file], which waits to be sent under its own name, where the reader
+/// can find it later. A tablet points at [from].
+Future<HandOver> keepFile(File file, {required Rect from}) async {
+  if (hasDownloads) {
+    return await _saveToDownloads(
+      file,
+      p.basename(file.path),
+      lookupMimeType(file.path) ?? 'application/octet-stream',
+    );
+  }
+  try {
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], sharePositionOrigin: from),
+    );
+    return HandOver.done;
+  } on PlatformException {
+    return HandOver.failed;
+  }
+}
+
 /// Deletes the copies that stayed behind because the system ended the app, or
 /// because the app we shared with was still reading.
 Future<void> deleteHandedOver() async {
@@ -89,7 +126,7 @@ Future<void> deleteHandedOver() async {
 Future<void> deleteCopies(Directory folder) => _delete([
   for (final entry in folder.listSync())
     if (entry is Directory &&
-        (p.basename(entry.path).startsWith(_copyFolder) ||
+        (p.basename(entry.path).startsWith(copyFolder) ||
             p.basename(entry.path) == 'share_plus'))
       entry,
 ]);
@@ -105,7 +142,29 @@ Future<void> _delete(Iterable<FileSystemEntity> entries) async {
   }
 }
 
-const _copyFolder = 'hand_over';
+/// Deletes what the pickers copied for us when the app ended before we took it.
+/// It can still tell where a photo was taken.
+Future<void> deletePickerCopies() async {
+  if (Platform.isIOS) await deletePickerCopiesIn(Directory.systemTemp);
+  if (Platform.isAndroid) {
+    await deletePickerCopiesIn(await getTemporaryDirectory());
+  }
+}
+
+@visibleForTesting
+Future<void> deletePickerCopiesIn(Directory folder) => _delete([
+  for (final entry in folder.listSync())
+    if (_pickerCopy.hasMatch(p.basename(entry.path))) entry,
+]);
+
+/// The pickers name some of theirs only by a random id.
+final _pickerCopy = RegExp(
+  r'^((flutter_)?file_picker$|image_picker|[0-9a-f]{8}(-[0-9a-f]{4}){3}-)',
+  caseSensitive: false,
+);
+
+/// How the folders start that we delete when the app starts.
+const copyFolder = 'hand_over';
 
 /// Apps show the name of the file they get, and ours are named by a hash.
 Future<void> _withNamedCopy(
@@ -113,7 +172,7 @@ Future<void> _withNamedCopy(
   String name,
   Future<void> Function(String path) use,
 ) async {
-  final folder = await Directory.systemTemp.createTemp(_copyFolder);
+  final folder = await Directory.systemTemp.createTemp(copyFolder);
   try {
     final copy = await media.file.copy(
       '${folder.path}/${safeFileName(name, media.format)}',
@@ -122,20 +181,4 @@ Future<void> _withNamedCopy(
   } finally {
     await folder.delete(recursive: true);
   }
-}
-
-/// Sixty of the longest characters still fit where a name has 255 bytes.
-const _longestStem = 60;
-
-/// The [name] that a stranger gave a file, made safe for a folder and with the
-/// ending of what it really is.
-String safeFileName(String name, MediaFormat format) {
-  final clean = removeHidden(name).replaceAll(RegExp(r'[/\\:*?"<>|]'), '_');
-  final dot = clean.lastIndexOf('.');
-  final stem = (dot < 0 ? clean : clean.substring(0, dot))
-      .replaceFirst(RegExp(r'^[.\s]+'), '')
-      .trimRight();
-  final short = String.fromCharCodes(stem.runes.take(_longestStem));
-  final ending = format == MediaFormat.jpeg ? 'jpg' : format.name;
-  return '${short.isEmpty ? format.kind.name : short}.$ending';
 }
