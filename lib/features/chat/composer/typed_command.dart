@@ -173,7 +173,8 @@ final _service = RegExp(
 bool isService(String nick) => _service.hasMatch(nick);
 
 final _login = RegExp(
-  r'^\s*/?(?:msg\s+\S*serv(?:@\S*)?\s|(?:msg\s+\S+\s+)?'
+  r'^\s*[\\/]*(?:msg\s+\S*serv(?:@\S*)?\s|'
+  r'(?:(?:me|(?:msg|whisper)\s+\S+)\s+)?[:\\/]*'
   '(?:oper|pass|password|identify|register|ghost|recover|regain|release|'
   r'setpass|sendpass|resetpass|login|auth|sasl|nickserv)\b)',
   caseSensitive: false,

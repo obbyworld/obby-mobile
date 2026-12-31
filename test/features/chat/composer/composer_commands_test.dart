@@ -470,6 +470,13 @@ void main() {
       'nickserv identify x',
       'hello\n/oper ada x',
       'hello\n/2fa disable x',
+      '//oper ada x',
+      r'\/oper ada x',
+      '/me oper ada x',
+      '/me /oper ada x',
+      '/msg irc.example.org :oper ada x',
+      '/msg bob /oper ada x',
+      '/notice bob oper ada x',
     ]) {
       expect(canHoldSecret(line), isTrue, reason: line);
     }
@@ -477,6 +484,8 @@ void main() {
       '/join #garden',
       '/msg bob hello',
       '/me passes the salt',
+      '/me operates the mill',
+      '/msg bob ask an oper',
       '/topic #garden new beans',
       '/part #garden see you',
       '/nick ada',
