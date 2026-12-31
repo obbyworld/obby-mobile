@@ -140,6 +140,7 @@ final class Connections {
       isDone = false;
     }
     await _memory.write.clearEverything();
+    await _sessions.value.map((session) => session.forgetClosedChats()).wait;
     try {
       for (final server in _values.of(Setting.servers).value) {
         await _gate.forgetServer(server);

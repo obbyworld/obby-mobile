@@ -62,20 +62,12 @@ final class ServerNews {
         for (final history in _histories)
           await ifReadable(history.summaries(network)) ?? const <ChatSummary>[],
       ];
-      _newestOnDisk = {
-        for (final ChatSummary(:target, :newestMs) in all.first)
-          target: newestMs,
-      };
       return _merged(all);
     },
   );
 
   /// Whose chats we count. Another address or account has others.
   NetworkKey? _network;
-
-  /// Null for a chat of which the disk has the name alone.
-  Map<CaseFolded, int?> _newestOnDisk = const {};
-  final Set<CaseFolded> _forgetting = {};
   late final StreamSubscription<void> _saves;
   late final StreamSubscription<void> _events;
 
@@ -221,7 +213,9 @@ final class ServerNews {
     for (final target in _session.targets.value) {
       final id = _session.fold(target.name);
       final isClosed = _isClosed(target, id, saved[id]);
-      if (isClosed) unawaited(_forgetIfEmpty(id));
+      if (isClosed) {
+        _session.send(CommandForgetConversation(nick: target.name));
+      }
       if (isClosed || !target.isChannel && _session.ignores(target.name)) {
         closed.add(id);
         continue;
@@ -244,20 +238,6 @@ final class ServerNews {
     if (_newestMs(target, saved) <= closing.value) return true;
     closing.value = 0;
     return false;
-  }
-
-  /// The engine knows a closed chat until the app ends, and its name can come
-  /// to the disk again with what it tells us.
-  Future<void> _forgetIfEmpty(CaseFolded id) async {
-    if (_newestOnDisk[id] != null) return;
-    final isNamed =
-        _newestOnDisk.containsKey(id) ||
-        _values.chatsOf(_session.server).contains(id);
-    if (!isNamed || !_forgetting.add(id)) return;
-    // The view of the chat saves the draft when it goes.
-    await WidgetsBinding.instance.endOfFrame;
-    if (await _session.forgetClosedChat(id)) _saved.markStale();
-    _forgetting.remove(id);
   }
 
   ValueNotifier<int> _closingOf(CaseFolded id) {
@@ -345,6 +325,10 @@ final class ServerNews {
       ),
     )) {
       _stopDeleted(target, msgid);
+    } else if (event case ObbyEventModelChanged(
+      change: ModelChangeConversationForgotten(:final nick),
+    )) {
+      unawaited(_dropClosed(_session.fold(nick)));
     } else if (event case ObbyEventHistoryPage(:final target, :final edits)) {
       for (final HistoryEdit(:msgid, :edit) in edits) {
         if (edit is MessageEditRedact) _stopDeleted(target, msgid);
@@ -382,6 +366,12 @@ final class ServerNews {
             AccountUpdatePasswordChanged():
       }
     }
+  }
+
+  Future<void> _dropClosed(CaseFolded chat) async {
+    // The view of the chat saves the draft when it goes.
+    await WidgetsBinding.instance.endOfFrame;
+    await _session.forgetClosedChat(chat);
   }
 
   bool _isIgnored(ObbyEventInvited invite) => _session.isIgnored(

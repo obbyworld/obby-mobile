@@ -675,7 +675,7 @@ void main() {
     canary.answer = (request) => Completer<void>().future;
     final file = await attach('a.png');
     session.outbox.send('bob', Draft(attachments: [file]), isKept: true);
-    expect(await session.forgetClosedChat(session.fold('bob')), isTrue);
+    await session.forgetClosedChat(session.fold('bob'));
     expect(session.outbox.to('bob'), isEmpty);
     expect(drafts.read('one', session.fold('bob')).isEmpty, isTrue);
     expect(drafts.fileOf(file).existsSync(), isFalse);

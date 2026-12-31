@@ -532,20 +532,26 @@ final class Session {
   Future<bool?> sendsPlain(String target) => _read(_mayKeep(target));
 
   /// Leaves nothing on the disk of a private chat that the reader closed,
-  /// unless something of it is saved. Returns whether that worked.
-  Future<bool> forgetClosedChat(CaseFolded chat) async {
+  /// unless something of it is saved.
+  Future<void> forgetClosedChat(CaseFolded chat) async {
     await outbox.stop(chat);
-    return await ifReadable(
-          forgetChat(
-            server,
-            keyOf(chat),
-            disk: _disk,
-            drafts: _drafts,
-            values: _values,
-          ),
-        ) ??
-        false;
+    await finishSaving();
+    await ifReadable(
+      forgetChat(
+        server,
+        keyOf(chat),
+        disk: _disk,
+        drafts: _drafts,
+        values: _values,
+      ),
+    );
   }
+
+  Future<void> forgetClosedChats() => [
+    for (final chat in _values.chatsOf(server))
+      if (_values.of(Setting.closedAtMs, server: server, chat: chat).value > 0)
+        forgetClosedChat(chat),
+  ].wait;
 
   /// What was said in a chat. It costs nothing until something is read.
   ChatTimeline timelineOf(String chat) => ChatTimeline(
