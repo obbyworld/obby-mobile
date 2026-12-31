@@ -77,8 +77,8 @@ final class Drafts {
 
   /// Moves the values of a chat and its draft to a new name, and the answers
   /// that only this person reads. When both names have a draft, both stay, and
-  /// nothing comes before the text that the reader writes now. If one of them
-  /// is for a few people only, both are.
+  /// the one that the reader writes now comes last. If one of them is for a few
+  /// people only, both are.
   void renameChat(
     String server,
     String from,
@@ -115,23 +115,33 @@ final class Drafts {
     _put(server, before, const Draft(), isKept: true);
     _values.renameChat(server, before, after);
     if (moved.isEmpty) return;
-    final isWritten = _last == (server, before);
-    if (isWritten) _last = (server, after);
-    final (first, second) = isWritten ? (moved, there) : (there, moved);
-    final isFirstForAll = first.answered?.readers == null;
-    final isSecondForAll = second.answered?.readers == null;
+    final (older, newer) = _last == (server, after)
+        ? (moved, there)
+        : (there, moved);
+    if (_last == (server, before)) _last = (server, after);
+    final isOlderForAll = older.answered?.readers == null;
+    final isNewerForAll = newer.answered?.readers == null;
     _put(
       server,
       after,
       Draft(
-        text: [first.text, second.text].where((it) => it.isNotEmpty).join('\n'),
-        answered: isFirstForAll && !isSecondForAll
-            ? second.answered
-            : first.answered ?? second.answered,
-        attachments: [...first.attachments, ...second.attachments],
+        text: _joined(older.text, newer.text),
+        answered: isOlderForAll && !isNewerForAll
+            ? newer.answered
+            : older.answered ?? newer.answered,
+        attachments: [...older.attachments, ...newer.attachments],
       ),
       isKept: isKept,
     );
+  }
+
+  /// A command with a password would go to the chat if a text came before it,
+  /// and an older one would take the newer text along.
+  static String _joined(String older, String newer) {
+    bool isCommand(String text) => text.trimLeft().startsWith('/');
+    if (older.isEmpty || newer.isNotEmpty && isCommand(older)) return newer;
+    if (newer.isEmpty) return older;
+    return isCommand(newer) ? '$newer\n$older' : '$older\n$newer';
   }
 
   /// Copies a picked file, which the system may delete at any time, and returns

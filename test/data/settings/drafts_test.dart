@@ -109,6 +109,25 @@ void main() {
       });
     }
 
+    for (final (written, there, both) in [
+      ('new', 'old', 'old\nnew'),
+      ('/oper ada x', 'old', '/oper ada x\nold'),
+      ('new', '/msg carol x', 'new'),
+      ('/msg carol x', '/oper ada x', '/msg carol x'),
+      ('', '/oper ada x', '/oper ada x'),
+    ]) {
+      for (final (now, before) in [('#new', '#old'), ('#old', '#new')]) {
+        test('joins $written in $now with $there', () {
+          drafts
+            ..hold('home', before, Draft(text: there))
+            ..hold('home', now, Draft(text: written));
+          rename('#old', '#new');
+          expect(drafts.read('home', '#new').text, both);
+          expect(drafts.read('home', '#old').isEmpty, isTrue);
+        });
+      }
+    }
+
     test('reaches the answers in the other chats of the server', () {
       for (final (server, chat) in [('home', '#tea'), ('work', '#tea')]) {
         drafts.write(

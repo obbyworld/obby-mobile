@@ -238,7 +238,7 @@ class _ComposerState extends State<Composer> {
   }
 
   /// The drafts have moved by now. Another chat can have had one under our new
-  /// name, which then comes after our text.
+  /// name, which then comes before our text.
   void _onRenamed(String from, String to) {
     if (_session.fold(from) == _session.fold(_chat)) {
       _chat = _completion.chat = to;
@@ -247,9 +247,16 @@ class _ComposerState extends State<Composer> {
     final chat = _session.fold(_chat);
     final draft = _drafts.read(_session.server, chat);
     if (draft.text != _raw) {
-      final caret = _text.selection;
+      final TextEditingValue(text: typed, selection: caret) = _text.value;
       _text.readRaw(draft.text);
-      if (caret.isValid) _text.selection = caret;
+      final added = _text.text.length - typed.length;
+      final start = _text.text.endsWith(typed) ? added : 0;
+      if (caret.isValid) {
+        _text.selection = TextSelection(
+          baseOffset: caret.baseOffset + start,
+          extentOffset: caret.extentOffset + start,
+        );
+      }
     }
     setState(() => _answered = draft.answered);
     if (_session.fold(to) == chat) _keepDraft();

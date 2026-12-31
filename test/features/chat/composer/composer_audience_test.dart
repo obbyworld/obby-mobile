@@ -132,8 +132,8 @@ void main() {
         testWidgets('both drafts stay', (tester) async {
           final it = await write(
             tester,
-            bob: 'new',
-            robert: 'old',
+            bob: 'old',
+            robert: 'new',
             isKept: isKept,
           );
           await it.rename('bob', 'robert');
@@ -143,9 +143,7 @@ void main() {
         });
 
         for (final (open, closed) in [('bob', 'robert'), ('robert', 'bob')]) {
-          testWidgets('nothing comes before what we type to $open', (
-            tester,
-          ) async {
+          testWidgets('what we type to $open comes last', (tester) async {
             final it = await write(
               tester,
               bob: closed == 'bob' ? 'old' : '',
@@ -156,10 +154,10 @@ void main() {
             await it.focus();
             await it.keyboardSays('typing', caret: 3);
             await it.rename('bob', 'robert');
-            expect(it.text, 'typing\nold');
-            expect(it.value.selection.extentOffset, 3);
+            expect(it.text, 'old\ntyping');
+            expect(it.value.selection.extentOffset, 7);
             await it.show(chat: 'robert');
-            expect(it.text, 'typing\nold');
+            expect(it.text, 'old\ntyping');
           });
         }
       });
