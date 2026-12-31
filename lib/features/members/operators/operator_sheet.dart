@@ -44,7 +44,8 @@ class _OperatorFormState extends State<_OperatorForm> with SheetForm, Asks {
     final isIn = await attempt(
       () => widget.session.logInAsOperator(_name.text, _password.text),
     );
-    if (isIn && mounted) closeSheet();
+    if (!mounted) return;
+    isIn ? closeSheet() : _password.clear();
   }
 
   @override

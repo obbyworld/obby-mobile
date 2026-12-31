@@ -39,7 +39,10 @@ void main() {
     await settle(tester);
     expect(find.text('The server refused: Password mismatch'), findsOneWidget);
 
+    expect(find.text('a secret'), findsNothing);
+
     server.refusal = null;
+    await tester.enterText(find.byType(PasswordField), 'a secret');
     await tester.tap(logIn);
     await settle(tester);
     expect(find.byType(PasswordField), findsNothing);
