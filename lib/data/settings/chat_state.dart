@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 
 /// Where the reader stopped in a chat.
@@ -48,6 +49,22 @@ final class Draft {
   final List<String> attachments;
 
   bool get isEmpty => text.isEmpty && answered == null && attachments.isEmpty;
+
+  /// The same draft after the person [from] changed their name to [to].
+  Draft renamed(
+    CaseFolded from,
+    String to,
+    CaseFolded Function(String name) fold,
+  ) => switch (answered) {
+    (:final msgid, :final readers?, :final isWhisper)
+        when fold(readers) == from =>
+      Draft(
+        text: text,
+        answered: (msgid: msgid, readers: to, isWhisper: isWhisper),
+        attachments: attachments,
+      ),
+    _ => this,
+  };
 
   static Draft? fromJson(Object? json) => switch (json) {
     {

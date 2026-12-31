@@ -16,7 +16,7 @@ final class SentTexts {
   /// Give it no text that can hold a secret.
   static void add(Session session, String chat, String text) {
     final sent = of(session, chat);
-    if (sent.firstOrNull == text || isService(chat)) return;
+    if (text.isEmpty || sent.firstOrNull == text || isService(chat)) return;
     sent.insert(0, text);
     if (sent.length > _most) sent.removeLast();
   }

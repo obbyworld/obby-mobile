@@ -12,11 +12,15 @@ import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/outbox.dart';
+import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/chat/composer/attachment_tray.dart';
 import 'package:obby_mobile/features/chat/composer/bot_call.dart';
 import 'package:obby_mobile/features/chat/composer/bot_form.dart';
 import 'package:obby_mobile/features/chat/composer/completion.dart';
 import 'package:obby_mobile/features/chat/composer/enter_key.dart';
+import 'package:obby_mobile/features/chat/composer/file_problem_text.dart';
 import 'package:obby_mobile/features/chat/composer/format_sheet.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
@@ -138,6 +142,9 @@ class _ComposerState extends State<Composer> {
   /// What we answer, also when we cannot show that message.
   Answered? _answered;
 
+  /// The files that go out with the next message.
+  List<String> _attachments = const [];
+
   /// The last answer to whether a text of this chat may reach the disk.
   bool _isKept = false;
   TextDirection? _direction;
@@ -150,6 +157,7 @@ class _ComposerState extends State<Composer> {
   bool _isHeld = false;
 
   Session get _session => widget.session;
+  Outbox get _outbox => _session.outbox;
 
   late ValueListenable<TargetSummary?> _target = _session.targetOf(_chat);
   late final ValueNotifier<_Problem?> _problem = ValueNotifier(_findProblem());
@@ -162,6 +170,9 @@ class _ComposerState extends State<Composer> {
     _direction = directionOfText(_text.text);
     _isCommand = TypedCommand.read(_text.text) != null;
     _answered = draft.answered;
+    _attachments = draft.attachments;
+    _drafts.changes.addListener(_onDraftChanged);
+    _outbox.addListener(_onOutbox);
     _text.addListener(_onText);
     widget.answering.addListener(_onAnswering);
     widget.line.addListener(_onLine);
@@ -190,6 +201,8 @@ class _ComposerState extends State<Composer> {
     unawaited(_events.cancel());
     widget.answering.removeListener(_onAnswering);
     widget.line.removeListener(_onLine);
+    _drafts.changes.removeListener(_onDraftChanged);
+    _outbox.removeListener(_onOutbox);
     _session.state.removeListener(_onState);
     _target.removeListener(_onState);
     _problem.dispose();
@@ -298,8 +311,30 @@ class _ComposerState extends State<Composer> {
       _target = _session.targetOf(to)..addListener(_onState);
       _onState();
     }
-    final chat = _session.fold(_chat);
-    final draft = _drafts.read(_session.server, chat);
+    _readDraft();
+    if (_session.fold(to) == _session.fold(_chat)) _keepDraft();
+  }
+
+  void _onOutbox() => setState(() {});
+
+  /// Files joined it, or came back with their message.
+  void _onDraftChanged() {
+    _readDraft();
+    unawaited(_storeAsAllowed());
+    final msgid = _answered?.msgid;
+    if (widget.answering.value?.msgid == msgid) return;
+    // What the draft answers now comes first, so nobody clears it here.
+    widget.answering
+      ..removeListener(_onAnswering)
+      ..value = null
+      ..addListener(_onAnswering);
+    if (msgid != null) unawaited(_findAnswered(msgid));
+  }
+
+  /// Takes over a draft that somebody else changed, which can have put words
+  /// before ours.
+  void _readDraft() {
+    final draft = _drafts.read(_session.server, _session.fold(_chat));
     if (draft.text != _draft.text) {
       if (_call != null) _cancelCall();
       final TextEditingValue(text: typed, selection: caret) = _text.value;
@@ -313,8 +348,10 @@ class _ComposerState extends State<Composer> {
         );
       }
     }
-    setState(() => _answered = draft.answered);
-    if (_session.fold(to) == chat) _keepDraft();
+    setState(() {
+      _answered = draft.answered;
+      _attachments = draft.attachments;
+    });
   }
 
   /// The text with the codes of its styles, as it is sent, kept and recalled.
@@ -418,7 +455,9 @@ class _ComposerState extends State<Composer> {
     _draftSoon?.cancel();
     _draftSoon = Timer(_writingPause, _keepDraft);
     _isMessage(text) ? _typing.type() : _typing.end();
-    if (_notice != null || _isHeld) _dropNotice();
+    if (_notice != null || _isHeld || _outbox.problemIn(_chat) != null) {
+      _dropNotice();
+    }
   }
 
   /// What the reader wrote goes to the texts that they sent, to get it back.
@@ -444,13 +483,17 @@ class _ComposerState extends State<Composer> {
   void _dropNotice() => setState(() {
     _notice = null;
     _isHeld = false;
+    _outbox.dismissProblem(_chat);
   });
 
   static bool _isMessage(String text) =>
       text.trim().isNotEmpty && TypedCommand.read(text) == null;
 
-  static bool _canSend(String text) =>
-      _isMessage(text) || (TypedCommand.read(text)?.name.isNotEmpty ?? false);
+  bool _canSend(String text) => switch (TypedCommand.read(text)) {
+    final command? => command.name.isNotEmpty,
+    null when _outbox.preparingFor(_chat) > 0 => false,
+    null => _attachments.isNotEmpty || text.trim().isNotEmpty,
+  };
 
   void _sayTyping(TypingState state) {
     if (_problem.value == null && _values.of(Setting.sendTyping).value) {
@@ -479,7 +522,23 @@ class _ComposerState extends State<Composer> {
     null => null,
   };
 
-  Draft get _draft => Draft(text: _call?.line ?? _raw, answered: _answered);
+  String? _sayFileProblem(BuildContext context) =>
+      switch (_outbox.problemIn(_chat)) {
+        final problem? => textOfFileProblem(problem, L10n.of(context)),
+        null => null,
+      };
+
+  Draft get _draft => Draft(
+    text: _call?.line ?? _raw,
+    answered: _answered,
+    attachments: _attachments,
+  );
+
+  void _removeAttachment(int index) {
+    _drafts.delete(_attachments[index]);
+    setState(() => _attachments = [..._attachments]..removeAt(index));
+    _keepDraft();
+  }
 
   void _holdDraft() =>
       _drafts.hold(_session.server, _session.fold(_chat), _draft);
@@ -589,9 +648,13 @@ class _ComposerState extends State<Composer> {
         : command?.resolve(
                 chat: _chat,
                 isChannel: _session.isChannel,
-                say: _say,
+                say: (text, kind) =>
+                    _session.say(_chat, text, answered: _answered, kind: kind),
               ) ??
-              (commands: [_say(text, .message)], missing: null);
+              (
+                commands: [_session.say(_chat, text, answered: _answered)],
+                missing: null,
+              );
     if (missing != null) {
       setState(() => _notice = _noticeOfMissing(missing, '/${command!.name}'));
       return;
@@ -603,7 +666,12 @@ class _ComposerState extends State<Composer> {
       return;
     }
     if (!saysHere) _awaitAnswer(text, commands);
-    for (final command in commands) {
+    final hasFiles = command == null && _attachments.isNotEmpty;
+    if (hasFiles) {
+      _outbox.send(_chat, _draft, isKept: _isKept);
+      _attachments = const [];
+    }
+    for (final command in hasFiles ? const <Command>[] : commands) {
       if (command case CommandSend(:final id, :final target, :final context)
           when !saysHere) {
         _sent[id] = (line: text, opens: context == null ? target : null);
@@ -632,16 +700,6 @@ class _ComposerState extends State<Composer> {
   /// Who reads what we say. An answer to a message that only some people read
   /// goes to the same people.
   String get _readers => _answered?.readers ?? _chat;
-
-  CommandSend _say(String text, SendKind kind) => CommandSend(
-    id: Session.newId(),
-    target: _readers,
-    text: text,
-    kind: kind,
-    context: _answered?.isWhisper ?? false ? _chat : null,
-    // The engine refuses a reply that the server cannot carry.
-    replyTo: _session.state.value.can.reply ? _answered?.msgid : null,
-  );
 
   void _awaitAnswer(String text, List<Command> commands) {
     _forgetCommand();
@@ -844,6 +902,13 @@ class _ComposerState extends State<Composer> {
                               onRun: _runCall,
                               onCancel: _cancelCall,
                             ),
+                          if (_attachments.isNotEmpty ||
+                              _outbox.preparingFor(_chat) > 0)
+                            AttachmentTray(
+                              _attachments.map(_drafts.fileOf).toList(),
+                              preparing: _outbox.preparingFor(_chat),
+                              onRemove: _removeAttachment,
+                            ),
                         ],
                       ),
                     ),
@@ -928,21 +993,22 @@ class _ComposerState extends State<Composer> {
 
   Widget _buildNotice() => ValueListenableBuilder(
     valueListenable: _problem,
-    builder: (context, _, _) =>
-        switch (_notice ?? (_isHeld ? _sayProblem(context) : null)) {
-          null => const SizedBox.shrink(),
-          final notice => Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                notice,
-                style: Theme.of(context).textTheme.bodySmall!
-                    .copyWith(color: ObbyColors.of(context).danger),
-              ),
-            ),
+    builder: (context, _, _) => switch (_notice ??
+        (_isHeld ? _sayProblem(context) : null) ??
+        _sayFileProblem(context)) {
+      null => const SizedBox.shrink(),
+      final notice => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            notice,
+            style: Theme.of(context).textTheme.bodySmall!
+                .copyWith(color: ObbyColors.of(context).danger),
           ),
-        },
+        ),
+      ),
+    },
   );
 
   /// Whether the keyboard may correct and learn the words. A command can hold a
@@ -1060,6 +1126,7 @@ class _ComposerState extends State<Composer> {
         builder: (context, value, _) =>
             _call == null &&
                 value.text.isEmpty &&
+                _attachments.isEmpty &&
                 SentTexts.of(_session, _chat).isNotEmpty
             ? IconButton(
                 tooltip: L10n.of(context).composerSentBefore,

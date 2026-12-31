@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -95,6 +98,12 @@ final class ComposerFixture {
     final values = ValueStore.open(File('${folder.path}/values.json'));
     values.of(Setting.servers).value = [server];
     final drafts = Drafts.open(values, Directory('${folder.path}/attachments'));
+    final gate = Gate(
+      cacheDirectory: Directory('${folder.path}/media'),
+      network: GateNetwork(
+        lookup: (_) => throw const SocketException('no network here'),
+      ),
+    );
     final calls = <WorkerCall>[];
     late final ComposerFixture fixture;
     final session = Session(
@@ -108,6 +117,7 @@ final class ComposerFixture {
       drafts: drafts,
       disk: history,
       memory: history,
+      gate: gate,
     );
     fixture = ComposerFixture._(tester, values, drafts, session, calls);
     addTearDown(
@@ -179,6 +189,7 @@ final class ComposerFixture {
     Map<String, String> metadata = const {},
     String? away,
     List<TargetSummary>? targets,
+    List<String> fileHosts = const [],
   }) async {
     _state = ClientState(
       phase: phase,
@@ -195,7 +206,7 @@ final class ComposerFixture {
       offeredModes: const [],
       commands: commands,
       bots: bots,
-      services: const Services(openFileHosts: [], tokenServices: {}),
+      services: Services(openFileHosts: fileHosts, tokenServices: const {}),
       watched: const [],
     );
     _targets = targets ?? [targetOf('#garden')];
@@ -216,6 +227,40 @@ final class ComposerFixture {
   }) {
     values.of(setting, server: server).value = value;
     return hearFromEngine();
+  }
+
+  /// Attaches files with these names and contents.
+  Future<void> attach(Map<String, List<int>> files) async {
+    startAttaching(files);
+    await finishAttaching();
+  }
+
+  Future<void> finishAttaching() async {
+    while (session.outbox.preparingFor('#garden') > 0) {
+      await hearFromEngine();
+    }
+    await hearFromEngine();
+  }
+
+  void startAttaching(Map<String, List<int>> files) {
+    final folder = Directory.systemTemp.createTempSync('picked');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    unawaited(
+      session.outbox.attach('#garden', [
+        for (final MapEntry(key: name, value: content) in files.entries)
+          (
+            file: File('${folder.path}/$name')..writeAsBytesSync(content),
+            name: null,
+          ),
+      ]),
+    );
+  }
+
+  /// Waits until every message with files is out, or a draft again.
+  Future<void> finishUploads() async {
+    while (session.outbox.to('#garden').isNotEmpty) {
+      await hearFromEngine();
+    }
   }
 
   /// The answers of the engine come from outside of the test's own clock.

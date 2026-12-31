@@ -201,7 +201,8 @@ void main() {
     (413, UploadFailure.tooLarge),
     (415, UploadFailure.wrongType),
     (429, UploadFailure.unreachable),
-    (500, UploadFailure.unreachable),
+    (500, UploadFailure.refused),
+    (503, UploadFailure.unreachable),
   ]) {
     test('$status means ${failure.name}', () async {
       canary.answer = (request) => take(request, status: status);
@@ -321,5 +322,81 @@ void main() {
         expect(limits.endings, isEmpty);
       });
     }
+  });
+
+  group('another request to the host', () {
+    test('has a token of its own and hands back what the host said', () async {
+      late String heard;
+      canary.answer = (request) async {
+        heard = await utf8.decodeStream(request);
+        request.response
+          ..statusCode = 409
+          ..write('That name is taken');
+      };
+      final answer = await askHost(
+        gate,
+        tokenHost,
+        context,
+        method: 'POST',
+        path: ['emoji', 'a pack/1'],
+        body: (mimeType: 'application/json', bytes: utf8.encode('{}')),
+      );
+      expect(answer, (status: 409, text: 'That name is taken'));
+      expect(heard, '{}');
+      final (host: _, :path, :headers) = canary.requests.single;
+      expect(path, '/emoji/a%20pack%2F1');
+      expect(headers.value('authorization'), 'Bearer token1');
+      expect(headers.value('content-type'), 'application/json');
+      expect(headers.value('content-length'), '2');
+    });
+
+    test('deletes, and takes an empty answer', () async {
+      canary.answer = (request) {
+        expect(request.method, 'DELETE');
+        request.response.statusCode = 204;
+      };
+      expect(
+        await askHost(
+          gate,
+          tokenHost,
+          context,
+          method: 'DELETE',
+          path: ['emoji', '7'],
+        ),
+        (status: 204, text: ''),
+      );
+    });
+
+    test('follows no redirect', () async {
+      canary.answer = (request) => request.response
+        ..statusCode = 307
+        ..headers.set('location', 'https://other.example.test/');
+      final answer = await askHost(gate, tokenHost, context, path: ['emoji']);
+      expect(answer?.status, 307);
+      expect(canary.requests, hasLength(1));
+    });
+
+    test('leaves the service of the host under no name', () async {
+      for (final name in ['', '.', '..']) {
+        expect(
+          await askHost(gate, tokenHost, context, path: ['emoji', name]),
+          isNull,
+        );
+      }
+      expect(canary.heardNothing, isTrue);
+      expect(tokens, 0);
+    });
+
+    test('never leaves without a token or for a host nobody named', () async {
+      final noToken = TokenHost(_files, () async => null);
+      final stranger = TokenHost(
+        'https://stranger.example.test',
+        () async => const Secret('token'),
+      );
+      for (final host in [noToken, stranger]) {
+        expect(await askHost(gate, host, context, path: ['emoji']), isNull);
+      }
+      expect(canary.heardNothing, isTrue);
+    });
   });
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_mobile/data/media/hand_over.dart';
+import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 
 void main() {
@@ -14,6 +15,10 @@ void main() {
     ('', MediaFormat.mp4, 'video.mp4'),
     ('photo\u202egnp.exe', MediaFormat.gif, 'photognp.gif'),
     (r'a\b:c.png', MediaFormat.png, 'a_b_c.png'),
+    ('notes.tar.gz', null, 'notes.tar.gz'),
+    ('README', null, 'README'),
+    ('a.${'x' * 300}', null, 'a.${'x' * 11}'),
+    ('.', null, 'file.'),
     ('猫' * 200, MediaFormat.png, '${'猫' * 60}.png'),
   ]) {
     test(

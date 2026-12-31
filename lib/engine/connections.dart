@@ -98,6 +98,7 @@ final class Connections {
       drafts: _drafts,
       disk: _disk,
       memory: _memory,
+      gate: _gate,
     );
     _sessions.value = [..._sessions.value, session];
     _connectIfOn(session);
@@ -126,6 +127,13 @@ final class Connections {
     // What still waits to be saved would come back after this.
     await _sessions.value.map((session) => session.finishSaving()).wait;
     var isDone = true;
+    try {
+      for (final session in _sessions.value) {
+        await session.outbox.deleteFiles();
+      }
+    } on FileSystemException {
+      isDone = false;
+    }
     try {
       await _disk.write.clearEverything();
     } on DriftRemoteException {

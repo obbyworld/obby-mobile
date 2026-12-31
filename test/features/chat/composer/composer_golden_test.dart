@@ -1,6 +1,9 @@
 @Tags(['golden'])
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -282,5 +285,66 @@ void main() {
     await it.know(phase: .disconnected);
     await it.show(size: _small, messages: _messages);
     await compare(tester, 'phone_disconnected');
+  });
+
+  Future<ComposerFixture> startWithFiles(WidgetTester tester) async {
+    final it = await start(tester);
+    await it.know(fileHosts: ['https://files.example.test/put']);
+    return it;
+  }
+
+  Future<void> addFiles(WidgetTester tester, ComposerFixture it) async {
+    const samples = 'test/data/media/samples';
+    await it.attach({
+      'photo-2026-01-02-101500.jpg': File('$samples/photo.jpg')
+          .readAsBytesSync(),
+      'seeds.txt': utf8.encode('beans'),
+      'film.mp4': File('$samples/film.mp4').readAsBytesSync(),
+    });
+    await tester.runAsync(
+      () => Future.wait([
+        for (final image in find.byType(Image).evaluate())
+          precacheImage((image.widget as Image).image, image),
+      ]),
+    );
+    await tester.pump();
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('files on a phone, ${brightness.name}', (tester) async {
+      final it = await startWithFiles(tester);
+      await it.show(size: _small, brightness: brightness, messages: _messages);
+      await it.focus();
+      await it.keyboardSays('What the garden looks like');
+      await addFiles(tester, it);
+      await compare(tester, 'phone_files_${brightness.name}');
+    });
+  }
+
+  testWidgets('files on a phone on its side', (tester) async {
+    final it = await startWithFiles(tester);
+    await it.show(size: _side, keyboard: 200, messages: _messages);
+    await addFiles(tester, it);
+    await compare(tester, 'phone_files_side');
+  });
+
+  testWidgets('files that came back, 200 % text, right to left', (
+    tester,
+  ) async {
+    final it = await startWithFiles(tester);
+    await it.show(
+      size: const Size(320, 640),
+      textScale: 2,
+      direction: TextDirection.rtl,
+      brightness: Brightness.light,
+      messages: _messages,
+    );
+    await addFiles(tester, it);
+    await tester.tap(it.sendButton);
+    await it.finishUploads();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await compare(tester, 'phone_files_large_text_rtl');
   });
 }

@@ -1,43 +1,5 @@
 part of 'gate.dart';
 
-/// Where a server takes files, as it told us.
-sealed class FileHost {
-  new(String address) : _uri = Uri.parse(address);
-
-  final Uri _uri;
-
-  Uri get _target;
-
-  /// The same rules as for an address in a message.
-  bool _isAllowed(GateContext context) => switch (ChatLink.parse('$_uri')) {
-    final WebLink link => _isSafe(link, context),
-    _ => false,
-  };
-}
-
-/// Takes a file from somebody the server knows. Each upload has a token of its
-/// own.
-final class TokenHost extends FileHost {
-  new(super.address, this._token);
-
-  final Future<Secret> Function() _token;
-
-  /// The addresses of its services start with the one that the server gave us.
-  Uri _at(String path) =>
-      Uri.parse('${'$_uri'.replaceFirst(RegExp(r'/+$'), '')}$path');
-
-  @override
-  Uri get _target => _at('/upload');
-}
-
-/// Takes a file from everybody.
-final class OpenHost extends FileHost {
-  new(super.address);
-
-  @override
-  Uri get _target => _uri;
-}
-
 const HostLimits _unknownLimits = (mostBytes: null, endings: {});
 
 /// What a host takes. Null and empty when it did not say so.
@@ -72,8 +34,6 @@ final class UploadException implements Exception {
   @override
   String toString() => 'UploadException(${failure.name})';
 }
-
-const int _mostAnswer = 64 * _kilobyte;
 
 /// Sends one file to a host. It follows no redirect, since the next address
 /// would get the file and the token as well.
@@ -137,7 +97,9 @@ final class Upload {
     }
     final length = await _file.length();
     final token = switch (_host) {
-      TokenHost(:final _token) => await _token(),
+      TokenHost(:final _token) =>
+        await _token() ??
+            (throw const UploadException(UploadFailure.unreachable)),
       OpenHost() => null,
     };
     if (_stopped.isCompleted) return await _stopped.future;
@@ -157,13 +119,9 @@ final class Upload {
 
   /// Sets the headers, and returns what goes before and after the file.
   (List<int>, List<int>) _describe(HttpClientRequest request, Secret? token) {
-    final headers = request.headers
-      ..set(HttpHeaders.userAgentHeader, 'Mozilla/5.0')
-      ..set(HttpHeaders.acceptHeader, '*/*')
-      ..set(HttpHeaders.acceptEncodingHeader, 'identity');
-    request
-      ..followRedirects = false
-      ..bufferOutput = false;
+    _tellNothing(request);
+    request.bufferOutput = false;
+    final headers = request.headers;
     if (token == null) {
       headers
         ..set(HttpHeaders.contentTypeHeader, _mimeType)
@@ -174,12 +132,11 @@ final class Upload {
       return (const [], const []);
     }
     final boundary = 'file${Random.secure().nextInt(1 << 32)}';
-    headers
-      ..set(HttpHeaders.authorizationHeader, 'Bearer ${token.reveal()}')
-      ..set(
-        HttpHeaders.contentTypeHeader,
-        'multipart/form-data; boundary=$boundary',
-      );
+    _authorize(request, token);
+    headers.set(
+      HttpHeaders.contentTypeHeader,
+      'multipart/form-data; boundary=$boundary',
+    );
     final name = _name.replaceAll(RegExp(r'[\x00-\x1f"\\]'), '_');
     return (
       utf8.encode(
@@ -235,7 +192,9 @@ final class Upload {
       HttpStatus.unsupportedMediaType => UploadFailure.wrongType,
       HttpStatus.requestTimeout ||
       HttpStatus.tooManyRequests ||
-      >= HttpStatus.internalServerError => UploadFailure.unreachable,
+      HttpStatus.badGateway ||
+      HttpStatus.serviceUnavailable ||
+      HttpStatus.gatewayTimeout => UploadFailure.unreachable,
       _ => UploadFailure.refused,
     };
     if (failure != null) throw UploadException(failure);
@@ -266,28 +225,6 @@ final class Upload {
   }
 }
 
-Object? _jsonIn(String text) {
-  try {
-    return jsonDecode(text);
-  } on FormatException {
-    return null;
-  }
-}
-
-/// Null when it is too long or no text.
-Future<String?> _textOf(HttpClientResponse response) async {
-  final bytes = BytesBuilder(copy: false);
-  await for (final part in response) {
-    bytes.add(part);
-    if (bytes.length > _mostAnswer) return null;
-  }
-  try {
-    return utf8.decode(bytes.takeBytes());
-  } on FormatException {
-    return null;
-  }
-}
-
 /// Asks what [host] takes. Only some hosts say so, and the others tell when
 /// they get the file.
 Future<HostLimits> limitsOf(
@@ -295,36 +232,15 @@ Future<HostLimits> limitsOf(
   FileHost host,
   GateContext context,
 ) async {
-  if (host is! TokenHost || !host._isAllowed(context)) return _unknownLimits;
-  final client = gate._newClient(
-    allowsPrivate: context._allowsPrivate(host._uri),
+  if (host is! TokenHost) return _unknownLimits;
+  final answer = await askHost(
+    gate,
+    host,
+    context,
+    path: const ['upload', 'info'],
+    needsToken: false,
   );
-  try {
-    return await _askLimits(
-      client,
-      host,
-    ).timeout(gate.times.firstByte, onTimeout: () => _unknownLimits);
-  } on GateException {
-    return _unknownLimits;
-  } on IOException {
-    return _unknownLimits;
-  } finally {
-    client.close(force: true);
-  }
-}
-
-Future<HostLimits> _askLimits(HttpClient client, TokenHost host) async {
-  final request = await client.getUrl(host._at('/upload/info'));
-  request
-    ..followRedirects = false
-    ..headers.set(HttpHeaders.userAgentHeader, 'Mozilla/5.0')
-    ..headers.set(HttpHeaders.acceptHeader, 'application/json')
-    ..headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
-  final response = await request.close();
-  final text = response.statusCode == HttpStatus.ok
-      ? await _textOf(response)
-      : null;
-  final json = text == null ? null : _jsonIn(text);
+  final json = answer?.status == HttpStatus.ok ? _jsonIn(answer!.text) : null;
   if (json is! Map<String, Object?>) return _unknownLimits;
   return (
     mostBytes: switch (json['max_size']) {

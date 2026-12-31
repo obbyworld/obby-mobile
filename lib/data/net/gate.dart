@@ -25,5 +25,6 @@ import 'package:obby_mobile/data/secrets/secret.dart';
 
 part 'decision.dart';
 part 'fetcher.dart';
+part 'host_request.dart';
 part 'transfer.dart';
 part 'upload.dart';

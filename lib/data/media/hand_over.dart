@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
-import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:mime/mime.dart';
+import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:path/path.dart' as p;
@@ -43,12 +44,23 @@ Future<void> findDownloads() async =>
     _hasDownloads = await _downloads.invokeMethod<bool>('isOffered') ?? false;
 
 /// Puts [media] into the downloads of the device.
-Future<HandOver> saveToDownloads(GatedFile media, String name) async {
+Future<HandOver> saveToDownloads(GatedFile media, String name) =>
+    _saveToDownloads(
+      media.file,
+      safeFileName(name, media.format),
+      media.format.mimeType,
+    );
+
+Future<HandOver> _saveToDownloads(
+  File file,
+  String name,
+  String mimeType,
+) async {
   try {
     final isSaved = await _downloads.invokeMethod<bool>('save', {
-      'path': media.file.path,
-      'name': safeFileName(name, media.format),
-      'mimeType': media.format.mimeType,
+      'path': file.path,
+      'name': name,
+      'mimeType': mimeType,
     });
     return isSaved! ? HandOver.done : HandOver.failed;
   } on PlatformException {
@@ -79,6 +91,26 @@ Future<HandOver> shareFile(
   } on PlatformException {
     return HandOver.failed;
   } on FileSystemException {
+    return HandOver.failed;
+  }
+}
+
+/// Puts [file], which waits to be sent under its own name, where the reader
+/// can find it later. A tablet points at [from].
+Future<HandOver> keepFile(File file, {required Rect from}) async {
+  if (hasDownloads) {
+    return await _saveToDownloads(
+      file,
+      p.basename(file.path),
+      lookupMimeType(file.path) ?? 'application/octet-stream',
+    );
+  }
+  try {
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], sharePositionOrigin: from),
+    );
+    return HandOver.done;
+  } on PlatformException {
     return HandOver.failed;
   }
 }
@@ -127,20 +159,4 @@ Future<void> _withNamedCopy(
   } finally {
     await folder.delete(recursive: true);
   }
-}
-
-/// Sixty of the longest characters still fit where a name has 255 bytes.
-const _longestStem = 60;
-
-/// The [name] that a stranger gave a file, made safe for a folder and with the
-/// ending of what it really is.
-String safeFileName(String name, MediaFormat format) {
-  final clean = removeHidden(name).replaceAll(RegExp(r'[/\\:*?"<>|]'), '_');
-  final dot = clean.lastIndexOf('.');
-  final stem = (dot < 0 ? clean : clean.substring(0, dot))
-      .replaceFirst(RegExp(r'^[.\s]+'), '')
-      .trimRight();
-  final short = String.fromCharCodes(stem.runes.take(_longestStem));
-  final ending = format == MediaFormat.jpeg ? 'jpg' : format.name;
-  return '${short.isEmpty ? format.kind.name : short}.$ending';
 }
