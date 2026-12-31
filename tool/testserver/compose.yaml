@@ -42,7 +42,7 @@ services:
       PORT: "8080"
       JWT_SECRET: test-jwt-secret-for-local-use-only
       IRC_SERVER_KEY: test-server-key
-      UNREALIRCD_WS_URL: ws://obbyircd:8600
+      UNREALIRCD_WS_URL: wss://obbyircd:8600/
       UNREALIRCD_API_USERNAME: admin
       UNREALIRCD_API_PASSWORD: test-rpc-password
       FILEHOST_PUBLIC_URL: http://localhost:18081
