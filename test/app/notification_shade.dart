@@ -28,6 +28,9 @@ final class NotificationShade {
   /// The phone tells only after this whether it allows them.
   Future<void> isAsked = Future.value();
 
+  /// How long the phone takes to say what is on the screen.
+  Duration listsAfter = Duration.zero;
+
   /// What the reader calls other apps, by their packages.
   Map<String, String> names = const {};
 
@@ -77,6 +80,7 @@ final class NotificationShade {
       case 'openSettings':
         opened.add(call.arguments as String);
       case 'shown':
+        await Future<void>.delayed(listsAfter);
         return [for (final one in shown.values) one.about];
       case 'remove':
         shown.remove(call.arguments);

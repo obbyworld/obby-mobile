@@ -22,10 +22,17 @@ import 'saved_app.dart';
 
 const _tea = '["one","#tea"]';
 const _bob = '["one","bob"]';
+const _carol = '["one","carol"]';
 
-String _line(int minute, String text, {String to = 'maya', String? id}) =>
+String _line(
+  int minute,
+  String text, {
+  String from = 'bob',
+  String to = 'maya',
+  String? id,
+}) =>
     '@msgid=${id ?? 'p$minute'};time=2026-03-02T09:0$minute:00.000Z '
-    ':bob!u@h PRIVMSG $to :$text';
+    ':$from!u@h PRIVMSG $to :$text';
 
 /// A closed app that server 'one' may push to, as an earlier run left it.
 final class _Stage {
@@ -148,6 +155,23 @@ void main() {
     ]);
     expect(stage.shade.shown, isEmpty);
     expect(stage.server.clients, isEmpty);
+  });
+
+  testWidgets('what was read elsewhere goes, however slow the phone lists it', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    await stage.bring([
+      _line(1, 'hello'),
+      _line(2, 'psst', from: 'carol'),
+      _line(3, 'maya: tea?', to: '#tea'),
+    ]);
+    expect(stage.shade.shown.keys, unorderedEquals([_bob, _carol, _tea]));
+    stage.shade.listsAfter = const Duration(milliseconds: 500);
+    await stage.bring([
+      ':irc.test MARKREAD bob timestamp=2026-03-02T09:05:00.000Z',
+    ]);
+    expect(stage.shade.shown.keys, unorderedEquals([_carol, _tea]));
   });
 
   testWidgets('the copy of the server takes the place of a pushed one', (

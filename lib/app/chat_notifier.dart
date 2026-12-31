@@ -137,7 +137,12 @@ final class ChatNotifier {
   }
 
   /// Ends when all that was saved until now is shown.
-  Future<void> get isUpToDate => _checks;
+  Future<void> get isUpToDate async {
+    Future<void> last;
+    do {
+      await (last = _checks);
+    } while (!identical(last, _checks));
+  }
 
   void _checkShown() => _shownHere.forEach(_check);
 
