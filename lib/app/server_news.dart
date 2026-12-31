@@ -316,9 +316,13 @@ final class ServerNews {
     if (event is ObbyEventMessageOfTheDay) _isGreeting = false;
     if (event case ObbyEventInvited(:final channel, :final nick)
         when _session.fold(nick) ==
-            _session.fold(_session.state.value.me.nick)) {
+                _session.fold(_session.state.value.me.nick) &&
+            !_isIgnored(event)) {
       _removeInvites(channel);
-      _invites.value = [event, ..._invites.value.take(_mostInvites - 1)];
+      _invites.value = [
+        event,
+        ..._invites.value.whereNot(_isIgnored).take(_mostInvites - 1),
+      ];
     } else if (event case ObbyEventModelChanged(
       change: ModelChangeChannelJoined(:final channel),
     )) {
@@ -374,6 +378,12 @@ final class ServerNews {
       }
     }
   }
+
+  bool _isIgnored(ObbyEventInvited invite) => _session.isIgnored(
+    invite.by,
+    username: invite.username,
+    host: invite.host,
+  );
 
   void _addNotice(NoticeText notice) {
     final (:kind, :text) = notice;

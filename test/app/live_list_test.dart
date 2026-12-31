@@ -84,6 +84,28 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('invites of an ignored person take no place of others', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start();
+    await tester.open(
+      await phoneOn(
+        server.port,
+        change: (values) => values.of(Setting.ignoreList).value = ['eve!*@*'],
+      ),
+    );
+    await tester.until(() => hasJoined(server, '#tea'));
+    final client = server.clients.last..say(':bob!u@h INVITE maya #secret');
+    for (final channel in ['secret', 'a', 'b', 'c', 'd', 'e']) {
+      client.say(':eve!u@h INVITE maya #$channel');
+    }
+    client.say(':dan!u@h INVITE maya #den');
+    await tester.untilShown('dan has invited you to join #den');
+    expect(find.text('bob has invited you to join #secret'), findsOneWidget);
+    expect(find.textContaining('eve has invited you'), findsNothing);
+    await tester.leave();
+  });
+
   testWidgets('a channel that we join opens, and leaving takes it away', (
     tester,
   ) async {
