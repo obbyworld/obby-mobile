@@ -1252,7 +1252,10 @@ class _ComposerState extends State<Composer> {
           onPressed: _offerFiles,
         ),
       ),
-      .encrypted || .notOffered => const SizedBox.shrink(),
+      .encrypted ||
+      .keysBlocked ||
+      .notHere ||
+      .notOffered => const SizedBox.shrink(),
     },
   );
 

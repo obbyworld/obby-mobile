@@ -454,6 +454,7 @@
   "fileNeedsLogin": "登入以傳送檔案",
   "fileNoCamera": "允許存取相機以拍攝照片或影片",
   "fileNoRoom": "請釋出此裝置的空間，然後重新加入檔案",
+  "fileNotHere": "無法在這裡傳送檔案",
   "filePickFiles": "選擇檔案",
   "filePickPhotos": "選擇照片或影片",
   "filePublic": "任何擁有連結的人都可以開啟您的檔案",

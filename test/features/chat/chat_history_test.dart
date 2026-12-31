@@ -232,11 +232,12 @@ void main() {
 
     act(const EncryptionActionEnd());
     await history.sendAgain(failed, mayBePlain: false);
+    // What left would be here by the time this answer is.
+    await session.say('bob', 'words');
+    final heard = server.clients.single.heard;
+    expect(heard.where((line) => line.contains('PRIVMSG bob secret')), isEmpty);
     expect(history.sends.single.id, failed.id);
-    bool isOut() => server.clients.single.heard.any(
-      (line) => line.contains('PRIVMSG bob secret'),
-    );
-    expect(isOut(), isFalse);
+    bool isOut() => heard.any((line) => line.contains('PRIVMSG bob secret'));
     await history.sendAgain(failed, mayBePlain: true);
     await soon(isOut);
   });

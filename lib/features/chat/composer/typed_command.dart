@@ -137,8 +137,12 @@ final class TypedCommand {
 
 /// Who reads what [command] says.
 Iterable<String> readersIn(Command command) => switch (command) {
-  CommandSend(:final target) ||
-  CommandRunBotCommand(:final target) => _namesIn(target),
+  CommandSend(:final target) => _namesIn(target),
+  // A private command, or one with a password, goes to the bot itself.
+  CommandRunBotCommand(:final target, :final bot) => [
+    ..._namesIn(target),
+    ?bot,
+  ],
   _ => const [],
 };
 

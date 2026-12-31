@@ -454,6 +454,7 @@
   "fileNeedsLogin": "Melde dich an, um Dateien zu senden",
   "fileNoCamera": "Erlaube den Kamerazugriff, um ein Foto oder Video aufzunehmen",
   "fileNoRoom": "Gib Speicherplatz auf diesem Gerät frei und füge die Datei dann erneut hinzu",
+  "fileNotHere": "Hier kannst du keine Dateien senden",
   "filePickFiles": "Datei auswählen",
   "filePickPhotos": "Fotos oder Videos auswählen",
   "filePublic": "Jeder mit dem Link kann deine Dateien öffnen",

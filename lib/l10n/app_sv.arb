@@ -454,6 +454,7 @@
   "fileNeedsLogin": "Logga in för att skicka filer",
   "fileNoCamera": "Tillåt kameraåtkomst för att ta ett foto eller en video",
   "fileNoRoom": "Frigör utrymme på enheten och lägg sedan till filen igen",
+  "fileNotHere": "Du kan inte skicka filer här",
   "filePickFiles": "Välj fil",
   "filePickPhotos": "Välj foton eller videor",
   "filePublic": "Alla med länken kan öppna dina filer",

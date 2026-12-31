@@ -454,6 +454,7 @@
   "fileNeedsLogin": "Pro odesílání souborů se přihlaste",
   "fileNoCamera": "Povolte přístup k fotoaparátu, abyste mohli pořídit fotku nebo video",
   "fileNoRoom": "Uvolněte místo v zařízení a přidejte soubor znovu",
+  "fileNotHere": "Sem nelze posílat soubory",
   "filePickFiles": "Vybrat soubor",
   "filePickPhotos": "Vybrat fotky nebo videa",
   "filePublic": "Vaše soubory může otevřít každý, kdo má odkaz",

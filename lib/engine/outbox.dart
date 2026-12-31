@@ -30,6 +30,12 @@ enum FileSending {
   /// The file would be readable for everybody who has its address, which nobody
   /// expects in an encrypted chat.
   encrypted,
+
+  /// Private messages wait for the encryption keys.
+  keysBlocked,
+
+  /// The engine would refuse a text.
+  notHere,
   notOffered,
 }
 
@@ -186,9 +192,9 @@ final class Outbox extends ChangeNotifier {
   /// Listen to the state, the targets and the keys of the session for changes.
   /// Before a file leaves, [_askSendingTo] has the last word.
   FileSending sendingTo(String chat) {
-    if (!_session.isChannel(chat) &&
-        (_session.keys.value.isBlocking || _isEncrypted(chat))) {
-      return .encrypted;
+    if (!_session.isChannel(chat)) {
+      if (_session.keys.value.isBlocking) return .keysBlocked;
+      if (_isEncrypted(chat)) return .encrypted;
     }
     return switch (_host) {
       OpenHost() => .offered,
@@ -210,7 +216,7 @@ final class Outbox extends ChangeNotifier {
   Future<FileSending> _askSendingTo(String chat) async {
     final sending = sendingTo(chat);
     if (sending != .offered || _session.isChannel(chat)) return sending;
-    return await _session.sendsPlain(chat) ?? false ? sending : .encrypted;
+    return await _session.sendsPlain(chat) ?? false ? sending : .notHere;
   }
 
   /// The engine answers for a private chat once it has the keys.
@@ -484,7 +490,9 @@ final class Outbox extends ChangeNotifier {
     void look() {
       final sending = sendingTo(message._readers);
       if (isReady.isCompleted) return;
-      if (sending == .encrypted || _isConnected && sending == .needsLogin) {
+      if (sending == .encrypted ||
+          sending == .keysBlocked ||
+          _isConnected && sending == .needsLogin) {
         isReady.completeError(_Stopped(NoFilesHere(sending)));
       } else if (sending == .offered &&
           _mayAsk(message._readers) &&

@@ -212,6 +212,24 @@ void main() {
     expect(it.runs.single['name'], 'tell');
   });
 
+  testWidgets('keeps a password from a bot whose chat gets encrypted', (
+    tester,
+  ) async {
+    final it = await _start(tester);
+    it.session.send(
+      const CommandEncryption(nick: 'bank', action: EncryptionActionStart()),
+    );
+    await it.says('/pay ');
+    await tester.enterText(_fields.first, '5');
+    await tester.enterText(_fields.last, '1234');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(find.textContaining('encryption has not started'), findsOne);
+    await it.hearFromEngine();
+    expect(it.runs, isEmpty);
+    expect(_fields, findsExactly(2));
+  });
+
   testWidgets('offers a private chat what its bot does there', (tester) async {
     final it = await _start(tester, chat: 'dice');
     await it.says('/stat');

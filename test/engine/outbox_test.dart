@@ -8,6 +8,7 @@ import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
+import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
@@ -23,6 +24,11 @@ import 'engine_fixture.dart';
 import 'scripted_server.dart';
 
 const _files = 'https://files.example.test';
+
+final _ourKeys = SavedIdentity(
+  agreementKey: base64Encode(List.filled(32, 1)),
+  signingKey: base64Encode(List.filled(32, 2)),
+);
 
 void main() {
   late Canary canary;
@@ -98,7 +104,11 @@ void main() {
     if (peers.isNotEmpty) {
       await phone.secrets.save(
         const SecretId('one', .encryptionKeys),
-        Secret(jsonEncode(SavedKeys(version: 1, peers: peers).toJson())),
+        Secret(
+          jsonEncode(
+            SavedKeys(version: 1, identity: _ourKeys, peers: peers).toJson(),
+          ),
+        ),
       );
     }
     connections = await phone.connect();
@@ -679,15 +689,20 @@ void main() {
   });
 
   group('nothing leaves where the engine would refuse a text:', () {
-    Future<void> sendsNothing(String chat) async {
+    Future<void> sendsNothing(String chat, FileSending why) async {
+      final isRefused = isA<NoFilesHere>().having(
+        (it) => it.sending,
+        'why',
+        why,
+      );
       await attachTo(chat);
-      expect(session.outbox.problemIn(chat), isA<NoFilesHere>());
+      expect(session.outbox.problemIn(chat), isRefused);
       final draft = drafts.read('one', session.fold(chat));
       expect(draft.attachments, hasLength(1));
       drafts.write('one', session.fold(chat), const Draft(), isKept: false);
       session.outbox.send(chat, draft, isKept: true);
       await soon(() => session.outbox.to(chat).isEmpty);
-      expect(session.outbox.problemIn(chat), isA<NoFilesHere>());
+      expect(session.outbox.problemIn(chat), isRefused);
       expect(
         drafts.read('one', session.fold(chat)).attachments,
         draft.attachments,
@@ -700,9 +715,9 @@ void main() {
     test('the keys are gone', () async {
       await start(keysAreLost: true);
       await session.keys.until((keys) => keys == .lost);
-      expect(session.outbox.sendingTo('bob'), FileSending.encrypted);
+      expect(session.outbox.sendingTo('bob'), FileSending.keysBlocked);
       expect(session.outbox.sendingTo('#tea'), FileSending.offered);
-      await sendsNothing('bob');
+      await sendsNothing('bob', .keysBlocked);
     });
 
     test('the person we encrypt with has another nick now', () async {
@@ -710,13 +725,15 @@ void main() {
       server.clients.last.say(':bob!u@h NICK rob');
       await session.targets.until((all) => all.last.name == 'rob');
       expect(session.targets.value, hasLength(2));
-      await sendsNothing('bob');
+      expect(session.keys.value, KeysStatus.ready);
+      await sendsNothing('bob', .notHere);
     });
 
     test('they had it before the app started', () async {
       await start(encryptsWith: ['bob', 'rob']);
       expect(session.targets.value.map((it) => it.name), ['#tea', 'rob']);
-      await sendsNothing('bob');
+      expect(session.keys.value, KeysStatus.ready);
+      await sendsNothing('bob', .notHere);
     });
   });
 

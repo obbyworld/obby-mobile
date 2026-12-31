@@ -694,6 +694,7 @@
   "fileNeedsLogin": "Log in to send files",
   "fileNoCamera": "Allow camera access to take a photo or video",
   "fileNoRoom": "Free up space on this device, then add the file again",
+  "fileNotHere": "You cannot send files here",
   "filePickFiles": "Choose file",
   "filePickPhotos": "Choose photos or videos",
   "filePublic": "Anyone with the link can open your files",

@@ -454,6 +454,7 @@
   "fileNeedsLogin": "Dosya göndermek için giriş yapın",
   "fileNoCamera": "Fotoğraf veya video çekmek için kamera erişimine izin verin",
   "fileNoRoom": "Bu cihazda yer açın, ardından dosyayı yeniden ekleyin",
+  "fileNotHere": "Buraya dosya gönderemezsiniz",
   "filePickFiles": "Dosya seç",
   "filePickPhotos": "Fotoğraf veya video seç",
   "filePublic": "Bağlantıya sahip herkes dosyalarınızı açabilir",

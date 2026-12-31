@@ -454,6 +454,7 @@
   "fileNeedsLogin": "登录以发送文件",
   "fileNoCamera": "允许访问相机以拍摄照片或视频",
   "fileNoRoom": "请释放此设备的空间，然后重新添加文件",
+  "fileNotHere": "无法在此处发送文件",
   "filePickFiles": "选择文件",
   "filePickPhotos": "选择照片或视频",
   "filePublic": "任何拥有链接的人都可以打开您的文件",
