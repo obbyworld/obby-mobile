@@ -41,7 +41,7 @@ enum _Motion { rest, held, settling }
 /// It tells its listeners when [pane] or [isMoving] changes. Listen to
 /// [position] to follow every frame.
 class PaneController extends ChangeNotifier {
-  new({required TickerProvider vsync, this._goBackInSide})
+  new({required TickerProvider vsync, this._backInSide})
     : _motion = AnimationController.unbounded(vsync: vsync) {
     _motion.addStatusListener((status) {
       if (status.isCompleted && _state == _Motion.settling) _rest();
@@ -50,9 +50,9 @@ class PaneController extends ChangeNotifier {
 
   final AnimationController _motion;
 
-  /// Shows what the side pane held before, and returns false when that is
+  /// What shows again what the side pane held before, or null when that is
   /// nothing.
-  final bool Function()? _goBackInSide;
+  final VoidCallback? Function()? _backInSide;
   Pane _pane = Pane.list;
   Pane _origin = Pane.list;
   _Motion _state = _Motion.rest;
@@ -102,11 +102,23 @@ class PaneController extends ChangeNotifier {
   bool get showsSide =>
       _layout?.isReachable(.side, front: _layout!.frontFor(_pane)) ?? false;
 
+  VoidCallback? get _wayBack {
+    if (showsSide) {
+      if (_backInSide?.call() case final goBack?) return goBack;
+    }
+    return switch (_layout?.behind(_pane)) {
+      final previous? => () => show(previous),
+      null => null,
+    };
+  }
+
+  bool get canGoBack => _wayBack != null;
+
   /// Goes to what was in the side pane before, or to the pane behind this one.
   void back() {
-    final previous = _layout?.behind(_pane);
-    if (previous == .chat && (_goBackInSide?.call() ?? false)) return cancel();
-    if (previous != null) show(previous);
+    _wayBack?.call();
+    // A gesture has moved the pane that stays.
+    cancel();
   }
 
   /// Keeps the gesture that starts with [pointer] away from the panes.

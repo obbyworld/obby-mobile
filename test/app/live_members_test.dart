@@ -359,4 +359,15 @@ void main() {
     await tester.untilShown('bob is banned from #tea');
     await tester.leave();
   });
+
+  testWidgets('back also leaves a profile where everything has room', (
+    tester,
+  ) async {
+    await openBob(tester);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.until(() => isShown(bob));
+    expect(isShown(find.byType(PersonProfile)), isFalse);
+    expect(await tester.binding.handlePopRoute(), isFalse);
+    await tester.leave();
+  });
 }

@@ -14,7 +14,10 @@ class ShellState extends ChangeNotifier {
   new({required this._vsync, required this._hasMembers});
 
   final TickerProvider _vsync;
-  late final panes = PaneController(vsync: _vsync, goBackInSide: _leavePerson);
+  late final panes = PaneController(
+    vsync: _vsync,
+    backInSide: () => behind == null ? null : _leavePerson,
+  );
 
   /// Whether a chat has a member list, which is then at its side.
   final bool Function(String server, String chat) _hasMembers;
@@ -112,16 +115,13 @@ class ShellState extends ChangeNotifier {
     openSide(.profile);
   }
 
-  bool _leavePerson() {
-    final behind = this.behind;
-    if (behind == null) return false;
+  void _leavePerson() {
     _side = behind;
     notifyListeners();
-    return true;
   }
 
   void closeSide() {
-    if (_leavePerson()) return;
+    if (behind != null) return _leavePerson();
     if (_side == .members) _showsMembers = false;
     _side = _usualSide;
     notifyListeners();
