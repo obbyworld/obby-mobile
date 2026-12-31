@@ -316,6 +316,22 @@ void main() {
     }
   });
 
+  test('a stop in the middle of an update does not lock us out', () async {
+    final file = newHistoryFile();
+    final before = await HistoryStore.open(file);
+    await before.save([said('hello', at: 10)]);
+    await before.closeForAll();
+    // SQLite had made the column, and drift had not saved the version yet.
+    sqlite3.open(file.path)
+      ..userVersion = 1
+      ..close();
+    for (var start = 0; start < 2; start++) {
+      final store = await HistoryStore.open(file);
+      expect(await store.texts(), ['hello']);
+      await store.closeForAll();
+    }
+  });
+
   test('a message saved by an earlier app still opens', () async {
     final file = newHistoryFile();
     await (await HistoryStore.open(file)).closeForAll();

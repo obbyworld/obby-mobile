@@ -39,9 +39,17 @@ class HistoryDatabase extends _$HistoryDatabase {
     },
     onUpgrade: (migrator, from, to) async {
       if (from > to) throw const HistoryTooNewException();
-      if (from < 2) await migrator.addColumn(networks, networks.caughtUpMs);
+      if (from < 2 && !await _hasCaughtUpMs()) {
+        await migrator.addColumn(networks, networks.caughtUpMs);
+      }
     },
   );
+
+  /// drift saves the version only after the update, so the app can have stopped
+  /// between the two.
+  Future<bool> _hasCaughtUpMs() async => (await customSelect(
+    "SELECT 1 FROM pragma_table_info('networks') WHERE name = 'caught_up_ms'",
+  ).get()).isNotEmpty;
 
   /// A full disk makes SQLite roll back by itself, and drift then fails to do
   /// it again. We throw what the disk said, as for every other refusal.
