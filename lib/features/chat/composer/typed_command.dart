@@ -32,15 +32,19 @@ final class TypedCommand {
     'quote',
   };
 
-  static final _line = RegExp(r'^\s*/(\S*)\s*(.*)$', dotAll: true);
+  static final _line = RegExp(
+    '^(?:\\s|$formatCode)*/(\\S*)\\s*(.*)\$',
+    dotAll: true,
+  );
   static final _start = RegExp(r'\s*/(?!/)\S*');
   static final _space = RegExp(r'\s+');
+  static final _firstWord = RegExp(r'^\S*\s*');
   static final _breaks = RegExp(r'[\r\n]+');
 
   /// Null when [text] is a message.
   static TypedCommand? read(String text) => switch (_line.firstMatch(text)) {
     final match? when isCommand(text) => TypedCommand._(
-      match[1]!.toLowerCase(),
+      withoutCodes(match[1]!).toLowerCase(),
       match[2]!.trimRight(),
     ),
     _ => null,
@@ -56,9 +60,10 @@ final class TypedCommand {
     required bool Function(String name) isChannel,
     required CommandSend Function(String text, SendKind kind) say,
   }) {
-    final words = rest.split(_space);
+    final plain = withoutCodes(rest);
+    final words = plain.split(_space);
     final first = words.first;
-    final others = rest.substring(first.length).trimLeft();
+    final others = rest.replaceFirst(_firstWord, '');
     return switch (name) {
       'me' when rest.isEmpty => _needs(.text),
       'me' => _does(say(rest, .action)),
@@ -91,9 +96,10 @@ final class TypedCommand {
       'whois' => _does(CommandWhois(nick: first)),
       'away' => _does(CommandSetAway(message: _oneLine(rest))),
       'back' => _does(const CommandSetAway()),
-      'raw' || 'quote' when rest.isEmpty => _needs(.text),
-      'raw' || 'quote' => _does(CommandSendRawLine(line: _oneLine(rest)!)),
-      _ => _does(CommandSendRawLine(line: _oneLine('$name $rest')!)),
+      'raw' || 'quote' when plain.isEmpty => _needs(.text),
+      'raw' || 'quote' => _sendsRaw(plain),
+      'oper' => _sendsRaw('$name $plain'),
+      _ => _sendsRaw('$name $rest'),
     };
   }
 
@@ -107,6 +113,9 @@ final class TypedCommand {
 
   static ({List<Command> commands, Missing? missing}) _does(Command command) =>
       (commands: [command], missing: null);
+
+  static ({List<Command> commands, Missing? missing}) _sendsRaw(String line) =>
+      _does(CommandSendRawLine(line: _oneLine(line)!));
 
   static ({List<Command> commands, Missing? missing}) _needs(Missing missing) =>
       (commands: const [], missing: missing);
@@ -171,14 +180,14 @@ final _login = RegExp(
   multiLine: true,
 );
 
-final _operatorLogin = RegExp(
-  r'^\s*(?:[@:]\S*\s+)*oper\s',
-  caseSensitive: false,
-);
+final _operatorLogin = RegExp(r'(?<![\w#&])oper\b', caseSensitive: false);
 
-/// Whether it holds the password of an operator.
+/// Whether it can hold the password of an operator. A slip in the line leaves
+/// the password in it, so the word counts wherever it stands.
 bool isOperatorLogin(Command command) => switch (command) {
-  CommandSendRawLine(:final line) => _operatorLogin.hasMatch(line),
+  CommandSendRawLine(:final line) => _operatorLogin.hasMatch(
+    withoutCodes(line),
+  ),
   _ => false,
 };
 

@@ -377,6 +377,14 @@ void main() {
       '/OPER ada x',
       '/quote OPER ada x',
       '/raw @tag=a :me oper ada x',
+      '\x02/oper ada x',
+      '/\x02oper ada x',
+      '/o\x02per ada x',
+      '/quote \x02OPER ada x',
+      '/quote PING x\nOPER ada x',
+      '/raw /oper ada x',
+      '/quote quote oper ada x',
+      '/oper@bot ada x',
     ]) {
       expect(await it.run(tester, line), isEmpty, reason: line);
       expect(
@@ -389,6 +397,51 @@ void main() {
     it.session.setUp();
     await it.know();
     expect(await it.run(tester, '/oper ada x'), hasLength(1));
+  });
+
+  testWidgets('no operator password goes over an open link in bold', (
+    tester,
+  ) async {
+    final it = await _start(tester);
+    await it.set(Setting.isSecure, false, server: server);
+    await it.know();
+    Future<Iterable<String>> runBold(String line) async {
+      final before = it.commands.length;
+      await tester.sendKeyDownEvent(.controlLeft);
+      await tester.sendKeyEvent(.keyB);
+      await tester.sendKeyUpEvent(.controlLeft);
+      await it.keyboardSays(line);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      return it.commands
+          .skip(before)
+          .map((command) => '${command.toJson()['line']}');
+    }
+
+    expect(await runBold('/oper ada x'), isEmpty);
+    expect(find.textContaining('Encrypt the connection first'), findsOne);
+    await it.set(Setting.isSecure, true, server: server);
+    await it.know();
+    await it.keyboardSays('');
+    expect(await runBold('/oper ada x'), ['oper ada x']);
+    expect(await runBold('/quote OPER ada x'), ['OPER ada x']);
+    expect(await it.run(tester, '/\x02join #beans key\x0f'), [
+      {'type': 'join', 'channel': '#beans', 'key': 'key'},
+    ]);
+    expect(await it.run(tester, '/msg\x02 bob\x0f \x02hi\x0f'), [
+      {'type': 'send', 'target': 'bob', 'text': '\x02hi\x0f'},
+    ]);
+  });
+
+  testWidgets('a channel or a word with oper in it is no login', (
+    tester,
+  ) async {
+    final it = await _start(tester);
+    await it.set(Setting.isSecure, false, server: server);
+    await it.know();
+    for (final line in ['/mode #oper +o bob', '/quote PING operations']) {
+      expect(await it.run(tester, line), hasLength(1), reason: line);
+    }
   });
 
   test('knows a line that can hold a password', () {

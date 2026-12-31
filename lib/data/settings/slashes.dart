@@ -1,6 +1,6 @@
-// The codes for bold and the like, which the reader does not see.
-const _code = '(?:[\x02\x11\x1d\x1e\x1f\x0f]|\x03(?:\\d\\d)?)';
-final _slashes = RegExp('^(?:\\s|$_code)*/($_code*/)?');
+/// The codes for bold and the like, which the reader does not see.
+const formatCode = '(?:[\x02\x11\x1d\x1e\x1f\x0f]|\x03(?:\\d\\d)?)';
+final _slashes = RegExp('^(?:\\s|$formatCode)*/($formatCode*/)?');
 
 /// Whether a typed text runs a command. One with two slashes is a message that
 /// begins with one.
