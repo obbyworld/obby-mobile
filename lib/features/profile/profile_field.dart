@@ -121,17 +121,15 @@ enum ProfileField {
         ModelChangeMetadataChanged(:final target, key: final changed)
             when changed == key && isUs(target) =>
           _done,
+        ModelChangeOurModesChanged(:final modes)
+            when this == bot &&
+                modes.contains(_botModeIn(state)!) == value.isNotEmpty =>
+          _done,
         _ => null,
       },
-      ObbyEventRawLine(message: RawMessage(:final command, :final params)) =>
-        this == bot &&
-                command == 'MODE' &&
-                isUs(params.first) &&
-                params.last.contains(_botModeIn(state)!)
-            ? _done
-            : _errors.contains(command)
-            ? (refusal: l10n.accountRefused(shownName(params.last)))
-            : null,
+      ObbyEventRawLine(message: RawMessage(:final command, :final params))
+          when _errors.contains(command) =>
+        (refusal: l10n.accountRefused(shownName(params.last))),
       ObbyEventServerReply(
         severity: Severity.fail,
         :final command,
