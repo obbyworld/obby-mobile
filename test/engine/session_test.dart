@@ -149,9 +149,10 @@ void main() {
 
     endsAnswers = false;
     await start();
-    await session.reopenChat('dave');
+    await soon(() => asked.length == 3);
     hear(50, 'carol');
     await session.untilSaved('carol', (texts) => texts.isNotEmpty);
+    await session.reopenChat('dave');
     expect(session.isCaughtUp, isFalse);
     await server.clients.last.hangUp();
     await soon(() => asked.length == 4);
