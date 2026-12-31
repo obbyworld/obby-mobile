@@ -7,8 +7,9 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
-import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/form_fields.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
 /// Makes our nick an account, with a code from an email where the server
@@ -100,7 +101,7 @@ class _RegisterSheetState extends State<RegisterSheet>
     return ValueListenableBuilder(
       valueListenable: _unverified,
       builder: (context, unverified, _) => unverified.isEmpty || _isChanging
-          ? AccountForm(
+          ? SheetColumn(
               key: const ValueKey(false),
               action: l10n.accountRegister,
               isWaiting: isWaiting,
@@ -135,7 +136,7 @@ class _RegisterSheetState extends State<RegisterSheet>
                 ),
               ],
             )
-          : AccountForm(
+          : SheetColumn(
               key: const ValueKey(true),
               action: l10n.accountVerify,
               isWaiting: isWaiting,

@@ -28,6 +28,7 @@ Future<void> openMembers(
     onClose: () {},
     onPerson: onPerson ?? (_) {},
     onMore: onMore ?? (_) {},
+    onInvite: () {},
   ),
   isDocked: isDocked,
   look: look,

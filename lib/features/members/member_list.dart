@@ -19,6 +19,7 @@ class MemberList extends StatefulWidget {
     required this.onClose,
     required this.onPerson,
     required this.onMore,
+    required this.onInvite,
     super.key,
   });
 
@@ -30,6 +31,7 @@ class MemberList extends StatefulWidget {
 
   /// Lists what can be done with somebody.
   final ValueChanged<String> onMore;
+  final VoidCallback onInvite;
 
   @override
   State<MemberList> createState() => _MemberListState();
@@ -75,23 +77,34 @@ class _MemberListState extends State<MemberList> {
     final l10n = L10n.of(context);
     return SideBar(
       onClose: widget.onClose,
-      child: TextField(
-        controller: _query,
-        autocorrect: false,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: l10n.membersSearch,
-          suffixIcon: ListenableBuilder(
-            listenable: _query,
-            builder: (context, _) => _query.text.isEmpty
-                ? const SizedBox.shrink()
-                : IconButton(
-                    tooltip: l10n.membersClearSearch,
-                    onPressed: _query.clear,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _query,
+              autocorrect: false,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: l10n.membersSearch,
+                suffixIcon: ListenableBuilder(
+                  listenable: _query,
+                  builder: (context, _) => _query.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          tooltip: l10n.membersClearSearch,
+                          onPressed: _query.clear,
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+              ),
+            ),
           ),
-        ),
+          IconButton(
+            tooltip: l10n.inviteUser,
+            onPressed: widget.onInvite,
+            icon: const Icon(Icons.person_add_alt_rounded),
+          ),
+        ],
       ),
     );
   }
@@ -128,7 +141,7 @@ class _MemberListState extends State<MemberList> {
             SliverMainAxisGroup(
               slivers: [
                 PinnedHeaderSliver(
-                  child: _RankHeader(_nameOf(rank, l10n), members.length),
+                  child: _RankHeader(rankName(rank, l10n), members.length),
                 ),
                 SliverFixedExtentList.builder(
                   itemExtent: rowHeight,
@@ -157,17 +170,6 @@ class _MemberListState extends State<MemberList> {
       onMore: () => widget.onMore(nick),
     );
   }
-
-  static String _nameOf(String rank, L10n l10n) => switch (rank) {
-    '' => l10n.membersTitle,
-    'q' => l10n.membersOwner,
-    'a' => l10n.membersAdmin,
-    'o' => l10n.membersOp,
-    'h' => l10n.membersHalfop,
-    'v' => l10n.membersVoice,
-    // A server can have ranks of its own.
-    _ => rank,
-  };
 }
 
 class _RankHeader extends StatelessWidget {

@@ -349,6 +349,11 @@ class _Channels extends StatelessWidget {
                 ),
             ],
           ),
+          if (names.length > _most)
+            Text(
+              L10n.of(context).personMoreChannels(names.length - _most),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
         ],
       ),
     );

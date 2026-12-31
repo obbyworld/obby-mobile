@@ -140,7 +140,6 @@ Future<Server> serverWith(
   Map<String, String> isupport = const {'PREFIX': '(qaohv)~&@%+'},
   Person? person,
   List<TargetSummary> targets = const [],
-  void Function()? onRead,
   List<ObbyEvent> Function(Command command)? onSend,
 }) async {
   final changes = <ModelChange>[];
@@ -149,14 +148,11 @@ Future<Server> serverWith(
       tester,
       isupport: isupport,
       caps: const [Capability(name: 'draft/metadata-2')],
-      onRead: (call) {
-        if (call is Read<List<Member>>) onRead?.call();
-        return switch (call) {
-          Read<List<Member>>() => people,
-          Read<Person>() => person,
-          Read<List<TargetSummary>>() => targets,
-          _ => null,
-        };
+      onRead: (call) => switch (call) {
+        Read<List<Member>>() => people,
+        Read<Person>() => person,
+        Read<List<TargetSummary>>() => targets,
+        _ => null,
       },
       onSend: (command) {
         if (changes.isEmpty) return onSend?.call(command) ?? const [];

@@ -13,9 +13,10 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/transport/login.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
-import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/form_fields.dart';
 import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 import 'package:obby_mobile/ui/strips/action_strip.dart';
 import 'package:provider/provider.dart';
@@ -186,7 +187,7 @@ class _KeyFormState extends State<_KeyForm> with SheetForm, AccountRequests {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return AccountForm(
+    return SheetColumn(
       action: l10n.channelsJoin,
       isWaiting: isWaiting,
       failure: failure,

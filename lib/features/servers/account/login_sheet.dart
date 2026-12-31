@@ -14,9 +14,10 @@ import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/features/servers/account/login_failure.dart';
-import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/features/servers/history_choice.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/form_fields.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
 /// Logs in to an account, and stays until the server let us in.
@@ -333,7 +334,7 @@ class _LoginSheetState extends State<LoginSheet> with SheetForm {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return AccountForm(
+    return SheetColumn(
       key: ValueKey(_step),
       action: switch (_step) {
         .code => l10n.accountVerify,

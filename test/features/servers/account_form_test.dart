@@ -7,9 +7,9 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/login_sheet.dart';
 import 'package:obby_mobile/features/servers/account/register_sheet.dart';
-import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/privacy/privacy_channel.dart';
+import 'package:obby_mobile/ui/sheets/form_fields.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 import '../../engine/connected_session.dart';

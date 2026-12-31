@@ -3,6 +3,7 @@ import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/shell/open_person.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/features/members/invite_sheet.dart';
 import 'package:obby_mobile/features/members/member_list.dart';
 import 'package:provider/provider.dart';
 
@@ -30,6 +31,7 @@ class ChannelMembers extends StatelessWidget {
               ),
               onClose: shell.closeSide,
               onPerson: (nick) => openPerson(context, shell, session, nick),
+              onInvite: () => showInviteSheet(context, session, chat),
               onMore: (nick) => showPersonMenu(context, shell, session, nick),
             ),
             _ => const SizedBox.expand(),

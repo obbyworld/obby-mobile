@@ -7,16 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 /// when a screen sends it.
 const _unused = {
   'CommandHistory',
-  'CommandKick',
   'CommandSetNamedMode',
   'CommandRequestModes',
   'CommandListMasks',
-  'CommandInvite',
   'CommandSubscribeMetadata',
   'CommandRenameChannel',
-  'CommandCreateInviteLink',
-  'CommandListInviteLinks',
-  'CommandDeleteInviteLink',
   'CommandRedeemInviteCode',
   'CommandGenerateToken',
   'CommandRegisterPush',

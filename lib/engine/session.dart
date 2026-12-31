@@ -20,7 +20,6 @@ import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/live_target.dart';
 import 'package:obby_mobile/engine/live_value.dart';
-import 'package:obby_mobile/engine/member_changes.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/engine/transport/login.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -98,6 +97,7 @@ final class Session {
   late final LiveValues<List<Member>> _members = LiveValues(
     const [],
     (channel) => _read(_membersOf(channel)),
+    areLarge: true,
   );
   late final LiveValues<Person?> _people = LiveValues(
     null,
@@ -699,11 +699,11 @@ final class Session {
         if (why is! PartedRefused) _onLeft(channel);
         _targets.markStale();
       case ModelChangeMemberChanged(:final channel, :final member):
-        _members.change(fold(channel), (all) => all.withMember(member, fold));
+        _members.markStale(fold(channel));
         _people.markStale(fold(member.person.nick));
         _targets.markStale();
-      case ModelChangeMemberLeft(:final channel, :final nick):
-        _members.change(fold(channel), (all) => all.without(nick, fold));
+      case ModelChangeMemberLeft(:final channel):
+        _members.markStale(fold(channel));
         _targets.markStale();
       case ModelChangeMembersReset(:final channel):
         _members.markStale(fold(channel));
@@ -711,11 +711,11 @@ final class Session {
         _targets.markStale();
       case ModelChangePersonChanged(person: Person(:final nick)):
         _onPersonChanged(fold(nick));
-      case ModelChangeMetadataChanged(:final target, :final key, :final value):
-        _members.changeAll((all) => all.withMetadata(target, key, value, fold));
+      case ModelChangeMetadataChanged(:final target):
+        _members.markAllStale();
         _onPersonChanged(fold(target));
       case ModelChangeNickChanged(:final from, :final to):
-        _members.changeAll((all) => all.withNick(from, to, fold));
+        _members.markAllStale();
         renameChat(_values, _drafts, server, from, to, fold: fold);
         _onPersonChanged(fold(from));
         _onPersonChanged(fold(to));

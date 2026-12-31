@@ -1,0 +1,41 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/engine/answers.dart';
+import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/refusal_text.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
+
+/// Asks the server for something, and keeps why it said no.
+mixin Asks<T extends StatefulWidget> on SheetForm<T> {
+  String? failure;
+
+  /// Whether it worked and the reader still waits for it.
+  Future<bool> attempt(Future<Answer> Function() ask) async {
+    setState(() {
+      isWaiting = true;
+      failure = null;
+    });
+    final answer = await ask();
+    if (!mounted) return false;
+    setState(() {
+      isWaiting = false;
+      failure = answer.worked
+          ? null
+          : failureText(answer.event, L10n.of(context));
+    });
+    return answer.worked;
+  }
+}
+
+/// Why something did not work. [event] is what came back, if anything.
+String failureText(ObbyEvent? event, L10n l10n) => switch (event) {
+  ObbyEventRawLine(message: RawMessage(:final params)) => l10n.accountRefused(
+    shownName(params.last),
+  ),
+  ObbyEventServerReply(:final text) => l10n.accountRefused(shownName(text)),
+  ObbyEventCommandRefused(:final reason) => refusalText(reason, l10n),
+  ObbyEventLineRefused() => l10n.accountInvalid,
+  ObbyEventMasksListed() => l10n.moderationUnchanged,
+  _ => l10n.accountNoAnswer,
+};
