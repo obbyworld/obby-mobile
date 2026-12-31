@@ -250,14 +250,23 @@ void main() {
 
       testWidgets('gets the text once that has begun again', (tester) async {
         final it = await hold(tester, lost);
+        List<CommandEncryption> asked() =>
+            it.commands.whereType<CommandEncryption>().toList();
+        expect(asked(), isEmpty);
         for (final state in const [
           lost,
           EncryptionStateNegotiating(),
           EncryptionStateEstablished(verified: false, peerClosed: true),
+          lost,
         ]) {
           await become(it, state);
           expect(it.sent, isEmpty);
           expect(find.text(_later), findsOne);
+          while (asked().isEmpty) {
+            await it.hearFromEngine();
+          }
+          expect(asked().single.nick, 'bob');
+          expect(asked().single.action, isA<EncryptionActionStart>());
         }
         await become(
           it,
@@ -286,6 +295,7 @@ void main() {
         tester,
       ) async {
         final it = await hold(tester, lost);
+        await it.know(phase: .disconnected, targets: [targetOf('bob')]);
         await become(it, const EncryptionStateNone());
         expect(it.sent, isEmpty);
         expect(it.text, 'secret');

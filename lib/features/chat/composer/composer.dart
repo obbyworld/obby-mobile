@@ -216,6 +216,9 @@ class _ComposerState extends State<Composer> {
   DateTime _heldUntil = clock.now();
   Timer? _heldLong;
 
+  /// Whether we asked for encryption again, for the message that we hold.
+  bool _hasOffered = false;
+
   /// Whether the chat was encrypted, or about to be, when we last looked.
   bool _wasSecret = false;
 
@@ -653,6 +656,7 @@ class _ComposerState extends State<Composer> {
     _heldLong?.cancel();
     _heldLong = Timer(_patience, () => setState(() {}));
     _heldUntil = clock.now().add(_patience);
+    _hasOffered = false;
     _wasSecret = _isSecret;
     setState(() => _isHeld = true);
   }
@@ -663,8 +667,33 @@ class _ComposerState extends State<Composer> {
       // Without encryption, the reader decides again.
       return setState(() => _isHeld = false);
     }
-    if (_goesOutLater && _problem.value == null && !_awaitsLock) _send();
+    if (!_goesOutLater || _problem.value != null) return;
+    if (!_awaitsLock) return _send();
+    if (!_hasOffered && _isLockGone) {
+      _hasOffered = true;
+      _session.send(
+        CommandEncryption(
+          nick: _readers,
+          action: const EncryptionActionStart(),
+        ),
+      );
+    }
   }
+
+  /// Whether the engine waits for the next message to encrypt the chat again.
+  /// That is the one we hold.
+  bool get _isLockGone =>
+      _session.keys.value != .loading &&
+      !_session.keys.value.isBlocking &&
+      !_waitsForEncryption([_readers]) &&
+      switch (_encryption) {
+        EncryptionStateStopped() => true,
+        EncryptionStateEstablished(:final peerClosed) => peerClosed,
+        EncryptionStateNone() ||
+        EncryptionStateNegotiating() ||
+        EncryptionStateOfferReceived() ||
+        EncryptionStateKeyChanged() => false,
+      };
 
   EncryptionState get _encryption =>
       _session.targetOf(_readers).value?.encryption ??
