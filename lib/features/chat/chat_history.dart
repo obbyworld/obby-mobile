@@ -165,9 +165,7 @@ final class ChatHistory extends ChangeNotifier {
     if (!mayBePlain) {
       final waiting = _session.encryptionRequests.value;
       if (waiting.containsKey(_session.fold(_chat))) return;
-      if (staysEncrypted && (await _session.sendsPlain(_chat) ?? true)) {
-        return;
-      }
+      if (staysEncrypted && await _session.sendsPlain(_chat)) return;
     }
     final CommandSend(:text, :kind, :replyTo, :context, :tags, :file) =
         failed.command as CommandSend;

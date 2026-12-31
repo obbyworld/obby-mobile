@@ -14,12 +14,27 @@ extension ExpectedEncryption on EncryptionState {
   };
 }
 
+final _service = RegExp(
+  r'^(?:\*.*|q|x|global|.*serv)(?:@.*)?$',
+  caseSensitive: false,
+);
+
+/// Whether it takes logins, as the engine counts it, so that we never offer
+/// again what it was told.
+bool isService(String nick) => _service.hasMatch(nick);
+
 extension Saying on Session {
   /// Whether the reader sees that we encrypt what [nick] gets. That can end
   /// before a text is out, so such a text goes with `encryptedOnly`.
   bool showsEncrypted(String nick) => targets.value.any(
     (it) => fold(it.name) == fold(nick) && it.encryption.isMeantEncrypted,
   );
+
+  /// Whether a text to [nick] would leave as plain text now. After trouble with
+  /// our keys nothing private does.
+  Future<bool> sendsPlain(String nick) async =>
+      !((await readTarget(nick))?.encryption.isMeantEncrypted ?? false) &&
+      !keys.value.isBlocking;
 
   /// What says [text] in [chat]. An answer to a message that only some people
   /// read goes to the same people.

@@ -35,7 +35,7 @@ enum FileSending {
   /// Private messages wait for the encryption keys.
   keysBlocked,
 
-  /// The engine would refuse a text.
+  /// A service has no use for a file that everybody with its address can open.
   notHere,
   notOffered,
 }
@@ -217,6 +217,7 @@ final class Outbox extends ChangeNotifier {
   /// Before a file leaves, [_askSendingTo] has the last word.
   FileSending sendingTo(String chat) {
     if (!_session.isChannel(chat)) {
+      if (isService(chat)) return .notHere;
       if (_session.keys.value.isBlocking) return .keysBlocked;
       if (_session.showsEncrypted(chat) && !_isEncrypted(chat)) {
         return .notEncrypted;
@@ -237,14 +238,14 @@ final class Outbox extends ChangeNotifier {
     };
   }
 
-  /// The same as [sendingTo], after a question to the engine. Only that knows
-  /// each name of the people we encrypt with.
+  /// The same as [sendingTo], after a question to the engine. Just after the
+  /// keys arrive, our targets can still be those from before.
   Future<FileSending> _askSendingTo(String chat) async {
     final sending = sendingTo(chat);
     if (sending != .offered || _session.isChannel(chat) || _isEncrypted(chat)) {
       return sending;
     }
-    return await _session.sendsPlain(chat) ?? false ? sending : .notHere;
+    return await _session.sendsPlain(chat) ? sending : .notEncrypted;
   }
 
   /// The engine answers for a private chat once it has the keys.
@@ -471,9 +472,9 @@ final class Outbox extends ChangeNotifier {
     _outgoing.add(message);
     notifyListeners();
     switch (sendingTo(message._readers)) {
-      case final sending && (.notEncrypted || .keysBlocked):
+      case final sending && (.notEncrypted || .keysBlocked || .notHere):
         message._stop(NoFilesHere(sending));
-      case .offered || .needsLogin || .notHere || .notOffered:
+      case .offered || .needsLogin || .notOffered:
         if (_session.encryptionRequests.value.containsKey(
           _session.fold(message._readers),
         )) {
@@ -700,6 +701,7 @@ final class Outbox extends ChangeNotifier {
       final sending = sendingTo(message._readers);
       if (isReady.isCompleted) return;
       if (sending == .keysBlocked ||
+          sending == .notHere ||
           sending == .notEncrypted && !message._isEncrypted ||
           _isConnected && sending == .needsLogin) {
         isReady.completeError(_Stopped(NoFilesHere(sending)));

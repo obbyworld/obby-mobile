@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/settings/slashes.dart';
+import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/styled_text.dart';
 
@@ -227,15 +228,6 @@ Iterable<String> _namesIn(String targets) => targets
 
 final _status = RegExp('^[@%]+');
 final _address = RegExp('[!@%]');
-
-final _service = RegExp(
-  r'^(?:\*.*|q|x|global|.*serv)(?:@.*)?$',
-  caseSensitive: false,
-);
-
-/// Whether it takes logins, as the engine counts it, so that we never offer
-/// again what it was told.
-bool isService(String nick) => _service.hasMatch(nick);
 
 final _login = RegExp(
   r'^\s*[\\/]*(?:msg\s+\S*serv(?:@\S*)?\s|'

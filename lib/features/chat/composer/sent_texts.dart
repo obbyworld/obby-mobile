@@ -1,6 +1,6 @@
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
-import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 
 /// What the reader sent in a chat since the app started, the newest first. It
 /// never reaches the disk.
