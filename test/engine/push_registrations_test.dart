@@ -102,7 +102,7 @@ final class _Stage {
   }) async {
     final stage = _Stage._(
       tester,
-      FakePush.install(),
+      FakePush.install(carriers: ['ntfy', 'other']),
       NotificationShade(tester),
       await Phone.start(),
     );
@@ -510,6 +510,21 @@ void main() {
     await stage.start();
     expect(stage.push.registered, isEmpty);
     await visitSettings(allows: true);
+    expect(stage.push.registered, {'one': 'key'});
+  });
+
+  testWidgets('an app that was removed leaves no address at the server', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    await stage.turnOn();
+    await stage.give(_a);
+    stage.push.carriers.remove('ntfy');
+    await stage.start();
+    expect(stage.one.pushes, isEmpty);
+    expect(stage.push.registered, isEmpty);
+    stage.push.carriers.add('ntfy');
+    await stage.start();
     expect(stage.push.registered, {'one': 'key'});
   });
 

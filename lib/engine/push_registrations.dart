@@ -56,6 +56,7 @@ final class PushRegistrations extends ChangeNotifier {
   final List<_Registration> _all = [];
   AppLifecycleListener? _lifecycle;
   bool _isAllowed = false;
+  List<String> _installed = const [];
 
   late final ValueListenable<String> _carrier = _values.of(Setting.pushCarrier);
   late final ValueListenable<bool> _isOn = _values.of(
@@ -78,6 +79,7 @@ final class PushRegistrations extends ChangeNotifier {
     await _listenTo(platform);
     final carrier = await platform.getDistributor();
     _isAllowed = await areNotificationsAllowed();
+    _installed = await platform.getDistributors(const []);
     if (_running != this) return;
     _carrier.addListener(_onCarrier);
     _isOn.addListener(_askSystem);
@@ -125,16 +127,19 @@ final class PushRegistrations extends ChangeNotifier {
 
   Future<void> _askSystem() async {
     final isAllowed = await areNotificationsAllowed();
+    final installed = await platform!.getDistributors(const []);
     if (_running != this) return;
     _isAllowed = isAllowed;
+    _installed = installed;
     _all.forEach(_check);
   }
 
   /// A server that is not connected still has an address at the app before,
   /// which only hears of that until we save another one.
-  void _onCarrier() => _all
-    ..forEach(_drop)
-    ..forEach(_check);
+  void _onCarrier() {
+    _all.forEach(_drop);
+    unawaited(_askSystem());
+  }
 
   void _follow() {
     final sessions = _sessions.value;
@@ -172,7 +177,7 @@ final class PushRegistrations extends ChangeNotifier {
       _isOn.value &&
       _isAllowed &&
       it.isEnabled.value &&
-      hasCarrier(_carrier.value);
+      _installed.contains(_carrier.value);
 
   /// Brings the server, and the app that makes the addresses, to what the
   /// reader wants now.
