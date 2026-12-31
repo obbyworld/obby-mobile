@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -283,6 +284,7 @@ void main() {
         'gal',
         'dev.fluttercommunity.plus/share',
         'world.obby.mobile/privacy',
+        'world.obby.mobile/copied',
         'plugins.flutter.io/path_provider',
       ]) {
         final channel = MethodChannel(name);
@@ -354,6 +356,7 @@ void main() {
     });
 
     testMedia('copy', (tester, rig) async {
+      debugDefaultTargetPlatformOverride = .iOS;
       listen(tester);
       await open(tester, rig, at: 0);
       await tester.tap(find.byTooltip('Copy'));
@@ -361,6 +364,30 @@ void main() {
       expect(calls.last.method, 'copyPicture');
       expect(shared.single.sublist(1, 4), 'PNG'.codeUnits);
       expect(caches.listSync(recursive: true).whereType<File>(), isEmpty);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testMedia('the file of a copy goes once the clipboard has another', (
+      tester,
+      rig,
+    ) async {
+      Iterable<File> onDisk() =>
+          caches.listSync(recursive: true).whereType<File>();
+      listen(tester);
+      tester.binding.handleAppLifecycleStateChanged(.resumed);
+      answers['hasPicture'] = true;
+      await open(tester, rig, at: 0);
+      await tester.tap(find.byTooltip('Copy'));
+      await rig.until(tester, () => find.text('Copied').evaluate().isNotEmpty);
+      expect(onDisk(), hasLength(1));
+      calls.clear();
+      rig.chat.close();
+      await rig.until(tester, () => calls.isNotEmpty);
+      await tester.pump();
+      expect(onDisk(), hasLength(1));
+      answers['hasPicture'] = false;
+      rig.chat.close();
+      await rig.until(tester, () => onDisk().isEmpty);
     });
 
     testMedia('a system that says so itself is not repeated', (
