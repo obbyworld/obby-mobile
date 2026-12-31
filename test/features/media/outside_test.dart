@@ -14,13 +14,13 @@ const _smallWindow = 'world.obby.mobile/small_window';
 
 /// The system outside of the app: what we told it, and what it tells us.
 extension on WidgetTester {
-  List<MethodCall> listen(String channel) {
+  List<MethodCall> listen(String channel, {Object? answer}) {
     final told = <MethodCall>[];
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
       MethodChannel(channel),
       (call) async {
         told.add(call);
-        return null;
+        return answer;
       },
     );
     return told;
@@ -55,6 +55,34 @@ extension on WidgetTester {
 }
 
 void main() {
+  testMedia('the menu of a message shares and saves its sound', (
+    tester,
+    rig,
+  ) async {
+    final saved = tester.listen('world.obby.mobile/downloads', answer: true);
+    rig.serve('/a.mp3', bytesOf(['ID3', List.filled(600, 0)]));
+    await rig.show(tester, [demoMessage('iris', '$files/a.mp3')]);
+    await tester.longPress(find.text('a.mp3'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share'), findsOne);
+    expect(rig.canary.heardNothing, isTrue);
+    await tester.tap(find.text('Save'));
+    await rig.until(tester, () => find.text('Saved').evaluate().isNotEmpty);
+    expect(saved.single.arguments, containsPair('name', 'a.mp3'));
+    expect(saved.single.arguments, containsPair('mimeType', 'audio/mpeg'));
+  });
+
+  testMedia('a sound that cannot be saved says so', (tester, rig) async {
+    await rig.show(tester, [demoMessage('iris', '$files/gone.mp3')]);
+    await tester.longPress(find.text('gone.mp3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await rig.until(
+      tester,
+      () => find.text('Could not save this file').evaluate().isNotEmpty,
+    );
+  });
+
   Future<void> play(WidgetTester tester, MediaRig rig, String name) async {
     rig
       ..serve('/a.mp3', bytesOf(['ID3', List.filled(600, 0)]))

@@ -90,7 +90,7 @@ void main() {
     final files = 'http://127.0.0.1:${host.port}';
     final tea = HistoryServer()..add(1);
     final server = await ScriptedServer.start(
-      offers: HistoryServer.offers,
+      offers: '${HistoryServer.offers} draft/message-redaction',
       answer: (client, line) {
         if (line.startsWith('USER')) {
           client.say(':irc.test 005 maya draft/FILEHOST=$files :are supported');
@@ -129,6 +129,11 @@ void main() {
     await tester.until(() => strip.evaluate().isEmpty);
     expect(players.isPlaying, isTrue);
     expect(players.opened, hasLength(1));
+
+    await tester.tapText('cats');
+    server.clients.last.say(':bob!u@h REDACT #tea p');
+    await tester.until(() => players.alive == 0);
+    expect(strip, findsNothing);
     await tester.leave();
     expect(players.alive, 0);
   });

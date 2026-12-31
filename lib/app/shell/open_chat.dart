@@ -126,6 +126,7 @@ class _Chat extends StatelessWidget {
       mediaChanges: news?.media,
       media: media?.show,
       loaderOf: media?.loaderAt,
+      fileActions: media?.actionsFor,
       previewImages: media?.previewImage,
       emoji: media?.emoji,
       onClosed: media?.close,

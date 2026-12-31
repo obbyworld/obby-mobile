@@ -17,6 +17,7 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_directory.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/server_notice.dart';
+import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
 
 /// What waits for the reader on one server.
@@ -26,6 +27,7 @@ final class ServerNews {
     this._values,
     this._histories,
     Gate gate, {
+    required this._player,
     required this.networks,
   }) : media = ServerMedia(_values, gate, _session.server) {
     _saved
@@ -54,6 +56,8 @@ final class ServerNews {
   NetworkKey? _network;
   late final StreamSubscription<void> _saves;
   late final StreamSubscription<void> _events;
+
+  final MediaPlayer _player;
 
   /// What its chats may load.
   final ServerMedia media;
@@ -126,6 +130,7 @@ final class ServerNews {
   void dismiss(ObbyEventInvited invite) => _removeInvites(invite.channel);
 
   void dispose() {
+    _player.leave(_session.server);
     unawaited(_saves.cancel());
     unawaited(_events.cancel());
     _session.targets.removeListener(_count);
@@ -274,6 +279,14 @@ final class ServerNews {
       change: ModelChangeChannelParted(:final channel, :final why),
     )) {
       _setRefusal(channel, why is PartedRefused ? why : null);
+    } else if (event case ObbyEventModelChanged(
+      change: ModelChangeMessageEdited(
+        :final target,
+        :final msgid,
+        edit: MessageEditRedact(),
+      ),
+    )) {
+      _player.leave(_session.server, chat: _session.fold(target), msgid: msgid);
     } else if (event case ObbyEventIsupportToken(
       token: 'NETWORK',
       :final value?,

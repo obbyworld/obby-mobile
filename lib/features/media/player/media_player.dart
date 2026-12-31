@@ -183,11 +183,13 @@ final class MediaPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Stops what [server] or only its [chat] plays.
-  void leave(String server, [CaseFolded? chat]) {
+  /// Stops what [server] plays, or only its [chat], or the message with this
+  /// [msgid] there.
+  void leave(String server, {CaseFolded? chat, String? msgid}) {
     if (_playable case final playable?
         when playable.server == server &&
-            (chat == null || playable.chat == chat)) {
+            (chat == null || playable.chat == chat) &&
+            (msgid == null || playable.media.message.msgid == msgid)) {
       stop();
     }
   }

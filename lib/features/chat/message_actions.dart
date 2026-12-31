@@ -126,6 +126,11 @@ Future<void> showMessageSheet(
             icon: Icons.link_rounded,
             onPressed: () => unawaited(_copy(context, link)),
           ),
+      ...?scope.fileActions?.call(
+        context,
+        message,
+        scope.parser.parse(message.text),
+      ),
       RowAction(
         label: l10n.chatViewProfile,
         icon: Icons.person_outline_rounded,

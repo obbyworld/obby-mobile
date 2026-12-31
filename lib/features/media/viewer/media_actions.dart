@@ -9,6 +9,25 @@ import 'package:obby_mobile/features/media/viewer/copy_picture.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/privacy/privacy_channel.dart';
 
+/// Says what came of giving a file to the system, when [done] has a text for
+/// what worked.
+void tellOf(
+  BuildContext context,
+  HandOver result, {
+  required String failed,
+  String? done,
+}) {
+  final note = switch (result) {
+    HandOver.done => done,
+    HandOver.notAllowed => L10n.of(context).mediaNoPhotoAccess,
+    HandOver.failed => failed,
+  };
+  if (note == null) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(note), duration: const Duration(seconds: 2)),
+  );
+}
+
 /// Shares and saves the picture or video at [url] once it is here, and copies a
 /// picture. Give it a key of the file.
 class MediaActions extends StatefulWidget {
@@ -71,17 +90,9 @@ class _MediaActionsState extends State<MediaActions> {
   }) async {
     if (_isBusy) return;
     _isBusy = true;
-    final noAccess = L10n.of(context).mediaNoPhotoAccess;
-    final note = switch (await action(_media!)) {
-      HandOver.done => done,
-      HandOver.notAllowed => noAccess,
-      HandOver.failed => failed,
-    };
+    final result = await action(_media!);
     _isBusy = false;
-    if (note == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(note), duration: const Duration(seconds: 2)),
-    );
+    if (mounted) tellOf(context, result, failed: failed, done: done);
   }
 
   void _save(L10n l10n) => unawaited(
