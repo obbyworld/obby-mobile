@@ -64,6 +64,7 @@ configs:
       listen { ip *; port 6667; };
       filehosts { host 'http://localhost:18081'; };
       authtoken { service "FILEHOST" { url 'http://localhost:18081'; require-account yes; }; };
+      pushbot { mode "approval"; };
 
 volumes:
   conf:
