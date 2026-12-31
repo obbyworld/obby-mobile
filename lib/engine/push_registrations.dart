@@ -1,10 +1,17 @@
 import 'dart:async';
+import 'dart:io' show InternetAddress;
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
-import 'package:obby_client/types.dart';
-import 'package:obby_mobile/data/net/gate.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:obby_client/types.dart' hide Secret;
+import 'package:obby_mobile/data/net/public_address.dart';
+import 'package:obby_mobile/data/secrets/push_addresses.dart';
+import 'package:obby_mobile/data/secrets/secret_store.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/data/system_notifications.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:unifiedpush_platform_interface/data/failed_reason.dart';
 import 'package:unifiedpush_platform_interface/data/push_endpoint.dart';
@@ -13,10 +20,11 @@ import 'package:unifiedpush_platform_interface/unifiedpush_platform_interface.da
 /// Lets each server tell us what we miss while the app is closed, through the
 /// app that the reader chose to bring it.
 ///
-/// Every server entry has an address of its own there, which goes with the
-/// entry, with its account and with the switch for notifications.
+/// Every server entry has an address of its own there. Whatever ends the right
+/// to use it takes it back at once: from the server, by the account that gave
+/// it, and from the app that made it.
 final class PushRegistrations extends ChangeNotifier {
-  new(this._sessions, this._values, this._gate);
+  new(this._sessions, this._values, this._secrets);
 
   /// Null where nothing can bring us a push, as on iOS.
   static UnifiedPushPlatform? get platform =>
@@ -25,11 +33,17 @@ final class PushRegistrations extends ChangeNotifier {
         final platform => platform,
       };
 
+  /// The platform says all it said before again to each new listener, so we
+  /// listen once for as long as the process lives.
+  static UnifiedPushPlatform? _heard;
+  static PushRegistrations? _running;
+
   final ValueListenable<List<Session>> _sessions;
   final ValueStore _values;
-  final Gate _gate;
-  final Map<Session, _Registration> _all = {};
-  bool _isRunning = false;
+  final SecretStore _secrets;
+  final List<_Registration> _all = [];
+  AppLifecycleListener? _lifecycle;
+  bool _isAllowed = false;
 
   late final ValueListenable<String> _carrier = _values.of(Setting.pushCarrier);
   late final ValueListenable<bool> _isOn = _values.of(
@@ -37,76 +51,75 @@ final class PushRegistrations extends ChangeNotifier {
   );
 
   /// Whether the app that brings the push waits for the reader.
-  bool get needsReader => _all.values.any((it) => it.needsReader);
+  bool get needsReader => _all.any((it) => it.needsReader);
 
-  /// The connected servers that push nothing to us.
+  /// The servers that push nothing to us, as far as we know.
   List<String> get silentServers => [
-    for (final MapEntry(key: session, value: it) in _all.entries)
-      if (session.state.value.phase == .registered && !it.isConfirmed)
-        session.server,
+    for (final it in _all)
+      if (_isWanted(it) && it.isSilent) it.server,
   ];
 
   Future<void> start() async {
     final platform = PushRegistrations.platform;
-    if (_isRunning || platform == null) return;
-    _isRunning = true;
-    await platform.initializeCallback(
-      onNewEndpoint: _onAddress,
-      onRegistrationFailed: _onFailure,
-      onUnregistered: _onEnd,
-    );
-    if (!_isRunning) return;
-    _carrier.addListener(_checkAll);
-    _isOn.addListener(_checkAll);
+    if (_running == this || platform == null) return;
+    _running = this;
+    if (!identical(_heard, platform)) {
+      _heard = platform;
+      await platform.initializeCallback(
+        onNewEndpoint: (address, server) =>
+            _running?._onAddress(address, server),
+        onRegistrationFailed: (reason, server) =>
+            _running?._onFailure(reason, server),
+        onUnregistered: (server) => _running?._onEnd(server),
+      );
+    }
+    final carrier = await platform.getDistributor();
+    _isAllowed = await areNotificationsAllowed();
+    if (_running != this) return;
+    _carrier.addListener(_onCarrier);
+    _isOn.addListener(_askSystem);
     _sessions.addListener(_follow);
+    _lifecycle = AppLifecycleListener(onResume: _askSystem);
     _follow();
+    if (carrier != null && carrier != _carrier.value) _onCarrier();
   }
+
+  Future<void> _askSystem() async {
+    final isAllowed = await areNotificationsAllowed();
+    if (_running != this) return;
+    _isAllowed = isAllowed;
+    _all.forEach(_check);
+  }
+
+  /// A server that is not connected still has an address at the app before,
+  /// which only hears of that until we save another one.
+  void _onCarrier() => _all
+    ..forEach(_drop)
+    ..forEach(_check);
 
   void _follow() {
     final sessions = _sessions.value;
-    for (final session in [..._all.keys]) {
-      if (sessions.contains(session)) continue;
-      final it = _all.remove(session)!..stop();
-      _drop(session, it);
-    }
+    _all.removeWhere((it) {
+      final isGone = !sessions.contains(it.session);
+      if (isGone) {
+        _drop(it);
+        it.stop();
+      }
+      return isGone;
+    });
     for (final session in sessions) {
-      _all[session] ??= _Registration(
+      if (_all.any((it) => it.session == session)) continue;
+      final it = _Registration(
         session,
         _values,
-        onChange: () => _check(session),
-        onAccount: () => _drop(session, _all[session]!),
-        onConfirmed: notifyListeners,
+        _secrets,
+        onChange: _check,
+        onLeaving: (it) => it.asked == null ? null : _drop(it),
+        onAnswer: notifyListeners,
       );
+      _all.add(it);
+      unawaited(_check(it));
     }
-    _checkAll();
-  }
-
-  void _checkAll() => _all.keys.forEach(_check);
-
-  void _check(Session session) {
-    final it = _all[session]!;
-    final isEnabled = _values.of(Setting.isEnabled, server: session.server);
-    final carrier = _carrier.value;
-    if (!_isOn.value || !isEnabled.value || !hasCarrier(carrier)) {
-      return _drop(session, it);
-    }
-    final ClientState(:phase, :me, :services) = session.state.value;
-    if (phase != .registered) {
-      it.isTold = it.isConfirmed = false;
-      if (it.address == null) it.asked = null;
-      return notifyListeners();
-    }
-    final (account, key) = (me.account, services.pushKey);
-    if (account == null) return _drop(session, it);
-    if (key == null) return;
-    final asked = (carrier: carrier, account: account, key: key);
-    if (it.asked == asked) return unawaited(_tell(session, it));
-    if (it.asked != null) _drop(session, it);
-    it
-      ..asked = asked
-      ..isDropped = false;
-    unawaited(platform!.saveDistributor(carrier));
-    unawaited(platform!.register(session.server, const [], null, key));
   }
 
   static bool hasCarrier(String carrier) =>
@@ -115,44 +128,121 @@ final class PushRegistrations extends ChangeNotifier {
   /// What the reader chose when nobody shall bring a push.
   static const noCarrier = 'none';
 
-  /// The server forgets an address that we cannot take back ourselves, once the
-  /// app that made it refuses the next push.
-  void _drop(Session session, _Registration it) {
+  bool _isWanted(_Registration it) =>
+      _isOn.value &&
+      _isAllowed &&
+      it.isEnabled.value &&
+      hasCarrier(_carrier.value);
+
+  /// Brings the server, and the app that makes the addresses, to what the
+  /// reader wants now.
+  Future<void> _check(_Registration it) async {
+    final session = it.session;
+    if (!_isWanted(it)) _drop(it);
+    final stay = session.departures.value;
+    if (!await it.given.load()) return;
+    final state = await session.readState();
+    if (stay != session.departures.value || !_all.contains(it)) return;
+    if (state == null || state.phase != .registered) return;
+    final ClientState(me: LocalUser(:account), services: Services(:pushKey)) =
+        state;
+    it.hasNoWay = _isWanted(it) && (account == null || pushKey == null);
+    // The key can come a moment after the login.
+    if (it.hasNoWay && account != null) return notifyListeners();
+    final host = networkOf(_values, it.server).address;
+    final asked = _isWanted(it) && account != null
+        ? (host: host, account: account, key: pushKey!)
+        : null;
+    if (asked == null || it.asked != null && it.asked != asked) {
+      _drop(it, account: account);
+    }
+    if (asked != null && it.asked == null) {
+      it
+        ..asked = asked
+        ..isRenewed = false;
+      _register(it);
+    }
+    notifyListeners();
+    if (account != null) _takeBackOld(it, host, account);
+    await _give(it);
+  }
+
+  void _register(_Registration it) {
+    it.isDropped = false;
+    // The plugin forgets this with the last address.
+    unawaited(platform!.saveDistributor(_carrier.value));
+    unawaited(platform!.register(it.server, const [], null, it.asked!.key));
+  }
+
+  /// Without an [account], the one we have now is the one that gave it.
+  void _drop(_Registration it, {String? account}) {
     if (it.isDropped) return;
-    _takeBack(session, it);
-    unawaited(platform!.unregister(session.server));
+    _takeBack(it, account: account);
+    unawaited(platform!.unregister(it.server));
     it
       ..asked = null
-      ..needsReader = false
+      ..needsReader = it.isRefused = it.hasNoWay = false
       ..isDropped = true;
     notifyListeners();
   }
 
-  void _takeBack(Session session, _Registration it) {
-    if (it.address case final address? when it.isTold) {
-      session.send(CommandUnregisterPush(endpoint: address.url));
+  void _takeBack(_Registration it, {String? account}) {
+    final _Registration(:asked, :address) = it;
+    final me = it.session.state.value;
+    if (asked != null &&
+        address != null &&
+        it.isTold &&
+        me.phase == .registered &&
+        (account ?? me.me.account) == asked.account) {
+      it.takeBack((host: asked.host, account: asked.account, url: address.url));
     }
     it
       ..address = null
-      ..isTold = it.isConfirmed = false;
+      ..isTold = false;
+  }
+
+  /// What an earlier login of this account left at the server.
+  void _takeBackOld(_Registration it, String host, String account) {
+    // The app can give us the same address again.
+    if (it.asked != null && it.address == null) return;
+    for (final old in it.given.all) {
+      if (old.host == host &&
+          old.account == account &&
+          old.url != it.address?.url) {
+        it.takeBack(old);
+      }
+    }
   }
 
   /// Gives the server the address, once for each connection, since a server can
   /// forget one that it has not heard for long.
-  Future<void> _tell(Session session, _Registration it) async {
-    final address = it.address;
+  Future<void> _give(_Registration it) async {
+    final _Registration(:asked, :address) = it;
     final keys = address?.pubKeySet;
-    if (address == null || keys == null || it.isTold) return;
-    it.isTold = true;
-    final isSafe = await _isSafe(address.url);
-    if (!it.isTold || it.address != address) return;
-    if (!isSafe) {
+    if (asked == null || address == null || keys == null || it.isTold) return;
+    final given = (host: asked.host, account: asked.account, url: address.url);
+    final isOfOther = it.given.all.any(
+      (old) => old.url == given.url && old != given,
+    );
+    if (isOfOther && !it.isRenewed) {
+      it
+        ..isRenewed = true
+        ..address = null;
+      unawaited(platform!.unregister(it.server));
+      return _register(it);
+    }
+    if (isOfOther || !_isSafe(address.url)) {
       it
         ..address = null
-        ..isTold = false;
-      return;
+        ..isRefused = true;
+      return notifyListeners();
     }
-    session.send(
+    it.isTold = true;
+    final isSaved = await it.given.add(given);
+    if (!it.isTold || it.address != address) return;
+    it.isTold = isSaved;
+    if (!isSaved) return;
+    it.session.send(
       CommandRegisterPush(
         endpoint: address.url,
         p256dh: keys.pubKey,
@@ -161,57 +251,58 @@ final class PushRegistrations extends ChangeNotifier {
     );
   }
 
-  /// Another app gave us this address, and the server sends to it.
-  Future<bool> _isSafe(String address) async {
+  /// Another app gave us this address, and the server sends to it. A name can
+  /// be of a push service at home, which only the server has to reach.
+  static bool _isSafe(String address) {
     final uri = Uri.tryParse(address);
-    return uri != null &&
-        uri.isScheme('https') &&
-        uri.userInfo.isEmpty &&
-        await _gate.network.isPublic(uri.host);
+    if (uri == null || !uri.isScheme('https') || uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    final host = uri.host.toLowerCase();
+    final number = InternetAddress.tryParse(host);
+    return host.isNotEmpty &&
+        host != 'localhost' &&
+        !host.endsWith('.localhost') &&
+        (number == null || isPublicAddress(number));
   }
 
-  (Session, _Registration)? _askedFor(String server) {
-    for (final MapEntry(key: session, value: it) in _all.entries) {
-      if (session.server == server && it.asked != null) return (session, it);
-    }
-    return null;
-  }
+  _Registration? _askedFor(String server) =>
+      _all.firstWhereOrNull((it) => it.server == server && it.asked != null);
 
   void _onAddress(PushEndpoint address, String server) {
-    if (_askedFor(server) case (final session, final it)?) {
-      if (it.address?.url != address.url) _takeBack(session, it);
-      it
-        ..address = address
-        ..needsReader = false;
-      _check(session);
-      notifyListeners();
-    }
+    final it = _askedFor(server);
+    if (it == null) return;
+    if (it.address?.url != address.url) _takeBack(it);
+    it
+      ..address = address
+      ..needsReader = it.isRefused = false;
+    unawaited(_check(it));
   }
 
   void _onFailure(FailedReason reason, String server) {
-    if (_askedFor(server) case (_, final it)?) {
-      it.needsReader = switch (reason) {
-        .actionRequired => true,
-        .network || .internalError || .vapidRequired => false,
-      };
-      notifyListeners();
-    }
+    _askedFor(server)
+      ?..needsReader = reason == .actionRequired
+      ..isRefused = true;
+    notifyListeners();
   }
 
   void _onEnd(String server) {
-    if (_askedFor(server) case (final session, final it)?) {
-      _takeBack(session, it);
-      notifyListeners();
-    }
+    final it = _askedFor(server);
+    // This can be about the address before, which we took back.
+    if (it == null || it.address == null) return;
+    _takeBack(it);
+    it.isRefused = true;
+    notifyListeners();
   }
 
   @override
   void dispose() {
-    _isRunning = false;
-    _carrier.removeListener(_checkAll);
-    _isOn.removeListener(_checkAll);
+    if (_running == this) _running = null;
+    _lifecycle?.dispose();
+    _carrier.removeListener(_onCarrier);
+    _isOn.removeListener(_askSystem);
     _sessions.removeListener(_follow);
-    for (final it in _all.values) {
+    for (final it in _all) {
       it.stop();
     }
     super.dispose();
@@ -221,51 +312,105 @@ final class PushRegistrations extends ChangeNotifier {
 /// How far one server is.
 final class _Registration {
   new(
-    this._session,
-    ValueStore values, {
+    this.session,
+    ValueStore values,
+    SecretStore secrets, {
     required this._onChange,
-    required this._onAccount,
-    required this._onConfirmed,
-  }) : _account = values.of(Setting.account, server: _session.server),
-       _isEnabled = values.of(Setting.isEnabled, server: _session.server) {
-    _session.state.addListener(_onChange);
-    _isEnabled.addListener(_onChange);
-    _account.addListener(_onAccount);
-    _events = _session.events.listen((events) {
-      for (final ObbyEventPushRegistered(:endpoint)
-          in events.whereType<ObbyEventPushRegistered>()) {
-        if (endpoint != address?.url) continue;
-        isConfirmed = true;
-        _onConfirmed();
-      }
-    });
+    required this._onLeaving,
+    required this._onAnswer,
+  }) : isEnabled = values.of(Setting.isEnabled, server: session.server),
+       given = PushAddresses(session.server, secrets) {
+    session.departures.addListener(_leave);
+    isEnabled.addListener(_change);
+    session.state.addListener(_onAnswer);
+    _events = session.events.listen((events) => events.forEach(_onEvent));
   }
 
-  final Session _session;
-  final ValueListenable<String> _account;
-  final ValueListenable<bool> _isEnabled;
-  final VoidCallback _onChange;
-  final VoidCallback _onAccount;
-  final VoidCallback _onConfirmed;
+  final Session session;
+  final ValueListenable<bool> isEnabled;
+  final PushAddresses given;
+  final void Function(_Registration it) _onChange;
+  final void Function(_Registration it) _onLeaving;
+  final VoidCallback _onAnswer;
   late final StreamSubscription<void> _events;
+
+  String get server => session.server;
 
   /// What we asked an address for. Without an address we ask again with the
   /// next connection.
-  ({String carrier, String account, String key})? asked;
+  ({String host, String account, String key})? asked;
   PushEndpoint? address;
+
+  /// Whether we asked once more, since somebody else had the address.
+  bool isRenewed = false;
 
   /// Whether the server got the address over this connection.
   bool isTold = false;
-  bool isConfirmed = false;
+
+  /// What the server shall forget, since we connected.
+  final Set<PushAddress> _takenBack = {};
+
+  /// We are a guest there, or the server has no push.
+  bool hasNoWay = false;
+
+  /// The server, or the app that makes the addresses, said no.
+  bool isRefused = false;
   bool needsReader = false;
+
+  bool get isSilent =>
+      hasNoWay ||
+      isRefused ||
+      session.state.value.phase == .disconnected && given.all.isEmpty;
 
   /// An earlier run can have left something.
   bool isDropped = false;
 
+  void takeBack(PushAddress old) {
+    if (!_takenBack.add(old)) return;
+    session.send(CommandUnregisterPush(endpoint: old.url));
+  }
+
+  void _change() => _onChange(this);
+  void _leave() => _onLeaving(this);
+
+  void _onEvent(ObbyEvent event) {
+    switch (event) {
+      case ObbyEventRegistered():
+        isTold = false;
+        _takenBack.clear();
+        if (address == null) asked = null;
+        _change();
+      case ObbyEventLoggedIn() ||
+          ObbyEventLoggedOut() ||
+          ObbyEventServicesChanged() ||
+          ObbyEventEventsLost():
+        _change();
+      case ObbyEventPushRegistered(:final endpoint)
+          when endpoint == address?.url:
+        isRefused = false;
+        _onAnswer();
+      case ObbyEventPushUnregistered(:final endpoint):
+        for (final old in _takenBack) {
+          if (old.url == endpoint) unawaited(given.remove(old));
+        }
+      case ObbyEventServerReply(
+            severity: .fail,
+            command: 'WEBPUSH',
+            :final context,
+          )
+          when context.contains('REGISTER'):
+      case ObbyEventCommandRefused(command: 'register_push'):
+        isRefused = true;
+        _onAnswer();
+      case _:
+    }
+  }
+
   void stop() {
-    _session.state.removeListener(_onChange);
-    _isEnabled.removeListener(_onChange);
-    _account.removeListener(_onAccount);
+    given.close();
+    session.departures.removeListener(_leave);
+    isEnabled.removeListener(_change);
+    session.state.removeListener(_onAnswer);
     unawaited(_events.cancel());
   }
 }

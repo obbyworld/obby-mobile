@@ -95,7 +95,7 @@ final class Connections {
   late final PushRegistrations push = PushRegistrations(
     _sessions,
     _values,
-    _gate,
+    _secrets,
   );
 
   Session? operator [](String server) =>

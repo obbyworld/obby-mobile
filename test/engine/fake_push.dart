@@ -15,13 +15,18 @@ final class FakePush extends UnifiedPushPlatform {
   }
 
   final List<String> carriers;
+
+  /// The app that the plugin saved, which it forgets with the last address.
   String? carrier;
 
   /// The key of each server that has an address.
   final Map<String, String?> registered = {};
-  final List<String> ended = [];
+
+  /// What each app heard, in order.
+  final List<String> heard = [];
 
   late void Function(PushEndpoint endpoint, String instance) _onAddress;
+  int listeners = 0;
   late void Function(FailedReason reason, String instance) _onFailure;
 
   void give(String address, String server) => _onAddress(
@@ -50,12 +55,16 @@ final class FakePush extends UnifiedPushPlatform {
     List<String> features,
     String? messageForDistributor,
     String? vapid,
-  ) async => registered[instance] = vapid;
+  ) async {
+    registered[instance] = vapid;
+    heard.add('$carrier: +$instance');
+  }
 
   @override
   Future<void> unregister(String instance) async {
-    registered.remove(instance);
-    ended.add(instance);
+    if (registered.remove(instance) == null) return;
+    heard.add('$carrier: -$instance');
+    if (registered.isEmpty) carrier = null;
   }
 
   @override
@@ -65,6 +74,7 @@ final class FakePush extends UnifiedPushPlatform {
     void Function(String instance)? onUnregistered,
     void Function(PushMessage message, String instance)? onMessage,
   }) async {
+    listeners++;
     _onAddress = onNewEndpoint!;
     _onFailure = onRegistrationFailed!;
   }
