@@ -255,6 +255,7 @@ SettingRow? _rowOf(
   .cameraFacing ||
   .pushCarrier ||
   .sentAnswers ||
+  .heldAnswers ||
   .muted ||
   .recentEmojis ||
   .emojiTone ||

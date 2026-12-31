@@ -27,6 +27,9 @@ enum Setting<T extends Object> {
   /// The last answers from a notification that may have left, so that none goes
   /// out again.
   sentAnswers<List<String>>([]),
+
+  /// The last ones that did not leave, so that none does later.
+  heldAnswers<List<String>>([]),
   mentionWords<List<String>>([]),
   sendTyping<bool>(true),
   swipeToReply<bool>(false),

@@ -106,7 +106,7 @@ final class ChatNotifier {
   static const _longestText = 1000;
   static const _quietMs = 5000;
   static const _quietForAll = Duration(seconds: 2);
-  static const _mostSentAnswers = 50;
+  static const _mostSavedAnswers = 50;
 
   /// The nick can be somebody else's by then.
   static const _longestWait = Duration(minutes: 2);
@@ -415,12 +415,10 @@ final class ChatNotifier {
     // Null while nobody knows, as when an earlier run ended before it heard.
     bool? hasFailed;
     try {
-      if (_doneAnswers.value.contains(press.id)) {
-        // It is in the draft when the earlier run did not send it.
-        if (_drafts.read(_server, chat).text.contains(text)) hasFailed = true;
-        return;
-      }
+      final wasHeld = _heldAnswers.value.contains(press.id);
+      if (!wasHeld && _sentAnswers.value.contains(press.id)) return;
       hasFailed = true;
+      if (wasHeld) return;
       // Android keeps a notification that was answered until it changes.
       await _showAnswer(press, answer: await _openAnswer(press, text));
       if (!await _maySend(press, text)) {
@@ -433,19 +431,20 @@ final class ChatNotifier {
               !canHoldSecret(text) &&
               await _session.isKept(chat),
         );
-        return await _remember(press);
+        return;
       }
       final command = _session.say(
         await _nameOf(chat),
         messageOf(text),
         answered: null,
       );
-      await _remember(press);
+      await _remember(press, _sentAnswers);
       hasFailed = null;
       final isSent = await _session.sendAndHear(command);
       hasFailed = isSent == null ? null : !isSent;
       if (hasFailed == false) await _markRead(press);
     } finally {
+      if (hasFailed ?? false) await _remember(press, _heldAnswers);
       if (hasFailed != false) {
         final answer = await _openAnswer(press, text);
         await _showAnswer(
@@ -461,15 +460,21 @@ final class ChatNotifier {
     }
   }
 
-  late final ValueNotifier<List<String>> _doneAnswers = _values.of(
+  late final ValueNotifier<List<String>> _sentAnswers = _values.of(
     Setting.sentAnswers,
+  );
+  late final ValueNotifier<List<String>> _heldAnswers = _values.of(
+    Setting.heldAnswers,
   );
 
   /// The system can run a press again after this run was stopped.
-  Future<void> _remember(Press press) async {
-    final done = _doneAnswers.value;
-    _doneAnswers.value = [
-      ...done.skip(max(0, done.length - _mostSentAnswers + 1)),
+  Future<void> _remember(
+    Press press,
+    ValueNotifier<List<String>> answers,
+  ) async {
+    final others = answers.value.where((id) => id != press.id).toList();
+    answers.value = [
+      ...others.skip(max(0, others.length - _mostSavedAnswers + 1)),
       press.id,
     ];
     await _values.file.save();

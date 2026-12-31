@@ -196,6 +196,36 @@ void main() {
     expect(shown[_bob]!.note, 'Not sent');
   });
 
+  testWidgets('a later run says what became of an answer', (tester) async {
+    final stage = await _Stage.open(tester);
+    final shown = stage.shade.shown;
+    stage.values.of(Setting.keepHistory).value = false;
+    await stage.hear(said('tea?', at: 5, account: 'bob'));
+    await tester.until(() => shown.isNotEmpty);
+    stage.account = 'eve';
+    await stage.shade.press(_bob, answer: 'since yesterday', id: 'held');
+    stage
+      ..account = 'bob'
+      ..onSend = (id) =>
+          ObbyEventSendFailed(id: id, reason: const SendFailureDisconnected());
+    await stage.shade.press(_bob, answer: 'yes', id: 'sent');
+    stage.onSend = (id) =>
+        ObbyEventSendFailed(id: id, reason: const SendFailureTooLong());
+    await stage.shade.press(_bob, answer: 'long', id: 'refused');
+    stage.start();
+    await stage.shade.press(_bob, answer: 'yes', id: 'sent');
+    expect(shown[_bob]!.note, contains('did not say'));
+    await stage.shade.press(_bob, answer: 'long', id: 'refused');
+    expect(shown[_bob]!.note, 'Not sent');
+
+    // What only the memory had is gone by then.
+    stage.drafts.forgetChat('one', 'bob');
+    await stage.shade.press(_bob, answer: 'since yesterday', id: 'held');
+    expect(shown[_bob]!.note, 'Not sent');
+    expect(shown[_bob]!.says.last, 'me: since yesterday');
+    expect(stage.sent, ['yes', 'long']);
+  });
+
   testWidgets('what came after the notification stays unread', (tester) async {
     final stage = await _Stage.open(tester);
     final shade = stage.shade;
