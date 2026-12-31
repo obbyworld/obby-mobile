@@ -626,6 +626,14 @@
   "fileCancelUpload": "Cancel upload",
   "fileElsewhere": "Check the address before you send it. It leads to a host that this server does not name",
   "fileEncryptedChat": "End encryption to send files. Anyone with the link can open them",
+  "fileFormatRefused": "Choose a different file type. The file host does not accept {ext} files",
+  "@fileFormatRefused": {
+    "placeholders": {
+      "ext": {
+        "type": "String"
+      }
+    }
+  },
   "fileGone": "Add the file again. We can no longer read it",
   "fileNeedsLogin": "Log in to send files",
   "fileNoCamera": "Allow camera access to take a photo or video",

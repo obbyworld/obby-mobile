@@ -393,6 +393,7 @@
   "fileCancelUpload": "Anulează încărcarea",
   "fileElsewhere": "Verifică adresa înainte de a o trimite. Duce la o gazdă pe care acest server nu o indică",
   "fileEncryptedChat": "Oprește criptarea pentru a trimite fișiere. Oricine are linkul le poate deschide",
+  "fileFormatRefused": "Alege alt tip de fișier. Gazda de fișiere nu acceptă fișiere {ext}",
   "fileGone": "Adaugă din nou fișierul. Nu îl mai putem citi",
   "fileNeedsLogin": "Conectează-te pentru a trimite fișiere",
   "fileNoCamera": "Permite accesul la cameră pentru a face o fotografie sau un videoclip",

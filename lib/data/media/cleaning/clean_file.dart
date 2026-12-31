@@ -32,11 +32,15 @@ Future<MediaFormat?> cleanFile(File copy) async {
           (throw const UncleanFile());
     case MediaKind.video || MediaKind.audio:
       final isClean = switch (format!) {
-        MediaFormat.mp4 || MediaFormat.m4a => await _edit(copy, cleanMp4),
+        MediaFormat.mp4 ||
+        MediaFormat.mov ||
+        MediaFormat.m4a => await _edit(copy, cleanMp4),
         MediaFormat.webm => await _edit(copy, cleanWebm),
         _ => true,
       };
-      return isClean ? format : throw const UncleanFile();
+      if (!isClean) throw const UncleanFile();
+      // A MOV can be an MP4 now.
+      return MediaFormat.detect(await _headOf(copy));
     case MediaKind.document || MediaKind.data || null:
       return _isPicture(copy, head) ? throw const UncleanFile() : format;
   }

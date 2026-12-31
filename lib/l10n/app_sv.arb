@@ -393,6 +393,7 @@
   "fileCancelUpload": "Avbryt uppladdning",
   "fileElsewhere": "Kontrollera adressen innan du skickar den. Den leder till en värd som servern inte anger",
   "fileEncryptedChat": "Avsluta krypteringen för att skicka filer. Alla med länken kan öppna dem",
+  "fileFormatRefused": "Välj en annan filtyp. Filvärden accepterar inte {ext}-filer",
   "fileGone": "Lägg till filen igen. Vi kan inte längre läsa den",
   "fileNeedsLogin": "Logga in för att skicka filer",
   "fileNoCamera": "Tillåt kameraåtkomst för att ta ett foto eller en video",

@@ -393,6 +393,7 @@
   "fileCancelUpload": "Yüklemeyi iptal et",
   "fileElsewhere": "Göndermeden önce adresi kontrol edin. Bu sunucunun belirtmediği bir ana makineye gidiyor",
   "fileEncryptedChat": "Dosya göndermek için şifrelemeyi sonlandırın. Bağlantıya sahip herkes onları açabilir",
+  "fileFormatRefused": "Farklı bir dosya türü seçin. Dosya sunucusu {ext} dosyalarını kabul etmiyor",
   "fileGone": "Dosyayı yeniden ekleyin. Artık okuyamıyoruz",
   "fileNeedsLogin": "Dosya göndermek için giriş yapın",
   "fileNoCamera": "Fotoğraf veya video çekmek için kamera erişimine izin verin",

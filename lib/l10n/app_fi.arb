@@ -393,6 +393,7 @@
   "fileCancelUpload": "Peruuta lataus",
   "fileElsewhere": "Tarkista osoite ennen lähettämistä. Se johtaa palvelimelle, jota tämä palvelin ei mainitse",
   "fileEncryptedChat": "Lopeta salaus, jos haluat lähettää tiedostoja. Kuka tahansa linkin saanut voi avata ne",
+  "fileFormatRefused": "Valitse toinen tiedostotyyppi. Tiedostopalvelin ei hyväksy {ext}-tiedostoja",
   "fileGone": "Lisää tiedosto uudelleen. Emme voi enää lukea sitä",
   "fileNeedsLogin": "Kirjaudu sisään lähettääksesi tiedostoja",
   "fileNoCamera": "Salli kameran käyttö ottaaksesi kuvan tai videon",

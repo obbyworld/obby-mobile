@@ -393,6 +393,7 @@
   "fileCancelUpload": "取消上传",
   "fileElsewhere": "发送前请检查地址。它指向此服务器未指明的主机",
   "fileEncryptedChat": "请结束加密以发送文件。任何拥有链接的人都可以打开它们",
+  "fileFormatRefused": "请选择其他文件类型。文件主机不接受 {ext} 文件",
   "fileGone": "请重新添加文件。我们已无法读取它",
   "fileNeedsLogin": "登录以发送文件",
   "fileNoCamera": "允许访问相机以拍摄照片或视频",

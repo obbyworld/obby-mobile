@@ -56,6 +56,13 @@ final class FileTypeRefused extends FileProblem {
   final Set<MediaKind> taken;
 }
 
+/// The host takes other files of the same kind.
+final class FileFormatRefused extends FileProblem {
+  const new(this.ending);
+
+  final String ending;
+}
+
 /// Something about the chat, and not [FileSending.offered].
 final class NoFilesHere extends FileProblem {
   const new(this.sending);
@@ -231,7 +238,10 @@ final class Outbox extends ChangeNotifier {
           .toLowerCase()
           .replaceFirst('.', '');
       if (endings.isNotEmpty && !endings.contains(ending)) {
-        return FileTypeRefused(_kindsOf(endings));
+        final taken = _kindsOf(endings);
+        return taken.intersection(_kindsOf({ending})).isEmpty
+            ? FileTypeRefused(taken)
+            : FileFormatRefused(ending);
       }
       final file = _drafts.fileOf(attachment);
       if (mostBytes != null &&

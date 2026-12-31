@@ -393,6 +393,7 @@
   "fileCancelUpload": "Annuler l'envoi",
   "fileElsewhere": "Vérifiez l'adresse avant de l'envoyer. Elle mène à un hôte que ce serveur ne mentionne pas",
   "fileEncryptedChat": "Mettez fin au chiffrement pour envoyer des fichiers. Toute personne ayant le lien peut les ouvrir",
+  "fileFormatRefused": "Choisissez un autre type de fichier. L'hébergeur de fichiers n'accepte pas les fichiers {ext}",
   "fileGone": "Ajoutez à nouveau le fichier. Nous ne pouvons plus le lire",
   "fileNeedsLogin": "Connectez-vous pour envoyer des fichiers",
   "fileNoCamera": "Autorisez l'accès à la caméra pour prendre une photo ou une vidéo",

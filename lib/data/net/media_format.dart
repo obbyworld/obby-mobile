@@ -13,6 +13,7 @@ enum MediaFormat {
   avif(MediaKind.image),
   heic(MediaKind.image),
   mp4(MediaKind.video),
+  mov(MediaKind.video),
   webm(MediaKind.video),
   ogg(MediaKind.audio),
 
@@ -34,6 +35,7 @@ enum MediaFormat {
     m4a => 'audio/mp4',
     mp3 => 'audio/mpeg',
     caf => 'audio/x-caf',
+    mov => 'video/quicktime',
     pdf || json => 'application/$name',
     _ => '${kind.name}/$name',
   };
@@ -80,6 +82,7 @@ enum MediaFormat {
       'avif' || 'avis' => avif,
       'heic' || 'heix' || 'hevc' || 'hevx' || 'mif1' || 'msf1' => heic,
       'M4A ' || 'M4B ' => m4a,
+      'qt  ' => mov,
       _ => mp4,
     };
   }

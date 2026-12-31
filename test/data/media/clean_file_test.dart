@@ -74,7 +74,7 @@ void main() {
       final before = _sample(name);
       expect(_secretIn(before), isNotNull);
       final file = put(before);
-      expect(await cleanFile(file), MediaFormat.detect(before));
+      await cleanFile(file);
       final after = file.readAsBytesSync();
       expect(_secretIn(after), isNull);
       expect(after, hasLength(before.length));
@@ -83,7 +83,7 @@ void main() {
 
   test('the film of an iPhone comes out as MP4', () async {
     final file = put(_sample('film.mov'));
-    await cleanFile(file);
+    expect(await cleanFile(file), MediaFormat.mp4);
     final film = latin1.decode(file.readAsBytesSync());
     expect(film.substring(4, 12), 'ftypmp42');
     expect(film.substring(16, 20), 'mp42');
@@ -99,7 +99,7 @@ void main() {
     final before = _sample('film.mov');
     final sound = latin1.decode(before).indexOf('mp4a');
     final file = put(before..setAll(sound, 'sowt'.codeUnits));
-    await cleanFile(file);
+    expect(await cleanFile(file), MediaFormat.mov);
     final film = latin1.decode(file.readAsBytesSync());
     expect(film.substring(4, 12), 'ftypqt  ');
     expect(film.contains('wave'), isTrue);

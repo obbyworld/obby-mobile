@@ -393,6 +393,7 @@
   "fileCancelUpload": "Upload annuleren",
   "fileElsewhere": "Controleer het adres voordat je het verstuurt. Het leidt naar een host die deze server niet noemt",
   "fileEncryptedChat": "Beëindig de versleuteling om bestanden te sturen. Iedereen met de link kan ze openen",
+  "fileFormatRefused": "Kies een ander bestandstype. De bestandshost accepteert geen {ext}-bestanden",
   "fileGone": "Voeg het bestand opnieuw toe. We kunnen het niet meer lezen",
   "fileNeedsLogin": "Log in om bestanden te sturen",
   "fileNoCamera": "Sta cameratoegang toe om een foto of video te maken",

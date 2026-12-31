@@ -17,6 +17,7 @@ void main() {
       ('avif', avif(1, 1), MediaFormat.avif),
       ('heic', bytesOf([big32(16), 'ftypheic']), MediaFormat.heic),
       ('mp4', bytesOf([big32(16), 'ftypisom']), MediaFormat.mp4),
+      ('mov', bytesOf([big32(16), 'ftypqt  ']), MediaFormat.mov),
       ('m4a', bytesOf([big32(16), 'ftypM4A ']), MediaFormat.m4a),
       ('webm', bytesOf([0x1a, 0x45, 0xdf, 0xa3]), MediaFormat.webm),
       ('ogg', bytesOf(['OggS']), MediaFormat.ogg),

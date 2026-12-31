@@ -256,14 +256,18 @@ void main() {
 
   test('the host says beforehand what it does not take', () async {
     await start();
+    // Players of MP4 do not know this sound.
+    final sowt = File('test/data/media/samples/film.mov').readAsBytesSync();
+    sowt.setAll(latin1.decode(sowt).indexOf('mp4a'), 'sowt'.codeUnits);
     canary.answer = (request) => request.response.write(
       '{"max_size": 100, '
       '"allowed_extensions": [".png", ".gif", ".mp4", ".xyz"]}',
     );
-    final (small, large, text) = (
+    final (small, large, text, film) = (
       await attach('a.png'),
       await attach('b.gif', content: gif(1, 1, frames: 9)),
       await attach('c.txt', content: utf8.encode('words')),
+      await attach('d.mov', content: sowt),
     );
     expect(await session.outbox.check([small]), isNull);
     expect(
@@ -276,6 +280,10 @@ void main() {
         MediaKind.image,
         MediaKind.video,
       }),
+    );
+    expect(
+      await session.outbox.check([film]),
+      isA<FileFormatRefused>().having((it) => it.ending, 'ending', 'mov'),
     );
   });
 

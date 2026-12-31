@@ -393,6 +393,7 @@
   "fileCancelUpload": "Zrušit nahrávání",
   "fileElsewhere": "Než adresu odešlete, zkontrolujte ji. Vede na hostitele, kterého tento server neuvádí",
   "fileEncryptedChat": "Chcete-li posílat soubory, ukončete šifrování. Otevře je každý, kdo má odkaz",
+  "fileFormatRefused": "Vyberte jiný typ souboru. Úložiště souborů nepřijímá soubory {ext}",
   "fileGone": "Přidejte soubor znovu. Už ho nelze přečíst",
   "fileNeedsLogin": "Pro odesílání souborů se přihlaste",
   "fileNoCamera": "Povolte přístup k fotoaparátu, abyste mohli pořídit fotku nebo video",

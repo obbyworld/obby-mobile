@@ -24,6 +24,9 @@ String textOfFileProblem(FileProblem problem, L10n texts) => switch (problem) {
       if (taken.contains(MediaKind.audio)) texts.mediaSound,
     ].join(', '),
   ),
+  FileFormatRefused(:final ending) => texts.fileFormatRefused(
+    ending.toUpperCase(),
+  ),
   NoFilesHere(:final sending) => switch (sending) {
     .encrypted => texts.fileEncryptedChat,
     .needsLogin => texts.fileNeedsLogin,

@@ -393,6 +393,7 @@
   "fileCancelUpload": "取消上傳",
   "fileElsewhere": "傳送前請檢查網址。它指向此伺服器未指明的主機",
   "fileEncryptedChat": "請結束加密以傳送檔案。任何擁有連結的人都可以開啟它們",
+  "fileFormatRefused": "請選擇其他檔案類型。檔案主機不接受 {ext} 檔案",
   "fileGone": "請重新加入檔案。我們已無法讀取它",
   "fileNeedsLogin": "登入以傳送檔案",
   "fileNoCamera": "允許存取相機以拍攝照片或影片",
