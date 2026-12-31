@@ -58,8 +58,8 @@
         </activity>
         <!-- Lets other apps read the picture we put on the clipboard. -->
         <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.provider"
+            android:name=".ClipboardPictures"
+            android:authorities="${applicationId}.clipboard"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
