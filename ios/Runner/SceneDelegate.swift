@@ -11,8 +11,10 @@ class SceneDelegate: FlutterSceneDelegate {
   ) {
     if let scene = scene as? UIWindowScene {
       let window = UIWindow(windowScene: scene)
-      window.rootViewController = FlutterViewController(
+      let app = FlutterViewController(
         engine: RunningApp.start(hasWindow: true), nibName: nil, bundle: nil)
+      app.loadDefaultSplashScreenView()
+      window.rootViewController = app
       self.window = window
       window.makeKeyAndVisible()
     }
