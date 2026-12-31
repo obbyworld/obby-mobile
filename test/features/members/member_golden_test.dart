@@ -51,6 +51,32 @@ void main() {
     });
   }
 
+  for (final (name, look) in [
+    ('phone_dark', const Look()),
+    (
+      'large_text',
+      const Look(size: Size(320, 1600), textScale: 2, locale: Locale('de')),
+    ),
+    (
+      'right_to_left',
+      const Look(brightness: .light, direction: TextDirection.rtl),
+    ),
+  ]) {
+    testWidgets('profile of a bot, $name', (tester) async {
+      await openProfile(
+        tester,
+        await weatherBot(tester),
+        nick: 'Weather',
+        runnerOf: (_, command) => command.public ? () {} : null,
+        look: look,
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/profile_of_a_bot_$name.png'),
+      );
+    });
+  }
+
   testWidgets('profile of who hides', (tester) async {
     final server = await serverWith(
       tester,

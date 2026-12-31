@@ -45,6 +45,7 @@ class ChatView extends StatefulWidget {
     required this.onIrcLink,
     required this.onOpen,
     required this.goal,
+    required this.line,
     required this.onShowNotices,
     this.unread,
     this.notices,
@@ -78,6 +79,9 @@ class ChatView extends StatefulWidget {
 
   /// The message to go to. We take it away as soon as we are on our way.
   final ValueNotifier<SearchHit?> goal;
+
+  /// What to write in a chat, for the reader to send. The composer clears it.
+  final ValueNotifier<({String chat, String text})?> line;
 
   /// Opens another chat of the same server.
   final ValueChanged<String> onOpen;
@@ -561,6 +565,7 @@ class _ChatViewState extends State<ChatView> {
             session: _session,
             chat: widget.chat,
             answering: _answering,
+            line: widget.line,
             quote: _buildAnswered,
             onOpen: widget.onOpen,
             onPerson: widget.onPerson,

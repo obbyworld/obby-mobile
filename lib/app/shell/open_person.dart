@@ -200,9 +200,55 @@ Widget _profile(
       },
       onLink: (address) =>
           unawaited(openChatLink(context, (_) {}, address, address)),
+      runnerOf: (nick, command) {
+        final chat = _chatFor(session, channel, nick, command);
+        return chat == null
+            ? null
+            : () {
+                leave?.call();
+                shell.openChat(
+                  server: session.server,
+                  chat: chat,
+                  line: '/${command.name}@$nick ',
+                );
+              };
+      },
     ),
   );
 }
+
+/// Where a command of the bot [nick] runs: in the open [channel], or else
+/// between us and the bot.
+String? _chatFor(
+  Session session,
+  String? channel,
+  String nick,
+  BotCommand command,
+) {
+  if (channel != null &&
+      (command.public || command.private) &&
+      memberIn(session.membersOf(channel).value, nick, session.fold) != null) {
+    return channel;
+  }
+  return command.pm ? nick : null;
+}
+
+/// Lists the bots of a server that we know of.
+void showBots(BuildContext context, ShellState shell, Session session) =>
+    unawaited(
+      showRowSheet(
+        context,
+        title: L10n.of(context).botsTitle,
+        actions: [
+          for (final Bot(:nick) in session.state.value.bots)
+            RowAction(
+              label: shownName(nick),
+              icon: Icons.smart_toy_outlined,
+              onPressed: () => openPerson(context, shell, session, nick),
+            ),
+        ],
+      ),
+    );
 
 List<RowAction> _actionsFor(
   BuildContext context,

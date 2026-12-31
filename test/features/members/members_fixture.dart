@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/members/member_list.dart';
 import 'package:obby_mobile/features/members/person_profile.dart';
@@ -40,6 +41,7 @@ Future<void> openProfile(
   String nick = 'bookworm',
   ValueChanged<String>? onChannel,
   ValueChanged<String>? onLink,
+  VoidCallback? Function(String nick, BotCommand command)? runnerOf,
   Look look = const Look(),
 }) => openPane(
   tester,
@@ -58,6 +60,7 @@ Future<void> openProfile(
         ],
         onChannel: onChannel ?? (_) {},
         onLink: onLink ?? (_) {},
+        runnerOf: runnerOf ?? (_, _) => null,
       ),
     ),
   ),

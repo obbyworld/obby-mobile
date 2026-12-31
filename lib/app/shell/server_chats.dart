@@ -12,6 +12,7 @@ import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/channel_settings.dart';
 import 'package:obby_mobile/app/shell/edit_server.dart';
 import 'package:obby_mobile/app/shell/nick_strip.dart';
+import 'package:obby_mobile/app/shell/open_person.dart';
 import 'package:obby_mobile/app/shell/own_profile.dart';
 import 'package:obby_mobile/app/shell/problem_strip.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
@@ -368,6 +369,12 @@ class _ServerChatsState extends State<ServerChats> {
             icon: isBouncer ? Icons.hub_outlined : Icons.travel_explore_rounded,
             onPressed: widget.shell.findChannels,
           ),
+          if (session.state.value.bots.isNotEmpty)
+            RowAction(
+              label: l10n.botsTitle,
+              icon: Icons.smart_toy_outlined,
+              onPressed: () => showBots(context, widget.shell, session),
+            ),
           if (bouncer.isEmpty)
             RowAction(
               label: l10n.serverEdit,

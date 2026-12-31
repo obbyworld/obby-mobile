@@ -72,7 +72,6 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
         SidePane.search => ChatSearch(_shell),
         SidePane.members => ChannelMembers(_shell),
         SidePane.profile => PersonPane(_shell),
-        SidePane.bot => const SizedBox.expand(),
       },
     ),
     frame: (child) => Consumer<Startup>(

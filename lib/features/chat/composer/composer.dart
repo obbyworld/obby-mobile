@@ -38,6 +38,7 @@ class Composer extends StatefulWidget {
     required this.session,
     required this.chat,
     required this.answering,
+    required this.line,
     required this.quote,
     required this.onOpen,
     required this.onPerson,
@@ -51,6 +52,9 @@ class Composer extends StatefulWidget {
 
   /// The message being replied to. The composer clears it.
   final ValueNotifier<ChatMessage?> answering;
+
+  /// What to write in a chat, for the reader to send. The composer clears it.
+  final ValueNotifier<({String chat, String text})?> line;
 
   /// Shows the message being replied to.
   final Widget Function(ChatMessage message) quote;
@@ -156,6 +160,8 @@ class _ComposerState extends State<Composer> {
     _answered = draft.answered;
     _text.addListener(_onText);
     widget.answering.addListener(_onAnswering);
+    widget.line.addListener(_onLine);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onLine());
     _session.state.addListener(_onState);
     _target.addListener(_onState);
     if (draft.answered?.msgid case final msgid?) {
@@ -179,6 +185,7 @@ class _ComposerState extends State<Composer> {
     _values.of(Setting.keepHistory).removeListener(_onKeepingChanged);
     unawaited(_events.cancel());
     widget.answering.removeListener(_onAnswering);
+    widget.line.removeListener(_onLine);
     _session.state.removeListener(_onState);
     _target.removeListener(_onState);
     _problem.dispose();
@@ -408,6 +415,26 @@ class _ComposerState extends State<Composer> {
     _draftSoon = Timer(_writingPause, _keepDraft);
     _isMessage(text) ? _typing.type() : _typing.end();
     if (_notice != null || _isHeld) _dropNotice();
+  }
+
+  /// What the reader wrote goes to the texts that they sent, to get it back.
+  void _onLine() {
+    final line = widget.line.value;
+    if (!mounted || line == null) return;
+    if (_session.fold(line.chat) != _session.fold(_chat)) return;
+    widget.line.value = null;
+    final Draft(text: written) = _draft;
+    if (written.trim().isNotEmpty && !canHoldSecret(written)) {
+      SentTexts.add(_session, _chat, written);
+    }
+    if (_call case final call?) {
+      _leaveCall();
+      WidgetsBinding.instance.addPostFrameCallback((_) => call.dispose());
+    }
+    _leftCall = null;
+    _text.readRaw(line.text);
+    _onChanged(_text.text);
+    if (_call == null) _focus.requestFocus();
   }
 
   void _dropNotice() => setState(() {
