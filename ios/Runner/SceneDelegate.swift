@@ -9,6 +9,13 @@ class SceneDelegate: FlutterSceneDelegate {
     _ scene: UIScene, willConnectTo session: UISceneSession,
     options connectionOptions: UIScene.ConnectionOptions
   ) {
+    if let scene = scene as? UIWindowScene {
+      let window = UIWindow(windowScene: scene)
+      window.rootViewController = FlutterViewController(
+        engine: RunningApp.start(hasWindow: true), nibName: nil, bundle: nil)
+      self.window = window
+      window.makeKeyAndVisible()
+    }
     super.scene(scene, willConnectTo: session, options: connectionOptions)
     take(connectionOptions.urlContexts)
   }
@@ -21,7 +28,7 @@ class SceneDelegate: FlutterSceneDelegate {
   private func take(_ contexts: Set<UIOpenURLContext>) {
     let addresses = contexts.map(\.url)
     ReceivedFiles.shared.take(addresses.filter(\.isFileURL))
-    LinkStream.shared.take(addresses.first { !$0.isFileURL })
+    LinkStream.shared.take(addresses.first { !$0.isFileURL }?.absoluteString)
   }
 
   // iOS takes the picture for the app switcher right after this.
@@ -42,14 +49,14 @@ class SceneDelegate: FlutterSceneDelegate {
   }
 }
 
-/// Hands over the links that open the app. One waits here while nobody listens yet.
+/// Hands over what opens the app, such as a link. One waits here while nobody listens yet.
 class LinkStream: NSObject, FlutterStreamHandler {
   static let shared = LinkStream()
   private var sink: FlutterEventSink?
   private var waiting: String?
 
-  func take(_ link: URL?) {
-    guard let link = link?.absoluteString else { return }
+  func take(_ link: String?) {
+    guard let link else { return }
     waiting = link
     deliver()
   }
