@@ -31,13 +31,18 @@ void main() {
 
   /// What the server answers about them. It does not answer about others.
   final whois = <String, List<String>>{};
-  void isAt(String nick, String host, String realname, {String? account}) =>
-      whois[nick] = [
-        ':irc.test 311 maya $nick u $host * :$realname',
-        if (account != null)
-          ':irc.test 330 maya $nick $account :is logged in as',
-        ':irc.test 318 maya $nick :End',
-      ];
+  void isAt(
+    String nick,
+    String host,
+    String realname, {
+    String? account,
+    String channels = '#tea',
+  }) => whois[nick] = [
+    ':irc.test 311 maya $nick u $host * :$realname',
+    ':irc.test 319 maya $nick :$channels',
+    if (account != null) ':irc.test 330 maya $nick $account :is logged in as',
+    ':irc.test 318 maya $nick :End',
+  ];
   void isNobody(String nick) => whois[nick] = [
     ':irc.test 401 maya $nick :No such nick',
     ':irc.test 318 maya $nick :End',
@@ -246,6 +251,25 @@ void main() {
       find.descendant(of: find.byType(ChatView), matching: find.text('bob')),
     );
     await tester.until(() => profileSays('The second'));
+    await tester.leave();
+  });
+
+  testWidgets('a channel in a profile opens, or asks before we join', (
+    tester,
+  ) async {
+    isAt('bob', 'h', 'Likes tea', channels: '#secret #coffee');
+    final server = await openBob(tester);
+    final header = find.byType(ChatHeader);
+    await tester.tapText('#coffee', of: ActionChip);
+    await tester.until(
+      () => isShown(find.descendant(of: header, matching: find.text('coffee'))),
+    );
+    final members = find.widgetWithText(MemberRow, 'bob').hitTestable();
+    await tester.until(() => isShown(members));
+    await tester.tap(members);
+    await tester.tapText('#secret', of: ActionChip);
+    await tester.tapText('Join');
+    await tester.until(() => hasJoined(server, '#secret'));
     await tester.leave();
   });
 

@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
-import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/app/shell/own_profile.dart';
+import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
@@ -196,7 +196,7 @@ Widget _profile(
       ],
       onChannel: (channel) {
         leave?.call();
-        openChannel(shell, session, channel);
+        openOrAskToJoin(context, shell, session, [channel]);
       },
       onLink: (address) =>
           unawaited(openChatLink(context, (_) {}, address, address)),
