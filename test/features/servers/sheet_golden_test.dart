@@ -43,7 +43,7 @@ void main() {
         values: phone.values,
         secrets: () => phone.secrets,
         saved: (id: 'one', hasServerPassword: true, history: phone.disk.read),
-        onSaved: (_, {required takesHistory}) {},
+        onSaved: (_, {required historyFrom}) {},
       );
     },
   );
@@ -61,7 +61,7 @@ void main() {
                   'irc://maya:open@irc.fernwood.example/#tea,#announcements,#design',
                 )!
                 as ServerLink,
-        onSaved: (_, {required takesHistory}) {},
+        onSaved: (_, {required historyFrom}) {},
       );
     },
   );

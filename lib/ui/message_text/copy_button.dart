@@ -45,6 +45,7 @@ class _CopyButtonState extends State<CopyButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.isSecret && !hasPrivacyChannel) return const SizedBox.shrink();
     final l10n = L10n.of(context);
     final isCopied = _reset != null;
     return IconButton(

@@ -13,6 +13,7 @@ import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -140,8 +141,10 @@ final class Phone {
   void emptyDisk() => _blocker.deleteSync();
   Directory get _blocker => Directory('${folder.path}/values.json.new');
 
-  Future<void> savePassword(String server, String password) =>
-      secrets.save(SecretId(server, .accountPassword), Secret(password));
+  Future<void> savePassword(String server, String password) => secrets.save(
+    secretOf(values, server, .accountPassword),
+    Secret(password),
+  );
 
   Future<Connections> connect() async => _connections = await Connections.start(
     values: values,

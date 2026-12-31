@@ -63,6 +63,52 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('a newer link also takes the place of an open question', (
+    tester,
+  ) async {
+    final links = StreamController<String>();
+    await tester.open(newFolders(), links: links.stream);
+    links.add('irc://one.example.org:7000');
+    await tester.until(() => find.byType(ServerForm).evaluate().isNotEmpty);
+    await tester.tapText('Encrypt the connection');
+    await tester.tapText('Use server password');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Server password'),
+      'sesame',
+    );
+    await tester.tapText('Connect', of: FilledButton);
+    await tester.untilShown('Send your password unencrypted?');
+    links.add('ircs://two.example.org');
+    await tester.until(
+      () =>
+          find.byType(ServerForm).evaluate().length == 1 &&
+          fieldText(tester, 'Server Host') == 'two.example.org',
+    );
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.leave();
+  });
+
+  testWidgets('a saved channel opens at once, also while we are away', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start();
+    final values = await tester.open(
+      await phoneOn(
+        server.port,
+        change: (values) =>
+            values.of(Setting.isEnabled, server: 'one').value = false,
+      ),
+      links: Stream.value('irc://localhost:${server.port}/#Tea'),
+    );
+    await tester.until(
+      () => values.of(Setting.openChat, server: 'one').value.isNotEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.widgetWithText(FilledButton, 'Join'), findsNothing);
+    expect(server.clients, isEmpty);
+    await tester.leave();
+  });
+
   testWidgets('a channel on a server we have opens once we agree to join', (
     tester,
   ) async {

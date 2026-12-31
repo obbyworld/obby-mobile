@@ -24,6 +24,20 @@ NetworkKey networkOf(ValueStore values, String server) {
   );
 }
 
+/// The name of a secret for the server as it is now. A login belongs to the
+/// bouncer when it has one. Another address has none of them.
+SecretId secretOf(
+  ValueStore values,
+  String server,
+  SecretKind kind, {
+  String? chat,
+}) => SecretId(
+  chat == null ? values.linkOwner(server) : server,
+  kind,
+  address: networkOf(values, server).address,
+  chat: chat,
+);
+
 /// The networks we use of a bouncer.
 List<String> networksOf(ValueStore values, String bouncer) => [
   for (final server in values.of(Setting.servers).value)

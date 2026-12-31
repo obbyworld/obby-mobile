@@ -355,8 +355,25 @@
       }
     }
   },
+  "historyContinue": "Continue",
   "historyLeave": "Leave",
   "historyMove": "Move",
+  "historyOther": "{place} already has saved chats",
+  "@historyOther": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "historyOtherHelp": "You will see those. The chats you see now come back when you return to {place}.",
+  "@historyOtherHelp": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
   "homeDiscover": "Discover the world of IRC with Obby",
   "homePickChannel": "Select or add a channel to get started.",
   "homeWelcome": "Welcome to {network}!",
@@ -495,6 +512,7 @@
   "problemCodeNeeded": "Two-factor authentication required",
   "problemEdit": "Edit",
   "problemKeepsFailing": "Reconnecting. Edit the connection if this keeps failing",
+  "problemNetworkGone": "Your bouncer does not have this network any more",
   "problemPasswordLost": "Your saved password is gone. Log in again",
   "problemUnreachable": "Connection lost. Reconnect to keep chatting",
   "reorderMoreActions": "More actions",
@@ -527,6 +545,14 @@
       }
     }
   },
+  "serverAskSend": "Send your saved passwords to {address}?",
+  "@serverAskSend": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
   "serverConnect": "Connect",
   "serverDeleteHistory": "Delete its saved chat history too",
   "serverEdit": "Edit connection",
@@ -534,8 +560,10 @@
   "serverHidePassword": "Hide password",
   "serverHistoryStays": "Add this network again to get its saved chat history back.",
   "serverHost": "Server Host",
+  "serverHostQuery": "Leave out the part from the question mark on",
   "serverHostRequired": "Server host is required",
   "serverHostWrong": "Enter an address like irc.example.org",
+  "serverLeaveOut": "Leave them out",
   "serverLinkPassword": "The password in the link was left out. Enter it below if you need it",
   "serverLogIn": "Login to an account",
   "serverName": "Network Name",
@@ -552,6 +580,7 @@
   "serverPortRequired": "Valid server port is required",
   "serverRealName": "Real name",
   "serverRemove": "Remove server",
+  "serverSend": "Send",
   "serverSendPlain": "Send unencrypted",
   "serverServerPassword": "Server password",
   "serverShowPassword": "Show password",

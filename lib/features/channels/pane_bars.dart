@@ -24,7 +24,7 @@ class NetworkHeader extends StatelessWidget {
   final String host;
   final bool isEncrypted;
   final ConnectionPhase phase;
-  final VoidCallback onOpenMenu;
+  final VoidCallback? onOpenMenu;
 
   @override
   Widget build(BuildContext context) {

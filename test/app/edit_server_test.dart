@@ -1,11 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/shell/list_pane.dart';
 import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
 import 'package:obby_mobile/features/servers/server_form.dart';
 
@@ -96,6 +100,90 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('an address with other saved chats says so', (tester) async {
+    final one = await ScriptedServer.start();
+    final two = await ScriptedServer.start();
+    final folders = await phoneOn(one.port);
+    await tester.open(folders);
+    Future<void> hear(ScriptedServer server) async {
+      await tester.until(() => hasJoined(server, '#tea'));
+      server.clients.last.say(':bob!u@h PRIVMSG #tea :hello');
+      await tester.until(
+        () => startupOf(tester).news.values.single.unread.value.isNotEmpty,
+      );
+    }
+
+    await hear(one);
+    await edit(tester, 'Port', '${two.port}');
+    await tester.tapText('Leave');
+    await untilClosed(tester);
+    await hear(two);
+    await edit(tester, 'Port', '${one.port}');
+    await tester.untilShown('localhost:${one.port} already has saved chats');
+    await tester.tapText('Cancel');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ServerForm), findsOneWidget);
+    await tester.tapText('Save');
+    await tester.tapText('Continue');
+    await untilClosed(tester);
+    await tester.until(() => one.clients.length == 2);
+    await tester.leave();
+  });
+
+  testWidgets('two quick taps on Save ask once', (tester) async {
+    final server = await ScriptedServer.start();
+    await tester.open(await phoneOn(server.port));
+    await tester.until(() => hasJoined(server, '#tea'));
+    server.clients.single.say(':bob!u@h PRIVMSG #tea :hello');
+    await tester.until(
+      () => startupOf(tester).news.values.single.unread.value.isNotEmpty,
+    );
+    await openMenu(tester, 'Edit connection');
+    await tester.until(() => field('Port').evaluate().isNotEmpty);
+    await tester.enterText(field('Port'), '1');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.untilShown('Move your saved chats?');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Move your saved chats?'), findsOneWidget);
+    await tester.tapText('Leave');
+    await untilClosed(tester);
+    await tester.leave();
+  });
+
+  testWidgets('the chats go along also after a login that never got through', (
+    tester,
+  ) async {
+    final one = await ScriptedServer.start(offers: 'sasl=PLAIN');
+    final two = await ScriptedServer.start();
+    await tester.open(await phoneOn(one.port));
+    await tester.until(() => hasJoined(one, '#tea'));
+    one.clients.single.say(':bob!u@h PRIVMSG #tea :hello');
+    final startup = startupOf(tester);
+    await tester.until(
+      () => startup.news.values.single.unread.value.isNotEmpty,
+    );
+    final session = startup.connections!['one']!;
+    await one.stop();
+    await tester.until(() => session.problem.value is Unreachable);
+    session.logIn(account: 'maya', password: 'hunter2');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.until(() => session.problem.value is Unreachable);
+
+    await edit(tester, 'Port', '${two.port}');
+    await tester.tapText('Move');
+    await untilClosed(tester);
+    await tester.until(() => hasJoined(two, '#tea'));
+    expect(
+      await hasHistory(networkOf(startup.values, 'one'), startup.history!),
+      isTrue,
+    );
+    await tester.leave();
+  });
+
   testWidgets('another name stays connected, another nick comes back', (
     tester,
   ) async {
@@ -156,11 +244,27 @@ void main() {
       'a removed server ${deletes ? 'loses' : 'can keep'} its chats',
       (tester) async {
         final server = await ScriptedServer.start();
-        final values = await tester.open(await phoneOn(server.port));
+        final folders = await phoneOn(server.port);
+        final values = await tester.open(folders);
         await tester.until(() => hasJoined(server, '#tea'));
         server.clients.single.say(':bob!u@h PRIVMSG #tea :hello');
         final startup = startupOf(tester);
         final network = networkOf(values, 'one');
+        final media = MediaCache(
+          Directory('${folders.noBackup.path}/media'),
+          mostBytes: 100,
+        );
+        final part = await media.newPart();
+        await media.keep(part..writeAsStringSync('x'), (
+          server: 'one',
+          chat: null,
+          address: 'a',
+        ), .png);
+        List<FileSystemEntity> pictures() => media.directory
+            .listSync(recursive: true)
+            .whereType<File>()
+            .toList();
+        expect(pictures(), hasLength(1));
         await tester.until(
           () => startup.news.values.single.unread.value.isNotEmpty,
         );
@@ -174,6 +278,7 @@ void main() {
         );
         expect(await hasHistory(network, startup.history!), !deletes);
         expect(values.servers, isEmpty);
+        expect(pictures(), isEmpty);
         expect(startup.connections!.sessions.value, isEmpty);
         await tester.leave();
       },

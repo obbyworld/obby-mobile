@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:drift/isolate.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/app/saved_server.dart';
-import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
@@ -18,11 +17,10 @@ import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:provider/provider.dart';
 
 /// Lets the reader change how we reach a server. We reach a network through its
-/// bouncer.
+/// bouncer. Everything is open once there is a [session].
 Future<void> editServer(BuildContext context, Session session) async {
   final startup = context.read<Startup>();
-  final Startup(:values, :history) = startup;
-  if (history == null) return;
+  final values = startup.values;
   final server = values.linkOwner(session.server);
   final hasServerPassword = await _hasServerPassword(startup, server);
   if (!context.mounted) return;
@@ -35,11 +33,11 @@ Future<void> editServer(BuildContext context, Session session) async {
       saved: (
         id: server,
         hasServerPassword: hasServerPassword,
-        history: history,
+        history: startup.history!,
       ),
-      onSaved: (_, {required takesHistory}) {
+      onSaved: (_, {required historyFrom}) {
         for (final session in sessionsWith(startup, server)) {
-          session.useSettings(takesHistory: takesHistory);
+          session.useSettings(historyFrom: historyFrom[session.server]);
         }
       },
     ),
@@ -48,26 +46,27 @@ Future<void> editServer(BuildContext context, Session session) async {
 
 Future<bool> _hasServerPassword(Startup startup, String server) async {
   try {
-    final id = SecretId(server, .serverPassword);
+    final id = secretOf(startup.values, server, .serverPassword);
     return await startup.secrets?.read(id) != null;
   } on SecretException {
     return true;
   }
 }
 
-/// Deletes a server once the reader agreed.
+/// Deletes a server once the reader agreed. A network goes only after its
+/// bouncer deleted it, or it would come back without its chats.
 Future<void> removeServer(
   BuildContext context,
   ShellState shell,
   Session session,
 ) async {
   final startup = context.read<Startup>();
-  final Startup(:values, :history, :connections) = startup;
-  if (history == null || connections == null) return;
+  final values = startup.values;
+  final (history, connections) = (startup.history!, startup.connections!);
   final server = session.server;
   final networks = networksOf(values, server);
   final id = values.of(Setting.bouncerNetwork, server: server).value;
-  final control = connections[values.linkOwner(server)];
+  final bouncer = connections[values.linkOwner(server)]!;
   var hasSaved = false;
   for (final server in [server, ...networks]) {
     hasSaved = hasSaved || await hasHistory(networkOf(values, server), history);
@@ -87,6 +86,7 @@ Future<void> removeServer(
           : networks.isNotEmpty
           ? l10n.bouncerRemovesToo(networks.map(nameOf).join(', '))
           : null,
+      network: id.isEmpty ? null : (bouncer: bouncer, id: id),
       action: id.isEmpty ? l10n.serverRemove : l10n.bouncerRemove,
       onRemove: ({required keepsHistory}) async {
         // The bouncer goes last, since its networks need its address.
@@ -102,7 +102,6 @@ Future<void> removeServer(
           }
           if (shell.server == server) shell.openServer(null);
         }
-        if (id.isNotEmpty) deleteFromBouncer(control!, id);
         return true;
       },
     ),

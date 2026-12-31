@@ -11,7 +11,7 @@ void main() {
     ('ircs://irc.example.org', ('irc.example.org', 6697, true, '')),
     ('irc://irc.example.org', ('irc.example.org', 6667, false, '')),
     ('wss://example.org', ('example.org', 443, true, '/')),
-    ('wss://example.org:8097/irc?a=b', ('example.org', 8097, true, '/irc?a=b')),
+    ('wss://example.org:8097/irc', ('example.org', 8097, true, '/irc')),
     ('ws://example.org/irc', ('example.org', 80, false, '/irc')),
   ]) {
     test('"$typed" is a server', () {
@@ -36,6 +36,7 @@ void main() {
     'ircs://ada:secret@irc.example.org',
     'ada@irc.example.org',
     'ircs://',
+    'wss://irc.example.org/irc?token=secret',
   ]) {
     test('"$typed" is no server', () => expect(typedAddress(typed), isNull));
   }

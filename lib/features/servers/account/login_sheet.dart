@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart' hide Secret;
+import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/net/sign_in.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
@@ -16,6 +17,7 @@ import 'package:obby_mobile/features/servers/account/login_failure.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/features/servers/history_choice.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
 /// Logs in to an account, and stays until the server let us in.
 class LoginSheet extends StatefulWidget {
@@ -48,7 +50,7 @@ class LoginSheet extends StatefulWidget {
 
 enum _Step { account, provider, serverPassword, code }
 
-class _LoginSheetState extends State<LoginSheet> {
+class _LoginSheetState extends State<LoginSheet> with SheetForm {
   late final _account = TextEditingController(
     text: _session.account.isEmpty ? _of(Setting.nick).value : _session.account,
   );
@@ -68,8 +70,9 @@ class _LoginSheetState extends State<LoginSheet> {
   );
   late final StreamSubscription<void> _events;
   late _Step _step;
-  bool _isWaiting = false;
-  bool _isSaving = false;
+
+  /// The server has our login, and we wait for what it says.
+  bool _isLoggingIn = false;
 
   /// The reader chose how to go on.
   bool _isDone = false;
@@ -79,7 +82,6 @@ class _LoginSheetState extends State<LoginSheet> {
   _Step get _loginStep => _usesToken ? .provider : .account;
 
   Session get _session => widget.session;
-  String get _linkOwner => widget.values.linkOwner(_session.server);
   String get _savedAccount => _of(Setting.account).value;
 
   ValueNotifier<T> _of<T extends Object>(Setting<T> setting) =>
@@ -89,8 +91,8 @@ class _LoginSheetState extends State<LoginSheet> {
   void initState() {
     super.initState();
     _events = _session.events.expand((events) => events).listen((event) {
-      if (!mounted || !_isWaiting) return;
-      if (event is ObbyEventRegistered) Navigator.pop(context);
+      if (!mounted || !_isLoggingIn) return;
+      if (event is ObbyEventRegistered) _end(isLoggedIn: true);
     });
     _session.problem.addListener(_onProblem);
     _step = switch (_session.problem.value) {
@@ -114,6 +116,7 @@ class _LoginSheetState extends State<LoginSheet> {
             BadAddress() ||
             UntrustedCertificate() ||
             PasswordMissing() ||
+            NetworkGone() ||
             null:
       }
     }
@@ -129,49 +132,57 @@ class _LoginSheetState extends State<LoginSheet> {
     super.dispose();
   }
 
+  /// Hears nothing more, and closes.
+  void _end({required bool isLoggedIn}) {
+    _isLoggingIn = false;
+    closeSheet(isLoggedIn);
+  }
+
   void _connect() {
-    _isWaiting = true;
+    _isLoggingIn = true;
     _session.connect();
   }
 
   /// A guest always takes the chats along.
-  Future<bool?> _askForHistory() {
-    final (:address, login: _, :bouncerNetwork) = networkOf(
-      widget.values,
-      _session.server,
-    );
-    final to = (
-      address: address,
+  Future<bool?> _askForHistory() async {
+    final server = _session.server;
+    NetworkKey change(NetworkKey from) => (
+      address: from.address,
       login: _account.text,
-      bouncerNetwork: bouncerNetwork,
+      bouncerNetwork: from.bouncerNetwork,
     );
-    return _savedAccount.isEmpty
-        ? canTakeHistory(
-            _session.server,
-            to,
-            values: widget.values,
-            history: widget.history,
-          )
-        : askToMoveHistory(
-            context,
-            _session.server,
-            to,
-            values: widget.values,
-            history: widget.history,
-          );
+    if (_savedAccount.isEmpty) {
+      return await canTakeHistory(
+        server,
+        change(networkOf(widget.values, server)),
+        values: widget.values,
+        history: widget.history,
+      );
+    }
+    final moves = await askToMoveHistory(
+      context,
+      server,
+      change,
+      values: widget.values,
+      history: widget.history,
+    );
+    return moves?.isNotEmpty;
   }
 
   void _onProblem() {
     final problem = _session.problem.value;
-    if (!_isWaiting || problem == null) return;
+    if (!_isLoggingIn || problem == null) return;
     final l10n = L10n.of(context);
     switch (problem) {
-      case Unreachable() || BadAddress() || UntrustedCertificate():
-        Navigator.pop(context);
+      case Unreachable() ||
+          BadAddress() ||
+          UntrustedCertificate() ||
+          NetworkGone():
+        _end(isLoggedIn: false);
       case LoginStepNeeded():
         setState(() {
           _step = .code;
-          _isWaiting = false;
+          _isLoggingIn = false;
         });
       case LoginFailed(reason: .codeRejected):
         setState(() {
@@ -185,7 +196,7 @@ class _LoginSheetState extends State<LoginSheet> {
               ? .serverPassword
               : _loginStep;
           _failure = loginFailure(l10n, reason, usesToken: _usesToken);
-          _isWaiting = false;
+          _isLoggingIn = false;
           _password.clear();
         });
       case PasswordMissing(:final reason):
@@ -195,22 +206,24 @@ class _LoginSheetState extends State<LoginSheet> {
             .lost => l10n.loginServerPasswordWrong,
             .unavailable => l10n.channelsPasswordUnreadable,
           };
-          _isWaiting = false;
+          _isLoggingIn = false;
           _password.clear();
         });
     }
   }
 
   Future<void> _submit() async {
-    if (_step == .code) {
-      _session.send(
-        CommandAnswerLogin(answer: LoginAnswerCode(code: _code.text)),
-      );
-      return setState(() {
-        _isWaiting = true;
-        _failure = null;
-      });
-    }
+    if (_step != .code) return await once(_submitLogin);
+    _session.send(
+      CommandAnswerLogin(answer: LoginAnswerCode(code: _code.text)),
+    );
+    setState(() {
+      _isLoggingIn = true;
+      _failure = null;
+    });
+  }
+
+  Future<void> _submitLogin() async {
     if (!widget.isSecure && !await askToSendPlain(context)) return;
     if (!mounted) return;
     if (_step == .serverPassword) return await _saveServerPassword();
@@ -219,7 +232,7 @@ class _LoginSheetState extends State<LoginSheet> {
     if (takesHistory == null || !mounted) return;
     if (!widget.isSecure) _of(Setting.allowsPlainText).value = true;
     setState(() {
-      _isWaiting = true;
+      _isLoggingIn = true;
       _failure = null;
     });
     _session.logIn(
@@ -236,10 +249,7 @@ class _LoginSheetState extends State<LoginSheet> {
       scopes: _scopes.text,
       isOpaque: _provider.text.isNotEmpty,
     );
-    setState(() {
-      _isSaving = true;
-      _failure = null;
-    });
+    setState(() => _failure = null);
     Secret? token;
     SignInFailure? failure;
     try {
@@ -250,8 +260,7 @@ class _LoginSheetState extends State<LoginSheet> {
     if (!mounted) return;
     final l10n = L10n.of(context);
     setState(() {
-      _isSaving = false;
-      _isWaiting = token != null;
+      _isLoggingIn = token != null;
       _failure = switch (failure) {
         .unreachable => l10n.signInUnreachable,
         .noProvider => l10n.signInNoProvider,
@@ -261,11 +270,13 @@ class _LoginSheetState extends State<LoginSheet> {
     });
     if (token == null) return;
     if (!widget.isSecure) _of(Setting.allowsPlainText).value = true;
-    _of(Setting.tokenIssuer).value = provider.issuer;
-    _of(Setting.tokenClientId).value = provider.clientId;
-    _of(Setting.tokenScopes).value = provider.scopes;
-    _of(Setting.tokenProvider).value = _provider.text;
-    _session.signIn(token);
+    _session.signIn((
+      secret: token,
+      issuer: provider.issuer,
+      clientId: provider.clientId,
+      scopes: provider.scopes,
+      provider: _provider.text,
+    ));
   }
 
   /// A server that is not connected has not told us what it takes.
@@ -282,44 +293,39 @@ class _LoginSheetState extends State<LoginSheet> {
   });
 
   Future<void> _saveServerPassword() async {
-    setState(() {
-      _isSaving = true;
-      _failure = null;
-    });
-    var isSaved = true;
+    setState(() => _failure = null);
     try {
       await widget.secrets.save(
-        SecretId(_linkOwner, .serverPassword),
+        _secret(.serverPassword),
         Secret(_password.text),
         replaceLost: true,
       );
     } on SecretException {
-      isSaved = false;
+      if (!mounted) return;
+      return setState(() => _failure = L10n.of(context).serverNotSaved);
     }
     if (!mounted) return;
-    setState(() {
-      _isSaving = false;
-      if (!isSaved) _failure = L10n.of(context).serverNotSaved;
-    });
-    if (!isSaved) return;
     if (!widget.isSecure) _of(Setting.allowsPlainText).value = true;
     setState(_connect);
   }
+
+  SecretId _secret(SecretKind kind) =>
+      secretOf(widget.values, _session.server, kind);
 
   Future<void> _goOnAsGuest() async {
     _isDone = true;
     Navigator.pop(context);
     _session.goOnAsGuest();
     try {
-      await widget.secrets.delete(SecretId(_linkOwner, .accountPassword));
-      await widget.secrets.delete(SecretId(_linkOwner, .oauthToken));
+      await widget.secrets.delete(_secret(.accountPassword));
+      await widget.secrets.delete(_secret(.oauthToken));
     } on SecretException {
       // Without an account nothing reads it, and a new one replaces it.
     }
   }
 
   void _cancelCode() {
-    _isWaiting = false;
+    _isLoggingIn = false;
     Navigator.pop(context);
     _session.send(const CommandAnswerLogin(answer: LoginAnswerCancel()));
   }
@@ -334,7 +340,7 @@ class _LoginSheetState extends State<LoginSheet> {
         .provider => l10n.signIn,
         .account || .serverPassword => l10n.loginLogIn,
       },
-      isWaiting: _isWaiting || _isSaving,
+      isWaiting: _isLoggingIn || isWaiting,
       failure: _failure,
       onSubmit: () => unawaited(_submit()),
       others: [

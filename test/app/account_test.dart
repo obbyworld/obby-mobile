@@ -4,11 +4,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/shell/join_channel.dart';
+import 'package:obby_mobile/app/shell/server_chats.dart';
+import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/channels/pane_bars.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -22,6 +27,15 @@ final class _Accounts {
 
   final bool needsEmail;
   bool asksCode;
+
+  /// Keeps what it would say to a login for later.
+  bool holdsLogins = false;
+  VoidCallback? release;
+
+  /// Whom it lets into #vip.
+  bool isVip(ScriptedClient client) =>
+      client.heard.contains('AUTHENTICATE PLAIN');
+  bool isOpen = true;
 
   String get offers => [
     'sasl=PLAIN,TOTP',
@@ -70,10 +84,17 @@ final class _Accounts {
       ['2FA', 'ENABLE'] => _setCode(asks: true),
       ['2FA', 'DISABLE', 'totp', '123456'] => _setCode(asks: false),
       ['2FA', 'DISABLE', ...] => 'FAIL 2FA INVALID_CODE :Wrong code',
+      ['JOIN', '#vip'] when !isOpen || !isVip(client) =>
+        '477 maya #vip :Only for our members',
       _ => null,
     };
     if (reply == null) return false;
-    client.say(':irc.test $reply');
+    void say() => client.say(':irc.test $reply');
+    if (holdsLogins && reply.contains(' 903 ')) {
+      release = say;
+      return true;
+    }
+    say();
     return true;
   }
 
@@ -177,6 +198,14 @@ void main() {
     final session = app.startup!.connections!['one'];
     return session?.state.value.me.account == 'maya';
   }
+
+  Session sessionOf(WidgetTester tester) => tester
+      .state<ObbyAppState>(find.byType(ObbyApp))
+      .startup!
+      .connections!['one']!;
+
+  ShellState shellOf(WidgetTester tester) =>
+      tester.widget<ServerChats>(find.byType(ServerChats)).shell;
 
   testWidgets('a guest registers their nick and is logged in with it', (
     tester,
@@ -409,11 +438,6 @@ void main() {
     await tester.leave();
   });
 
-  Session sessionOf(WidgetTester tester) => tester
-      .state<ObbyAppState>(find.byType(ObbyApp))
-      .startup!
-      .connections!['one']!;
-
   /// Everything the server heard from clients that never logged in.
   Iterable<String> heardFromGuests(ScriptedServer server) => server.clients
       .where((client) => !client.heard.contains('AUTHENTICATE PLAIN'))
@@ -521,6 +545,52 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('a login that comes through while its sheet closes changes no '
+      'page', (tester) async {
+    final accounts = _Accounts();
+    final (_, values) = await start(tester, accounts);
+    await openOwnMenu(tester, 'Log in');
+    accounts.holdsLogins = true;
+    await logIn(tester, 'hunter2');
+    await tester.until(() => accounts.release != null);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    accounts.release!();
+    await tester.until(() => accountOf(values) == 'maya');
+    await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
+    expect(find.byType(NetworkHeader), findsOneWidget);
+    await tester.leave();
+  });
+
+  testWidgets('a channel for members opens after the login, or says why not', (
+    tester,
+  ) async {
+    final accounts = _Accounts();
+    final (server, _) = await start(tester, accounts);
+    await tester.until(() => sessionOf(tester).state.value.me.nick == 'maya');
+    openChannel(shellOf(tester), sessionOf(tester), '#vip');
+    await tester.untilShown('Log in to join this channel');
+    await tester.tap(find.text('Log in').last);
+    await tester.until(() => find.byType(TextFormField).evaluate().isNotEmpty);
+    await logIn(tester, 'hunter2');
+    await tester.until(() => isLoggedIn(tester));
+    await tester.until(() => hasJoined(server, '#vip'));
+    await tester.until(
+      () => find.text('Log in to join this channel').evaluate().isEmpty,
+    );
+
+    accounts.isOpen = false;
+    sessionOf(tester).send(const CommandPart(channel: '#vip'));
+    server.clients.last.say(':maya!u@h PART #vip');
+    await tester.pump(const Duration(milliseconds: 300));
+    openChannel(shellOf(tester), sessionOf(tester), '#vip');
+    await tester.untilShown('The server refused: Only for our members');
+    accounts.isOpen = true;
+    await tester.tapText('Try again');
+    await tester.until(() => find.text('Try again').evaluate().isEmpty);
+    await tester.leave();
+  });
+
   testWidgets('a password that cannot be saved says so', (tester) async {
     final (_, values) = await start(tester, _Accounts());
     final store = FlutterSecureStoragePlatform.instance as LockableKeyStore;
@@ -532,6 +602,16 @@ void main() {
       'Your password could not be saved. You will need it again next time',
     );
     expect(accountOf(values), 'maya');
+
+    // It is the only copy, so another form leaves it alone.
+    await openOwnMenu(tester, 'Change password');
+    await tester.untilShown('New password');
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+    expect(isLoggedIn(tester), isTrue);
+    store.isLocked = false;
+    await tester.tapText('Try again');
+    await tester.until(() => find.text('Try again').evaluate().isEmpty);
     await tester.leave();
   });
 

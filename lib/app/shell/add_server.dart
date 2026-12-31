@@ -34,7 +34,7 @@ void addServer(
         picked: picked?.link,
         link: link,
         name: picked?.name ?? '',
-        onSaved: (server, {required takesHistory}) {
+        onSaved: (server, {required historyFrom}) {
           startup.connections?.add(server);
           final channels = startup.values
               .of(Setting.joinedChannels, server: server)

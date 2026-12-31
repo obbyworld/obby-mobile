@@ -14,12 +14,21 @@ import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
+import 'package:obby_mobile/engine/transport/login.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../data/db/history_fixture.dart';
 import 'engine_fixture.dart';
 import 'scripted_server.dart';
+
+ProviderToken _token({String text = 't0ken', String provider = ''}) => (
+  secret: Secret(text),
+  issuer: 'https://id.example.test',
+  clientId: 'obby',
+  scopes: 'openid',
+  provider: provider,
+);
 
 void main() {
   setUpAll(drawFrames);
@@ -242,11 +251,10 @@ void main() {
             case ['AUTHENTICATE', 'IRCV3BEARER' || 'PLAIN']:
               client.say('AUTHENTICATE +');
             case ['AUTHENTICATE', final answer]:
-              final isToken = utf8
-                  .decode(base64.decode(answer))
-                  .contains('jwt');
+              final login = utf8.decode(base64.decode(answer));
+              final isToken = login.contains('jwt') || login.contains('opaque');
               client.say(
-                isToken && !isTaken
+                isToken && !isTaken || login.contains('refused')
                     ? ':irc.test 904 ada :No'
                     : ':irc.test 900 ada ada!u@h ada :Logged in\r\n'
                           ':irc.test 903 ada :Fine',
@@ -268,13 +276,14 @@ void main() {
     }
 
     final login = base64.encode(utf8.encode('\x00jwt\x00t0ken'));
-    const id = SecretId('one', .oauthToken);
+    SecretId secret(Phone phone, SecretKind kind) =>
+        secretOf(phone.values, 'one', kind);
 
     test(
       'brings the account that the server names, then our channels',
       () async {
         final (server, phone, session) = await start(isTaken: true);
-        session.signIn(const Secret('t0ken'));
+        session.signIn(_token());
         await soon(() => server.clients.length == 3);
         await soon(() => server.clients.last.heard.contains('JOIN #tea'));
         expect(server.clients[1].heard, contains('AUTHENTICATE $login'));
@@ -282,7 +291,10 @@ void main() {
         expect(server.clients.last.heard, contains('AUTHENTICATE $login'));
         expect(phone.values.of(Setting.account, server: 'one').value, 'ada');
         expect(phone.values.of(Setting.usesToken, server: 'one').value, isTrue);
-        expect((await phone.secrets.read(id))?.reveal(), 't0ken');
+        expect(
+          (await phone.secrets.read(secret(phone, .oauthToken)))?.reveal(),
+          't0ken',
+        );
       },
     );
 
@@ -291,8 +303,8 @@ void main() {
         isTaken: true,
         account: 'ada',
       );
-      const password = SecretId('one', .accountPassword);
-      session.signIn(const Secret('t0ken'));
+      final password = secret(phone, .accountPassword);
+      session.signIn(_token());
       await soon(() => server.clients.length == 3);
       await session.untilRegistered();
       expect(await phone.secrets.read(password), isNull);
@@ -305,7 +317,7 @@ void main() {
         saved = await phone.secrets.read(password);
       }
       expect(saved.reveal(), 'hunter2');
-      expect(await phone.secrets.read(id), isNull);
+      expect(await phone.secrets.read(secret(phone, .oauthToken)), isNull);
     });
 
     test('that the server refuses leaves the saved login as it was', () async {
@@ -313,15 +325,52 @@ void main() {
         isTaken: false,
         account: 'ada',
       );
-      session.signIn(const Secret('t0ken'));
+      session.signIn(_token());
       await session.problem.until((problem) => problem is LoginFailed);
       expect(server.clients.last.heard, isNot(contains('JOIN #tea')));
       expect(phone.values.of(Setting.account, server: 'one').value, 'ada');
       expect(phone.values.of(Setting.usesToken, server: 'one').value, isFalse);
-      expect(await phone.secrets.read(id), isNull);
+      expect(await phone.secrets.read(secret(phone, .oauthToken)), isNull);
       session.giveUpLogin();
       await soon(() => server.clients.last.heard.contains('JOIN #tea'));
       expect(server.clients.last.heard, contains('AUTHENTICATE PLAIN'));
+    });
+
+    test(
+      'that the server refuses leaves the saved provider as it was',
+      () async {
+        final home = base64.encode(utf8.encode('home\x00opaque\x00t0ken'));
+        final (server, phone, session) = await start(isTaken: true);
+        final provider = phone.values.of(Setting.tokenProvider, server: 'one');
+        session.signIn(_token(provider: 'home'));
+        await soon(() => server.clients.length == 3);
+        await soon(() => server.clients.last.heard.contains('JOIN #tea'));
+        await session.savedSecrets;
+        expect(provider.value, 'home');
+        session.signIn(_token(text: 'refused', provider: 'corp'));
+        await session.problem.until((problem) => problem is LoginFailed);
+        expect(provider.value, 'home');
+        session.giveUpLogin();
+        await soon(() => server.clients.last.heard.contains('JOIN #tea'));
+        expect(server.clients.last.heard, contains('AUTHENTICATE $home'));
+      },
+    );
+
+    test('stays with us until the key store has it', () async {
+      final (server, phone, session) = await start(isTaken: true);
+      phone.keyStore.refused = .oauthToken;
+      session.signIn(_token());
+      await soon(() => server.clients.last.heard.contains('JOIN #tea'));
+      await session.isPasswordUnsaved.until((isUnsaved) => isUnsaved);
+      expect(session.problem.value, isNull);
+      session.giveUpLogin();
+      phone.keyStore.refused = null;
+      session.savePasswordAgain();
+      await session.isPasswordUnsaved.until((isUnsaved) => !isUnsaved);
+      expect(
+        (await phone.secrets.read(secret(phone, .oauthToken)))?.reveal(),
+        't0ken',
+      );
     });
   });
 
@@ -454,6 +503,7 @@ void main() {
     final server = await ScriptedServer.start();
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
+    phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
     final session = (await phone.connect())['one']!;
     final joined = phone.values.of(Setting.joinedChannels, server: 'one');
     await session.untilRegistered();
@@ -494,6 +544,7 @@ void main() {
     final server = await ScriptedServer.start();
     final phone = await Phone.start()
       ..addServer('one', port: server.port);
+    phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
     final session = (await phone.connect())['one']!;
     var joined = phone.values.of(Setting.joinedChannels, server: 'one');
     await session.untilRegistered();

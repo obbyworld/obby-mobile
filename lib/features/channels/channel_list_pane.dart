@@ -48,7 +48,9 @@ class ChannelListPane extends StatefulWidget {
   final ValueChanged<bool> onShowDirects;
   final VoidCallback onAddChannel;
   final VoidCallback onAddDirect;
-  final VoidCallback onOpenNetworkMenu;
+
+  /// Null while there is nothing to connect with yet.
+  final VoidCallback? onOpenNetworkMenu;
   final VoidCallback onOpenOwnMenu;
   final VoidCallback? onSearch;
   final VoidCallback? onMentions;

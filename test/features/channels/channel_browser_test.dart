@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_browser.dart';
 import 'package:obby_mobile/features/channels/channel_directory.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
@@ -24,6 +25,41 @@ const _channels = [
 
 void main() {
   setUpAll(loadFonts);
+
+  testWidgets('only a list that we did not ask for counts as typed', (
+    tester,
+  ) async {
+    late final Session session;
+    late final ChannelDirectory directory;
+    var typed = 0;
+    await tester.runAsync(() async {
+      // The server lists its channels when we join one.
+      (_, session) = await connectedSession(
+        tester,
+        onSend: (command) => [
+          if (command is CommandJoin)
+            const ObbyEventChannelsListed(channels: _channels),
+        ],
+      );
+      directory = ChannelDirectory(session, patience: Duration.zero)
+        ..onTyped = (() => typed++)
+        ..load();
+      await pumpEventQueue();
+    });
+    expect(directory.hasFailed, isTrue);
+    Future<void> list() => tester.runAsync(() async {
+      session.send(const CommandJoin(channel: '#tea'));
+      await pumpEventQueue();
+    });
+
+    await list();
+    expect(directory.channels, hasLength(_channels.length));
+    expect(directory.hasFailed, isFalse);
+    expect(typed, 0);
+    await list();
+    expect(typed, 1);
+    directory.dispose();
+  });
 
   Future<void> open(
     WidgetTester tester, {

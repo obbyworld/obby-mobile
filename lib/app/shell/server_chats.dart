@@ -180,14 +180,17 @@ class _ServerChatsState extends State<ServerChats> {
       onShowDirects: (shows) => _of(Setting.showsPrivateChats).value = shows,
       onAddChannel: () => unawaited(_addChannel()),
       onAddDirect: () => unawaited(_addDirect()),
-      onOpenNetworkMenu: _showNetworkMenu,
+      onOpenNetworkMenu: switch (_session) {
+        final session? => () => _showNetworkMenu(session),
+        null => null,
+      },
       onOpenOwnMenu: _showOwnMenu,
       actionsFor: (id) =>
           _actionsFor(targets.firstWhere((target) => _fold(target.name) == id)),
       strips: [
         ...widget.strips,
         if ((_session, _news) case (final session?, final news?)) ...[
-          ProblemStrip(session, news),
+          ProblemStrip(session, news, widget.shell),
           NickStrip(session, news),
         ],
         for (final invite in _news?.invites.value ?? <ObbyEventInvited>[])
@@ -327,10 +330,8 @@ class _ServerChatsState extends State<ServerChats> {
   void _copy(String text) =>
       unawaited(Clipboard.setData(ClipboardData(text: text)));
 
-  void _showNetworkMenu() {
+  void _showNetworkMenu(Session session) {
     final l10n = L10n.of(context);
-    final session = _session;
-    if (session == null) return;
     final phase = phaseOf(_startup, widget.server);
     final bouncer = _of(Setting.bouncer).value;
     final isBouncer = _news?.networks.isBouncer ?? false;

@@ -7,13 +7,15 @@ import 'package:obby_mobile/app/shell/account_sheets.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
-import 'package:obby_mobile/engine/transport/endpoint.dart';
+import 'package:obby_mobile/engine/transport/login.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 import 'package:obby_mobile/ui/strips/action_strip.dart';
 import 'package:provider/provider.dart';
 
@@ -65,27 +67,42 @@ class RefusedStrip extends StatelessWidget {
   final String channel;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: news.refusals,
-    builder: (context, refusals, _) {
-      final refusal = refusals[session.fold(channel)];
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([news.refusals, session.state]),
+    builder: (context, _) {
+      final refusal = news.refusals.value[session.fold(channel)];
       if (refusal == null) return const SizedBox.shrink();
       final l10n = L10n.of(context);
+      final needsLogin =
+          refusal.code == _needsAccount &&
+          session.state.value.me.account == null;
       final (action, onAction) = switch (refusal.code) {
         _needsKey => (l10n.joinEnterKey, () => _askForKey(context)),
-        _needsAccount => (l10n.loginLogIn, () => openLogin(context, session)),
-        _ => (
-          l10n.startTryAgain,
-          () => session.send(CommandJoin(channel: channel)),
+        _ when needsLogin => (
+          l10n.loginLogIn,
+          () => unawaited(_logInAndJoin(context)),
         ),
+        _ => (l10n.startTryAgain, _join),
       };
       return ActionStrip(
-        _textOf(l10n, refusal),
+        refusal.code == _needsAccount && !needsLogin
+            ? l10n.accountRefused(shownName(refusal.text))
+            : _textOf(l10n, refusal),
         action: action,
         onAction: onAction,
       );
     },
   );
+
+  void _join() => session.send(CommandJoin(channel: channel));
+
+  Future<void> _logInAndJoin(BuildContext context) async {
+    final values = context.read<Startup>().values;
+    if (!await openLogin(context, session)) return;
+    // A login with a token connects once more, and then joins what is saved.
+    addChannel(values, session.server, channel, fold: session.fold);
+    _join();
+  }
 
   void _askForKey(BuildContext context) => unawaited(
     showObbySheet<void>(
@@ -106,7 +123,7 @@ class _KeyForm extends StatefulWidget {
   State<_KeyForm> createState() => _KeyFormState();
 }
 
-class _KeyFormState extends State<_KeyForm> with AccountRequests {
+class _KeyFormState extends State<_KeyForm> with SheetForm, AccountRequests {
   final _key = TextEditingController();
 
   @override
@@ -124,11 +141,9 @@ class _KeyFormState extends State<_KeyForm> with AccountRequests {
   Future<void> _join() async {
     final values = context.read<Startup>().values;
     final server = session.server;
-    final isSecure = Endpoint.of(values, server, now: DateTime.now()).isSecure;
-    if (!isSecure &&
-        !values.of(Setting.allowsPlainText, server: server).value &&
-        !await askToSendPlain(context)) {
-      return;
+    if (!maySendSecrets(values, server)) {
+      if (!await askToSendPlain(context)) return;
+      values.of(Setting.allowsPlainText, server: server).value = true;
     }
     if (!mounted) return;
     final answer = await ask(
@@ -154,7 +169,7 @@ class _KeyFormState extends State<_KeyForm> with AccountRequests {
               : _textOf(l10n, refusal),
         );
       case ObbyEventModelChanged():
-        Navigator.pop(context);
+        closeSheet();
       case _:
     }
   }

@@ -215,7 +215,9 @@ class _ChannelBrowserState extends State<ChannelBrowser> {
                   tooltip: l10n.browseFilters,
                   icon: const Icon(Icons.tune_rounded),
                   isSelected: _directory.filters.isNotEmpty,
-                  onPressed: () => _filter(offered),
+                  onPressed: _directory.isLoading
+                      ? null
+                      : () => _filter(offered),
                 ),
               if (_isConnected)
                 IconButton(

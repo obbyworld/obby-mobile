@@ -12,7 +12,8 @@ typedef TypedAddress = ({
 });
 
 /// The server a reader means with a host, a host and port, or a full address
-/// such as `wss://irc.example.org/socket`. Null when it is none of these.
+/// such as `wss://irc.example.org/socket`. Null when it is none of these, or
+/// has a query, which often holds a secret that we could not save as one.
 TypedAddress? typedAddress(String text) {
   final typed = text.trim();
   if (asciiHost(typed) case final host?) {
@@ -23,14 +24,15 @@ TypedAddress? typedAddress(String text) {
   final host = uri == null || uri.userInfo.isNotEmpty
       ? null
       : asciiHost(uri.host);
-  if (host == null || (uri!.hasPort && !isPort(uri.port))) return null;
+  if (host == null || uri!.hasQuery || uri.hasPort && !isPort(uri.port)) {
+    return null;
+  }
   if (!hasScheme) {
     return uri.hasPort && uri.path.isEmpty
         ? (host: host, port: uri.port, isSecure: null, webSocketPath: '')
         : null;
   }
-  final path = uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
-  final webSocketPath = path.startsWith('/') ? path : '/$path';
+  final webSocketPath = uri.path.startsWith('/') ? uri.path : '/${uri.path}';
   return switch (uri.scheme) {
     'ircs' => (
       host: host,

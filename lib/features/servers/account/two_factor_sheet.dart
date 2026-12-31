@@ -11,6 +11,7 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/privacy/hidden_from_capture.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 
@@ -24,7 +25,8 @@ class TwoFactorSheet extends StatefulWidget {
   State<TwoFactorSheet> createState() => _TwoFactorSheetState();
 }
 
-class _TwoFactorSheetState extends State<TwoFactorSheet> with AccountRequests {
+class _TwoFactorSheetState extends State<TwoFactorSheet>
+    with SheetForm, AccountRequests {
   late final StreamSubscription<void> _events;
   final _name = TextEditingController();
   final _code = TextEditingController();

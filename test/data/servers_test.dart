@@ -58,7 +58,7 @@ void main() {
       isKept: true,
     );
     await secrets.save(
-      SecretId(id, SecretKind.accountPassword),
+      secretOf(values, id, .accountPassword),
       const Secret('hunter2'),
     );
     final chat = (network: networkOf(values, id), target: '#general');
@@ -106,7 +106,9 @@ void main() {
       expect(await textsOf(store, 'work'), ['hello from work']);
     }
     expect(copies(), 1);
-    expect(keyStore.data.keys, ['["work","accountPassword"]']);
+    expect(keyStore.data.keys, [
+      '["work","accountPassword","irc.example.org:6697"]',
+    ]);
     expect(values.servers, ['work']);
     expect(values.of(Setting.servers).value, ['work']);
     expect(drafts.read('work', '#general').text, 'draft on work');

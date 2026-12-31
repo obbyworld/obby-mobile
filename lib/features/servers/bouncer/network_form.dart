@@ -5,6 +5,7 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
 
 /// Adds a network to the bouncer of [session], or changes [network].
 class NetworkForm extends StatefulWidget {
@@ -27,7 +28,8 @@ class NetworkForm extends StatefulWidget {
   State<NetworkForm> createState() => _NetworkFormState();
 }
 
-class _NetworkFormState extends State<NetworkForm> with AccountRequests {
+class _NetworkFormState extends State<NetworkForm>
+    with SheetForm, AccountRequests {
   late final Map<String, TextEditingController> _fields = {
     for (final name in const [
       'name',
@@ -67,7 +69,7 @@ class _NetworkFormState extends State<NetworkForm> with AccountRequests {
 
   Future<void> _submit() async {
     final attributes = _changes;
-    if (attributes.isEmpty) return Navigator.pop(context);
+    if (attributes.isEmpty) return closeSheet();
     if (_password.text.isNotEmpty &&
         !(_encrypts && widget.isSecure) &&
         !await askToSendPlain(context)) {
@@ -87,7 +89,7 @@ class _NetworkFormState extends State<NetworkForm> with AccountRequests {
               ? event.network.attributes['host'] == attributes['host']
               : event.network.id == id),
     );
-    if (answer != null && mounted) Navigator.pop(context);
+    if (answer != null && mounted) closeSheet();
   }
 
   @override

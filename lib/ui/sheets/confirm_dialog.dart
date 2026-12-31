@@ -9,31 +9,51 @@ Future<bool> confirmDestructive(
   required String title,
   required String action,
   String? message,
-}) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) {
-      final colors = ObbyColors.of(context);
-      return AlertDialog(
-        scrollable: true,
-        title: Text(title),
-        content: message == null ? null : Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(L10n.of(context).cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.danger,
-              foregroundColor: colors.onAccent,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(action),
-          ),
-        ],
-      );
-    },
-  );
-  return confirmed ?? false;
-}
+}) async =>
+    await askEither(
+      context,
+      title: title,
+      message: message,
+      no: L10n.of(context).cancel,
+      yes: action,
+      isDestructive: true,
+    ) ??
+    false;
+
+/// Asks a question with two answers, and gives back null when the reader goes
+/// back. It goes away together with the sheet that asks, by the same name.
+Future<bool?> askEither(
+  BuildContext context, {
+  required String title,
+  required String no,
+  required String yes,
+  String? message,
+  bool isDestructive = false,
+}) => showDialog<bool>(
+  context: context,
+  routeSettings: RouteSettings(name: ModalRoute.of(context)?.settings.name),
+  builder: (context) {
+    final colors = ObbyColors.of(context);
+    return AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      content: message == null ? null : Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(no),
+        ),
+        FilledButton(
+          style: isDestructive
+              ? FilledButton.styleFrom(
+                  backgroundColor: colors.danger,
+                  foregroundColor: colors.onAccent,
+                )
+              : null,
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(yes),
+        ),
+      ],
+    );
+  },
+);
