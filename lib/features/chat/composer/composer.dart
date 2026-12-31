@@ -669,7 +669,10 @@ class _ComposerState extends State<Composer> {
     _hasOffered = false;
     _wasSecret = _isSecret;
     _isHeldOpen = !_isSecret && _session.keys.value != .loading;
-    setState(() => _isHeld = true);
+    setState(() {
+      _notice = null;
+      _isHeld = true;
+    });
   }
 
   void _sendHeld() {
@@ -682,6 +685,8 @@ class _ComposerState extends State<Composer> {
     }
     if (!_goesOutLater || _problem.value != null) return;
     if (!_awaitsLock) return _send();
+    // What we say about it depends on the lock.
+    setState(() {});
     if (!_hasOffered && _isLockGone) {
       _hasOffered = true;
       _session.send(
@@ -700,13 +705,36 @@ class _ComposerState extends State<Composer> {
       !_session.keys.value.isBlocking &&
       !_waitsForEncryption([_readers]) &&
       switch (_encryption) {
-        EncryptionStateStopped() => true,
+        EncryptionStateStopped() => _undecided == null,
         EncryptionStateEstablished(:final peerClosed) => peerClosed,
         EncryptionStateNone() ||
         EncryptionStateNegotiating() ||
         EncryptionStateOfferReceived() ||
         EncryptionStateKeyChanged() => false,
       };
+
+  /// Why a private message cannot go before the reader decides something, or
+  /// null when the lock can close without them.
+  WithheldReason? get _undecided {
+    if (_session.keys.value.isBlocking) return .keysUnavailable;
+    final request = _session.encryptionRequests.value[_session.fold(_readers)];
+    if (request?.isRefused ?? false) return .notReady;
+    return switch (_encryption) {
+      EncryptionStateKeyChanged() => .keyChanged,
+      EncryptionStateOfferReceived() => .notReady,
+      EncryptionStateStopped(:final reason) => switch (reason) {
+        .sessionLost || .noResponse => null,
+        .rejected ||
+        .unsupportedVersion ||
+        .unsupportedServer ||
+        .notSeeded ||
+        .keysUnavailable => .notReady,
+      },
+      EncryptionStateNone() ||
+      EncryptionStateNegotiating() ||
+      EncryptionStateEstablished() => null,
+    };
+  }
 
   EncryptionState get _encryption =>
       _session.targetOf(_readers).value?.encryption ??
@@ -733,8 +761,9 @@ class _ComposerState extends State<Composer> {
 
   /// Nobody expects a command later, or a password for whoever has the name of
   /// a service by then.
-  bool get _goesOutLater =>
-      clock.now().isBefore(_heldUntil) &&
+  bool get _goesOutLater => clock.now().isBefore(_heldUntil) && _mayWait;
+
+  bool get _mayWait =>
       _call == null &&
       TypedCommand.read(_text.text) == null &&
       !canHoldSecret(_raw) &&
@@ -758,13 +787,21 @@ class _ComposerState extends State<Composer> {
   };
 
   String? _sayHeld(BuildContext context) => switch (_problem.value) {
+    _ when _goesOutAlone => L10n.of(context).composerSendsLater,
     null when !_awaitsLock => null,
-    null ||
-    .notConnected ||
-    .notInChannel when _goesOutLater => L10n.of(context).composerSendsLater,
-    null => L10n.of(context).composerWithheldNotReady,
+    null => withheldReason(_undecided ?? .notReady, L10n.of(context)),
     _ => _sayProblem(context),
   };
+
+  /// Whether what we hold still goes out without the reader.
+  bool get _goesOutAlone =>
+      _isHeld &&
+      _goesOutLater &&
+      switch (_problem.value) {
+        null => _awaitsLock && _undecided == null,
+        .notConnected || .notInChannel => true,
+        .notWritable => false,
+      };
 
   String? _sayFileProblem(BuildContext context) =>
       switch (_outbox.problemIn(_chat)) {
@@ -1017,6 +1054,15 @@ class _ComposerState extends State<Composer> {
     if (_session.isEncrypted != true && commands.any(isOperatorLogin)) {
       setState(() => _notice = L10n.of(context).accountNotEncrypted);
       return;
+    }
+    // The engine would give it back, and ask for the lock that it waits for.
+    if (saysHere &&
+        _mayWait &&
+        _awaitsLock &&
+        _undecided == null &&
+        (_isHeld || !_waitsForEncryption([_readers]))) {
+      _hold();
+      return _sendHeld();
     }
     _isHeld = false;
     if (_againstEncryption(commands) case final reason?) {

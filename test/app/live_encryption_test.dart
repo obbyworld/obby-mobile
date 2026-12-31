@@ -276,6 +276,42 @@ void main() {
     });
   }
 
+  testWidgets('the first text after a restart waits until the lock closes', (
+    tester,
+  ) async {
+    final (server, iris) = await open(tester);
+    iris.send(
+      const CommandEncryption(nick: 'maya', action: EncryptionActionStart()),
+    );
+    await tester.tapText('Accept');
+    await untilLock(tester, 'Encrypted, not verified');
+    Future<void> restart() async {
+      await tester.leave();
+      await tester.open(folders);
+      await untilLock(tester, 'Encryption stopped');
+    }
+
+    await restart();
+    await say(tester, 'only for iris');
+    await tester.draw(
+      iris.untilSaved('maya', (texts) => texts.contains('only for iris')),
+    );
+    await untilLock(tester, 'Encrypted, not verified');
+    expect(find.text('Try again'), findsNothing);
+
+    await tester.draw(other.disconnect());
+    await restart();
+    await say(tester, 'still a secret');
+    await tester.untilShown('Sends when the chat is ready');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Sends when the chat is ready'), findsOne);
+    expect(find.widgetWithText(TextField, 'still a secret'), findsOne);
+    expect(find.byType(WaitingRow), findsNothing);
+    expect(wasPlain(server, 'only for iris'), isFalse);
+    expect(wasPlain(server, 'still a secret'), isFalse);
+    await tester.leave();
+  });
+
   testWidgets('a voice message goes out as one encrypted file', (tester) async {
     final microphone = RecordPlatform.instance = FakeRecorder();
     final uploaded = <List<int>>[];
@@ -427,7 +463,7 @@ void main() {
     await tester.tap(lock('Not encrypted'));
     await tester.tapText('Encrypt this chat');
     await closeSheet(tester);
-    await say(tester, 'my secret');
+    await say(tester, '/me has a secret');
     await tester.untilShown('Try again');
     server = await failOffline(tester, server);
     await end(tester, 'Cancel encryption');
