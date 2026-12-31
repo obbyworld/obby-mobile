@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Klasör oluştur",
   "channelsDeleteFolder": "Klasörü sil",
   "channelsDisconnect": "Bağlantıyı Kes",
+  "channelsDraft": "Taslak",
   "channelsFolderName": "Klasör adı",
   "channelsHeading": "Kanallar",
   "channelsInCall": "{userCount} kişi aramada",

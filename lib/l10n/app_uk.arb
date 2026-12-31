@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Створити папку",
   "channelsDeleteFolder": "Видалити папку",
   "channelsDisconnect": "Від'єднатися",
+  "channelsDraft": "Чернетка",
   "channelsFolderName": "Назва папки",
   "channelsHeading": "Канали",
   "channelsInCall": "{userCount} у дзвінку",

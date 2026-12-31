@@ -253,7 +253,7 @@ class _PictureViewerState extends State<PictureViewer>
         url,
         // One that failed starts over when the reader asks again.
         key: ValueKey((index, url, tries)),
-        text: picture.text,
+        text: calledIn(picture) ?? L10n.of(context).mediaImage,
         gate: widget.gate,
         onTap: onTap,
         onRetry: (movedTo) => widget.onRetry(context, picture, movedTo),

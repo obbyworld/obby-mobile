@@ -255,6 +255,7 @@
   "channelsCreateFolder": "建立資料夾",
   "channelsDeleteFolder": "刪除資料夾",
   "channelsDisconnect": "断开连接",
+  "channelsDraft": "草稿",
   "channelsFolderName": "資料夾名稱",
   "channelsHeading": "頻道",
   "channelsInCall": "{userCount} 人通話中",

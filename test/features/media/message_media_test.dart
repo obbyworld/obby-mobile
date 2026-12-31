@@ -373,6 +373,20 @@ void main() {
     semantics.dispose();
   });
 
+  testMedia('a screen reader hears no name that only the file host made', (
+    tester,
+    rig,
+  ) async {
+    const name = '1798728829091898719-8f7d8c2e.png';
+    await rig.show(tester, [
+      demoMessage('iris', '$files/$name'),
+      demoMessage('theo', '![my cat]($files/$name)'),
+    ]);
+    expect(find.bySemanticsLabel('Image'), findsOne);
+    expect(find.bySemanticsLabel(RegExp(name)), findsNothing);
+    expect(find.bySemanticsLabel('my cat'), findsOne);
+  });
+
   testMedia('an emoji is drawn once its list and its picture are here', (
     tester,
     rig,

@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Creaţi folder",
   "channelsDeleteFolder": "Șterge folderul",
   "channelsDisconnect": "Deconectează",
+  "channelsDraft": "Ciornă",
   "channelsFolderName": "Numele folderului",
   "channelsHeading": "Canale",
   "channelsInCall": "{userCount} în apel",

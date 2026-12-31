@@ -52,6 +52,7 @@ class ChatRow extends StatelessWidget {
     final (:unread, :mentions) = rows.unreadOf(id);
     final hasUnread = unread > 0 || mentions > 0;
     final isStrong = hasUnread && !_isMuted;
+    final hasDraft = !_isSelected && rows.model.drafts.contains(id);
     return ListRow(
       phase: phase,
       isSelected: _isSelected,
@@ -69,6 +70,7 @@ class ChatRow extends StatelessWidget {
             ?realName,
             l10n.channelsInCall(callers.length),
           ],
+          if (hasDraft) l10n.channelsDraft,
         ],
         unread: unread,
         mentions: mentions,
@@ -80,6 +82,7 @@ class ChatRow extends StatelessWidget {
       trailing: [
         if (rows.model.pinned.contains(id) && !target.isChannel)
           Icon(Icons.push_pin_outlined, size: 18, color: muted),
+        if (hasDraft) Icon(Icons.edit_outlined, size: 18, color: muted),
         if (_isSelected)
           RowOptionsButton(onPressed: onOptions)
         else if (hasUnread)

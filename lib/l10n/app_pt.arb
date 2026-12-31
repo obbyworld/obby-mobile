@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Criar pasta",
   "channelsDeleteFolder": "Excluir pasta",
   "channelsDisconnect": "Desconectar",
+  "channelsDraft": "Rascunho",
   "channelsFolderName": "Nome da pasta",
   "channelsHeading": "Canais",
   "channelsInCall": "{userCount} em chamada",

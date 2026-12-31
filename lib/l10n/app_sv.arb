@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Skapa mapp",
   "channelsDeleteFolder": "Ta bort mapp",
   "channelsDisconnect": "Koppla från",
+  "channelsDraft": "Utkast",
   "channelsFolderName": "Mappnamn",
   "channelsHeading": "Kanaler",
   "channelsInCall": "{userCount} i samtal",

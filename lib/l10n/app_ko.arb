@@ -255,6 +255,7 @@
   "channelsCreateFolder": "폴더 생성",
   "channelsDeleteFolder": "폴더 삭제",
   "channelsDisconnect": "연결 끊기",
+  "channelsDraft": "초안",
   "channelsFolderName": "폴더 이름",
   "channelsHeading": "채널",
   "channelsInCall": "통화 중 {userCount}명",

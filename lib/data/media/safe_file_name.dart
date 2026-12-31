@@ -23,6 +23,33 @@ String safeFileName(String name, MediaFormat? format) {
   return '${short.isEmpty ? format?.kind.name ?? 'file' : short}$ending';
 }
 
+final _onlyNumbers = RegExp(r'^[\da-f\s._~(){}-]*$');
+final _uuid = RegExp(r'[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}');
+final _longNumber = RegExp(r'^\d{10,}$');
+final _date = RegExp(
+  r'^(19|20)\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(\d{4}|\d{6})$',
+);
+
+/// Letters and digits that take turns, unlike in cafe2026.
+final _hash = RegExp(r'\d[a-f]+\d+[a-f]|[a-f]\d+[a-f]+\d');
+
+/// Whether only a file host can have picked this [name], since nobody reads
+/// anything in it: a long number, a hash or a UUID.
+bool isNameOfHost(String name) {
+  final dot = name.lastIndexOf('.');
+  final stem = (dot < 0 ? name : name.substring(0, dot)).toLowerCase();
+  if (stem.isEmpty) return true;
+  if (!_onlyNumbers.hasMatch(stem)) return false;
+  return _uuid.hasMatch(stem) ||
+      stem
+          .split(RegExp(r'[^\da-f]'))
+          .any(
+            (part) =>
+                part.length >= 8 && _hash.hasMatch(part) ||
+                _longNumber.hasMatch(part) && !_date.hasMatch(part),
+          );
+}
+
 /// How the names of voice messages start, ours and those of other clients.
 const voiceMessage = 'voice-message';
 

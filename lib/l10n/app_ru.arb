@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Создать папку",
   "channelsDeleteFolder": "Удалить папку",
   "channelsDisconnect": "Отключиться",
+  "channelsDraft": "Черновик",
   "channelsFolderName": "Название папки",
   "channelsHeading": "Каналы",
   "channelsInCall": "{userCount} в звонке",

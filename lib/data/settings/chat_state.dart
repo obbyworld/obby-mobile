@@ -61,6 +61,10 @@ final class Draft {
   bool get isEmpty =>
       text.isEmpty && later.isEmpty && answered == null && attachments.isEmpty;
 
+  /// Whether it holds more than whom it answers.
+  bool get hasContent =>
+      text.trim().isNotEmpty || later.isNotEmpty || attachments.isNotEmpty;
+
   /// The same draft after the person [from] changed their name to [to].
   Draft renamed(
     CaseFolded from,

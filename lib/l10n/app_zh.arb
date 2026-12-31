@@ -255,6 +255,7 @@
   "channelsCreateFolder": "创建文件夹",
   "channelsDeleteFolder": "删除文件夹",
   "channelsDisconnect": "断开连接",
+  "channelsDraft": "草稿",
   "channelsFolderName": "文件夹名称",
   "channelsHeading": "频道",
   "channelsInCall": "{userCount} 人通话中",

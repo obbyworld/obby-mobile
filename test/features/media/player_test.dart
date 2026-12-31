@@ -96,6 +96,22 @@ void main() {
     expect(find.text('voice-memo.mp3'), findsOne);
   });
 
+  testMedia('a name that only the file host made is not shown', (
+    tester,
+    rig,
+  ) async {
+    const name = '1798728829091898719-8f7d8c2e';
+    rig.serve('/$name.aac', _mp3);
+    await rig.show(tester, [
+      demoMessage('iris', '$files/$name.aac'),
+      demoMessage('theo', '$files/$name.mp4'),
+    ]);
+    expect(find.text('Audio'), findsOne);
+    expect(find.text('Video'), findsOne);
+    expect(find.textContaining(name), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(name)), findsNothing);
+  });
+
   testMedia('a sound can be moved to another time', (tester, rig) async {
     rig.serve('/a.mp3', _mp3);
     await rig.show(tester, [demoMessage('iris', '$files/a.mp3')]);

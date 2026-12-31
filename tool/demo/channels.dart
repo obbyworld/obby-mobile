@@ -100,6 +100,7 @@ class _ChannelsDemoState extends State<ChannelsDemo> {
       fold: _fold,
       order: _isBig ? _bigOrder : _smallOrder,
       muted: const {'#rust', '#averyveryverylongchannelnamewithoutanybreaks'},
+      drafts: const {'#design', '#help', '#meetups'},
       showsDirects: _showsDirects,
       hasNewNotices: true,
       mentions: 3,

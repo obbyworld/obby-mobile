@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -91,6 +92,9 @@ class _ServerChatsState extends State<ServerChats> {
   ValueNotifier<bool> _isMuted(CaseFolded chat) =>
       _values.of(Setting.muted, server: widget.server, chat: chat);
 
+  ValueListenable<bool> _hasDraft(CaseFolded chat) =>
+      _startup.drafts.isWaiting(widget.server, chat);
+
   CaseFolded _fold(String name) => foldName(_values, widget.server, name);
 
   List<TargetSummary> get _targets => switch (_session?.targets.value) {
@@ -143,7 +147,10 @@ class _ServerChatsState extends State<ServerChats> {
           _of(Setting.channelTree),
           _of(Setting.pinnedChats),
           _of(Setting.showsPrivateChats),
-          for (final target in targets) _isMuted(_fold(target.name)),
+          for (final target in targets) ...[
+            _isMuted(_fold(target.name)),
+            _hasDraft(_fold(target.name)),
+          ],
         ]),
         builder: (context, _) =>
             WhileVisible(builder: (context) => _pane(targets)),
@@ -172,6 +179,10 @@ class _ServerChatsState extends State<ServerChats> {
         muted: {
           for (final target in targets)
             if (_fold(target.name) case final id when _isMuted(id).value) id,
+        },
+        drafts: {
+          for (final target in targets)
+            if (_fold(target.name) case final id when _hasDraft(id).value) id,
         },
         pinned: {..._of(Setting.pinnedChats).value},
         showsDirects: _of(Setting.showsPrivateChats).value,
