@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Limite de disco do histórico",
   "settingsHistoryLimitAbout": "As mensagens mais antigas são excluídas primeiro",
   "settingsIgnoreAbout": "Use * para curingas. Exemplos: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Formato de padrão inválido. Use o formato nick!user@host (curingas * permitidos)",
+  "settingsIgnoreInvalid": "Formato de padrão inválido. Use o formato nick!*@host (curingas * permitidos)",
   "settingsIgnoreList": "Lista de ignorados",
   "settingsKeepHistory": "Manter o histórico de conversas neste dispositivo",
   "settingsKeepHistoryAbout": "Mensagens privadas criptografadas nunca são salvas",

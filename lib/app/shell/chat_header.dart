@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/settings/ignore_list.dart';
 import 'package:obby_mobile/features/channels/chat_facts.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/after_wait.dart';
@@ -15,6 +16,7 @@ class ChatHeader extends StatelessWidget {
     required TargetSummary this.target,
     required this.id,
     required this.phase,
+    this.ignored,
     this.pictures,
     this.onTap,
     this.onSearch,
@@ -28,6 +30,7 @@ class ChatHeader extends StatelessWidget {
     : target = null,
       id = '',
       phase = .registered,
+      ignored = null,
       pictures = null,
       onTap = null,
       onSearch = null,
@@ -42,6 +45,9 @@ class ChatHeader extends StatelessWidget {
   final String id;
 
   final ConnectionPhase phase;
+
+  /// Whose typing nobody wants to see.
+  final IgnoreList? ignored;
   final AvatarBuilder? pictures;
   final VoidCallback? onTap;
   final VoidCallback? onSearch;
@@ -116,12 +122,16 @@ class ChatHeader extends StatelessWidget {
     final l10n = L10n.of(context);
     final small = Theme.of(context).textTheme.bodySmall!;
     final detail = _detail(l10n, target);
+    final typing = [
+      for (final nick in target.typing)
+        if (!(ignored?.hides(nick) ?? false)) nick,
+    ];
     return switch (phase) {
-      ConnectionPhase.registered when target.typing.isNotEmpty => Semantics(
-        label: '${_typing(l10n, target.typing)}, $detail',
+      ConnectionPhase.registered when typing.isNotEmpty => Semantics(
+        label: '${_typing(l10n, typing)}, $detail',
         excludeSemantics: true,
         child: OneLine(
-          _typing(l10n, target.typing),
+          _typing(l10n, typing),
           style: small.copyWith(color: ObbyColors.of(context).accent),
         ),
       ),

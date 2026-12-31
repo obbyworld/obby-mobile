@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Limite d'espace disque pour l'historique",
   "settingsHistoryLimitAbout": "Les messages les plus anciens sont supprimés en premier",
   "settingsIgnoreAbout": "Utilisez * comme joker. Exemples : baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Format de modèle invalide. Utilisez le format nick!user@host (jokers * autorisés)",
+  "settingsIgnoreInvalid": "Format de modèle invalide. Utilisez le format nick!*@host (jokers * autorisés)",
   "settingsIgnoreList": "Liste d'ignorés",
   "settingsKeepHistory": "Conserver l'historique des conversations sur cet appareil",
   "settingsKeepHistoryAbout": "Les messages privés chiffrés ne sont jamais enregistrés",

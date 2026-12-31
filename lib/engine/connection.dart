@@ -24,7 +24,7 @@ final class Connection {
     required HistoryStore memory,
     required Set<CaseFolded> inMemory,
     required NetworkKey? missedOwner,
-    required bool keepsHistory,
+    required SavingRules rules,
     required String? keys,
   }) : engine = setUp.engine,
        network = setUp.network,
@@ -38,7 +38,7 @@ final class Connection {
       inMemory: inMemory,
       missedOwner: missedOwner,
       casemapping: setUp.casemapping,
-      keepsHistory: keepsHistory,
+      rules: rules,
       mayKeep: client.mayKeep,
       onSaved: (changes, diskResult) =>
           _report(HistorySaved(engine, changes, diskResult)),
@@ -125,9 +125,9 @@ final class Connection {
   }
 
   /// Ends when everything is saved.
-  Future<void> close() async {
+  Future<void> close([CommandQuit quit = const CommandQuit()]) async {
     _stopTrying();
-    if (_isLinked) _driver.send(const CommandQuit());
+    if (_isLinked) _driver.send(quit);
     // The last events are still on their way to us and can hold new keys.
     await Future<void>.delayed(Duration.zero);
     unawaited(_events.cancel());

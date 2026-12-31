@@ -11,6 +11,7 @@ import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:sqlite3/sqlite3.dart' show Database, sqlite3;
 
 import '../data/db/history_fixture.dart';
+import 'engine_fixture.dart';
 
 /// Set `SEEDS=2000`, and `FROM` for the first one, to look further than the
 /// few we always try.
@@ -70,6 +71,7 @@ final class _World {
   int _now = 1000;
   int _count = 0;
   bool _keepsHistory = true;
+  SavingRules get _rules => rulesWith(keepsHistory: _keepsHistory);
   bool _mayKeep = true;
   bool _refuses = false;
 
@@ -100,7 +102,7 @@ final class _World {
     network: network,
     inMemory: {},
     casemapping: 'ascii',
-    keepsHistory: _keepsHistory,
+    rules: _rules,
     mayKeep: (_) => _mayKeep,
     onSaved: (_, _) {},
     pauseAfterRefusal: const Duration(milliseconds: 10),
@@ -157,7 +159,8 @@ final class _World {
         _saver.renameChat(_name, to);
         _name = to;
       case .toggleHistory:
-        _saver.keepsHistory = _keepsHistory = !_keepsHistory;
+        _keepsHistory = !_keepsHistory;
+        _saver.rules = _rules;
         log.add('history $_keepsHistory');
       case .toggleMayKeep:
         _mayKeep = !_mayKeep;

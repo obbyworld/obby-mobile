@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "기록 디스크 한도",
   "settingsHistoryLimitAbout": "가장 오래된 메시지부터 삭제됩니다",
   "settingsIgnoreAbout": "와일드카드로 *를 사용하세요. 예: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "잘못된 패턴 형식입니다. nick!user@host 형식을 사용하세요 (와일드카드 * 허용)",
+  "settingsIgnoreInvalid": "잘못된 패턴 형식입니다. nick!*@host 형식을 사용하세요 (와일드카드 * 허용)",
   "settingsIgnoreList": "무시 목록",
   "settingsKeepHistory": "이 기기에 채팅 기록 보관",
   "settingsKeepHistoryAbout": "암호화된 개인 메시지는 저장되지 않습니다",

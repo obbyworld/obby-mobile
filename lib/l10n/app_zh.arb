@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "历史磁盘上限",
   "settingsHistoryLimitAbout": "最旧的消息会最先被删除",
   "settingsIgnoreAbout": "用 * 作通配符。示例：baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "无效的模式格式，请使用 nick!user@host 格式（允许通配符 *）",
+  "settingsIgnoreInvalid": "无效的模式格式，请使用 nick!*@host 格式（允许通配符 *）",
   "settingsIgnoreList": "忽略列表",
   "settingsKeepHistory": "在此设备上保留聊天历史",
   "settingsKeepHistoryAbout": "加密的私信永远不会保存",

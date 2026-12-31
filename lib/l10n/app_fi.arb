@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Historian levytilaraja",
   "settingsHistoryLimitAbout": "Vanhimmat viestit poistetaan ensin",
   "settingsIgnoreAbout": "Käytä * jokerimerkkinä. Esimerkkejä: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Virheellinen mallimuoto. Käytä nick!käyttäjä@isäntä-muotoa (jokerimerkit * sallittu)",
+  "settingsIgnoreInvalid": "Virheellinen mallimuoto. Käytä nick!*@isäntä-muotoa (jokerimerkit * sallittu)",
   "settingsIgnoreList": "Estolistа",
   "settingsKeepHistory": "Säilytä keskusteluhistoria tällä laitteella",
   "settingsKeepHistoryAbout": "Salattuja yksityisviestejä ei koskaan tallenneta",

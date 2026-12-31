@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Limit místa na disku pro historii",
   "settingsHistoryLimitAbout": "Nejstarší zprávy se mažou jako první",
   "settingsIgnoreAbout": "Použijte * pro zástupné znaky. Příklady: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Neplatný formát vzoru. Použijte formát nick!user@host (jsou povoleny zástupné znaky *)",
+  "settingsIgnoreInvalid": "Neplatný formát vzoru. Použijte formát nick!*@host (jsou povoleny zástupné znaky *)",
   "settingsIgnoreList": "Seznam ignorovaných",
   "settingsKeepHistory": "Uchovávat historii chatu v tomto zařízení",
   "settingsKeepHistoryAbout": "Zašifrované soukromé zprávy se nikdy neukládají",

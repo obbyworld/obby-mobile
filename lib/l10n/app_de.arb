@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Speicherlimit für den Verlauf",
   "settingsHistoryLimitAbout": "Die ältesten Nachrichten werden zuerst gelöscht",
   "settingsIgnoreAbout": "* als Platzhalter verwenden. Beispiele: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Ungültiges Musterformat. Verwenden Sie nick!user@host (Platzhalter * erlaubt)",
+  "settingsIgnoreInvalid": "Ungültiges Musterformat. Verwenden Sie nick!*@host (Platzhalter * erlaubt)",
   "settingsIgnoreList": "Ignorierliste",
   "settingsKeepHistory": "Chatverlauf auf diesem Gerät behalten",
   "settingsKeepHistoryAbout": "Verschlüsselte Privatnachrichten werden nie gespeichert",

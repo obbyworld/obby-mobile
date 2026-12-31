@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Limita de disc pentru istoric",
   "settingsHistoryLimitAbout": "Cele mai vechi mesaje sunt șterse primele",
   "settingsIgnoreAbout": "Folosiți * pentru wildcard. Exemple: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Format model invalid. Folosiți formatul nick!user@host (caractere wildcard * permise)",
+  "settingsIgnoreInvalid": "Format model invalid. Folosiți formatul nick!*@host (caractere wildcard * permise)",
   "settingsIgnoreList": "Listă de ignorați",
   "settingsKeepHistory": "Păstrează istoricul conversațiilor pe acest dispozitiv",
   "settingsKeepHistoryAbout": "Mesajele private criptate nu sunt salvate niciodată",

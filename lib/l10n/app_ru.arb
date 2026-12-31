@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Лимит дискового пространства для истории",
   "settingsHistoryLimitAbout": "Самые старые сообщения удаляются первыми",
   "settingsIgnoreAbout": "Используйте * в качестве маски. Примеры: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Неверный формат шаблона. Используйте формат nick!user@host (допускаются маски *)",
+  "settingsIgnoreInvalid": "Неверный формат шаблона. Используйте формат nick!*@host (допускаются маски *)",
   "settingsIgnoreList": "Список игнорирования",
   "settingsKeepHistory": "Хранить историю чатов на этом устройстве",
   "settingsKeepHistoryAbout": "Зашифрованные личные сообщения никогда не сохраняются",

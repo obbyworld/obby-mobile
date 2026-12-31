@@ -9,7 +9,7 @@ String? _text(List<ChatMessage> messages) {
   final lines = linesOf(
     demoSaved(messages),
     fold: (nick) => nick,
-    shows: (_) => true,
+    hides: (_) => false,
   );
   return eventTextOf(
     lines.single,

@@ -75,7 +75,7 @@ void main() {
               for (final line in linesOf(
                 demoSaved([message]),
                 fold: scope.fold,
-                shows: (_) => true,
+                hides: (_) => false,
               ))
                 ChatRow(line, scope: scope),
             ],

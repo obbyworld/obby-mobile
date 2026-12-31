@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/settings/mention_words.dart';
 import 'package:obby_mobile/ui/message_text/code_colors.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
@@ -13,7 +14,7 @@ Duration _fastest(void Function(MessageParser parser) work) {
   for (var round = 0; round < 8; round++) {
     final parser = MessageParser(
       linkLabel: ChatLink.labelOf,
-      names: ['bob'],
+      names: mentionPattern(['bob'], (text) => text.toLowerCase()),
       fold: (text) => text.toLowerCase(),
     );
     final watch = Stopwatch()..start();

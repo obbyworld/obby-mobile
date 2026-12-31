@@ -616,7 +616,7 @@
   "settingsHistoryLimit": "History disk limit",
   "settingsHistoryLimitAbout": "The oldest messages are deleted first",
   "settingsIgnoreAbout": "Use * for wildcards. Examples: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Invalid pattern format. Use nick!user@host format (wildcards * allowed)",
+  "settingsIgnoreInvalid": "Invalid pattern format. Use nick!*@host format (wildcards * allowed)",
   "settingsIgnoreList": "Ignore List",
   "settingsKeepHistory": "Keep chat history on this device",
   "settingsKeepHistoryAbout": "Encrypted private messages are never saved",

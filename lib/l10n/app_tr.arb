@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Geçmiş disk sınırı",
   "settingsHistoryLimitAbout": "En eski mesajlar önce silinir",
   "settingsIgnoreAbout": "Joker karakter için * kullanın. Örnekler: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Geçersiz desen biçimi. nick!user@host biçimini kullanın (joker karakter * kullanılabilir)",
+  "settingsIgnoreInvalid": "Geçersiz desen biçimi. nick!*@host biçimini kullanın (joker karakter * kullanılabilir)",
   "settingsIgnoreList": "Engelleme Listesi",
   "settingsKeepHistory": "Sohbet geçmişini bu cihazda tut",
   "settingsKeepHistoryAbout": "Şifreli özel mesajlar asla kaydedilmez",

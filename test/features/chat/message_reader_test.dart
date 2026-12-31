@@ -55,7 +55,7 @@ void main() {
               for (final line in linesOf(
                 demoSaved([demoMessage('ada', text, msgid: msgid)]),
                 fold: scope.fold,
-                shows: (_) => true,
+                hides: (_) => false,
               ))
                 ChatRow(line, scope: scope),
             ],

@@ -16,9 +16,17 @@ import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
+
+SavingRules rulesWith({
+  bool keepsHistory = true,
+  List<String> ignored = const [],
+  List<String> mentionWords = const [],
+}) =>
+    (keepsHistory: keepsHistory, ignored: ignored, mentionWords: mentionWords);
 
 /// Draws frames as a phone does. `testWidgets` would stop the clock.
 void drawFrames() {

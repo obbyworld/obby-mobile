@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Diskgräns för historik",
   "settingsHistoryLimitAbout": "De äldsta meddelandena raderas först",
   "settingsIgnoreAbout": "Använd * som jokertecken. Exempel: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Ogiltigt mönsterformat. Använd formatet nick!user@host (jokertecken * tillåts)",
+  "settingsIgnoreInvalid": "Ogiltigt mönsterformat. Använd formatet nick!*@host (jokertecken * tillåts)",
   "settingsIgnoreList": "Ignorera-lista",
   "settingsKeepHistory": "Behåll chatthistorik på denna enhet",
   "settingsKeepHistoryAbout": "Krypterade privata meddelanden sparas aldrig",

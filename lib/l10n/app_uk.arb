@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Ліміт дискового простору для історії",
   "settingsHistoryLimitAbout": "Найстаріші повідомлення видаляються першими",
   "settingsIgnoreAbout": "Використовуйте * для шаблонів. Приклади: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Недійсний формат шаблону. Використовуйте формат nick!user@host (дозволені символи * як шаблони)",
+  "settingsIgnoreInvalid": "Недійсний формат шаблону. Використовуйте формат nick!*@host (дозволені символи * як шаблони)",
   "settingsIgnoreList": "Список ігнорування",
   "settingsKeepHistory": "Зберігати історію чатів на цьому пристрої",
   "settingsKeepHistoryAbout": "Зашифровані приватні повідомлення ніколи не зберігаються",

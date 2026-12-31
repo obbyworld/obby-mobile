@@ -8,6 +8,7 @@ import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
+import 'package:obby_mobile/data/settings/mention_words.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/live_value.dart';
@@ -108,6 +109,7 @@ class _ChatViewState extends State<ChatView> {
     _values.of(Setting.showNickChanges),
     _values.of(Setting.highlightMentions),
     _values.of(Setting.mentionWords),
+    _values.of(Setting.ignoreList),
     _values.of(Setting.renderMarkdown),
     _values.of(Setting.swipeToReply),
     ?widget.mediaChanges,
@@ -358,24 +360,30 @@ class _ChatViewState extends State<ChatView> {
     return itemsOf(
       history.windows,
       fold: _session.fold,
-      shows: _shows,
+      hides: _hides(),
       sends: history.sends,
       messageOf: _messageOf,
       marked: _marked,
     );
   }
 
-  bool _shows(MessageKind kind) {
-    bool isOn(Setting<bool> setting) =>
-        _values.of(Setting.showEvents).value && _values.of(setting).value;
-    return switch (kind) {
-      MessageKindPrivmsg() || MessageKindNotice() || MessageKindCtcp() => true,
-      MessageKindJoin() || MessageKindPart() => isOn(Setting.showJoinsParts),
-      MessageKindQuit() => isOn(Setting.showQuits),
-      MessageKindKick() => isOn(Setting.showKicks),
-      MessageKindNick() => isOn(Setting.showNickChanges),
-      MessageKindTopic() || MessageKindMode() => isOn(Setting.showEvents),
-    };
+  bool Function(ChatMessage message) _hides() {
+    final ignored = _session.ignored;
+    bool isOff(Setting<bool> setting) =>
+        !_values.of(Setting.showEvents).value || !_values.of(setting).value;
+    return (message) =>
+        ignored.hidesMessage(message) ||
+        switch (message.kind) {
+          MessageKindPrivmsg() ||
+          MessageKindNotice() ||
+          MessageKindCtcp() => false,
+          MessageKindJoin() ||
+          MessageKindPart() => isOff(Setting.showJoinsParts),
+          MessageKindQuit() => isOff(Setting.showQuits),
+          MessageKindKick() => isOff(Setting.showKicks),
+          MessageKindNick() => isOff(Setting.showNickChanges),
+          MessageKindTopic() || MessageKindMode() => isOff(Setting.showEvents),
+        };
   }
 
   /// Looks like what the server will send back.
@@ -423,12 +431,12 @@ class _ChatViewState extends State<ChatView> {
         linkLabel: ChatLink.labelOf,
         readsMarkdown: _values.of(Setting.renderMarkdown).value,
         fold: _session.fold,
-        names: [
-          if (marksMentions) ...[
-            me.nick,
-            ..._values.of(Setting.mentionWords).value,
-          ],
-        ],
+        names: marksMentions
+            ? mentionPattern([
+                me.nick,
+                ..._values.of(Setting.mentionWords).value,
+              ], _session.fold)
+            : null,
       ),
       avatars: widget.avatars,
       onReplyTo: (msgid) => unawaited(_goTo(msgid)),

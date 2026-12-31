@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/settings/mention_words.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
@@ -10,14 +11,16 @@ MessageParser _parser({
 }) => MessageParser(
   linkLabel: ChatLink.labelOf,
   readsMarkdown: readsMarkdown,
-  names: names,
+  names: mentionPattern(names, _fold),
   mostCharacters: mostCharacters,
-  fold: (text) => text
-      .toLowerCase()
-      .replaceAll('[', '{')
-      .replaceAll(']', '}')
-      .replaceAll(r'\', '|'),
+  fold: _fold,
 );
+
+String _fold(String text) => text
+    .toLowerCase()
+    .replaceAll('[', '{')
+    .replaceAll(']', '}')
+    .replaceAll(r'\', '|');
 
 /// One line per block, with each styled part as `<what|text>`.
 String _shape(MessageBlock block) => switch (block) {

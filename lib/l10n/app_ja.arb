@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "履歴のディスク上限",
   "settingsHistoryLimitAbout": "古いメッセージから順に削除されます",
   "settingsIgnoreAbout": "ワイルドカードには * を使用してください。例：baduser!*@*、*!*@spammer.com、troll*!*@*",
-  "settingsIgnoreInvalid": "無効なパターン形式です。nick!user@host 形式を使用してください（ワイルドカード * 使用可）",
+  "settingsIgnoreInvalid": "無効なパターン形式です。nick!*@host 形式を使用してください（ワイルドカード * 使用可）",
   "settingsIgnoreList": "無視リスト",
   "settingsKeepHistory": "チャット履歴をこのデバイスに保存する",
   "settingsKeepHistoryAbout": "暗号化された個人メッセージは保存されません",

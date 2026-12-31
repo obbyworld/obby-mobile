@@ -13,6 +13,7 @@ import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
+import 'package:obby_mobile/data/settings/ignore_list.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
@@ -308,8 +309,12 @@ final class Session {
   /// Leaves the server and stays away until [connect].
   void disconnect() {
     _of(Setting.isEnabled).value = false;
+    send(_quit);
+  }
+
+  CommandQuit get _quit {
     final message = _values.of(Setting.quitMessage).value;
-    send(CommandQuit(reason: message.isEmpty ? null : message));
+    return CommandQuit(reason: message.isEmpty ? null : message);
   }
 
   /// Trusts this one certificate for this server, and connects.
@@ -329,6 +334,10 @@ final class Session {
 
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
+
+  /// Whom the reader wants to hear nothing of.
+  IgnoreList get ignored =>
+      IgnoreList(_values.of(Setting.ignoreList).value, fold: fold);
 
   CaseFolded fold(String name) => foldName(_values, server, name);
 
@@ -351,6 +360,7 @@ final class Session {
     memory: _memory,
     key: () => keyOf(chat),
     casemapping: () => _of(Setting.casemapping).value,
+    ignored: () => ignored,
     changes: _changes.stream,
     ask: (range, limit) => _ask(chat, range, limit),
   );
@@ -384,7 +394,23 @@ final class Session {
     HistorySearch search, {
     MessagePlace? from,
     int limit = 50,
-  }) => searchBoth(_memory, _disk, search, from: from, limit: limit);
+  }) async {
+    final (:hits, :next) = await searchBoth(
+      _memory,
+      _disk,
+      search,
+      from: from,
+      limit: limit,
+    );
+    final ignored = this.ignored;
+    return (
+      hits: [
+        for (final hit in hits)
+          if (!ignored.hidesMessage(hit.message.message)) hit,
+      ],
+      next: next,
+    );
+  }
 
   void handle(WorkerReport report) {
     if (report case Happened(:final engine, :final events)
@@ -449,7 +475,7 @@ final class Session {
 
   /// Leaves the server, and ends once all of it is saved.
   Future<void> close() async {
-    final left = _answerTo<Object>((done) => Remove(server, done));
+    final left = _answerTo<Object>((done) => Remove(server, _quit, done));
     _isClosed = true;
     await left;
     await _savingSecrets;

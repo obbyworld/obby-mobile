@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -23,6 +24,8 @@ void main() {
 
   ChatSaver newSaver({
     bool keepsHistory = true,
+    List<String> ignored = const [],
+    List<String> mentionWords = const [],
     Set<String> secrets = const {},
     NetworkKey? missedOwner,
   }) => ChatSaver(
@@ -31,7 +34,11 @@ void main() {
     network: network,
     inMemory: {},
     casemapping: 'ascii',
-    keepsHistory: keepsHistory,
+    rules: rulesWith(
+      keepsHistory: keepsHistory,
+      ignored: ignored,
+      mentionWords: mentionWords,
+    ),
     mayKeep: (target) => !secrets.contains(target),
     onSaved: (changes, diskResult) {
       saved.add(changes);
@@ -109,6 +116,40 @@ void main() {
   });
 
   for (final keepsHistory in [true, false]) {
+    test('what ignored people say is saved and never waits, '
+        '${keepsHistory ? 'on the disk' : 'in the memory'}', () async {
+      final saver = newSaver(keepsHistory: keepsHistory, ignored: ['bob!*@*'])
+        ..markRead('#general', const ReadMarkerAt(timeMs: 1))
+        ..addMessage('#general', said('ada: hidden', at: 2, mentionsMe: true));
+      await saver.idle;
+      saver
+        ..rules = rulesWith(keepsHistory: keepsHistory)
+        ..addMessage('#general', said('shown', at: 3));
+      await saver.close();
+      final store = keepsHistory ? disk : memory;
+      expect(await store.texts(), ['ada: hidden', 'shown']);
+      final summary = (await store.read.summaries(network)).single;
+      expect((summary.unread, summary.mentions), (1, 0));
+      expect((await store.read.firstUnread(general))?.timeMs, 3);
+    });
+  }
+
+  test("the reader's own words count as a mention", () async {
+    final saver = newSaver(mentionWords: ['Tea time', '[x]'])
+      ..markRead('#general', const ReadMarkerAt(timeMs: 1))
+      ..addMessage('#general', said('it is \x0304tEa\x02 time!', at: 2))
+      ..addMessage('#general', said('steatime and tea timer', at: 3))
+      ..addMessage('#general', said('see [x]', at: 4));
+    await saver.close();
+    final summary = (await disk.read.summaries(network)).single;
+    expect((summary.unread, summary.mentions), (3, 2));
+    final found = await disk.read.search(
+      const HistorySearch(aboutMe: AboutMe.mentions),
+    );
+    expect([for (final hit in found.hits) hit.message.place.timeMs], [4, 2]);
+  });
+
+  for (final keepsHistory in [true, false]) {
     test('a hole at the end is told, '
         '${keepsHistory ? 'on the disk' : 'in the memory'}', () async {
       final saver = newSaver(keepsHistory: keepsHistory)
@@ -170,7 +211,7 @@ void main() {
   test('a message is confirmed wherever it waits', () async {
     final saver = newSaver()
       ..addSend(const CommandSend(id: 1, target: '#general', text: 'one'))
-      ..keepsHistory = false
+      ..rules = rulesWith(keepsHistory: false)
       ..addSend(const CommandSend(id: 2, target: '#general', text: 'two'))
       ..confirmSend(1)
       ..confirmSend(2);

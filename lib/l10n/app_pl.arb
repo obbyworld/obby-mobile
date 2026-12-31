@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Limit miejsca na dysku dla historii",
   "settingsHistoryLimitAbout": "Najstarsze wiadomości są usuwane jako pierwsze",
   "settingsIgnoreAbout": "Użyj * jako symbolu wieloznacznego. Przykłady: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Nieprawidłowy format wzorca. Użyj formatu nick!user@host (dozwolone symbole wieloznaczne *)",
+  "settingsIgnoreInvalid": "Nieprawidłowy format wzorca. Użyj formatu nick!*@host (dozwolone symbole wieloznaczne *)",
   "settingsIgnoreList": "Lista ignorowanych",
   "settingsKeepHistory": "Przechowuj historię rozmów na tym urządzeniu",
   "settingsKeepHistoryAbout": "Zaszyfrowane wiadomości prywatne nigdy nie są zapisywane",

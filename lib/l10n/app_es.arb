@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Límite de disco del historial",
   "settingsHistoryLimitAbout": "Los mensajes más antiguos se eliminan primero",
   "settingsIgnoreAbout": "Usa * como comodín. Ejemplos: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Formato de patrón inválido. Usa el formato nick!user@host (se permiten comodines *)",
+  "settingsIgnoreInvalid": "Formato de patrón inválido. Usa el formato nick!*@host (se permiten comodines *)",
   "settingsIgnoreList": "Lista de ignorados",
   "settingsKeepHistory": "Conservar el historial de chat en este dispositivo",
   "settingsKeepHistoryAbout": "Los mensajes privados cifrados nunca se guardan",

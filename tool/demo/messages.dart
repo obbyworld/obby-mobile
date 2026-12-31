@@ -5,6 +5,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/settings/mention_words.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
@@ -62,7 +63,7 @@ List<SavedMessage> demoSaved(List<ChatMessage> messages) => [
 List<ChatLine> linesOf(
   List<SavedMessage> saved, {
   required CaseFolded Function(String nick) fold,
-  required bool Function(MessageKind kind) shows,
+  required bool Function(ChatMessage message) hides,
 }) => itemsOf(
   [
     HistoryWindow(
@@ -72,7 +73,7 @@ List<ChatLine> linesOf(
     ),
   ],
   fold: fold,
-  shows: shows,
+  hides: hides,
 ).cast();
 
 Person demoPerson(
@@ -126,7 +127,7 @@ ChatScope demoScope({
   parser: MessageParser(
     linkLabel: ChatLink.labelOf,
     fold: (text) => text.toLowerCase(),
-    names: const ['maya'],
+    names: mentionPattern(['maya'], (text) => text.toLowerCase()),
   ),
   avatars: (context, metadata, fallback) => fallback,
   onReplyTo: onReplyTo ?? (_) {},
@@ -286,7 +287,7 @@ List<ChatItem> get demoWaiting {
         HistoryWindow(messages: [one], older: nothing, newer: nothing),
     ],
     fold: (nick) => nick.toLowerCase(),
-    shows: (_) => true,
+    hides: (_) => false,
     sends: [
       _demoSend(10, 'I can', failure: const SendFailureDisconnected()),
       _demoSend(
@@ -324,7 +325,7 @@ class ChatDemo extends StatelessWidget {
           linesOf(
             demoSaved(messages ?? demoMessages),
             fold: (nick) => nick.toLowerCase(),
-            shows: (_) => true,
+            hides: (_) => false,
           );
 
   final List<ChatItem> items;

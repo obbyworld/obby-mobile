@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "歷史磁碟上限",
   "settingsHistoryLimitAbout": "最舊的訊息會最先被刪除",
   "settingsIgnoreAbout": "使用 * 作為萬用字元。範例：baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "無效的模式格式，請使用 nick!user@host 格式（允許萬用字元 *）",
+  "settingsIgnoreInvalid": "無效的模式格式，請使用 nick!*@host 格式（允許萬用字元 *）",
   "settingsIgnoreList": "忽略清單",
   "settingsKeepHistory": "在此裝置上保留聊天歷史",
   "settingsKeepHistoryAbout": "加密的私人訊息永遠不會儲存",

@@ -144,7 +144,7 @@ final class Connections {
 
   /// Leaves every server and stops the worker. The history stays open.
   Future<void> close() async {
-    _values.of(Setting.keepHistory).removeListener(_sendKeepHistory);
+    _ruleSettings.removeListener(_sendRules);
     _values.of(Setting.historyLimitMb).removeListener(_trim);
     _lifecycle.dispose();
     await _networkChanges.cancel();
@@ -186,7 +186,7 @@ final class Connections {
       reports: _reports.sendPort,
       disk: _disk.ports,
       memory: _memory.ports,
-      keepsHistory: _values.of(Setting.keepHistory).value,
+      rules: _rules,
     ), errors: _errors.sendPort);
     try {
       _worker = await started.future;
@@ -195,7 +195,7 @@ final class Connections {
       rethrow;
     }
 
-    _values.of(Setting.keepHistory).addListener(_sendKeepHistory);
+    _ruleSettings.addListener(_sendRules);
     _values.of(Setting.historyLimitMb).addListener(_trim);
     _lifecycle = AppLifecycleListener(onResume: _checkLinks);
     _networkChanges = networkChanges.listen((_) => _checkLinks());
@@ -218,8 +218,19 @@ final class Connections {
       ? session.connect()
       : session.setUp();
 
-  void _sendKeepHistory() =>
-      _worker.send(KeepHistory(isOn: _values.of(Setting.keepHistory).value));
+  late final Listenable _ruleSettings = Listenable.merge([
+    _values.of(Setting.keepHistory),
+    _values.of(Setting.ignoreList),
+    _values.of(Setting.mentionWords),
+  ]);
+
+  SavingRules get _rules => (
+    keepsHistory: _values.of(Setting.keepHistory).value,
+    ignored: _values.of(Setting.ignoreList).value,
+    mentionWords: _values.of(Setting.mentionWords).value,
+  );
+
+  void _sendRules() => _worker.send(ChangeRules(_rules));
 
   static const int _bytesPerMb = 1024 * 1024;
   static const int _mostInMemory = 50 * _bytesPerMb;

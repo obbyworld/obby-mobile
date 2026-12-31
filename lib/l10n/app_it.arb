@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Limite disco della cronologia",
   "settingsHistoryLimitAbout": "I messaggi più vecchi vengono eliminati per primi",
   "settingsIgnoreAbout": "Usa * come wildcard. Esempi: baduser!*@*, *!*@spammer.com, troll*!*@*",
-  "settingsIgnoreInvalid": "Formato pattern non valido. Usa il formato nick!user@host (wildcards * consentiti)",
+  "settingsIgnoreInvalid": "Formato pattern non valido. Usa il formato nick!*@host (wildcards * consentiti)",
   "settingsIgnoreList": "Lista di ignorati",
   "settingsKeepHistory": "Mantieni la cronologia chat su questo dispositivo",
   "settingsKeepHistoryAbout": "I messaggi privati cifrati non vengono mai salvati",

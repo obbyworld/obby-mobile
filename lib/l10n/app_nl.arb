@@ -398,7 +398,7 @@
   "settingsHistoryLimit": "Schijflimiet voor geschiedenis",
   "settingsHistoryLimitAbout": "De oudste berichten worden eerst verwijderd",
   "settingsIgnoreAbout": "Gebruik * voor jokertekens. Voorbeelden: slechtegebruiker!*@*, *!*@spammer.com, trol*!*@*",
-  "settingsIgnoreInvalid": "Ongeldig patroonformaat. Gebruik het formaat nick!gebruiker@host (jokerteken * toegestaan)",
+  "settingsIgnoreInvalid": "Ongeldig patroonformaat. Gebruik het formaat nick!*@host (jokerteken * toegestaan)",
   "settingsIgnoreList": "Negeerlijst",
   "settingsKeepHistory": "Chatgeschiedenis op dit apparaat bewaren",
   "settingsKeepHistoryAbout": "Versleutelde privéberichten worden nooit opgeslagen",
