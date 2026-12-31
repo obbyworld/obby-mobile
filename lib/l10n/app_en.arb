@@ -170,6 +170,8 @@
       }
     }
   },
+  "callsScreenFailed": "Share your screen again to retry",
+  "callsShareScreen": "Share screen",
   "callsSoundOutput": "Sound output",
   "callsSpeaker": "Speaker",
   "callsSpeaking": "Speaking",

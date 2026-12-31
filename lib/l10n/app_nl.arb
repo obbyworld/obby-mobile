@@ -104,6 +104,8 @@
   "callsReconnecting": "Opnieuw verbinden",
   "callsRefused": "De gespreksserver heeft het verzoek geweigerd. Probeer het zo meteen opnieuw.",
   "callsRenamed": "Het kanaal heet nu {channelName}",
+  "callsScreenFailed": "Deel je scherm opnieuw om het nog eens te proberen",
+  "callsShareScreen": "Scherm delen",
   "callsSoundOutput": "Geluidsuitvoer",
   "callsSpeaker": "Luidspreker",
   "callsSpeaking": "Praat",

@@ -104,6 +104,8 @@
   "callsReconnecting": "다시 연결 중",
   "callsRefused": "통화 서버가 요청을 거부했습니다. 잠시 후 다시 시도하세요.",
   "callsRenamed": "채널 이름이 이제 {channelName}입니다",
+  "callsScreenFailed": "다시 시도하려면 화면을 다시 공유하세요",
+  "callsShareScreen": "화면 공유",
   "callsSoundOutput": "소리 출력",
   "callsSpeaker": "스피커",
   "callsSpeaking": "말하는 중",

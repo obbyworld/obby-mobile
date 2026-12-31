@@ -104,6 +104,8 @@
   "callsReconnecting": "Yhdistetään uudelleen",
   "callsRefused": "Puhelupalvelin hylkäsi pyynnön. Yritä hetken kuluttua uudelleen.",
   "callsRenamed": "Kanavan nimi on nyt {channelName}",
+  "callsScreenFailed": "Jaa näyttösi uudelleen yrittääksesi uudestaan",
+  "callsShareScreen": "Jaa näyttö",
   "callsSoundOutput": "Äänen ulostulo",
   "callsSpeaker": "Kaiutin",
   "callsSpeaking": "Puhuu",

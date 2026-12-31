@@ -104,6 +104,8 @@
   "callsReconnecting": "Riconnessione",
   "callsRefused": "Il server delle chiamate ha rifiutato la richiesta. Riprova tra un momento.",
   "callsRenamed": "Il canale ora si chiama {channelName}",
+  "callsScreenFailed": "Condividi di nuovo lo schermo per riprovare",
+  "callsShareScreen": "Condividi schermo",
   "callsSoundOutput": "Uscita audio",
   "callsSpeaker": "Altoparlante",
   "callsSpeaking": "Sta parlando",

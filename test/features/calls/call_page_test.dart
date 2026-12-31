@@ -112,6 +112,37 @@ void main() {
     expect(stage.shownByPhone, containsPair('title', 'Sprachanruf'));
   });
 
+  testWidgets('sharing the screen shows wherever the reader goes', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    final button = find.byTooltip('Share screen');
+    await tester.tap(button);
+    await stage.settle();
+    await tester.pump();
+    expect(stage.webRtc.sent, contains('screen'));
+    expect(find.byIcon(Icons.screen_share_rounded), findsNWidgets(2));
+    expect(find.byType(PictureView), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await stage.settle();
+    await tester.pump();
+    expect(stage.webRtc.sent, {'microphone'});
+    expect(button, findsNothing);
+  });
+
+  testWidgets('there is no way to share the screen where we cannot', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    expect(find.byTooltip('Share screen'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('without the permission the page says what to do', (
     tester,
   ) async {

@@ -104,6 +104,8 @@
   "callsReconnecting": "再接続中",
   "callsRefused": "通話サーバーがリクエストを拒否しました。しばらくしてからもう一度お試しください。",
   "callsRenamed": "チャンネルの名前が {channelName} に変わりました",
+  "callsScreenFailed": "もう一度画面を共有して再試行してください",
+  "callsShareScreen": "画面を共有",
   "callsSoundOutput": "音声の出力先",
   "callsSpeaker": "スピーカー",
   "callsSpeaking": "発言中",

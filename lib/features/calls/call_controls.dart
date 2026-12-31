@@ -109,6 +109,21 @@ class CameraButton extends StatelessWidget {
   );
 }
 
+class ScreenButton extends StatelessWidget {
+  const new(this.picture, {super.key});
+
+  final OwnTrack picture;
+
+  @override
+  Widget build(BuildContext context) => _TrackButton(
+    picture,
+    source: .screen,
+    label: L10n.of(context).callsShareScreen,
+    icon: Icons.screen_share_rounded,
+    offIcon: Icons.screen_share_outlined,
+  );
+}
+
 /// Turns [track] on and off. It only looks on while it leaves the phone.
 class _TrackButton extends StatefulWidget {
   const new(

@@ -14,12 +14,14 @@ import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioRecordingConfiguration
 import android.media.ToneGenerator
+import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
+import com.cloudwebrtc.webrtc.GetUserMediaImpl
 import com.cloudwebrtc.webrtc.audio.AudioSwitchManager
 import com.twilio.audioswitch.AudioDevice
 import io.flutter.plugin.common.BinaryMessenger
@@ -44,6 +46,8 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     private var isShown = false
     private var hasLostFocus = false
     private var isSilenced = false
+    private var sharesScreen = false
+    private lateinit var shown: MethodCall
 
     init {
         AudioSwitchManager.instance = sound
@@ -53,6 +57,8 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
                 "hide" -> hide()
                 "playThrough" -> playThrough(call.arguments as String)
                 "playReturn" -> playReturn()
+                "announceScreen" -> announceScreen()
+                "watchScreen" -> watchScreen(call.arguments as String)
                 else -> return@setMethodCallHandler result.notImplemented()
             }
             result.success(null)
@@ -95,7 +101,31 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
             }
         }
 
+    private val projection =
+        object : MediaProjection.Callback() {
+            override fun onStop() = channel.invokeMethod("screenStopped", null)
+        }
+
+    private fun announceScreen() {
+        sharesScreen = true
+        update()
+    }
+
+    private fun watchScreen(track: String) {
+        val media =
+            hidden<GetUserMediaImpl>(
+                hidden(FlutterWebRTCPlugin.sharedSingleton, "methodCallHandler")!!,
+                "getUserMediaImpl",
+            )
+        val capturer = media?.getCapturerInfo(track)?.capturer ?: return projection.onStop()
+        val shared =
+            hidden<MediaProjection>(capturer, "mediaProjection") ?: return projection.onStop()
+        shared.registerCallback(projection, handler)
+    }
+
     private fun show(call: MethodCall) {
+        shown = call
+        sharesScreen = sharesScreen && call.argument("sharesScreen")!!
         if (!isShown) {
             isShown = true
             awake.acquire()
@@ -108,6 +138,11 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
             audio.registerAudioRecordingCallback(recordings, handler)
             sound.start()
         }
+        update()
+    }
+
+    private fun update() {
+        val call = shown
         try {
             CallService.show(
                 context,
@@ -116,6 +151,8 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
             )
         } catch (_: IllegalStateException) {
             // No window is open, so the call goes on for as long as the system lets us.
+        } catch (_: SecurityException) {
+            // No window is open either, and it goes on with what it had.
         }
     }
 
@@ -128,6 +165,7 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         context.unregisterReceiver(receiver)
         awake.release()
         darkAtTheEar.release()
+        sharesScreen = false
         isSilenced = false
         hasLostFocus = false
         onMicrophone()
@@ -135,6 +173,9 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
 
     private fun typesOf(isCameraOn: Boolean): Int {
         var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        if (sharesScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return types
         if (may(Manifest.permission.RECORD_AUDIO)) {
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
@@ -173,9 +214,12 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     private fun recorder(): AudioRecord? {
         val module = FlutterWebRTCPlugin.sharedSingleton.audioDeviceModule ?: return null
         val input = JavaAudioDeviceModule::class.java.getField("audioInput").get(module)
-        val field = input.javaClass.getDeclaredField("audioRecord").apply { isAccessible = true }
-        return field.get(input) as AudioRecord?
+        return hidden(input, "audioRecord")
     }
+
+    // The plugin keeps these to itself, and its rules for R8 leave their names as they are.
+    private inline fun <reified T> hidden(owner: Any, name: String): T? =
+        owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner) as T?
 
     private fun onDevices(devices: List<AudioDevice>, used: AudioDevice?) {
         if (isShown && used is AudioDevice.Earpiece) darkAtTheEar.acquire()

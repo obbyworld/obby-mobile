@@ -104,6 +104,8 @@
   "callsReconnecting": "正在重新連線",
   "callsRefused": "通話伺服器拒絕了請求。請稍後重試。",
   "callsRenamed": "頻道現在名為 {channelName}",
+  "callsScreenFailed": "再次分享螢幕以重試",
+  "callsShareScreen": "分享螢幕",
   "callsSoundOutput": "聲音輸出",
   "callsSpeaker": "喇叭",
   "callsSpeaking": "正在說話",

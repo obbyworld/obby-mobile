@@ -118,9 +118,10 @@ class _CallPageState extends State<CallPage> {
 }
 
 class _Header extends StatelessWidget {
-  const new(this.call);
+  const new(this.call, {this.action});
 
   final Call call;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -158,6 +159,7 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        ?action,
       ],
     );
   }
@@ -389,7 +391,7 @@ class _StageState extends State<_Stage> {
         );
         final people = Column(
           children: [
-            _Header(_call),
+            Builder(builder: _buildHeader),
             const SizedBox(height: 8),
             Expanded(child: Builder(builder: _buildPeople)),
             ConstrainedBox(
@@ -417,6 +419,19 @@ class _StageState extends State<_Stage> {
       },
     ),
   );
+
+  Widget _buildHeader(BuildContext context) {
+    final isPublisher = _follow(context, (all) => all.last.isPublisher);
+    return _Header(
+      _call,
+      action: isPublisher && CallPhone.canShareScreen
+          ? SizedBox.square(
+              dimension: kMinInteractiveDimension,
+              child: ScreenButton(_call.picture),
+            )
+          : null,
+    );
+  }
 
   Widget _buildControls(BuildContext context, Axis axis) {
     final (:id, :isHandUp, :isPublisher) = _follow(
@@ -560,14 +575,17 @@ class _Problem extends StatelessWidget {
     valueListenable: track.now,
     builder: (context, now, _) {
       final l10n = L10n.of(context);
-      final isSound = now.source == .microphone;
-      final text = switch (now.state) {
-        .denied =>
-          isSound ? l10n.callsMicrophoneDenied : l10n.callsCameraDenied,
-        .failed =>
-          isSound ? l10n.callsMicrophoneFailed : l10n.callsCameraFailed,
-        .taken => isSound ? l10n.callsMicrophoneTaken : l10n.callsCameraTaken,
-        .off || .starting || .on => null,
+      final text = switch ((now.source, now.state)) {
+        (.microphone, .denied) => l10n.callsMicrophoneDenied,
+        (.microphone, .failed) => l10n.callsMicrophoneFailed,
+        (.microphone, .taken) => l10n.callsMicrophoneTaken,
+        (.camera, .denied) => l10n.callsCameraDenied,
+        (.camera, .failed) => l10n.callsCameraFailed,
+        (.camera, .taken) => l10n.callsCameraTaken,
+        (.screen, .failed) => l10n.callsScreenFailed,
+        // The reader has just said no.
+        (.screen, .denied) => null,
+        (.screen, .taken) || (null, _) || (_, .off || .starting || .on) => null,
       };
       return text == null
           ? const SizedBox.shrink()

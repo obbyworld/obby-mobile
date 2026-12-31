@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
@@ -27,6 +29,7 @@ void main() {
       'leave',
       'isMicrophoneOn',
       'isCameraOn',
+      'sharesScreen',
     });
     expect('${stage.toldPhone}', isNot(contains('talk')));
   });
@@ -59,6 +62,50 @@ void main() {
     )) {
       expect(arguments, containsPair('isCameraOn', true));
     }
+    stage.calls.leave();
+  });
+
+  testWidgets('the phone hears of the screen after the reader agreed, and '
+      'before we capture it', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    Iterable<String> told() => stage.toldPhone.map((it) => it.method);
+    stage.webRtc.maySeeScreen = false;
+    stage.call.picture.wish = .screen;
+    await stage.settle();
+    expect(told(), isNot(contains('announceScreen')));
+    expect(stage.call.picture.wish, isNull);
+    expect(stage.webRtc.started, isNot(contains('screen')));
+
+    final question = stage.webRtc.question = Completer();
+    stage.webRtc.maySeeScreen = true;
+    stage.call.picture.wish = .screen;
+    await stage.settle();
+    expect(told(), contains('announceScreen'));
+    expect(told(), isNot(contains('watchScreen')));
+    question.complete();
+    await stage.settle();
+    expect(told(), contains('watchScreen'));
+    expect(stage.webRtc.sent, contains('screen'));
+  });
+
+  testWidgets('ending the screen outside of the app turns it off', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    final picture = stage.call.picture..wish = .screen;
+    await stage.settle();
+    await stage.hearPhone('screenStopped');
+    await stage.settle();
+    expect(picture.wish, isNull);
+    expect(stage.webRtc.captured.values, {'microphone'});
+    expect(stage.said.last, const VoiceSignalScreen(state: .off));
+
+    picture.wish = .camera;
+    await stage.hearPhone('screenStopped');
+    await stage.settle();
+    expect(stage.webRtc.sent, contains('camera'));
     stage.calls.leave();
   });
 

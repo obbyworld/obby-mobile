@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/media_link.dart';
 
 enum CaptureSource { microphone, camera, screen }
@@ -188,8 +190,20 @@ final class OwnTrack {
         'frameRate': 30,
       },
     }),
-    .screen => navigator.mediaDevices.getDisplayMedia({'video': true}),
+    .screen => _captureScreen(),
   };
+
+  static Future<MediaStream> _captureScreen() async {
+    if (!await Helper.requestCapturePermission()) {
+      throw PlatformException(code: 'NotAllowedError');
+    }
+    await CallPhone.announceScreen();
+    final stream = await navigator.mediaDevices.getDisplayMedia({
+      'video': true,
+    });
+    await CallPhone.watchScreen(stream.getTracks().single.id!);
+    return stream;
+  }
 
   void _tell(CaptureSource source, OnOff state) {
     _told = state == .on ? source : null;

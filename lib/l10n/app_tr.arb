@@ -104,6 +104,8 @@
   "callsReconnecting": "Yeniden bağlanılıyor",
   "callsRefused": "Arama sunucusu isteği reddetti. Biraz sonra yeniden deneyin.",
   "callsRenamed": "Kanalın yeni adı {channelName}",
+  "callsScreenFailed": "Yeniden denemek için ekranınızı tekrar paylaşın",
+  "callsShareScreen": "Ekranı paylaş",
   "callsSoundOutput": "Ses çıkışı",
   "callsSpeaker": "Hoparlör",
   "callsSpeaking": "Konuşuyor",

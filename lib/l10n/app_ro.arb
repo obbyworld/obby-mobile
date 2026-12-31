@@ -104,6 +104,8 @@
   "callsReconnecting": "Se reconectează",
   "callsRefused": "Serverul de apeluri a refuzat cererea. Încearcă din nou într-un moment.",
   "callsRenamed": "Canalul se numește acum {channelName}",
+  "callsScreenFailed": "Partajează din nou ecranul pentru a reîncerca",
+  "callsShareScreen": "Distribuie ecranul",
   "callsSoundOutput": "Ieșire audio",
   "callsSpeaker": "Difuzor",
   "callsSpeaking": "Vorbește",

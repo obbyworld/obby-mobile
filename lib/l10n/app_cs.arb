@@ -104,6 +104,8 @@
   "callsReconnecting": "Obnovování spojení",
   "callsRefused": "Server hovorů žádost odmítl. Zkuste to za chvíli znovu.",
   "callsRenamed": "Kanál se teď jmenuje {channelName}",
+  "callsScreenFailed": "Znovu sdílejte obrazovku a zkuste to znovu",
+  "callsShareScreen": "Sdílet obrazovku",
   "callsSoundOutput": "Výstup zvuku",
   "callsSpeaker": "Reproduktor",
   "callsSpeaking": "Mluví",

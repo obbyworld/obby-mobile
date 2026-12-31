@@ -35,6 +35,17 @@ final class CallPhone {
   /// A short sound that tells the reader that the others hear them again.
   static void playReturn() => unawaited(_channel.invokeMethod('playReturn'));
 
+  /// iOS shares the screen from a second app inside of ours, which we lack.
+  static bool get canShareScreen => defaultTargetPlatform == .android;
+
+  /// Android wants to see that we capture the screen before we do.
+  static Future<void> announceScreen() =>
+      _channel.invokeMethod('announceScreen');
+
+  /// Tells us when the reader ends it outside of the app.
+  static Future<void> watchScreen(String trackId) =>
+      _channel.invokeMethod('watchScreen', trackId);
+
   final Calls _calls;
   Call? _call;
   bool _isMicrophoneTaken = false;
@@ -76,6 +87,7 @@ final class CallPhone {
               'leave': words.leave,
               'isMicrophoneOn': call!.sound.wish != null,
               'isCameraOn': call.picture.wish == .camera,
+              'sharesScreen': call.picture.wish == .screen,
             })
           : _channel.invokeMethod('hide'),
     );
@@ -90,6 +102,10 @@ final class CallPhone {
       case 'microphoneTaken':
         _isMicrophoneTaken = message.arguments as bool;
         _call?.sound.isTaken = _isMicrophoneTaken;
+      case 'screenStopped':
+        if (_call case Call(:final picture) when picture.wish == .screen) {
+          picture.wish = null;
+        }
       case 'devices':
         _devices.value = [
           for (final device in message.arguments as List<Object?>)

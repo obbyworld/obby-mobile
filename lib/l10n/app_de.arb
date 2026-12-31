@@ -104,6 +104,8 @@
   "callsReconnecting": "Verbindung wird wiederhergestellt",
   "callsRefused": "Der Anrufserver hat die Anfrage abgelehnt. Versuche es gleich noch einmal.",
   "callsRenamed": "Der Kanal heißt jetzt {channelName}",
+  "callsScreenFailed": "Teile deinen Bildschirm erneut, um es noch einmal zu versuchen",
+  "callsShareScreen": "Bildschirm teilen",
   "callsSoundOutput": "Tonausgabe",
   "callsSpeaker": "Lautsprecher",
   "callsSpeaking": "Spricht",

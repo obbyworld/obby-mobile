@@ -63,9 +63,10 @@ Caller _ownCaller(CaseFolded id, Call call, VoiceParticipant? person) {
     mic: isOn ? .on : .off,
     isSpeaking: isOn && person?.speaking == .on,
     isHandUp: person?.hand == .on,
-    picture: stream == null || state == .taken
+    // Our own screen would show itself in itself without an end.
+    picture: stream == null || state == .taken || source == .screen
         ? null
         : (stream: stream, trackId: stream.getTracks().single.id!),
-    isScreen: source == .screen,
+    isScreen: source == .screen && state == .on,
   );
 }

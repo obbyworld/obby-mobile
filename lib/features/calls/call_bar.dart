@@ -126,6 +126,7 @@ class _CallBar extends StatelessWidget {
           ),
           for (final button in [
             if (call.picture.wish == .camera) CameraButton(call.picture),
+            if (call.picture.wish == .screen) ScreenButton(call.picture),
             if (call.isPublisher.value) MicrophoneButton(call.sound),
           ])
             SizedBox.square(dimension: kMinInteractiveDimension, child: button),

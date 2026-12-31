@@ -104,6 +104,8 @@
   "callsReconnecting": "Ponowne łączenie",
   "callsRefused": "Serwer połączeń odrzucił żądanie. Spróbuj ponownie za chwilę.",
   "callsRenamed": "Kanał nazywa się teraz {channelName}",
+  "callsScreenFailed": "Udostępnij ekran ponownie, aby spróbować jeszcze raz",
+  "callsShareScreen": "Udostępnij ekran",
   "callsSoundOutput": "Wyjście dźwięku",
   "callsSpeaker": "Głośnik",
   "callsSpeaking": "Mówi",

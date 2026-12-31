@@ -104,6 +104,8 @@
   "callsReconnecting": "Reconectando",
   "callsRefused": "O servidor de chamadas recusou a solicitação. Tente novamente em instantes.",
   "callsRenamed": "O canal agora se chama {channelName}",
+  "callsScreenFailed": "Compartilhe a tela novamente para tentar de novo",
+  "callsShareScreen": "Compartilhar tela",
   "callsSoundOutput": "Saída de som",
   "callsSpeaker": "Alto-falante",
   "callsSpeaking": "Falando",

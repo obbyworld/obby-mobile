@@ -104,6 +104,8 @@
   "callsReconnecting": "Återansluter",
   "callsRefused": "Samtalsservern avvisade begäran. Försök igen om en stund.",
   "callsRenamed": "Kanalen heter nu {channelName}",
+  "callsScreenFailed": "Dela din skärm igen för att försöka på nytt",
+  "callsShareScreen": "Dela skärm",
   "callsSoundOutput": "Ljudutgång",
   "callsSpeaker": "Högtalare",
   "callsSpeaking": "Talar",

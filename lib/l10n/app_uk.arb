@@ -104,6 +104,8 @@
   "callsReconnecting": "Повторне підключення",
   "callsRefused": "Сервер дзвінків відхилив запит. Спробуйте ще раз за мить.",
   "callsRenamed": "Канал тепер називається {channelName}",
+  "callsScreenFailed": "Поділіться екраном ще раз, щоб повторити",
+  "callsShareScreen": "Демонстрація екрана",
   "callsSoundOutput": "Виведення звуку",
   "callsSpeaker": "Динамік",
   "callsSpeaking": "Говорить",
