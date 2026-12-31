@@ -2598,7 +2598,7 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     String bouncerNetwork,
   ) {
     return customUpdate(
-      'UPDATE OR IGNORE networks SET address = ?1, login = ?2, bouncer_network = ?3 WHERE address = ?4 AND login = ?5 AND bouncer_network = ?6',
+      'UPDATE OR IGNORE networks SET address = ?1, login = ?2, bouncer_network = ?3, caught_up_ms = CASE WHEN login = ?2 THEN caught_up_ms ELSE 1 END WHERE address = ?4 AND login = ?5 AND bouncer_network = ?6',
       variables: [
         Variable<String>(newAddress),
         Variable<String>(newLogin),

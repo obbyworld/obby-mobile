@@ -128,9 +128,12 @@ dropNetworkWithoutChats: DELETE FROM networks
   WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network
     AND NOT EXISTS (SELECT 1 FROM chats WHERE network = networks.id);
 
--- Leaves both alone when the new one already has a history.
+-- Leaves both alone when the new one already has a history. Under another login the server never
+-- told us who wrote, and only a time that is not NULL makes the engine ask about messages older than
+-- ours.
 moveHistory: UPDATE OR IGNORE networks
-  SET address = :new_address, login = :new_login, bouncer_network = :new_bouncer_network
+  SET address = :new_address, login = :new_login, bouncer_network = :new_bouncer_network,
+    caught_up_ms = CASE WHEN login = :new_login THEN caught_up_ms ELSE 1 END
   WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
 
 dropNetworkRow: DELETE FROM networks WHERE id = :network;

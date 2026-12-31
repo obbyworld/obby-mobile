@@ -1154,6 +1154,41 @@ void main() {
       expect(await textsOf(ownChats: ['dave']), isEmpty);
     });
 
+    test('says nothing of who wrote to the account before', () async {
+      final asked = <String>[];
+      final server = await ScriptedServer.start(
+        offers: 'sasl=PLAIN draft/chathistory batch server-time message-tags',
+        answer: (client, line) {
+          if (answerRegistration(client, line)) return true;
+          if (!line.startsWith('CHATHISTORY TARGETS')) return false;
+          asked.add(line.split(' ')[2]);
+          client
+            ..say(':irc.test BATCH +b draft/chathistory-targets')
+            ..say(':irc.test BATCH -b');
+          return true;
+        },
+      );
+      final phone = await Phone.start()
+        ..addServer('one', port: server.port);
+      phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
+      final guest = networkOf(phone.values, 'one');
+      final wroteMs = DateTime.utc(2026, 3).millisecondsSinceEpoch;
+      await phone.disk.save(
+        [said('saved', at: wroteMs)],
+        chat: (network: guest, target: 'carol'),
+      );
+      await phone.disk.write.saveCaughtUp(guest, wroteMs);
+      final session = (await phone.connect())['one']!;
+      await soon(() => asked.length == 1);
+      session.logIn(account: 'ada', password: 'hunter2', takesHistory: true);
+      await soon(() => asked.length == 2);
+      await session.untilSaved('carol', (texts) => texts.isNotEmpty);
+      expect(asked.map((since) => DateTime.parse(since.split('=').last).year), [
+        2026,
+        1970,
+      ]);
+    });
+
     test('stays with another server of the same guest', () async {
       expect(await textsOf(hasOtherGuest: true), isEmpty);
     });

@@ -19,7 +19,10 @@ Future<SavedChats> savedChatsOf(
   try {
     return (
       chats: await _readChats(server, disk, memory),
-      caughtUpMs: await disk.read.caughtUpMs(server.savedAt),
+      caughtUpMs: server.savedAt == server.network
+          ? await disk.read.caughtUpMs(server.network)
+          // Others can have written to this login long before.
+          : 1,
     );
   } on DriftRemoteException {
     return (

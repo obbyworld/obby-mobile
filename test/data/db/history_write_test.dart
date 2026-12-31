@@ -603,14 +603,19 @@ void main() {
     );
     final store = await openHistory();
     await store.save([said('hello', at: 10)], chat: chatOf(''));
+    await store.write.saveCaughtUp(chatOf('').network, 10);
     await store.write.moveHistory(chatOf('').network, chatOf('ada').network);
     expect(await store.texts(chatOf('ada')), ['hello']);
     expect(await store.texts(chatOf('')), isEmpty);
+    // Others can have written to the account long before the guest came.
+    expect(await store.read.caughtUpMs(chatOf('ada').network), 1);
+    await store.write.saveCaughtUp(chatOf('ada').network, 15);
 
     await store.save([said('guest', at: 20)], chat: chatOf(''));
     await store.write.moveHistory(chatOf('').network, chatOf('ada').network);
     expect(await store.texts(chatOf('ada')), ['hello']);
     expect(await store.texts(chatOf('')), ['guest']);
+    expect(await store.read.caughtUpMs(chatOf('ada').network), 15);
   });
 
   test('how far we caught up goes with the history', () async {
