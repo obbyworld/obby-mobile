@@ -1414,8 +1414,11 @@ class _ComposerState extends State<Composer> {
           liveRegion: true,
           child: Text(
             notice,
-            style: Theme.of(context).textTheme.bodySmall!
-                .copyWith(color: ObbyColors.of(context).danger),
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(
+              color: _notice == null && _goesOutAlone
+                  ? ObbyColors.of(context).muted
+                  : ObbyColors.of(context).danger,
+            ),
           ),
         ),
       ),

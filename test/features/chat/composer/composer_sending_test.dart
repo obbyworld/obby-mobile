@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
+import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 import '../../encryption/encryption_states.dart';
 import 'composer_fixture.dart';
@@ -453,8 +455,12 @@ void main() {
       ) async {
         final it = await hold(tester, lost);
         await become(it, lost);
+        final colors = ObbyColors.of(tester.element(find.text(_later)));
+        Color? colorOf(Finder line) => tester.widget<Text>(line).style!.color;
+        expect(colorOf(find.text(_later)), colors.muted);
         await tester.pump(const Duration(minutes: 1));
-        expect(find.textContaining('this chat is not encrypted yet'), findsOne);
+        final failed = find.textContaining('this chat is not encrypted yet');
+        expect(colorOf(failed), colors.danger);
         await become(
           it,
           const EncryptionStateEstablished(verified: false, peerClosed: false),
