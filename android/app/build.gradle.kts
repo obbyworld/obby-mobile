@@ -26,6 +26,8 @@ android {
         versionName = flutter.versionName
     }
 
+    testBuildType = "release"
+
     buildTypes {
         release {
             // Signing with the debug keys for now, so `flutter run --release` works.

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/engine/calls/call_phone.dart';
@@ -16,9 +17,14 @@ final class CameraWatch {
 
   static const _between = Duration(seconds: 1);
 
+  /// How long a camera may take until its first picture.
+  static const _patience = Duration(seconds: 5);
+
   final OwnTrack _picture;
   late final AppLifecycleListener _lifecycle;
   Timer? _timer;
+  late DateTime _start;
+  bool _hasPicture = false;
   num? _lastCount;
 
   void _onPicture() {
@@ -26,7 +32,11 @@ final class CameraWatch {
     final isRunning = source == .camera && (state == .on || state == .taken);
     if (isRunning == (_timer != null)) return;
     if (isRunning) {
+      _start = clock.now();
+      _hasPicture = false;
       _timer = Timer.periodic(_between, (_) => unawaited(_look()));
+      // The connection may still count the pictures of the camera before.
+      unawaited(_look());
     } else {
       _timer?.cancel();
       _timer = _lastCount = null;
@@ -63,14 +73,21 @@ final class CameraWatch {
   }
 
   Future<void> _look() async {
+    final timer = _timer;
     final count = await _picture.link?.countPictures().onError(
       // The connection may be over by then.
       (_, _) => null,
       test: isMediaFailure,
     );
-    if (count == null || _timer == null) return;
-    // It takes a moment until the first one.
-    _picture.isTaken = count == _lastCount && count > 0;
-    _lastCount = count;
+    if (timer != _timer) return;
+    final before = _lastCount;
+    final isNew = count != null && before != null && count > before;
+    _lastCount = count ?? before ?? 0;
+    if (isNew) _hasPicture = true;
+    if (_hasPicture) {
+      if (count != null) _picture.isTaken = !isNew;
+    } else if (clock.now().difference(_start) >= _patience) {
+      _picture.giveUp();
+    }
   }
 }

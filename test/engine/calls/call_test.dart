@@ -192,6 +192,52 @@ void main() {
     stage.calls.leave();
   });
 
+  testWidgets('a camera that never gives a picture is not on', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    final picture = stage.call.picture;
+    Future<void> wait({required int seconds}) async {
+      for (var second = 0; second < seconds; second++) {
+        await tester.pump(const Duration(seconds: 1));
+        await stage.settle();
+      }
+    }
+
+    Future<void> expectNoPicture() async {
+      expect(picture.wish, CaptureSource.camera);
+      await wait(seconds: 5);
+      expect(picture.now.value.state, CaptureState.failed);
+      expect(picture.wish, isNull);
+      expect(stage.webRtc.sent, {'microphone'});
+      expect(stage.said.last, const VoiceSignalVideo(state: .off));
+      expect(stage.shownByPhone, containsPair('status', null));
+    }
+
+    picture.wish = .camera;
+    await stage.settle();
+    await expectNoPicture();
+
+    for (final comeBack in [
+      () async {
+        await stage.hearEnd(const CallEndRemoved());
+        stage.webRtc.pictureCount = 0;
+        await stage.connect();
+      },
+      () async {
+        await stage.sendToBackground();
+        await stage.bringBack();
+      },
+    ]) {
+      picture.wish = .camera;
+      await stage.settle();
+      stage.webRtc.pictureCount += 30;
+      await wait(seconds: 1);
+      expect(picture.now.value.state, CaptureState.on);
+      await comeBack();
+      await expectNoPicture();
+    }
+  });
+
   testWidgets('Android opens a camera that was taken only once the reader is '
       'back in the app', (tester) async {
     final stage = await CallStage.start(tester);
