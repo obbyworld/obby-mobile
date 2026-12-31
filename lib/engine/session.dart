@@ -708,17 +708,20 @@ final class Session {
         _targets.markStale();
       case ModelChangeChannelJoined(:final channel):
         _onJoined(channel);
+        _members.markStale(fold(channel));
         _targets.markStale();
       case ModelChangeChannelParted(:final channel, :final why):
         // A refused channel may let us in again, so it stays on the list.
         if (why is! PartedRefused) _onLeft(channel);
+        _members.markStale(fold(channel));
         _targets.markStale();
       case ModelChangeMemberChanged(:final channel, :final member):
         _members.markStale(fold(channel));
         _people.markStale(fold(member.person.nick));
         _targets.markStale();
-      case ModelChangeMemberLeft(:final channel):
+      case ModelChangeMemberLeft(:final channel, :final nick):
         _members.markStale(fold(channel));
+        _people.markStale(fold(nick));
         _targets.markStale();
       case ModelChangeMembersReset(:final channel):
         _members.markStale(fold(channel));

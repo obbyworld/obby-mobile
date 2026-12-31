@@ -58,14 +58,11 @@ void main() {
       person: somePeople[4].person,
       onSend: (command) => [
         if (command is CommandWhois)
-          whoisEvent(
-            const Whois(
-              nick: 'evil2',
-              channels: [],
-              securityGroups: [],
-              notes: [],
-              sessions: [],
-              complete: true,
+          const ObbyEventRawLine(
+            message: RawMessage(
+              tags: [],
+              command: '401',
+              params: ['maya', 'evil2', 'No such nick'],
             ),
           ),
       ],

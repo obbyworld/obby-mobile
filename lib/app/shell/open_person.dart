@@ -140,7 +140,10 @@ class PersonPane extends StatelessWidget {
           ),
           Expanded(
             child: ListenableBuilder(
-              listenable: Listenable.merge([connections?.sessions]),
+              listenable: Listenable.merge([
+                connections?.sessions,
+                context.read<ValueStore>().of(Setting.ignoreList),
+              ]),
               builder: (context, _) =>
                   switch ((connections?[shell.server ?? ''], shell.person)) {
                     (final session?, final nick?) => SingleChildScrollView(
@@ -169,7 +172,7 @@ Widget _profile(
     session,
     channel,
     builder: (_) => PersonProfile(
-      key: ValueKey((session, session.fold(nick))),
+      key: ValueKey((session, shell.visit)),
       session: session,
       nick: nick,
       pictures: (_, metadata, fallback) => GatedPicture(

@@ -53,7 +53,7 @@ void main() {
     await carol.until((carol) => carol == null);
     server.clients.single.say(':Dave!u@h PART #tea');
     await members.until((members) => members.length == 2);
-    expect(dave.value, isNotNull);
+    await dave.until((dave) => dave == null);
 
     server.clients.single
       ..say(':bob!u@h PRIVMSG #tea :first')
@@ -806,6 +806,19 @@ void main() {
     await soon(() => reads.isNotEmpty);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(reads, ['ada']);
+  });
+
+  test('knows nobody in a channel that we had to leave', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port, channels: ['#tea']);
+    final session = (await phone.connect())['one']!;
+    final members = session.membersOf('#tea')..addListener(() {});
+    await members.until((members) => members.length == 2);
+    server.clients.single.say(':bob!u@h KICK #tea ada :enough');
+    await members.until((members) => members.isEmpty);
+    session.send(const CommandJoin(channel: '#tea'));
+    await members.until((members) => members.length == 2);
   });
 
   test('reads something large at most once a second', () async {

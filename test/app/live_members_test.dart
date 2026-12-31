@@ -1,12 +1,15 @@
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
+import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/members/member_list.dart';
 import 'package:obby_mobile/features/members/member_row.dart';
 import 'package:obby_mobile/features/members/person_profile.dart';
+import 'package:obby_mobile/ui/avatar/person_name.dart';
 import 'package:provider/provider.dart';
 
 import '../engine/engine_fixture.dart';
@@ -25,6 +28,24 @@ void main() {
   final list = find.byType(MemberList).hitTestable();
   bool isShown(Finder finder) => finder.evaluate().isNotEmpty;
 
+  /// What the server answers about them. It does not answer about others.
+  final whois = <String, List<String>>{};
+  void isAt(String nick, String host, String realname, {String? account}) =>
+      whois[nick] = [
+        ':irc.test 311 maya $nick u $host * :$realname',
+        if (account != null)
+          ':irc.test 330 maya $nick $account :is logged in as',
+        ':irc.test 318 maya $nick :End',
+      ];
+  void isNobody(String nick) => whois[nick] = [
+    ':irc.test 401 maya $nick :No such nick',
+    ':irc.test 318 maya $nick :End',
+  ];
+  setUp(() {
+    whois.clear();
+    isAt('bob', 'h', 'Likes tea');
+  });
+
   Future<ScriptedServer> open(WidgetTester tester, Size size) async {
     tester.view
       ..devicePixelRatio = 1
@@ -40,10 +61,8 @@ void main() {
             ..say(':irc.test 368 maya #tea :End');
           return true;
         }
-        if (line != 'WHOIS bob') return false;
-        client
-          ..say(':irc.test 311 maya bob u h * :Likes tea')
-          ..say(':irc.test 318 maya bob :End');
+        if (!line.startsWith('WHOIS ')) return false;
+        whois[line.substring('WHOIS '.length)]?.forEach(client.say);
         return true;
       },
     );
@@ -56,6 +75,21 @@ void main() {
       ),
     );
     await tester.until(() => hasJoined(server, '#coffee'));
+    return server;
+  }
+
+  Finder inProfile(String text) => find.descendant(
+    of: find.byType(PersonProfile),
+    matching: find.textContaining(text),
+  );
+  bool profileSays(String text) => isShown(inProfile(text));
+
+  /// The profile of bob beside the chat.
+  Future<ScriptedServer> openBob(WidgetTester tester) async {
+    final server = await open(tester, const Size(1280, 1000));
+    await tester.until(() => isShown(bob));
+    await tester.tap(bob);
+    await tester.until(() => isShown(find.byType(PersonProfile)));
     return server;
   }
 
@@ -110,6 +144,117 @@ void main() {
     await tester.until(() => isShown(find.byType(PersonProfile)));
     await tester.tap(find.byType(CloseButton));
     await tester.until(() => isShown(bob));
+    await tester.leave();
+  });
+
+  bool isVerified(WidgetTester tester) => tester
+      .widget<PersonBadges>(
+        find.descendant(
+          of: find.byType(PersonProfile),
+          matching: find.byType(PersonBadges),
+        ),
+      )
+      .isVerified;
+
+  testWidgets('nobody inherits the mark of somebody who left', (tester) async {
+    isAt('bob', 'old.host', 'The real Bob', account: 'bob');
+    final server = await openBob(tester);
+    await tester.until(() => profileSays('The real Bob'));
+    expect(isVerified(tester), isTrue);
+
+    // The server is slow to tell who the new one is.
+    whois.clear();
+    server.clients.last
+      ..say(':bob!u@old.host QUIT :bye')
+      ..say(':bob!x@new.host JOIN #tea')
+      ..say(':bob!x@new.host PRIVMSG #tea :trust me');
+    await tester.untilShown('trust me');
+    await tester.until(() => !isVerified(tester));
+    expect(profileSays('The real Bob'), isFalse);
+    expect(profileSays('old.host'), isFalse);
+    await tester.leave();
+  });
+
+  testWidgets('a profile follows whoever has the nick now', (tester) async {
+    isAt('bob', 'old.host', 'The real Bob', account: 'bob');
+    final server = await openBob(tester);
+    await tester.until(() => profileSays('The real Bob'));
+
+    isNobody('bob');
+    server.clients.last.say(':bob!u@old.host QUIT :bye');
+    await tester.until(() => profileSays('Offline'));
+    expect(profileSays('The real Bob'), isFalse);
+
+    isAt('bob', 'new.host', 'Another Bob');
+    server.clients.last.say(':bob!x@new.host JOIN #tea');
+    await tester.until(() => profileSays('Another Bob'));
+    expect(profileSays('Online'), isTrue);
+
+    isAt('bob', 'new.host', 'After the break');
+    await tester.runAsync(server.clients.last.hangUp);
+    await tester.until(() => profileSays('After the break'));
+    await tester.leave();
+  });
+
+  testWidgets('what we knew of somebody who is gone does not come back', (
+    tester,
+  ) async {
+    isAt('eve', 'old.host', 'The real Eve', account: 'eve');
+    final server = await open(tester, const Size(1280, 1000));
+    await tester.until(() => isShown(bob));
+    server.clients.last.say(':eve!u@old.host PRIVMSG maya :hello');
+    final eve = find.widgetWithText(ChatRow, 'eve');
+    await tester.until(() => isShown(eve));
+    await tester.tap(eve);
+    Future<void> openEve() async {
+      final header = find.descendant(
+        of: find.byType(ChatHeader),
+        matching: find.text('eve'),
+      );
+      await tester.until(() => isShown(header.hitTestable()));
+      await tester.tap(header);
+    }
+
+    await openEve();
+    await tester.until(() => profileSays('The real Eve'));
+    isNobody('eve');
+    await openEve();
+    await tester.until(() => profileSays('Offline'));
+    expect(profileSays('The real Eve'), isFalse);
+    expect(isVerified(tester), isFalse);
+    await tester.leave();
+  });
+
+  testWidgets('a profile opens for the person whom the reader taps', (
+    tester,
+  ) async {
+    whois.clear();
+    isAt('robert', 'old.host', 'The first');
+    final server = await openBob(tester);
+    // Nobody answers for the nick that they had when we asked.
+    server.clients.last.say(':bob!u@old.host NICK robert');
+    await tester.until(() => profileSays('The first'));
+
+    isAt('bob', 'new.host', 'The second');
+    server.clients.last
+      ..say(':bob!x@new.host JOIN #tea')
+      ..say(':bob!x@new.host PRIVMSG #tea :hello');
+    await tester.untilShown('hello');
+    expect(profileSays('The first'), isTrue);
+    await tester.tap(
+      find.descendant(of: find.byType(ChatView), matching: find.text('bob')),
+    );
+    await tester.until(() => profileSays('The second'));
+    await tester.leave();
+  });
+
+  testWidgets('somebody can be ignored and heard again beside the chat', (
+    tester,
+  ) async {
+    await openBob(tester);
+    await tester.tapText('Ignore user');
+    await tester.tapText('Unignore user');
+    await tester.untilShown('Ignore user');
     await tester.leave();
   });
 

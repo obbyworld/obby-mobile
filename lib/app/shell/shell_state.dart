@@ -35,6 +35,11 @@ class ShellState extends ChangeNotifier {
   String? get person => _person;
   String? _person;
 
+  /// Another one for each time that the reader asks for a person, since two of
+  /// them can have the same nick, one after the other.
+  int get visit => _visit;
+  int _visit = 0;
+
   /// What the profile took the place of, to go back to.
   SidePane? _behindPerson;
 
@@ -100,6 +105,7 @@ class ShellState extends ChangeNotifier {
       _behindPerson = panes.pane == Pane.side ? _side : null;
     }
     _person = nick;
+    _visit++;
     openSide(.profile);
   }
 
