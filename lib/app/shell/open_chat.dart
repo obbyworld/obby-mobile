@@ -2,20 +2,23 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
+import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
+import 'package:obby_mobile/app/shell/join_channel.dart';
+import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
-import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/channels/channel_browser.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/topic_sheet.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/panes/while_visible.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 import 'package:provider/provider.dart';
 
@@ -37,9 +40,7 @@ class OpenChat extends StatelessWidget {
           server: server,
           chat: chat,
         ),
-        (final server?, null) => _Greeting(
-          nameOfServer(context.read<Startup>().values, server),
-        ),
+        (final server?, null) => _NoChat(shell, server),
         (null, _) => const SizedBox.expand(),
       },
     ),
@@ -73,13 +74,18 @@ class _Chat extends StatelessWidget {
               ]),
               builder: (context, _) => _buildHeader(context, startup, session),
             ),
+            if ((session, startup.news[session]) case (
+              final session?,
+              final news?,
+            ))
+              RefusedStrip(session, news, channel: chat),
             Expanded(
               child: switch ((session, startup.news[session])) {
                 (_, final news?) when _isNotices => NoticesView(
                   key: ValueKey(news),
                   notices: news.notices,
                   onSeen: news.markNoticesSeen,
-                  onIrcLink: (link) => _showServerLink(context, link),
+                  onIrcLink: (link) => openServerLink(context, shell, link),
                 ),
                 (final session?, final news) when !_isNotices => ChatView(
                   key: ValueKey((session, session.fold(chat))),
@@ -89,12 +95,12 @@ class _Chat extends StatelessWidget {
                   notices: news?.notices,
                   avatars: _picture,
                   onPerson: (nick) => _showPerson(context, nick),
-                  onIrcLink: (link) => _showServerLink(context, link),
+                  onIrcLink: (link) => openServerLink(context, shell, link),
                   onOpen: _open,
                   goal: shell.goal,
                   onShowNotices: () => _open(ChannelListModel.noticesId),
                   channelAction: (channel) =>
-                      () => _openChannel(session, channel),
+                      () => openChannel(shell, session, channel),
                 ),
                 _ => const SizedBox.expand(),
               },
@@ -106,7 +112,12 @@ class _Chat extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context, Startup startup, Session? session) {
-    if (_isNotices) return const ChatHeader.notices();
+    if (_isNotices) {
+      return ChatHeader.titled(
+        L10n.of(context).channelsNotices,
+        icon: Icons.dns_outlined,
+      );
+    }
     final id = foldName(startup.values, server, chat);
     final target =
         session?.targetOf(chat).value ??
@@ -125,7 +136,10 @@ class _Chat extends StatelessWidget {
                 context,
                 session: session,
                 channel: target,
-                onIrcLink: (link) => _showServerLink(context, link),
+                onIrcLink: (link) {
+                  Navigator.of(context, rootNavigator: true).pop();
+                  openServerLink(context, shell, link);
+                },
               ),
             )
           : () => _showPerson(context, chat),
@@ -143,14 +157,6 @@ class _Chat extends StatelessWidget {
   );
 
   void _open(String chat) => shell.openChat(server: server, chat: chat);
-
-  void _openChannel(Session session, String channel) {
-    final id = session.fold(channel);
-    if (!session.targets.value.any((it) => session.fold(it.name) == id)) {
-      session.send(CommandJoin(channel: channel));
-    }
-    _open(channel);
-  }
 
   void _showPerson(BuildContext context, String nick) {
     final l10n = L10n.of(context);
@@ -174,22 +180,63 @@ class _Chat extends StatelessWidget {
     );
   }
 
-  void _showServerLink(BuildContext context, ServerLink link) => unawaited(
-    showRowSheet(
-      context,
-      title: link.label,
-      actions: [
-        RowAction(
-          label: L10n.of(context).chatCopyLink,
-          icon: Icons.copy_rounded,
-          onPressed: () => _copy(link.address),
-        ),
-      ],
-    ),
-  );
-
   void _copy(String text) =>
       unawaited(Clipboard.setData(ClipboardData(text: text)));
+}
+
+/// What there is to open while no chat is: the channels of a server, or the
+/// networks of a bouncer.
+class _NoChat extends StatelessWidget {
+  const new(this.shell, this.server);
+
+  final ShellState shell;
+  final String server;
+
+  @override
+  Widget build(BuildContext context) {
+    final startup = context.watch<Startup>();
+    final l10n = L10n.of(context);
+    final greeting = _Greeting(nameOfServer(startup.values, server));
+    return ListenableBuilder(
+      listenable: Listenable.merge([startup.connections?.sessions]),
+      builder: (context, _) {
+        final session = startup.connections?[server];
+        final news = startup.news[session];
+        return ListenableBuilder(
+          listenable: Listenable.merge([session?.state, session?.targets]),
+          builder: (context, _) => WhileVisible(
+            builder: (context) {
+              final isBouncer = news?.networks.isBouncer ?? false;
+              return Column(
+                children: [
+                  ChatHeader.titled(
+                    isBouncer ? l10n.bouncerNetworks : l10n.browseFind,
+                    icon: isBouncer ? Icons.hub_outlined : Icons.search_rounded,
+                  ),
+                  Expanded(
+                    child: switch ((session, news)) {
+                      (final session?, final news?) when isBouncer =>
+                        BouncerPane(shell, session, news.networks),
+                      (final session?, final news?) => ChannelBrowser(
+                        key: ValueKey(session),
+                        directory: news.channels,
+                        state: session.state.value,
+                        isJoined: (channel) => isJoined(session, channel),
+                        onOpen: (channel) =>
+                            openChannel(shell, session, channel),
+                        header: greeting,
+                      ),
+                      _ => greeting,
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
 }
 
 class _Greeting extends StatelessWidget {
@@ -201,24 +248,22 @@ class _Greeting extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          spacing: 8,
-          children: [
-            Text(
-              l10n.homeWelcome(shownName(network)),
-              textAlign: TextAlign.center,
-              style: text.headlineSmall,
-            ),
-            Text(
-              l10n.homePickChannel,
-              textAlign: TextAlign.center,
-              style: text.bodyMedium,
-            ),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+      child: Column(
+        spacing: 8,
+        children: [
+          Text(
+            l10n.homeWelcome(shownName(network)),
+            textAlign: TextAlign.center,
+            style: text.headlineSmall,
+          ),
+          Text(
+            l10n.homePickChannel,
+            textAlign: TextAlign.center,
+            style: text.bodyMedium,
+          ),
+        ],
       ),
     );
   }

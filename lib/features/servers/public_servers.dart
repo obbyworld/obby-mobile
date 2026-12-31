@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/net/gate.dart';
@@ -58,7 +59,8 @@ final class PublicServer {
   final String? icon;
 }
 
-/// The public list of servers, which we load when the reader opens it.
+/// The public list of servers. The app ships a copy, and only the reader asks
+/// the host for the newest one.
 final class PublicServers extends ChangeNotifier {
   new(this._gate, {String address = _repository}) : base = Uri.parse(address);
 
@@ -69,15 +71,30 @@ final class PublicServers extends ChangeNotifier {
   final Gate _gate;
   final Uri base;
 
-  /// Null until they are here.
+  /// Null until [open] has read the copy.
   List<PublicServer>? get servers => _servers;
   List<PublicServer>? _servers;
 
   bool get hasFailed => _hasFailed;
   bool _hasFailed = false;
+  bool get isLoading => _isLoading;
   bool _isLoading = false;
 
-  Future<void> load() async {
+  Future<void> open() async {
+    if (_servers != null) return;
+    final shipped = await rootBundle.loadString('assets/servers.json');
+    _servers ??= _read(shipped);
+    notifyListeners();
+  }
+
+  List<PublicServer> _read(String list) => switch (jsonDecode(list)) {
+    final List<Object?> entries => [
+      for (final entry in entries) ?PublicServer.fromJson(entry, base: base),
+    ],
+    _ => throw const FormatException(),
+  };
+
+  Future<void> refresh() async {
     if (_isLoading) return;
     _isLoading = true;
     try {
@@ -95,11 +112,7 @@ final class PublicServers extends ChangeNotifier {
         LoadIt(:final url) => await _gate.fetch(url),
         ShowLink() => throw const GateException(GateFailure.refusedAddress),
       };
-      final json = jsonDecode(utf8.decode(await file.readBytes()));
-      if (json is! List<Object?>) throw const FormatException();
-      _servers = [
-        for (final entry in json) ?PublicServer.fromJson(entry, base: base),
-      ];
+      _servers = _read(utf8.decode(await file.readBytes()));
     } on GateException {
       _hasFailed = true;
     } on FormatException {

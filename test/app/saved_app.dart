@@ -9,8 +9,10 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 
 /// The app without the internet, so that no test asks a real host. Addresses in
 /// numbers still work, for the servers of a test.
-ObbyApp offlineApp(AppFolders folders) =>
-    ObbyApp(folders, gateNetwork: _offline);
+ObbyApp offlineApp(
+  AppFolders folders, {
+  Stream<String> links = const Stream.empty(),
+}) => ObbyApp(folders, gateNetwork: _offline, links: links);
 
 final _offline = GateNetwork(
   lookup: (host) async => [

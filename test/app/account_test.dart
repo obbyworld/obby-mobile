@@ -1,11 +1,14 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/session.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -39,6 +42,7 @@ final class _Accounts {
     ]) {
       ['REGISTER', _, '*', _] when needsEmail =>
         'FAIL REGISTER BAD_EMAIL * :Give an address',
+      ['REGISTER', _, '*@', _] => 'FAIL REGISTER BAD_EMAIL *@ :No such address',
       ['REGISTER', final account, _, final password] => _register(
         account,
         password,
@@ -124,6 +128,7 @@ void main() {
     _Accounts accounts, {
     String account = '',
     bool isSecure = true,
+    List<String> channels = const [],
   }) async {
     final server = await ScriptedServer.start(
       identity: isSecure ? newIdentity() : null,
@@ -132,7 +137,13 @@ void main() {
     );
     final folders = newFolders();
     await saveValues(folders, (values) {
-      saveServer(values, 'one', port: server.port, isSecure: isSecure);
+      saveServer(
+        values,
+        'one',
+        port: server.port,
+        isSecure: isSecure,
+        channels: channels,
+      );
       values.of(Setting.openServer).value = 'one';
       values.of(Setting.account, server: 'one').value = account;
     });
@@ -304,6 +315,15 @@ void main() {
     );
     await tester.tapText('Add authenticator app');
     await tester.untilShown('JBSWY3DP');
+    final copied = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('world.obby.mobile/privacy'),
+      (call) async => copied.add(call),
+    );
+    await tester.tap(find.byTooltip('Copy'));
+    await tester.until(() => copied.isNotEmpty);
+    expect(copied.single.method, 'copyPrivately');
+    expect(copied.single.arguments, 'JBSWY3DP');
     await write(tester, 'Name, without spaces', 'phone');
     await write(tester, 'Code', '123456');
     await tester.tapText('Verify');
@@ -320,6 +340,34 @@ void main() {
     await write(tester, 'Code', '123456');
     await tester.tapText('Disable 2FA');
     await tester.until(() => !accounts.asksCode);
+    await tester.leave();
+  });
+
+  testWidgets('another account asks whether the saved chats go along', (
+    tester,
+  ) async {
+    final (server, values) = await start(tester, _Accounts());
+    await openOwnMenu(tester, 'Log in');
+    await logIn(tester, 'hunter2');
+    await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
+    server.clients.last.say(':bob!u@h PRIVMSG maya :the kettle is on');
+    await tester.untilShown('bob');
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    await tester.until(
+      () => startup.news.values.single.unread.value.isNotEmpty,
+    );
+
+    await openOwnMenu(tester, 'Log in to another account');
+    await write(tester, 'Account name', 'mia');
+    await logIn(tester, 'hunter2');
+    await tester.untilShown('Move your saved chats?');
+    await tester.tapText('Move');
+    await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
+    expect(accountOf(values), 'mia');
+    expect(
+      await hasHistory(networkOf(values, 'one'), startup.history!),
+      isTrue,
+    );
     await tester.leave();
   });
 
@@ -358,6 +406,157 @@ void main() {
       server.clients.last.heard.where((line) => line.contains('correct')),
       isEmpty,
     );
+    await tester.leave();
+  });
+
+  Session sessionOf(WidgetTester tester) => tester
+      .state<ObbyAppState>(find.byType(ObbyApp))
+      .startup!
+      .connections!['one']!;
+
+  /// Everything the server heard from clients that never logged in.
+  Iterable<String> heardFromGuests(ScriptedServer server) => server.clients
+      .where((client) => !client.heard.contains('AUTHENTICATE PLAIN'))
+      .expand((client) => client.heard);
+
+  testWidgets('a forgotten password never brings a guest into the channels', (
+    tester,
+  ) async {
+    final (server, values) = await start(
+      tester,
+      _Accounts(),
+      account: 'maya',
+      channels: ['#tea', '#secret-club'],
+    );
+    await tester.untilShown('Your saved password is gone. Log in again');
+    await tester.tapText('Log in');
+    await tester.tapText('Forgot password?');
+    await tester.untilShown('Send code');
+    expect(accountOf(values), 'maya');
+    await tester.tapText('Send code');
+    await trust(tester);
+    await tester.tapText('Log in');
+    await tester.tapText('Forgot password?');
+    await tester.tapText('Send code');
+    await tester.untilShown('Enter the code sent to your email');
+    expect(accountOf(values), 'maya');
+    expect(
+      heardFromGuests(server),
+      allOf(
+        contains('RECOVER REQUEST maya'),
+        isNot(contains(startsWith('JOIN'))),
+      ),
+    );
+    await tester.binding.handlePopRoute();
+    await tester.untilShown('Your saved password is gone. Log in again');
+    expect(accountOf(values), 'maya');
+    await tester.pump(const Duration(seconds: 1));
+    expect(heardFromGuests(server), isNot(contains(startsWith('JOIN'))));
+    await tester.leave();
+  });
+
+  testWidgets('the login that works stays until the server takes another', (
+    tester,
+  ) async {
+    final (server, values) = await start(tester, _Accounts());
+    await openOwnMenu(tester, 'Log in');
+    await logIn(tester, 'hunter2');
+    await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
+    await tester.until(() => isLoggedIn(tester));
+
+    await openOwnMenu(tester, 'Log in to another account');
+    await write(tester, 'Account name', 'other');
+    await logIn(tester, 'wrong');
+    await tester.untilShown(
+      'Sign-in failed. Check the account name and password',
+    );
+    expect(accountOf(values), 'maya');
+    final clients = server.clients.length;
+    await tester.binding.handlePopRoute();
+    await tester.until(() => server.clients.length > clients);
+    await tester.until(() => isLoggedIn(tester));
+    expect(accountOf(values), 'maya');
+    await tester.leave();
+  });
+
+  testWidgets('a guest whose login failed stays away until they choose', (
+    tester,
+  ) async {
+    final (server, values) = await start(
+      tester,
+      _Accounts(),
+      channels: ['#tea'],
+    );
+    await tester.until(() => hasJoined(server, '#tea'));
+    await openOwnMenu(tester, 'Log in');
+    await logIn(tester, 'wrong');
+    await tester.untilShown(
+      'Sign-in failed. Check the account name and password',
+    );
+    final clients = server.clients.length;
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 2));
+    expect(server.clients, hasLength(clients));
+    await tester.tapText('Log in again');
+    await tester.tapText('Go on as a guest');
+    await tester.until(() => server.clients.length > clients);
+    await tester.until(() => hasJoined(server, '#tea'));
+    expect(accountOf(values), isEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('the welcome of a guest does not end a login', (tester) async {
+    final (server, _) = await start(tester, _Accounts());
+    await tester.until(() => server.clients.isNotEmpty);
+    await openOwnMenu(tester, 'Log in');
+    await tester.untilShown('Forgot password?');
+    // The guest connects again while the reader types.
+    final clients = server.clients.length;
+    sessionOf(tester).connect();
+    await write(tester, 'Password', 'hunter2');
+    await tester.until(() => server.clients.length > clients);
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
+    await tester.until(() => isLoggedIn(tester));
+    await tester.leave();
+  });
+
+  testWidgets('a password that cannot be saved says so', (tester) async {
+    final (_, values) = await start(tester, _Accounts());
+    final store = FlutterSecureStoragePlatform.instance as LockableKeyStore;
+    await openOwnMenu(tester, 'Log in');
+    store.isLocked = true;
+    await logIn(tester, 'hunter2');
+    await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
+    await tester.untilShown(
+      'Your password could not be saved. You will need it again next time',
+    );
+    expect(accountOf(values), 'maya');
+    await tester.leave();
+  });
+
+  testWidgets('the emailed code can be entered after going back', (
+    tester,
+  ) async {
+    final (_, values) = await start(tester, _Accounts(needsEmail: true));
+    await tester.untilShown('maya is not registered. Register it to keep it');
+    await tester.tapText('Register');
+    await write(tester, 'Email', 'maya@example.org');
+    await write(tester, 'Password', 'correct horse');
+    await tester.tapText('Register', of: FilledButton);
+    await tester.untilShown('Enter the code sent to your email');
+    await tester.tapText('Back');
+    await tester.untilShown('Email');
+    // The server refuses this one, so the first password stays the right one.
+    await write(tester, 'Email', '*@');
+    await write(tester, 'Password', 'other');
+    await tester.tapText('Register', of: FilledButton);
+    await tester.untilShown('Enter a valid email address');
+    await tester.tapText('Enter code');
+    await write(tester, 'Code', '123456');
+    await tester.tapText('Verify');
+    await tester.until(() => isLoggedIn(tester));
+    expect(accountOf(values), 'maya');
     await tester.leave();
   });
 }

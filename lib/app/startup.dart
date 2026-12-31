@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:drift/isolate.dart';
 import 'package:flutter/foundation.dart';
+import 'package:obby_mobile/app/bouncer_networks.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/data/db/history_database.dart'
     show HistoryTooNewException;
+import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
@@ -64,6 +66,9 @@ final class Startup extends ChangeNotifier {
       ? null
       : StartProblem.settingsDamaged;
 
+  /// What is saved on the disk. Null until it has opened.
+  HistoryReader? get history => _disk?.read;
+
   HistoryStore? _memory;
   HistoryStore? _disk;
 
@@ -85,7 +90,7 @@ final class Startup extends ChangeNotifier {
         memory: memory,
         networkChanges: _networkChanges,
       );
-      void follow() => _followSessions(connections.sessions.value, disk);
+      void follow() => _followSessions(connections, disk);
       connections.sessions.addListener(follow);
       follow();
       _connections = connections;
@@ -101,14 +106,20 @@ final class Startup extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _followSessions(List<Session> sessions, HistoryStore disk) {
+  void _followSessions(Connections connections, HistoryStore disk) {
+    final sessions = connections.sessions.value;
     _news.removeWhere((session, news) {
       final isGone = !sessions.contains(session);
       if (isGone) news.dispose();
       return isGone;
     });
     for (final session in sessions) {
-      _news[session] ??= ServerNews(session, values, disk.read);
+      _news[session] ??= ServerNews(
+        session,
+        values,
+        disk.read,
+        networks: BouncerNetworks(session, values, connections),
+      );
     }
   }
 

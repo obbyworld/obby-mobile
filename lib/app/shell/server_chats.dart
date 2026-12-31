@@ -7,6 +7,8 @@ import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/app/shell/account_sheets.dart';
+import 'package:obby_mobile/app/shell/bouncer_pane.dart';
+import 'package:obby_mobile/app/shell/edit_server.dart';
 import 'package:obby_mobile/app/shell/nick_strip.dart';
 import 'package:obby_mobile/app/shell/problem_strip.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
@@ -16,6 +18,7 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
+import 'package:obby_mobile/features/channels/channel_directory.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/name_dialog.dart';
@@ -50,6 +53,7 @@ class ServerChats extends StatefulWidget {
 class _ServerChatsState extends State<ServerChats> {
   late final Startup _startup = context.read();
   StreamSubscription<void>? _events;
+  ChannelDirectory? _channels;
 
   Session? get _session => widget.session;
   ValueStore get _values => _startup.values;
@@ -58,18 +62,19 @@ class _ServerChatsState extends State<ServerChats> {
   @override
   void initState() {
     super.initState();
-    _followRenames();
+    _followSession();
   }
 
   @override
   void didUpdateWidget(ServerChats old) {
     super.didUpdateWidget(old);
-    if (old.session != _session) _followRenames();
+    if (old.session != _session) _followSession();
   }
 
   @override
   void dispose() {
     unawaited(_events?.cancel());
+    _channels?.onTyped = null;
     super.dispose();
   }
 
@@ -86,8 +91,10 @@ class _ServerChatsState extends State<ServerChats> {
     _ => savedChannels(_values, widget.server),
   };
 
-  void _followRenames() {
+  void _followSession() {
     unawaited(_events?.cancel());
+    _channels?.onTyped = null;
+    _channels = _news?.channels?..onTyped = widget.shell.findChannels;
     _events = _session?.events.expand((events) => events).listen((event) {
       if (event
           case ObbyEventModelChanged(
@@ -325,22 +332,70 @@ class _ServerChatsState extends State<ServerChats> {
     final session = _session;
     if (session == null) return;
     final phase = phaseOf(_startup, widget.server);
+    final bouncer = _of(Setting.bouncer).value;
+    final isBouncer = _news?.networks.isBouncer ?? false;
+    final control = _startup.connections?[bouncer];
+    final network = _startup.news[control]?.networks.all
+        .where((it) => it.id == _of(Setting.bouncerNetwork).value)
+        .firstOrNull;
+    final together = sessionsWith(_startup, widget.server);
     unawaited(
       showRowSheet(
         context,
         title: shownName(nameOfServer(_values, widget.server)),
         actions: [
+          RowAction(
+            label: isBouncer ? l10n.bouncerNetworks : l10n.browseFind,
+            icon: isBouncer ? Icons.hub_outlined : Icons.travel_explore_rounded,
+            onPressed: widget.shell.findChannels,
+          ),
+          if (bouncer.isEmpty)
+            RowAction(
+              label: l10n.serverEdit,
+              icon: Icons.edit_outlined,
+              onPressed: () => editServer(context, session),
+            )
+          else if (network != null)
+            RowAction(
+              label: l10n.bouncerEditNetwork,
+              icon: Icons.edit_outlined,
+              onPressed: () =>
+                  openNetworkForm(context, widget.shell, control!, network),
+            ),
+          if (together.length > 1)
+            RowAction(
+              label: l10n.bouncerColour,
+              icon: Icons.palette_outlined,
+              onPressed: () => openGroupColour(context, _values, widget.server),
+            ),
           if (phase == ConnectionPhase.disconnected)
             RowAction(
               label: l10n.channelsReconnect,
               icon: Icons.sync_rounded,
-              onPressed: session.connect,
+              onPressed: () {
+                for (final session in together) {
+                  session.connect();
+                }
+              },
             )
           else
             RowAction(
               label: l10n.channelsDisconnect,
               icon: Icons.power_settings_new_rounded,
-              onPressed: session.disconnect,
+              onPressed: () {
+                for (final session in together) {
+                  session.disconnect();
+                }
+              },
+            ),
+          // Only the bouncer can remove a network, or it comes back.
+          if (bouncer.isEmpty ||
+              control?.state.value.phase == ConnectionPhase.registered)
+            RowAction(
+              label: bouncer.isEmpty ? l10n.serverRemove : l10n.bouncerRemove,
+              icon: Icons.delete_outline_rounded,
+              isDanger: true,
+              onPressed: () => removeServer(context, widget.shell, session),
             ),
         ],
       ),
@@ -373,7 +428,8 @@ class _ServerChatsState extends State<ServerChats> {
           icon: Icons.phonelink_lock_rounded,
           onPressed: () => openTwoFactor(context, session),
         ),
-      if (offers('sasl') || !isConnected)
+      if (_of(Setting.bouncer).value.isEmpty &&
+          (offers('sasl') || !isConnected))
         RowAction(
           label: isLoggedIn ? l10n.loginOther : l10n.loginLogIn,
           icon: Icons.login_rounded,

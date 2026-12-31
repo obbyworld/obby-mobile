@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UniformTypeIdentifiers
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -25,5 +26,27 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    FlutterEventChannel(name: "world.obby.mobile/links", binaryMessenger: messenger)
+      .setStreamHandler(LinkStream.shared)
+    FlutterMethodChannel(
+      name: "world.obby.mobile/privacy", binaryMessenger: messenger
+    ).setMethodCallHandler { call, result in
+      switch (call.method, call.arguments) {
+      case ("copyPrivately", let text as String):
+        Self.copyPrivately(text)
+      case ("hideFromCapture", let isHidden as Bool):
+        SceneDelegate.hidesFromCapture = isHidden
+      default:
+        return result(FlutterMethodNotImplemented)
+      }
+      result(nil)
+    }
+  }
+
+  private static func copyPrivately(_ text: String) {
+    UIPasteboard.general.setItems(
+      [[UTType.utf8PlainText.identifier: text]],
+      options: [.localOnly: true, .expirationDate: Date(timeIntervalSinceNow: 120)])
   }
 }

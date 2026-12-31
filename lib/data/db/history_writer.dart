@@ -80,10 +80,16 @@ final class HistoryWriter {
         return true;
       });
 
-  /// Gives an account the history of the guest who took it, unless the account
-  /// has one here.
-  Future<void> moveHistory(NetworkKey from, NetworkKey to) =>
-      _db.moveHistory(to.login, from.address, from.login, from.bouncerNetwork);
+  /// Keeps the history of one network under another key, unless that one has a
+  /// history.
+  Future<void> moveHistory(NetworkKey from, NetworkKey to) => _db.moveHistory(
+    to.address,
+    to.login,
+    to.bouncerNetwork,
+    from.address,
+    from.login,
+    from.bouncerNetwork,
+  );
 
   /// Deletes what was said in a chat and keeps its read position.
   Future<void> clearChat(ChatKey chat) async {

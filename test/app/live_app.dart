@@ -40,8 +40,11 @@ extension LiveApp on WidgetTester {
     await pump(const Duration(milliseconds: 100));
   }
 
-  Future<ValueStore> open(AppFolders folders) async {
-    await pumpWidget(offlineApp(folders));
+  Future<ValueStore> open(
+    AppFolders folders, {
+    Stream<String> links = const Stream.empty(),
+  }) async {
+    await pumpWidget(offlineApp(folders, links: links));
     return state<ObbyAppState>(find.byType(ObbyApp)).startup!.values;
   }
 

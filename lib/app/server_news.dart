@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/app/bouncer_networks.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -11,16 +12,13 @@ import 'package:obby_mobile/engine/chat_timeline.dart' show ifReadable;
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/channels/channel_directory.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/server_notice.dart';
 
 /// What waits for the reader on one server.
 final class ServerNews {
-  new(this._session, this._values, HistoryReader history)
-    : _saved = LiveValue(
-        const [],
-        () => ifReadable(history.summaries(_session.keyOf('').network)),
-      ) {
+  new(this._session, this._values, this._history, {required this.networks}) {
     _saved
       ..markStale()
       ..addListener(_count);
@@ -33,7 +31,14 @@ final class ServerNews {
 
   final Session _session;
   final ValueStore _values;
-  final LiveValue<List<ChatSummary>> _saved;
+  final HistoryReader _history;
+  late final LiveValue<List<ChatSummary>> _saved = LiveValue(const [], () {
+    _network = _session.keyOf('').network;
+    return ifReadable(_history.summaries(_network!));
+  });
+
+  /// Whose chats we count. Another address or account has others.
+  NetworkKey? _network;
   late final StreamSubscription<void> _saves;
   late final StreamSubscription<void> _events;
 
@@ -50,6 +55,15 @@ final class ServerNews {
   ValueListenable<List<ObbyEventInvited>> get invites => _invites;
   final _invites = ValueNotifier<List<ObbyEventInvited>>(const []);
   static const _mostInvites = 5;
+
+  /// The channels that did not let us in, and why.
+  ValueListenable<Map<CaseFolded, PartedRefused>> get refusals => _refusals;
+  final _refusals = ValueNotifier<Map<CaseFolded, PartedRefused>>(const {});
+
+  late final channels = ChannelDirectory(_session);
+
+  /// What a bouncer brings us to. Other servers have none.
+  final BouncerNetworks networks;
 
   /// The private chats the reader closed, with nothing new since.
   ValueListenable<Set<CaseFolded>> get closed => _closed;
@@ -112,6 +126,9 @@ final class ServerNews {
     _invites.dispose();
     _notices.dispose();
     _unseen.dispose();
+    _refusals.dispose();
+    channels.dispose();
+    networks.dispose();
     _closed.dispose();
     hiddenProblem.dispose();
     _registeredNick.dispose();
@@ -130,6 +147,7 @@ final class ServerNews {
   }
 
   void _count() {
+    if (_network != _session.keyOf('').network) _saved.markStale();
     final saved = {for (final chat in _saved.value) chat.target: chat};
     final unread = <CaseFolded, Unread>{};
     final closed = <CaseFolded>{};
@@ -211,6 +229,11 @@ final class ServerNews {
       change: ModelChangeChannelJoined(:final channel),
     )) {
       _removeInvites(channel);
+      _setRefusal(channel, null);
+    } else if (event case ObbyEventModelChanged(
+      change: ModelChangeChannelParted(:final channel, :final why),
+    )) {
+      _setRefusal(channel, why is PartedRefused ? why : null);
     } else if (event case ObbyEventIsupportToken(
       token: 'NETWORK',
       :final value?,
@@ -287,6 +310,16 @@ final class ServerNews {
       ...kept.skip(max(0, kept.length + 1 - _mostNotices)),
       ServerNotice(id: ++_lastNotice, time: now, text: text, kind: kind),
     ];
+  }
+
+  void _setRefusal(String channel, PartedRefused? why) {
+    final id = _session.fold(channel);
+    if (why == null && !_refusals.value.containsKey(id)) return;
+    _refusals.value = {
+      for (final MapEntry(:key, :value) in _refusals.value.entries)
+        if (key != id) key: value,
+      id: ?why,
+    };
   }
 
   void _removeInvites(String channel) {

@@ -3,13 +3,18 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/privacy/privacy_channel.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 /// Copies [text] and shows for a moment that it did.
 class CopyButton extends StatefulWidget {
-  const new(this.text, {super.key});
+  const new(this.text, {this.isSecret = false, super.key});
 
   final String text;
+
+  /// The system then hides it from previews and other devices, and forgets it
+  /// soon.
+  final bool isSecret;
 
   @override
   State<CopyButton> createState() => _CopyButtonState();
@@ -25,7 +30,9 @@ class _CopyButtonState extends State<CopyButton> {
   }
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.text));
+    await (widget.isSecret
+        ? privacyChannel.invokeMethod<void>('copyPrivately', widget.text)
+        : Clipboard.setData(ClipboardData(text: widget.text)));
     if (!mounted) return;
     _reset?.cancel();
     setState(() {

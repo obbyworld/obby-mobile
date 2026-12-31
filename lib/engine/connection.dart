@@ -23,19 +23,20 @@ final class Connection {
     required HistoryStore disk,
     required HistoryStore memory,
     required Set<CaseFolded> inMemory,
-    required NetworkKey? missedGuest,
+    required NetworkKey? missedOwner,
     required bool keepsHistory,
     required String? keys,
   }) : engine = setUp.engine,
        network = setUp.network,
        _endpoint = setUp.endpoint,
+       _historyFrom = setUp.isLoginKnown ? null : setUp.historyFrom,
        _driver = ObbyAsyncClient(setUp.config) {
     saver = ChatSaver(
       disk: disk,
       memory: memory,
       network: network,
       inMemory: inMemory,
-      missedGuest: missedGuest,
+      missedOwner: missedOwner,
       casemapping: setUp.casemapping,
       keepsHistory: keepsHistory,
       mayKeep: client.mayKeep,
@@ -73,6 +74,7 @@ final class Connection {
 
   Endpoint _endpoint;
   bool _isLinked = false;
+  NetworkKey? _historyFrom;
   Future<void> _hangingUp = Future.value();
   Timer? _retry;
 
@@ -239,6 +241,9 @@ final class Connection {
         _attempt = null;
         _retry?.cancel();
         _retry = Timer(Duration(milliseconds: afterMs), _dial);
+      case ObbyEventRegistered():
+        if (_historyFrom case final from?) saver.takeHistory(from);
+        _historyFrom = null;
       case ObbyEventStsPolicy(:final port):
         if (port != null) _endpoint = _endpoint.encryptedAt(port);
       case ObbyEventIsupportToken(token: 'CASEMAPPING', :final value):

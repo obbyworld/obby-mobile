@@ -74,7 +74,10 @@ void main() {
                             : ConnectionPhase.registered,
                         onTap: () {},
                       ),
-                    const ChatHeader.notices(),
+                    const ChatHeader.titled(
+                      'Server Notices',
+                      icon: Icons.dns_outlined,
+                    ),
                   ],
                 ),
               ),

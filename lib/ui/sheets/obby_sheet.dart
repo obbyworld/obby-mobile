@@ -3,22 +3,25 @@ import 'package:obby_mobile/ui/panes/pane_layout.dart';
 import 'package:obby_mobile/ui/theme/motion.dart';
 
 /// Opens [child] as tall as its content: a bottom sheet on a small window and a
-/// dialog on a wide one.
+/// dialog on a wide one. [name] is the name of its route.
 Future<T?> showObbySheet<T>(
   BuildContext context, {
   required Widget child,
   String? title,
+  String? name,
 }) => isCompact(MediaQuery.of(context))
     ? _showSheet(
         context,
         (context) => SafeArea(
           child: SingleChildScrollView(child: _Titled(title, child: child)),
         ),
+        name: name,
       )
     : _showDialog(
         context,
         title,
         (context) => SingleChildScrollView(child: child),
+        name: name,
       );
 
 /// Opens a list at half the window, or in a dialog on a wide one. Give the
@@ -92,27 +95,33 @@ class _ListSheetState extends State<_ListSheet> {
   );
 }
 
-Future<T?> _showSheet<T>(BuildContext context, WidgetBuilder builder) =>
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      sheetAnimationStyle: reducesMotion(context)
-          ? AnimationStyle.noAnimation
-          : null,
-      builder: (context) => Padding(
-        padding: MediaQuery.viewInsetsOf(context),
-        child: builder(context),
-      ),
-    );
+Future<T?> _showSheet<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  String? name,
+}) => showModalBottomSheet(
+  context: context,
+  routeSettings: RouteSettings(name: name),
+  useRootNavigator: true,
+  useSafeArea: true,
+  isScrollControlled: true,
+  sheetAnimationStyle: reducesMotion(context)
+      ? AnimationStyle.noAnimation
+      : null,
+  builder: (context) => Padding(
+    padding: MediaQuery.viewInsetsOf(context),
+    child: builder(context),
+  ),
+);
 
 Future<T?> _showDialog<T>(
   BuildContext context,
   String? title,
-  WidgetBuilder builder,
-) => showDialog(
+  WidgetBuilder builder, {
+  String? name,
+}) => showDialog(
   context: context,
+  routeSettings: RouteSettings(name: name),
   builder: (context) => Dialog(
     clipBehavior: Clip.antiAlias,
     constraints: const BoxConstraints(maxWidth: 480, maxHeight: 560),

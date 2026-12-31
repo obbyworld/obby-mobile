@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
@@ -11,6 +14,11 @@ Future<void> main() async {
     ObbyApp(
       await AppFolders.find(),
       networkChanges: Connectivity().onConnectivityChanged,
+      links: Platform.isAndroid || Platform.isIOS
+          ? const EventChannel('world.obby.mobile/links')
+                .receiveBroadcastStream()
+                .cast()
+          : const Stream.empty(),
     ),
   );
 }

@@ -81,6 +81,13 @@ class ShellState extends ChangeNotifier {
     panes.show(Pane.chat);
   }
 
+  /// Shows the channels of the open server, to pick one from.
+  void findChannels() {
+    _chat = _side = null;
+    notifyListeners();
+    panes.show(Pane.chat);
+  }
+
   void openSide(SidePane side) {
     _side = side;
     notifyListeners();

@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obby_client/types.dart';
+import 'package:obby_client/types.dart' hide Secret;
+import 'package:obby_mobile/data/secrets/secret.dart';
+import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/connections.dart';
@@ -226,6 +228,101 @@ void main() {
     await soon(() => server.clients.last.heard.contains('AUTHENTICATE $login'));
     expect(phone.values.of(Setting.account, server: 'one').value, 'ada');
     await soon(() => server.clients.last.heard.contains('JOIN #tea'));
+  });
+
+  group('a token of a provider', () {
+    Future<(ScriptedServer, Phone, Session)> start({
+      required bool isTaken,
+      String account = '',
+    }) async {
+      final server = await ScriptedServer.start(
+        offers: 'sasl=PLAIN,IRCV3BEARER',
+        answer: (client, line) {
+          switch (line.split(' ')) {
+            case ['AUTHENTICATE', 'IRCV3BEARER' || 'PLAIN']:
+              client.say('AUTHENTICATE +');
+            case ['AUTHENTICATE', final answer]:
+              final isToken = utf8
+                  .decode(base64.decode(answer))
+                  .contains('jwt');
+              client.say(
+                isToken && !isTaken
+                    ? ':irc.test 904 ada :No'
+                    : ':irc.test 900 ada ada!u@h ada :Logged in\r\n'
+                          ':irc.test 903 ada :Fine',
+              );
+            case _:
+              return false;
+          }
+          return true;
+        },
+      );
+      final phone = await Phone.start()
+        ..addServer('one', port: server.port, channels: ['#tea']);
+      phone.values.of(Setting.allowsPlainText, server: 'one').value = true;
+      phone.values.of(Setting.account, server: 'one').value = account;
+      if (account.isNotEmpty) await phone.savePassword('one', 'hunter2');
+      final session = (await phone.connect())['one']!;
+      await session.untilRegistered();
+      return (server, phone, session);
+    }
+
+    final login = base64.encode(utf8.encode('\x00jwt\x00t0ken'));
+    const id = SecretId('one', .oauthToken);
+
+    test(
+      'brings the account that the server names, then our channels',
+      () async {
+        final (server, phone, session) = await start(isTaken: true);
+        session.signIn(const Secret('t0ken'));
+        await soon(() => server.clients.length == 3);
+        await soon(() => server.clients.last.heard.contains('JOIN #tea'));
+        expect(server.clients[1].heard, contains('AUTHENTICATE $login'));
+        expect(server.clients[1].heard, isNot(contains('JOIN #tea')));
+        expect(server.clients.last.heard, contains('AUTHENTICATE $login'));
+        expect(phone.values.of(Setting.account, server: 'one').value, 'ada');
+        expect(phone.values.of(Setting.usesToken, server: 'one').value, isTrue);
+        expect((await phone.secrets.read(id))?.reveal(), 't0ken');
+      },
+    );
+
+    test('and a password never stay saved together', () async {
+      final (server, phone, session) = await start(
+        isTaken: true,
+        account: 'ada',
+      );
+      const password = SecretId('one', .accountPassword);
+      session.signIn(const Secret('t0ken'));
+      await soon(() => server.clients.length == 3);
+      await session.untilRegistered();
+      expect(await phone.secrets.read(password), isNull);
+      session.logIn(account: 'ada', password: 'hunter2');
+      final usesToken = phone.values.of(Setting.usesToken, server: 'one');
+      await soon(() => !usesToken.value);
+      Secret? saved;
+      while (saved == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        saved = await phone.secrets.read(password);
+      }
+      expect(saved.reveal(), 'hunter2');
+      expect(await phone.secrets.read(id), isNull);
+    });
+
+    test('that the server refuses leaves the saved login as it was', () async {
+      final (server, phone, session) = await start(
+        isTaken: false,
+        account: 'ada',
+      );
+      session.signIn(const Secret('t0ken'));
+      await session.problem.until((problem) => problem is LoginFailed);
+      expect(server.clients.last.heard, isNot(contains('JOIN #tea')));
+      expect(phone.values.of(Setting.account, server: 'one').value, 'ada');
+      expect(phone.values.of(Setting.usesToken, server: 'one').value, isFalse);
+      expect(await phone.secrets.read(id), isNull);
+      session.giveUpLogin();
+      await soon(() => server.clients.last.heard.contains('JOIN #tea'));
+      expect(server.clients.last.heard, contains('AUTHENTICATE PLAIN'));
+    });
   });
 
   test('a server cannot give us another account unasked', () async {

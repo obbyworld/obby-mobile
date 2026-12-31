@@ -122,7 +122,9 @@ final class _Worker {
       if (known.engine == setUp.engine) return known..update(setUp);
       await known.close();
     }
-    final missedGuest = await _takeHistoryAlong(setUp);
+    final missedOwner = setUp.isLoginKnown
+        ? await _takeHistoryAlong(setUp)
+        : null;
     return Connection(
       setUp,
       _report,
@@ -130,41 +132,43 @@ final class _Worker {
       disk: _disk,
       memory: _memory,
       inMemory: {
-        for (final chat in await _memory.read.summaries(setUp.network))
+        for (final chat in await _memory.read.summaries(setUp.savedAt))
           chat.target,
       },
-      missedGuest: missedGuest,
+      missedOwner: missedOwner,
       keepsHistory: _keepsHistory,
       // It may have changed them after we were asked for the new one.
       keys: known?.newestKeys ?? setUp.encryptionKeys,
     );
   }
 
-  /// A guest who gets an account goes on with the same chats. Returns the guest
-  /// when the disk refuses to move them.
+  /// Moves the chats of another network here. Returns that one when the disk
+  /// refuses to.
   Future<NetworkKey?> _takeHistoryAlong(SetUp setUp) async {
-    final SetUp(:guest, network: account, :engine) = setUp;
-    if (guest == null || (await _chatsOf(account)).isNotEmpty) return null;
-    final chats = await _chatsOf(guest);
+    final SetUp(:historyFrom, :network, :engine) = setUp;
+    if (historyFrom == null || (await _chatsOf(network)).isNotEmpty) {
+      return null;
+    }
+    final chats = await _chatsOf(historyFrom);
     if (chats.isEmpty) return null;
-    await _memory.write.moveHistory(guest, account);
-    NetworkKey? missedGuest;
+    await _memory.write.moveHistory(historyFrom, network);
+    NetworkKey? missedOwner;
     try {
-      await _disk.write.moveHistory(guest, account);
+      await _disk.write.moveHistory(historyFrom, network);
     } on DriftRemoteException {
-      missedGuest = guest;
+      missedOwner = historyFrom;
     }
     _report(
       HistorySaved(engine, [
         for (final target in chats)
           (
-            chat: (network: account, target: target),
+            chat: (network: network, target: target),
             added: const [],
             edited: const [],
           ),
       ], null),
     );
-    return missedGuest;
+    return missedOwner;
   }
 
   Future<Set<String>> _chatsOf(NetworkKey network) async => {

@@ -1,11 +1,18 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/links/host_name.dart';
 
 const _longestAddress = 4096;
 const _mailFields = {'subject', 'body'};
+const _passwordFields = {'password', 'pass', 'key'};
+const _longestName = 64;
+const _mostChannels = 10;
 
 final _unsafeCharacter = RegExp(r'[\s\\\x00-\x1f\x7f-\x9f]');
+final _channelName = RegExp(r'^[#&+!][^\s,:\x00-\x1f\x7f-\x9f]+$');
+final _nickName = RegExp(r'^[^\s,!@*?:\x00-\x1f\x7f-\x9f]+$');
 final _hostInText = RegExp(
   r'(?:(?<=://)|(?<![\p{L}\p{N}_/.%=&?#-]))'
   r'(?:[\p{L}\p{N}_-]+[.\u3002\uff0e])+[\p{L}\p{N}-]{2,}',
@@ -53,14 +60,48 @@ sealed class ChatLink {
   static ServerLink? _server(Uri uri, String text) {
     final host = asciiHost(uri.host);
     if (host == null || !_hasUsablePort(uri)) return null;
+    final (:names, :fields) = _wishesIn(text);
+    final nick = uri.userInfo.isEmpty
+        ? fields['nick']
+        : percentDecoded(uri.userInfo.split(':').first);
     return ServerLink._(
       address: '${uri.replace(host: host)}',
       host: host,
       label: revealHidden(_withHost(text, host)),
       port: uri.hasPort ? uri.port : (uri.isScheme('ircs') ? 6697 : 6667),
       isSecure: uri.isScheme('ircs'),
+      nick: _isName(nick, _nickName) ? nick! : '',
+      channels: {
+        for (final name in names.split(','))
+          if (percentDecoded(name) case final channel?
+              when _isName(channel, _channelName))
+            channel,
+      }.take(_mostChannels).toList(),
+      hasPassword:
+          uri.userInfo.contains(':') ||
+          fields.keys.any(_passwordFields.contains),
     );
   }
+
+  /// What a link has behind its host. A channel starts with the character that
+  /// also starts a fragment, so we read it from the text itself.
+  static ({String names, Map<String, String?> fields}) _wishesIn(String text) {
+    final start = text.indexOf(RegExp('[/?#]'), text.indexOf('://') + 3);
+    final wishes = start < 0 ? '' : text.substring(start);
+    final names = wishes.split('?').first;
+    final query = wishes.substring(min(wishes.length, names.length + 1));
+    return (
+      names: names.startsWith('/') ? names.substring(1) : names,
+      fields: {
+        for (final field in query.split('&'))
+          if (field.split('=') case [final name, final value, ...])
+            name: percentDecoded(value),
+      },
+    );
+  }
+
+  static bool _isName(String? text, RegExp allowed) =>
+      text != null && text.length <= _longestName && allowed.hasMatch(text);
 
   static MailLink? _mail(Uri uri) {
     final recipient = percentDecoded(uri.path);
@@ -144,10 +185,20 @@ final class ServerLink extends ChatLink {
     required super.label,
     required this.port,
     required this.isSecure,
+    required this.nick,
+    required this.channels,
+    required this.hasPassword,
   }) : super._();
 
   final int port;
   final bool isSecure;
+
+  /// Empty when the link names none that a server could take.
+  final String nick;
+  final List<String> channels;
+
+  /// Whether we left a password out.
+  final bool hasPassword;
 }
 
 /// The first host [text] names that is not the one of [link], if any.

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/app/shell/account_sheets.dart';
+import 'package:obby_mobile/app/shell/edit_server.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -27,10 +28,21 @@ class ProblemStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([session.problem, news.hiddenProblem]),
+    listenable: Listenable.merge([
+      session.problem,
+      news.hiddenProblem,
+      session.isPasswordUnsaved,
+    ]),
     builder: (context, _) {
       final l10n = L10n.of(context);
       final problem = session.problem.value;
+      if (problem == null && session.isPasswordUnsaved.value) {
+        return ActionStrip(
+          l10n.accountPasswordUnsaved,
+          action: l10n.startTryAgain,
+          onAction: session.savePasswordAgain,
+        );
+      }
       if (problem == null || identical(problem, news.hiddenProblem.value)) {
         return const SizedBox.shrink();
       }
@@ -38,17 +50,26 @@ class ProblemStrip extends StatelessWidget {
       return switch (problem) {
         Unreachable() => AfterWait(
           wait: const Duration(seconds: 4),
-          child: ActionStrip(
-            l10n.problemUnreachable,
-            action: l10n.channelsReconnect,
-            onAction: session.connect,
-            onDismiss: hide,
+          child: AfterWait(
+            wait: const Duration(seconds: 10),
+            before: ActionStrip(
+              l10n.problemUnreachable,
+              action: l10n.channelsReconnect,
+              onAction: session.connect,
+              onDismiss: hide,
+            ),
+            child: ActionStrip(
+              l10n.problemKeepsFailing,
+              action: l10n.problemEdit,
+              onAction: () => editServer(context, session),
+              onDismiss: hide,
+            ),
           ),
         ),
         BadAddress() => ActionStrip(
           l10n.problemBadAddress,
-          action: l10n.channelsReconnect,
-          onAction: session.connect,
+          action: l10n.problemEdit,
+          onAction: () => editServer(context, session),
           onDismiss: hide,
         ),
         UntrustedCertificate() => ActionStrip(
@@ -74,7 +95,7 @@ class ProblemStrip extends StatelessWidget {
           onAction: () => openLogin(context, session),
         ),
         LoginFailed(:final reason) => ActionStrip(
-          loginFailure(l10n, reason),
+          loginFailure(l10n, reason, usesToken: session.usesToken),
           action: l10n.loginAgain,
           onAction: reason == SaslFailure.aborted
               ? session.connect

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
@@ -22,6 +24,11 @@ mixin AccountRequests<T extends StatefulWidget> on State<T> {
   bool isWaiting = false;
   String? failure;
 
+  bool get isConnected =>
+      session.state.value.phase == ConnectionPhase.registered;
+
+  void connect() => session.connect();
+
   /// The answer that [isAnswer] looks for, or null with a [failure].
   Future<ObbyEvent?> ask(
     Command command,
@@ -31,12 +38,15 @@ mixin AccountRequests<T extends StatefulWidget> on State<T> {
       isWaiting = true;
       failure = null;
     });
-    final answer = await _isConnected()
-        ? await _first(
-            (event) => isAnswer(event) || _isRefusal(event),
-            after: () => session.send(command),
-          )
-        : null;
+    ObbyEvent? answer;
+    if (await _isConnected()) {
+      session.awaitsAnswer = true;
+      answer = await _first(
+        (event) => isAnswer(event) || _isRefusal(event),
+        after: () => session.send(command),
+      );
+      if (answer != null) session.awaitsAnswer = false;
+    }
     if (!mounted) return null;
     setState(() {
       isWaiting = false;
@@ -45,24 +55,30 @@ mixin AccountRequests<T extends StatefulWidget> on State<T> {
     return failure == null ? answer : null;
   }
 
-  /// The reader may have left to read their mail, and the server hung up.
+  /// The reader may have left to read their mail, and the server hung up. A new
+  /// connection also brings no late answer.
   Future<bool> _isConnected() async =>
-      session.state.value.phase == ConnectionPhase.registered ||
-      await _first(
-            (event) => event is ObbyEventRegistered,
-            after: session.connect,
-          ) !=
+      isConnected && !session.awaitsAnswer ||
+      await _first((event) => event is ObbyEventRegistered, after: connect) !=
           null;
 
   Future<ObbyEvent?> _first(
     bool Function(ObbyEvent event) test, {
     required VoidCallback after,
-  }) {
-    final event = session.events
-        .expand<ObbyEvent?>((events) => events)
-        .firstWhere((event) => test(event!), orElse: () => null)
-        .timeout(_patience, onTimeout: () => null);
+  }) async {
+    final answer = Completer<ObbyEvent?>();
+    void end([ObbyEvent? event]) {
+      if (!answer.isCompleted) answer.complete(event);
+    }
+
+    final listening = session.events.expand((events) => events).listen((event) {
+      if (test(event)) end(event);
+    }, onDone: end);
+    final patience = Timer(_patience, end);
     after();
+    final event = await answer.future;
+    patience.cancel();
+    unawaited(listening.cancel());
     return event;
   }
 }
@@ -74,6 +90,7 @@ bool _isRefusal(ObbyEvent event) => switch (event) {
     'RECOVER',
     'SETPASS',
     '2FA',
+    'BOUNCER',
   }.contains(command),
   ObbyEventCommandRefused(:final command) => const {
     'register',
@@ -82,6 +99,7 @@ bool _isRefusal(ObbyEvent event) => switch (event) {
     'confirm_recovery',
     'set_password',
     'manage_two_factor',
+    'manage_bouncer',
   }.contains(command),
   _ => false,
 };
@@ -165,7 +183,7 @@ class AccountForm extends StatelessWidget {
                     : () {
                         if (Form.of(context).validate()) onSubmit();
                       },
-                child: Text(action),
+                child: Text(action, textAlign: .center),
               ),
             ),
             ...others,

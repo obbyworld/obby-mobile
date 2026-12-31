@@ -31,6 +31,7 @@
   "accountNotEncrypted": "Not sent, since others on the way could read it. Encrypt the connection first",
   "accountNotOffered": "This server cannot do this. Ask its operators for help",
   "accountPasswordSignsOut": "Your other devices are signed out when you change it.",
+  "accountPasswordUnsaved": "Your password could not be saved. You will need it again next time",
   "accountPasswordsDiffer": "Passwords don't match.",
   "accountRefused": "The server refused: {reason}",
   "@accountRefused": {
@@ -53,6 +54,53 @@
   "accountSetPassword": "Set new password",
   "accountVerify": "Verify",
   "accountWeakPassword": "Choose a longer password",
+  "bouncerAdd": "Add network",
+  "bouncerColour": "Group colour",
+  "bouncerConnected": "Connected",
+  "bouncerEdit": "Edit {name}",
+  "@bouncerEdit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bouncerEditNetwork": "Edit network",
+  "bouncerNetworks": "Networks",
+  "bouncerNoColour": "Use no colour",
+  "bouncerNone": "Your bouncer doesn't have any networks yet. Add one to get started.",
+  "bouncerPick": "Pick a network to join",
+  "bouncerRemove": "Remove network",
+  "bouncerRemoves": "This removes the network from your bouncer and deletes its saved chat history.",
+  "bouncerRemovesToo": "This also removes its networks: {names}",
+  "@bouncerRemovesToo": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "bouncerUsername": "Username",
+  "browseApply": "Apply and refresh",
+  "browseConnect": "Connect to the server to list its channels.",
+  "browseCreatedAfter": "Created after (min ago)",
+  "browseCreatedBefore": "Created before (min ago)",
+  "browseFailed": "Could not load the channels",
+  "browseFilters": "Filters",
+  "browseFind": "Find channels",
+  "browseJoined": "Joined",
+  "browseMask": "Channel name mask",
+  "browseMaxUsers": "Max users",
+  "browseMinUsers": "Min users",
+  "browseNone": "No channels found. Change the search or filters.",
+  "browseNotMask": "Exclude channel name mask",
+  "browseRefresh": "Refresh",
+  "browseSearch": "Search channels...",
+  "browseSort": "Choose sort order",
+  "browseSortName": "Sort by name",
+  "browseSortUsers": "Sort by users",
+  "browseTopicAfter": "Topic set after (min ago)",
+  "browseTopicBefore": "Topic set before (min ago)",
   "cancel": "Cancel",
   "certificateChanged": "{host} shows another certificate than the one you trusted. Compare the fingerprint with the one the network publishes, and trust it only if they match.",
   "@certificateChanged": {
@@ -297,6 +345,17 @@
   "emojiSmileys": "Smileys",
   "emojiSymbols": "Symbols",
   "emojiTravel": "Travel and places",
+  "historyAskMove": "Move your saved chats?",
+  "historyAskMoveHelp": "Leave them, and they come back when you return to {place}.",
+  "@historyAskMoveHelp": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "historyLeave": "Leave",
+  "historyMove": "Move",
   "homeDiscover": "Discover the world of IRC with Obby",
   "homePickChannel": "Select or add a channel to get started.",
   "homeWelcome": "Welcome to {network}!",
@@ -307,6 +366,22 @@
       }
     }
   },
+  "joinBanned": "You are banned from this channel",
+  "joinEnterKey": "Enter the channel key",
+  "joinFull": "This channel is full",
+  "joinInviteOnly": "Only invited people can join this channel",
+  "joinKey": "Channel key",
+  "joinNeedsAccount": "Log in to join this channel",
+  "joinNeedsKey": "This channel needs a key",
+  "joinTitle": "Join {channel}",
+  "@joinTitle": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "joinWrongKey": "Wrong key, try again",
   "linkHasLogin": "Contains a username",
   "linkLookalike": "Lookalike letters",
   "linkNotEncrypted": "Not encrypted",
@@ -355,6 +430,8 @@
   "problemCertificateChanged": "The server shows another certificate. Check it before you connect",
   "problemCertificateUnknown": "Unknown certificate. Check it before you connect",
   "problemCodeNeeded": "Two-factor authentication required",
+  "problemEdit": "Edit",
+  "problemKeepsFailing": "Reconnecting. Edit the connection if this keeps failing",
   "problemPasswordLost": "Your saved password is gone. Log in again",
   "problemUnreachable": "Connection lost. Reconnect to keep chatting",
   "reorderMoreActions": "More actions",
@@ -379,23 +456,39 @@
   "searchStop": "Stop searching",
   "serverAccount": "Account name",
   "serverAskPlain": "Send your password unencrypted?",
+  "serverAskRemove": "Remove {name}?",
+  "@serverAskRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "serverConnect": "Connect",
+  "serverDeleteHistory": "Delete its saved chat history too",
+  "serverEdit": "Edit connection",
   "serverEncrypt": "Encrypt the connection",
   "serverHidePassword": "Hide password",
+  "serverHistoryStays": "Add this network again to get its saved chat history back.",
   "serverHost": "Server Host",
   "serverHostRequired": "Server host is required",
   "serverHostWrong": "Enter an address like irc.example.org",
+  "serverLinkPassword": "The password in the link was left out. Enter it below if you need it",
   "serverLogIn": "Login to an account",
   "serverName": "Network Name",
   "serverNickRequired": "Nickname is required",
+  "serverNotRemoved": "Could not remove it. Try again",
   "serverNotSaved": "Could not save your password. Try again",
   "serverPassword": "Password",
   "serverPasswordHelp": "Enter the server password only if your network requires one. It is separate from your account password.",
+  "serverPasswordKeep": "Leave blank to keep the stored credentials",
   "serverPasswordRequired": "Enter the password",
   "serverPlain": "Not encrypted. Others on the way can read everything you send",
   "serverPlainPassword": "Others on the way can read it and use it.",
   "serverPort": "Port",
   "serverPortRequired": "Valid server port is required",
+  "serverRealName": "Real name",
+  "serverRemove": "Remove server",
   "serverSendPlain": "Send unencrypted",
   "serverServerPassword": "Server password",
   "serverShowPassword": "Show password",
@@ -440,6 +533,28 @@
       }
     }
   },
+  "signIn": "Sign in",
+  "signInCallback": "Allow this callback address at the provider: {address}",
+  "@signInCallback": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "signInClientId": "Client ID",
+  "signInClientIdRequired": "Client ID is required",
+  "signInIssuer": "Issuer URL",
+  "signInIssuerWrong": "Enter an address like https://id.example.org",
+  "signInNoProvider": "No sign-in provider answers at this address",
+  "signInRefused": "The provider did not sign you in. Try again",
+  "signInRejected": "The server refused this sign-in. Try again or use another account",
+  "signInScopes": "Scopes",
+  "signInServerProvider": "Server provider name",
+  "signInServerProviderHelp": "Fill it in only when the server asks for one",
+  "signInUnreachable": "Could not reach the provider. Check the address and try again",
+  "signInUsePassword": "Log in with a password",
+  "signInUseProvider": "Sign in with a provider",
   "startFailed": "Could not open your saved chats",
   "startHistoryDamaged": "Your saved chats were damaged and cannot be read",
   "startHistoryTooNew": "Update Obby to read your saved chats",
@@ -478,6 +593,7 @@
   "twoFactorProvider": "Linked login",
   "twoFactorRemove": "Remove",
   "twoFactorRemoveHelp": "You can no longer log in with it.",
+  "twoFactorScan": "Scan this QR code with your authenticator app, then confirm with the 6-digit code it shows.",
   "twoFactorTitle": "Two-factor authentication",
   "unreadMentions": "{count, plural, one {{count} mention} other {{count} mentions}}",
   "@unreadMentions": {

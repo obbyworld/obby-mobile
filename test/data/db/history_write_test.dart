@@ -493,6 +493,22 @@ void main() {
     expect(await store.texts(chatOf('')), ['guest']);
   });
 
+  test('a server at another address takes its history along', () async {
+    const moved = (
+      network: (address: 'b', login: 'ada', bouncerNetwork: ''),
+      target: '#general',
+    );
+    const before = (
+      network: (address: 'a', login: 'ada', bouncerNetwork: ''),
+      target: '#general',
+    );
+    final store = await openHistory();
+    await store.save([said('hello', at: 10)], chat: before);
+    await store.write.moveHistory(before.network, moved.network);
+    expect(await store.texts(moved), ['hello']);
+    expect(await store.texts(before), isEmpty);
+  });
+
   group('a renamed channel', () {
     const renamed = (network: network, target: '#lounge');
 
