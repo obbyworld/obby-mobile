@@ -83,6 +83,11 @@ final class _Worker {
           if (connection == null) return answer.send(null);
           connection.ask(command, answer);
         }, answer: answer);
+      case Reopen(:final server, :final nick, :final done):
+        _with(server, (connection) async {
+          await connection?.reopen(nick, disk: _disk, memory: _memory);
+          done.send(null);
+        }, answer: done);
       case Remove(:final server, :final quit, :final done):
         _with(server, (connection) async {
           await connection?.close(quit);

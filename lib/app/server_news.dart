@@ -382,6 +382,7 @@ final class ServerNews {
   Future<void> _dropClosed(CaseFolded chat) async {
     // The view of the chat saves the draft when it goes.
     await WidgetsBinding.instance.endOfFrame;
+    if (_closingOf(chat).value == 0) return;
     await _session.forgetClosedChat(chat);
   }
 

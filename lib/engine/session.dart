@@ -564,6 +564,12 @@ final class Session {
     );
   }
 
+  /// Shows the chat with [nick] again after [forgetClosedChat].
+  Future<void> reopenChat(String nick) async {
+    await _answerTo<Object>((done) => Reopen(server, nick, done));
+    if (!_isClosed) _targets.markStale();
+  }
+
   Future<void> forgetClosedChats() => [
     for (final chat in _values.chatsOf(server))
       if (_values.of(Setting.closedAtMs, server: server, chat: chat).value > 0)

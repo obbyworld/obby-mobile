@@ -83,6 +83,16 @@ final class Ask extends WorkerCall {
   final CommandHistory command;
 }
 
+/// Gives the engine a private chat again that it forgot, and answers once it
+/// has it.
+final class Reopen extends WorkerCall {
+  const new(this.server, this.nick, this.done);
+
+  final String server;
+  final String nick;
+  final SendPort done;
+}
+
 /// Leaves a server, and answers once all of it is saved.
 final class Remove extends WorkerCall {
   const new(this.server, this.quit, this.done);

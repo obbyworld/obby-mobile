@@ -73,7 +73,9 @@ Future<(Phone, Session)> connectedSession(
           answer.send(onRead?.call(call));
         case Send(:final command):
           session.handle(Happened(engine, onSend?.call(command) ?? const []));
-        case FinishSaving(:final done) || Remove(:final done):
+        case FinishSaving(:final done) ||
+            Remove(:final done) ||
+            Reopen(:final done):
           done.send(null);
         case Connect() || Ask() || CheckLinks() || ChangeRules():
       }
