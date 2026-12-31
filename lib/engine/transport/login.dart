@@ -10,13 +10,14 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 /// refuses it instead of taking us for a guest and showing where we are.
 ///
 /// An [account] with its [password] counts instead of the saved one. It is
-/// empty for a guest.
+/// empty for a guest. A new [token] counts instead of any account.
 Future<({Config config, SecretProblem? problem})> loginOf(
   String server,
   ValueStore values,
   SecretStore secrets, {
   String? account,
   Secret? password,
+  Secret? token,
 }) async {
   T of<T extends Object>(Setting<T> setting) =>
       values.of(setting, server: server).value;
@@ -32,10 +33,14 @@ Future<({Config config, SecretProblem? problem})> loginOf(
 
   final username = account ?? of(Setting.account);
   final serverPassword = await read(.serverPassword);
-  final accountPassword = username.isEmpty
+  final usesToken = token != null || account == null && of(Setting.usesToken);
+  final secret = usesToken
+      ? token?.reveal() ?? await read(.oauthToken)
+      : username.isEmpty
       ? null
       : password?.reveal() ?? await read(.accountPassword);
-  if (username.isNotEmpty && accountPassword == null) problem ??= .lost;
+  if ((usesToken || username.isNotEmpty) && secret == null) problem ??= .lost;
+  final provider = of(Setting.tokenProvider);
   final realName = of(Setting.realName);
   final bouncerNetwork = of(Setting.bouncerNetwork);
   return (
@@ -43,12 +48,15 @@ Future<({Config config, SecretProblem? problem})> loginOf(
       nick: of(Setting.nick),
       realname: realName.isEmpty ? null : realName,
       password: serverPassword,
-      sasl: username.isEmpty
+      sasl: usesToken
+          ? SaslCredentialsBearer(
+              token: secret ?? '',
+              kind: provider.isEmpty ? .jwt : .opaque,
+              provider: provider.isEmpty ? null : provider,
+            )
+          : username.isEmpty
           ? null
-          : SaslCredentialsPassword(
-              username: username,
-              password: accountPassword ?? '',
-            ),
+          : SaslCredentialsPassword(username: username, password: secret ?? ''),
       bouncerNetwork: bouncerNetwork.isEmpty ? null : bouncerNetwork,
       allowInsecureLogin: of(Setting.allowsPlainText),
     ),

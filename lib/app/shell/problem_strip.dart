@@ -95,7 +95,7 @@ class ProblemStrip extends StatelessWidget {
           onAction: () => openLogin(context, session),
         ),
         LoginFailed(:final reason) => ActionStrip(
-          loginFailure(l10n, reason),
+          loginFailure(l10n, reason, usesToken: session.usesToken),
           action: l10n.loginAgain,
           onAction: reason == SaslFailure.aborted
               ? session.connect

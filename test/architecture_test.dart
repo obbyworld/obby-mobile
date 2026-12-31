@@ -82,6 +82,11 @@ final _guarded = <_Guard>[
     example: 'launchUrl(uri)',
   ),
   (
+    name: RegExp('package:flutter_web_auth_2'),
+    homes: ['lib/data/net/sign_in.dart'],
+    example: "import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';",
+  ),
+  (
     name: RegExp('package:(webview_flutter|flutter_inappwebview)'),
     homes: [],
     example: "import 'package:webview_flutter/webview_flutter.dart';",

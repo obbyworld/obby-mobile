@@ -35,6 +35,18 @@
                 <data android:scheme="ircs"/>
             </intent-filter>
         </activity>
+        <!-- A provider sends the reader back here after they signed in. -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="world.obby.mobile"/>
+            </intent-filter>
+        </activity>
         <meta-data
             android:name="flutter_deeplinking_enabled"
             android:value="false" />

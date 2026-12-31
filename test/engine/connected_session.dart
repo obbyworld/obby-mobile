@@ -10,6 +10,7 @@ import 'engine_fixture.dart';
 Future<(Phone, Session)> connectedSession(
   WidgetTester tester, {
   Map<String, String> isupport = const {},
+  String? sasl,
   List<ObbyEvent> Function(Command command)? onSend,
 }) async {
   final phone = await Phone.start()
@@ -23,8 +24,12 @@ Future<(Phone, Session)> connectedSession(
       delete: false,
     ),
     me: const LocalUser(nick: 'maya', modes: '', metadata: {}),
-    caps: const [
-      Capability(name: 'draft/account-registration', value: 'email-required'),
+    caps: [
+      const Capability(
+        name: 'draft/account-registration',
+        value: 'email-required',
+      ),
+      if (sasl != null) Capability(name: 'sasl', value: sasl),
     ],
     isupport: isupport,
     commands: const [],

@@ -506,6 +506,28 @@
       }
     }
   },
+  "signIn": "Sign in",
+  "signInCallback": "Allow this callback address at the provider: {address}",
+  "@signInCallback": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "signInClientId": "Client ID",
+  "signInClientIdRequired": "Client ID is required",
+  "signInIssuer": "Issuer URL",
+  "signInIssuerWrong": "Enter an address like https://id.example.org",
+  "signInNoProvider": "No sign-in provider answers at this address",
+  "signInRefused": "The provider did not sign you in. Try again",
+  "signInRejected": "The server refused this sign-in. Try again or use another account",
+  "signInScopes": "Scopes",
+  "signInServerProvider": "Server provider name",
+  "signInServerProviderHelp": "Fill it in only when the server asks for one",
+  "signInUnreachable": "Could not reach the provider. Check the address and try again",
+  "signInUsePassword": "Log in with a password",
+  "signInUseProvider": "Sign in with a provider",
   "startFailed": "Could not open your saved chats",
   "startHistoryDamaged": "Your saved chats were damaged and cannot be read",
   "startHistoryTooNew": "Update Obby to read your saved chats",

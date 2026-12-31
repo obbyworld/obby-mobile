@@ -207,6 +207,17 @@ enum Setting<T extends Object> {
   nick<String>('', scope: .server),
   account<String>('', scope: .server),
 
+  /// The login is a token of the provider below, and the server says which
+  /// account it is for.
+  usesToken<bool>(false, scope: .server),
+  tokenIssuer<String>('', scope: .server),
+  tokenClientId<String>('', scope: .server),
+  tokenScopes<String>('openid', scope: .server),
+
+  /// What the server calls the provider. Only a token that the server cannot
+  /// read needs it.
+  tokenProvider<String>('', scope: .server),
+
   /// The account that waits for the code the server sent by email.
   unverifiedAccount<String>('', scope: .server),
   realName<String>('', scope: .server),

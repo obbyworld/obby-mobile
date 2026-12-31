@@ -49,6 +49,7 @@ class NetworkField extends StatelessWidget {
     this.controller, {
     required this.label,
     this.hint,
+    this.helper,
     this.autofocus = false,
     this.keyboardType,
     this.autofillHint,
@@ -61,6 +62,7 @@ class NetworkField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final String? hint;
+  final String? helper;
   final bool autofocus;
   final TextInputType? keyboardType;
   final String? autofillHint;
@@ -86,7 +88,7 @@ class NetworkField extends StatelessWidget {
     style: Theme.of(context).textTheme.bodyLarge!.mono,
     onChanged: onChanged,
     validator: validator,
-    decoration: _decoration(context, label: label, hint: hint),
+    decoration: _decoration(context, label: label, hint: hint, helper: helper),
   );
 }
 

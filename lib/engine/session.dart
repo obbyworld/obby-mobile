@@ -115,6 +115,10 @@ final class Session {
   /// store has its password.
   ({String account, Secret password, bool takesHistory})? _newLogin;
 
+  /// A token the server has not taken yet. Only the server knows its account,
+  /// so we first come without our channels.
+  Secret? _newToken;
+
   /// We are only here to set a new password, as a guest in no channel.
   bool _isRecovering = false;
 
@@ -199,6 +203,7 @@ final class Session {
   /// [takesHistory] moves the saved chats to another address or account.
   void useSettings({required bool takesHistory}) {
     _newLogin = null;
+    _newToken = null;
     _isRecovering = false;
     _of(Setting.isEnabled).value
         ? _connect(takesHistory: takesHistory)
@@ -214,6 +219,9 @@ final class Session {
   }
 
   /// Whose password we use now, or an empty name for a guest.
+  /// Whether we log in with the token of a provider.
+  bool get usesToken => _newToken != null || _of(Setting.usesToken).value;
+
   String get account => _newLogin?.account ?? _of(Setting.account).value;
 
   /// Whether the server took a password that the key store refused. We have it
@@ -237,6 +245,17 @@ final class Session {
       password: Secret(password),
       takesHistory: takesHistory,
     );
+    _newToken = null;
+    _isPasswordUnsaved.value = false;
+    _isRecovering = false;
+    _connectAnew();
+  }
+
+  /// Connects with a token of the provider in the settings. The saved login
+  /// stays until the server took it.
+  void signIn(Secret token) {
+    _newToken = token;
+    _newLogin = null;
     _isPasswordUnsaved.value = false;
     _isRecovering = false;
     _connectAnew();
@@ -244,7 +263,9 @@ final class Session {
 
   void goOnAsGuest() {
     _of(Setting.account).value = '';
+    _of(Setting.usesToken).value = false;
     _newLogin = null;
+    _newToken = null;
     _isPasswordUnsaved.value = false;
     _isRecovering = false;
     _connectAnew();
@@ -263,9 +284,10 @@ final class Session {
   /// be seen as a guest.
   void giveUpLogin() {
     final hasSaved = _of(Setting.account).value.isNotEmpty;
-    if (!_isRecovering && (_newLogin == null || !hasSaved)) return;
+    final hasNew = _newLogin != null || _newToken != null;
+    if (!_isRecovering && (!hasNew || !hasSaved)) return;
     _isRecovering = false;
-    if (hasSaved) _newLogin = null;
+    if (hasSaved) _newLogin = _newToken = null;
     _connectAnew();
   }
 
@@ -452,13 +474,15 @@ final class Session {
   void setUp({bool takesHistory = false}) => _inOrder(() async {
     await _savingSecrets;
     final newLogin = _isRecovering ? null : _newLogin;
-    final account = _isRecovering ? '' : newLogin?.account;
+    final newToken = _isRecovering ? null : _newToken;
+    final account = _isRecovering || newToken != null ? '' : newLogin?.account;
     final (:config, :problem) = await loginOf(
       server,
       _values,
       _secrets,
       account: account,
       password: newLogin?.password,
+      token: newToken,
     );
     final keys = await _keys.load();
     final channels = account == ''
@@ -509,9 +533,12 @@ final class Session {
     switch (event) {
       case ObbyEventKeysRejected(:final reason):
         _keys.onRejected(reason);
-      case ObbyEventLoggedIn():
+      case ObbyEventLoggedIn(:final account):
         _problem.value = null;
         _state.markStale();
+        if (_newToken case final token? when !_isRecovering) {
+          _onToken(account, token);
+        }
       case ObbyEventLoginStep(:final step):
         _problem.value = LoginStepNeeded(step);
         _state.markStale();
@@ -667,10 +694,28 @@ final class Session {
     _of(Setting.stsUntilMs).value = until.millisecondsSinceEpoch;
   }
 
+  void _onToken(String account, Secret token) {
+    _newToken = null;
+    _of(Setting.account).value = account;
+    _changeLoginKind(usesToken: true);
+    _saveSecret(SecretId(server, .oauthToken), token);
+    connect();
+  }
+
+  /// Keeps no secret that we no longer log in with.
+  void _changeLoginKind({required bool usesToken}) {
+    final setting = _of(Setting.usesToken);
+    if (setting.value == usesToken) return;
+    setting.value = usesToken;
+    final unused = SecretId(server, usesToken ? .accountPassword : .oauthToken);
+    _changeSecrets(() => _secrets.delete(unused));
+  }
+
   void _onLetIn() {
     final login = _newLogin;
     if (login == null || _isRecovering) return;
     _of(Setting.account).value = login.account;
+    _changeLoginKind(usesToken: false);
     _savePassword(login.password);
   }
 
@@ -709,6 +754,7 @@ final class Session {
   void _onOwnAccount(String account, Secret? password) {
     _newPassword = _unverifiedPassword = null;
     _of(Setting.account).value = account;
+    _changeLoginKind(usesToken: false);
     if (password != null) _savePassword(password);
     connect();
   }

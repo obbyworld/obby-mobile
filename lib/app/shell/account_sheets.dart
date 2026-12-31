@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/net/sign_in.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/features/servers/account/login_sheet.dart';
@@ -13,7 +14,7 @@ import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 import 'package:provider/provider.dart';
 
 void openLogin(BuildContext context, Session session) {
-  final Startup(:values, :secrets, :history) = context.read<Startup>();
+  final Startup(:values, :secrets, :history, :gate) = context.read<Startup>();
   if (secrets == null || history == null) return;
   _open(
     context,
@@ -30,6 +31,7 @@ void openLogin(BuildContext context, Session session) {
       ).isSecure,
       onForgotPassword: (account) =>
           _openForgotPassword(context, session, account),
+      onSignIn: (provider) => signInAt(provider, network: gate.network),
     ),
   );
 }

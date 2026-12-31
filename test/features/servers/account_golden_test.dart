@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/net/sign_in.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/servers/account/login_sheet.dart';
 import 'package:obby_mobile/features/servers/account/password_sheet.dart';
@@ -59,7 +60,33 @@ void main() {
         history: phone.disk.read,
         isSecure: true,
         onForgotPassword: (_) {},
+        onSignIn: (_) => throw const SignInException(.unreachable),
       );
+    },
+  );
+
+  compareSheet(
+    'sign_in',
+    title: 'Log in',
+    sheet: (tester) async {
+      final (phone, session) = await connectedSession(tester);
+      phone.values.of(Setting.usesToken, server: 'one').value = true;
+      phone.values.of(Setting.tokenIssuer, server: 'one').value =
+          'https://id.fernwood.example/realms/tea';
+      phone.values.of(Setting.tokenClientId, server: 'one').value = 'obby';
+      return LoginSheet(
+        session: session,
+        values: phone.values,
+        secrets: phone.secrets,
+        history: phone.disk.read,
+        isSecure: true,
+        onForgotPassword: (_) {},
+        onSignIn: (_) => throw const SignInException(.unreachable),
+      );
+    },
+    before: (tester) async {
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
     },
   );
 

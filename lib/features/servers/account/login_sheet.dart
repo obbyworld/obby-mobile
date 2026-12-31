@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_reader.dart';
+import 'package:obby_mobile/data/net/sign_in.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
@@ -25,6 +26,7 @@ class LoginSheet extends StatefulWidget {
     required this.history,
     required this.isSecure,
     required this.onForgotPassword,
+    required this.onSignIn,
     super.key,
   });
 
@@ -37,11 +39,14 @@ class LoginSheet extends StatefulWidget {
   /// Hears the account name that the reader typed.
   final ValueChanged<String> onForgotPassword;
 
+  /// Lets the reader sign in at a provider, and gives back its token.
+  final Future<Secret> Function(SignInProvider provider) onSignIn;
+
   @override
   State<LoginSheet> createState() => _LoginSheetState();
 }
 
-enum _Step { account, serverPassword, code }
+enum _Step { account, provider, serverPassword, code }
 
 class _LoginSheetState extends State<LoginSheet> {
   late final _account = TextEditingController(
@@ -49,6 +54,18 @@ class _LoginSheetState extends State<LoginSheet> {
   );
   final _password = TextEditingController();
   final _code = TextEditingController();
+  late final _issuer = TextEditingController(
+    text: _of(Setting.tokenIssuer).value,
+  );
+  late final _clientId = TextEditingController(
+    text: _of(Setting.tokenClientId).value,
+  );
+  late final _scopes = TextEditingController(
+    text: _of(Setting.tokenScopes).value,
+  );
+  late final _provider = TextEditingController(
+    text: _of(Setting.tokenProvider).value,
+  );
   late final StreamSubscription<void> _events;
   late _Step _step;
   bool _isWaiting = false;
@@ -57,6 +74,9 @@ class _LoginSheetState extends State<LoginSheet> {
   /// The reader chose how to go on.
   bool _isDone = false;
   String? _failure;
+
+  late bool _usesToken = _of(Setting.usesToken).value;
+  _Step get _loginStep => _usesToken ? .provider : .account;
 
   Session get _session => widget.session;
   String get _savedAccount => _of(Setting.account).value;
@@ -76,7 +96,7 @@ class _LoginSheetState extends State<LoginSheet> {
       LoginStepNeeded() || LoginFailed(reason: .codeRejected) => .code,
       LoginFailed(reason: .serverPasswordRejected) => .serverPassword,
       PasswordMissing() when _savedAccount.isEmpty => .serverPassword,
-      _ => .account,
+      _ => _loginStep,
     };
     if (_session.problem.value case LoginFailed(reason: .codeRejected)) {
       _connect();
@@ -101,6 +121,10 @@ class _LoginSheetState extends State<LoginSheet> {
     _account.dispose();
     _password.dispose();
     _code.dispose();
+    _issuer.dispose();
+    _clientId.dispose();
+    _scopes.dispose();
+    _provider.dispose();
     super.dispose();
   }
 
@@ -150,7 +174,7 @@ class _LoginSheetState extends State<LoginSheet> {
         });
       case LoginFailed(reason: .codeRejected):
         setState(() {
-          _failure = loginFailure(l10n, .codeRejected);
+          _failure = loginFailure(l10n, .codeRejected, usesToken: _usesToken);
           _code.clear();
           _connect();
         });
@@ -158,8 +182,8 @@ class _LoginSheetState extends State<LoginSheet> {
         setState(() {
           _step = reason == .serverPasswordRejected
               ? .serverPassword
-              : .account;
-          _failure = loginFailure(l10n, reason);
+              : _loginStep;
+          _failure = loginFailure(l10n, reason, usesToken: _usesToken);
           _isWaiting = false;
           _password.clear();
         });
@@ -189,6 +213,7 @@ class _LoginSheetState extends State<LoginSheet> {
     if (!widget.isSecure && !await askToSendPlain(context)) return;
     if (!mounted) return;
     if (_step == .serverPassword) return await _saveServerPassword();
+    if (_step == .provider) return await _signIn();
     final takesHistory = await _askForHistory();
     if (takesHistory == null || !mounted) return;
     if (!widget.isSecure) _of(Setting.allowsPlainText).value = true;
@@ -202,6 +227,58 @@ class _LoginSheetState extends State<LoginSheet> {
       takesHistory: takesHistory,
     );
   }
+
+  Future<void> _signIn() async {
+    final provider = (
+      issuer: _issuer.text,
+      clientId: _clientId.text,
+      scopes: _scopes.text,
+      isOpaque: _provider.text.isNotEmpty,
+    );
+    setState(() {
+      _isSaving = true;
+      _failure = null;
+    });
+    Secret? token;
+    SignInFailure? failure;
+    try {
+      token = await widget.onSignIn(provider);
+    } on SignInException catch (error) {
+      failure = error.failure;
+    }
+    if (!mounted) return;
+    final l10n = L10n.of(context);
+    setState(() {
+      _isSaving = false;
+      _isWaiting = token != null;
+      _failure = switch (failure) {
+        .unreachable => l10n.signInUnreachable,
+        .noProvider => l10n.signInNoProvider,
+        .refused => l10n.signInRefused,
+        .cancelled || null => null,
+      };
+    });
+    if (token == null) return;
+    if (!widget.isSecure) _of(Setting.allowsPlainText).value = true;
+    _of(Setting.tokenIssuer).value = provider.issuer;
+    _of(Setting.tokenClientId).value = provider.clientId;
+    _of(Setting.tokenScopes).value = provider.scopes;
+    _of(Setting.tokenProvider).value = _provider.text;
+    _session.signIn(token);
+  }
+
+  /// A server that is not connected has not told us what it takes.
+  bool get _takesTokens {
+    final ClientState(:phase) = _session.state.value;
+    return phase != ConnectionPhase.registered ||
+        (capabilityOf(_session, 'sasl')?.value ?? '').contains('BEARER');
+  }
+
+  void _setUsesToken(bool usesToken) => setState(() {
+    _usesToken = usesToken;
+    _step = _loginStep;
+    _failure = null;
+  });
 
   Future<void> _saveServerPassword() async {
     setState(() {
@@ -234,6 +311,7 @@ class _LoginSheetState extends State<LoginSheet> {
     _session.goOnAsGuest();
     try {
       await widget.secrets.delete(SecretId(_session.server, .accountPassword));
+      await widget.secrets.delete(SecretId(_session.server, .oauthToken));
     } on SecretException {
       // Without an account nothing reads it, and a new one replaces it.
     }
@@ -250,7 +328,11 @@ class _LoginSheetState extends State<LoginSheet> {
     final l10n = L10n.of(context);
     return AccountForm(
       key: ValueKey(_step),
-      action: _step == .code ? l10n.accountVerify : l10n.loginLogIn,
+      action: switch (_step) {
+        .code => l10n.accountVerify,
+        .provider => l10n.signIn,
+        .account || .serverPassword => l10n.loginLogIn,
+      },
       isWaiting: _isWaiting || _isSaving,
       failure: _failure,
       onSubmit: () => unawaited(_submit()),
@@ -266,7 +348,17 @@ class _LoginSheetState extends State<LoginSheet> {
             },
             child: Text(l10n.accountForgot),
           ),
-        if (_step == .account && _session.account.isNotEmpty)
+        if (_step == .account && _takesTokens)
+          TextButton(
+            onPressed: () => _setUsesToken(true),
+            child: Text(l10n.signInUseProvider),
+          ),
+        if (_step == .provider)
+          TextButton(
+            onPressed: () => _setUsesToken(false),
+            child: Text(l10n.signInUsePassword),
+          ),
+        if (_step == _loginStep && _session.account.isNotEmpty)
           TextButton(
             onPressed: () => unawaited(_goOnAsGuest()),
             child: Text(l10n.loginAsGuest),
@@ -283,6 +375,7 @@ class _LoginSheetState extends State<LoginSheet> {
           ),
           PasswordField(_password, label: l10n.serverPassword),
         ],
+        .provider => _providerFields(l10n),
         .serverPassword => [
           PasswordField(_password, label: l10n.serverServerPassword),
         ],
@@ -290,4 +383,27 @@ class _LoginSheetState extends State<LoginSheet> {
       },
     );
   }
+
+  List<Widget> _providerFields(L10n l10n) => [
+    NetworkField(
+      _issuer,
+      label: l10n.signInIssuer,
+      hint: 'https://id.example.org',
+      keyboardType: TextInputType.url,
+      validator: (issuer) =>
+          issuer!.startsWith('https://') ? null : l10n.signInIssuerWrong,
+    ),
+    NetworkField(
+      _clientId,
+      label: l10n.signInClientId,
+      validator: (id) => id!.isEmpty ? l10n.signInClientIdRequired : null,
+    ),
+    SelectableText(l10n.signInCallback(signInCallback)),
+    LabeledField(_scopes, label: l10n.signInScopes),
+    NetworkField(
+      _provider,
+      label: l10n.signInServerProvider,
+      helper: l10n.signInServerProviderHelp,
+    ),
+  ];
 }
