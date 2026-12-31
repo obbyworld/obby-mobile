@@ -78,6 +78,14 @@ void main() {
       );
     });
 
+    testWidgets('history, $name', (tester) async {
+      await show(
+        tester,
+        'history',
+        () => openSettings(tester, Icons.history_rounded),
+      );
+    });
+
     testWidgets('a choice, $name', (tester) async {
       await show(tester, 'choice', () async {
         await openSettings(tester, Icons.shield_outlined);
@@ -110,7 +118,7 @@ void main() {
           supportedLocales: L10n.supportedLocales,
           builder: (_, page) =>
               Directionality(textDirection: TextDirection.rtl, child: page!),
-          home: const SettingsPage(),
+          home: const SettingsPage(null),
         ),
       ),
     );

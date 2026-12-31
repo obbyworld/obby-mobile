@@ -72,6 +72,16 @@ final class Session {
   /// only as the answer to [send].
   Stream<List<ObbyEvent>> get events => _events.stream;
 
+  /// How often the reader deleted the whole history. What was read from it
+  /// before is gone.
+  ValueListenable<int> get clearings => _clearings;
+  final ValueNotifier<int> _clearings = ValueNotifier(0);
+
+  void onHistoryCleared() {
+    _clearings.value++;
+    _changes.add((chat: keyOf(''), added: const [], edited: const []));
+  }
+
   /// What was saved in any chat, for counts over all of them.
   Stream<ChatChanges> get changes => _changes.stream;
 
@@ -473,6 +483,10 @@ final class Session {
     return isAnswer;
   }
 
+  /// Ends once all that the server has said until now is saved.
+  Future<void> finishSaving() =>
+      _answerTo<Object>((done) => FinishSaving(server, done));
+
   /// Leaves the server, and ends once all of it is saved.
   Future<void> close() async {
     final left = _answerTo<Object>((done) => Remove(server, _quit, done));
@@ -487,6 +501,7 @@ final class Session {
     }
     _problem.dispose();
     _isPasswordUnsaved.dispose();
+    _clearings.dispose();
     _members.dispose();
     _people.dispose();
     unawaited(_events.close());

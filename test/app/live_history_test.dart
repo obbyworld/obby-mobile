@@ -1,0 +1,148 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/settings/app_folders.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/features/channels/chat_rows.dart';
+
+import '../data/db/history_fixture.dart';
+import '../engine/engine_fixture.dart';
+import '../engine/scripted_server.dart';
+import 'live_app.dart';
+
+void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => FlutterSecureStoragePlatform.instance = LockableKeyStore());
+
+  bool shows(String text) =>
+      find.textContaining(text, findRichText: true).evaluate().isNotEmpty;
+
+  /// Looks through every file, with the pages that SQLite no longer uses.
+  bool isOnDisk(AppFolders folders, String text) => folders.noBackup
+      .listSync(recursive: true)
+      .whereType<File>()
+      .any((file) => latin1.decode(file.readAsBytesSync()).contains(text));
+
+  Future<(ScriptedServer, ValueStore, AppFolders)> openTea(
+    WidgetTester tester, {
+    Future<void> Function(AppFolders folders)? before,
+  }) async {
+    final server = await ScriptedServer.start();
+    final folders = await phoneOn(
+      server.port,
+      channels: ['#tea', '#milk'],
+      change: (values) =>
+          values.of(Setting.openChat, server: 'one').value = '#tea',
+    );
+    await before?.call(folders);
+    final values = await tester.open(folders);
+    await tester.until(() => hasJoined(server, '#milk'));
+    return (server, values, folders);
+  }
+
+  Future<void> openHistoryGroup(WidgetTester tester) async {
+    await tester.tapText('maya');
+    await tester.tapText('Settings');
+    await tester.tapText('History');
+    await tester.until(() => shows(' used'));
+  }
+
+  testWidgets('clearing takes every message off the disk and the screen', (
+    tester,
+  ) async {
+    final (server, _, folders) = await openTea(tester);
+    final client = server.clients.last
+      ..say(':ada!u@h PRIVMSG #tea :zanzibar in tea')
+      ..say(':ada!u@h PRIVMSG #milk :maya: zanzibar in milk');
+    await tester.until(() => shows('zanzibar in tea'));
+    await tester.until(() => mark(ChatRow, '1').evaluate().isNotEmpty);
+    await tester.until(() => isOnDisk(folders, 'zanzibar'));
+
+    await openHistoryGroup(tester);
+    await tester.tapText('Clear history');
+    expect(shows('Delete every message of every server'), isTrue);
+    await tester.tapText('Cancel');
+    expect(isOnDisk(folders, 'zanzibar'), isTrue);
+
+    await tester.tapText('Clear history');
+    await tester.tapText('Clear history', of: FilledButton);
+    await tester.until(() => !isOnDisk(folders, 'zanzibar'));
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 500));
+    if (find.text('Search settings').evaluate().isNotEmpty) {
+      await tester.binding.handlePopRoute();
+    }
+    await tester.until(() => shows('maya') && !shows('Search settings'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(shows('zanzibar'), isFalse);
+
+    client
+      ..say(':ada!u@h PRIVMSG #tea :a new start')
+      ..say(':ada!u@h PRIVMSG #milk :maya: fresh');
+    await tester.until(() => shows('a new start'));
+    await tester.pump(const Duration(milliseconds: 500));
+    // Clearing reads nothing, so the server and other devices still have both.
+    expect(mark(ChatRow, '2'), findsOne);
+    await tester.leave();
+    expect(isOnDisk(folders, 'zanzibar'), isFalse);
+  });
+
+  testWidgets('without the setting nothing new is saved', (tester) async {
+    final (server, values, folders) = await openTea(tester);
+    final client = server.clients.last..say(':ada!u@h PRIVMSG #tea :zanzibar');
+    await tester.until(() => isOnDisk(folders, 'zanzibar'));
+    values.of(Setting.keepHistory).value = false;
+    client.say(':ada!u@h PRIVMSG #tea :casablanca');
+    await tester.until(() => shows('casablanca'));
+    await tester.leave();
+    expect(isOnDisk(folders, 'casablanca'), isFalse);
+    expect(isOnDisk(folders, 'zanzibar'), isTrue);
+  });
+
+  testWidgets('a lower limit asks, and then deletes the oldest messages', (
+    tester,
+  ) async {
+    final (_, values, folders) = await openTea(
+      tester,
+      before: (folders) async {
+        final store = await HistoryStore.open(folders.history);
+        final filler = 'x' * 1024 * 1024;
+        for (var i = 0; i < 110; i++) {
+          await store.save([said(i == 0 ? 'zanzibar' : filler, at: i)]);
+        }
+        await store.closeForAll();
+      },
+    );
+    await openHistoryGroup(tester);
+    await tester.tapText('500 MB');
+    await tester.tapText('250 MB');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(values.of(Setting.historyLimitMb).value, 250);
+
+    await tester.tapText('250 MB');
+    await tester.tapText('100 MB');
+    await tester.untilShown('Delete the oldest messages?');
+    await tester.tapText('Cancel');
+    expect(values.of(Setting.historyLimitMb).value, 250);
+    expect(isOnDisk(folders, 'zanzibar'), isTrue);
+
+    await tester.tapText('250 MB');
+    await tester.tapText('100 MB');
+    await tester.tapText('Delete', of: FilledButton);
+    await tester.until(() => !isOnDisk(folders, 'zanzibar'));
+    expect(values.of(Setting.historyLimitMb).value, 100);
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    final used = startup.connections!.historyBytes;
+    await tester.until(() => used.value! < 100 * 1024 * 1024);
+    expect(used.value, greaterThan(50 * 1024 * 1024));
+    await tester.leave();
+  });
+}

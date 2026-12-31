@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:collection/collection.dart';
@@ -16,7 +17,7 @@ import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
-import 'package:obby_mobile/engine/chat_timeline.dart' show ifOpen;
+import 'package:obby_mobile/engine/chat_timeline.dart' show ifOpen, ifReadable;
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker.dart';
@@ -121,19 +122,38 @@ final class Connections {
   /// Deletes what was said in a chat, and the pictures of its server, which do
   /// not say which chat they came from.
   Future<void> clearChat(String server, String chat) async {
-    final key = this[server]!.keyOf(chat);
+    final session = this[server]!;
+    final key = session.keyOf(chat);
+    // What still waits to be saved would come back after this.
+    await session.finishSaving();
     for (final history in [_disk, _memory]) {
       await history.write.clearChat(key);
     }
     await _forgetPictures((other) => networkOf(_values, other) == key.network);
+    session.onHistoryCleared();
   }
 
-  /// Deletes what was said in every chat, and all pictures.
-  Future<void> clearEverything() async {
-    for (final history in [_disk, _memory]) {
-      await history.write.clearEverything();
+  /// Deletes what was said in every chat, and all pictures. Returns whether
+  /// that worked.
+  Future<bool> clearHistory() async {
+    await _sessions.value.map((session) => session.finishSaving()).wait;
+    var isDone = true;
+    try {
+      await _disk.write.clearEverything();
+    } on DriftRemoteException {
+      isDone = false;
     }
-    await _forgetPictures((_) => true);
+    await _memory.write.clearEverything();
+    try {
+      await _forgetPictures((_) => true);
+    } on FileSystemException {
+      isDone = false;
+    }
+    for (final session in _sessions.value) {
+      session.onHistoryCleared();
+    }
+    await measureHistory();
+    return isDone;
   }
 
   Future<void> _forgetPictures(bool Function(String server) isMeant) async {
@@ -232,12 +252,21 @@ final class Connections {
 
   void _sendRules() => _worker.send(ChangeRules(_rules));
 
+  /// What the saved messages take up on the disk, once we know it.
+  ValueListenable<int?> get historyBytes => _historyBytes;
+  final ValueNotifier<int?> _historyBytes = ValueNotifier(null);
+
+  Future<void> measureHistory() async =>
+      _historyBytes.value = await ifReadable(_disk.read.usedBytes());
+
   static const int _bytesPerMb = 1024 * 1024;
   static const int _mostInMemory = 50 * _bytesPerMb;
 
   void _trim() {
     final onDisk = _values.of(Setting.historyLimitMb).value * _bytesPerMb;
-    unawaited(_tidy(() => _disk.write.trim(onDisk)));
+    unawaited(
+      _tidy(() => _disk.write.trim(onDisk)).then((_) => measureHistory()),
+    );
     unawaited(_tidy(() => _memory.write.trim(_mostInMemory)));
   }
 

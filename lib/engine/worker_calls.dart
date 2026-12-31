@@ -91,6 +91,14 @@ final class Remove extends WorkerCall {
   final SendPort done;
 }
 
+/// Answers once all that a server has said until now is saved.
+final class FinishSaving extends WorkerCall {
+  const new(this.server, this.done);
+
+  final String server;
+  final SendPort done;
+}
+
 /// The app woke up or the network changed.
 final class CheckLinks extends WorkerCall {
   const new();

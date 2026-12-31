@@ -69,6 +69,7 @@ class ChoiceRow<T extends Object> extends SettingRow {
     this.setting,
     super.title, {
     required this.describe,
+    this.confirm,
     super.about,
     super.words,
     this.needs,
@@ -77,6 +78,9 @@ class ChoiceRow<T extends Object> extends SettingRow {
   final Setting<T> setting;
   final Setting<bool>? needs;
   final Choice Function(T option) describe;
+
+  /// Asks before an option that deletes something.
+  final Future<bool> Function(BuildContext context, T option)? confirm;
 
   @override
   String get searchText => [
@@ -137,7 +141,8 @@ class ChoiceRow<T extends Object> extends SettingRow {
         ),
       ),
     );
-    if (chosen != null) value.value = chosen;
+    if (chosen == null || !context.mounted) return;
+    if (await confirm?.call(context, chosen) ?? true) value.value = chosen;
   }
 }
 

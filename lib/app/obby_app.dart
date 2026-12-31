@@ -70,7 +70,12 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       },
     ),
     screens: [
-      GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
+      GoRoute(
+        path: 'settings',
+        builder: (_, _) => Consumer<Startup>(
+          builder: (_, startup, _) => SettingsPage(startup.connections),
+        ),
+      ),
       GoRoute(
         path: 'profile/:server',
         builder: (_, state) => OwnProfile(state.pathParameters['server']!),

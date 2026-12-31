@@ -89,6 +89,11 @@ final class _Worker {
           done.send(null);
         }, answer: done);
         unawaited(_connections.remove(server));
+      case FinishSaving(:final server, :final done):
+        _with(server, (connection) {
+          if (connection == null) return done.send(null);
+          connection.saver.whenSaved(() => done.send(null));
+        }, answer: done);
       case CheckLinks():
         for (final server in _connections.keys) {
           _with(server, (connection) => connection?.checkLink());

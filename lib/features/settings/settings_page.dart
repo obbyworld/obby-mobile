@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/features/settings/setting_group.dart';
 import 'package:obby_mobile/features/settings/setting_row.dart';
 import 'package:obby_mobile/features/settings/setting_rows.dart';
@@ -10,7 +11,10 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 /// The groups of settings with a search. A narrow window shows the open group
 /// on top of them, and any other beside them.
 class SettingsPage extends StatefulWidget {
-  const new({super.key});
+  const new(this.connections, {super.key});
+
+  /// Null until the app has started.
+  final Connections? connections;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -33,7 +37,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final scale = textScaleOf(media);
-    final rows = settingRows(L10n.of(context));
+    final rows = settingRows(L10n.of(context), widget.connections);
     final isWide = media.size.width / scale >= 2 * _listWidth;
     final open = _open ?? (isWide ? SettingGroup.values.first : null);
     final list = _GroupList(

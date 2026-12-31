@@ -2,14 +2,24 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:obby_mobile/data/net/gate.dart' show MediaLevel;
 import 'package:obby_mobile/data/settings/ignore_list.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/engine/connections.dart';
+import 'package:obby_mobile/features/settings/history_row.dart';
 import 'package:obby_mobile/features/settings/language_row.dart';
 import 'package:obby_mobile/features/settings/setting_row.dart';
 import 'package:obby_mobile/features/settings/word_list_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 
 /// Every row, in the order of the page.
-List<SettingRow> settingRows(L10n l10n) => [
-  for (final setting in Setting.values) ?_rowOf(setting, l10n),
+List<SettingRow> settingRows(L10n l10n, Connections? connections) => [
+  for (final setting in Setting.values) ?_rowOf(setting, l10n, connections),
+  if (connections != null)
+    HistoryRow(
+      .history,
+      l10n.settingsSavedHistory,
+      connections,
+      words: '${l10n.settingsClearHistory} delete erase storage size space',
+    ),
   LanguageRow(
     .appearance,
     l10n.settingsLanguage,
@@ -19,7 +29,11 @@ List<SettingRow> settingRows(L10n l10n) => [
 ];
 
 /// The row of [setting], or null for what the reader changes elsewhere.
-SettingRow? _rowOf(Setting<Object> setting, L10n l10n) => switch (setting) {
+SettingRow? _rowOf(
+  Setting<Object> setting,
+  L10n l10n,
+  Connections? connections,
+) => switch (setting) {
   .theme => ChoiceRow(
     .appearance,
     Setting.theme,
@@ -190,12 +204,19 @@ SettingRow? _rowOf(Setting<Object> setting, L10n l10n) => switch (setting) {
     about: l10n.settingsHistoryLimitAbout,
     words: 'storage size space',
     needs: Setting.keepHistory,
-    describe: (size) => (
-      name: size < 1000
-          ? l10n.settingsMegabytes(size)
-          : l10n.settingsGigabytes(size ~/ 1000),
-      about: '',
-    ),
+    describe: (size) => (name: _sizeText(size, l10n), about: ''),
+    confirm: (context, size) async {
+      await connections?.measureHistory();
+      final used = connections?.historyBytes.value ?? 0;
+      if (used <= size * 1024 * 1024) return true;
+      return context.mounted &&
+          await confirmDestructive(
+            context,
+            title: l10n.settingsLowerLimitTitle,
+            message: l10n.settingsLowerLimitAbout(_sizeText(size, l10n)),
+            action: l10n.chatDelete,
+          );
+    },
   ),
   .muted ||
   .recentEmojis ||
@@ -241,3 +262,7 @@ SettingRow? _rowOf(Setting<Object> setting, L10n l10n) => switch (setting) {
   .closedAtMs ||
   .draft => null,
 };
+
+String _sizeText(int megabytes, L10n l10n) => megabytes < 1000
+    ? l10n.settingsMegabytes(megabytes)
+    : l10n.settingsGigabytes(megabytes ~/ 1000);

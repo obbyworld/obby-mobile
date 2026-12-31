@@ -90,11 +90,12 @@ class _Chat extends StatelessWidget {
                   onSeen: news.markNoticesSeen,
                   onIrcLink: (link) => openServerLink(context, shell, link),
                 ),
-                (final session?, final news) when !_isNotices => _buildChat(
-                  context,
-                  session,
-                  news,
-                ),
+                (final session?, final news) when !_isNotices =>
+                  ValueListenableBuilder(
+                    valueListenable: session.clearings,
+                    builder: (context, clearings, _) =>
+                        _buildChat(context, session, news, clearings),
+                  ),
                 _ => const SizedBox.expand(),
               },
             ),
@@ -104,11 +105,16 @@ class _Chat extends StatelessWidget {
     );
   }
 
-  Widget _buildChat(BuildContext context, Session session, ServerNews? news) {
+  Widget _buildChat(
+    BuildContext context,
+    Session session,
+    ServerNews? news,
+    int clearings,
+  ) {
     final id = session.fold(chat);
     final media = news == null ? null : ChatMedia(news.media, id);
     return ChatView(
-      key: ValueKey((session, id)),
+      key: ValueKey((session, id, clearings)),
       session: session,
       chat: chat,
       unread: news?.unread,
