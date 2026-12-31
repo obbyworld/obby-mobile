@@ -20,6 +20,8 @@ import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart' show foldName;
+import 'package:obby_mobile/features/media/player/small_window.dart';
+import 'package:obby_mobile/features/media/player/system_controls.dart';
 import 'package:obby_mobile/features/settings/settings_page.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
@@ -174,8 +176,12 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       supportedLocales: L10n.supportedLocales,
       localeListResolutionCallback: resolveLocale,
       routerConfig: _router,
-      builder: (context, shell) =>
-          startup == null ? _Unreadable(() => setState(_start)) : shell!,
+      builder: (context, shell) => startup == null
+          ? _Unreadable(() => setState(_start))
+          : SmallWindow(
+              startup.player,
+              child: SystemControls(startup.player, child: shell!),
+            ),
     );
     return startup == null
         ? app(.system)

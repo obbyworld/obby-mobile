@@ -4,6 +4,9 @@ import UniformTypeIdentifiers
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var playingNow: PlayingNow?
+  private var smallWindow: SmallWindow?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -29,6 +32,8 @@ import UniformTypeIdentifiers
     let messenger = engineBridge.applicationRegistrar.messenger()
     FlutterEventChannel(name: "world.obby.mobile/links", binaryMessenger: messenger)
       .setStreamHandler(LinkStream.shared)
+    playingNow = PlayingNow(messenger: messenger)
+    smallWindow = SmallWindow(messenger: messenger)
     FlutterMethodChannel(
       name: "world.obby.mobile/language", binaryMessenger: messenger
     ).setMethodCallHandler { call, result in

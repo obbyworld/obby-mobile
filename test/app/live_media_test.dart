@@ -114,7 +114,7 @@ void main() {
     await tester.until(() => players.isPlaying);
     final strip = find.descendant(
       of: find.byType(MiniPlayer),
-      matching: find.text('voice-message-1.webm'),
+      matching: find.text('Voice message'),
     );
     expect(strip, findsNothing);
 

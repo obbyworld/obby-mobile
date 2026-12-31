@@ -122,6 +122,7 @@ final class MediaPlayer extends ChangeNotifier {
     final video = VideoPlayerController.file(
       file.file,
       videoPlayerOptions: VideoPlayerOptions(
+        allowBackgroundPlayback: true,
         preventsDisplaySleepDuringVideoPlayback: isVideo,
       ),
     );
@@ -152,6 +153,12 @@ final class MediaPlayer extends ChangeNotifier {
 
   VideoPlayerController? _video;
 
+  /// The player of [playable], once it can play.
+  VideoPlayerController? get ready => switch (_state) {
+    PlayReady(:final video) when video == _video => video,
+    _ => null,
+  };
+
   /// Android's player gives a length below zero to a file that does not say it,
   /// which arrives here as this.
   static const _noLength = Duration(milliseconds: 1);
@@ -163,6 +170,8 @@ final class MediaPlayer extends ChangeNotifier {
   void pause() => unawaited(_video?.pause());
 
   void resume() => unawaited(_video?.play());
+
+  void seek(Duration position) => unawaited(_video?.seekTo(position));
 
   void stop() {
     if (_playable case Playable(:final gate, :final media)
