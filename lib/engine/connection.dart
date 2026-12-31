@@ -314,6 +314,7 @@ final class Connection {
           ModelChangeChannelTopicChanged() ||
           ModelChangeChannelModesChanged() ||
           ModelChangeMetadataChanged() ||
+          ModelChangeOurModesChanged() ||
           ModelChangeWhoisReceived():
     }
   }

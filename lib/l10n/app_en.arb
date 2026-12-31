@@ -571,6 +571,7 @@
   "composerHideFromOthers": "Hide from others",
   "composerInsecureLink": "Not sent, because the connection is not secure",
   "composerInvalid": "Not sent. Check the names and try again",
+  "composerNoMotd": "This server has no message of the day",
   "composerItalic": "Italic",
   "composerMessage": "Message {name}",
   "@composerMessage": {
@@ -747,11 +748,20 @@
   "inviteUser": "Invite user",
   "joinBanned": "You are banned from this channel",
   "joinEnterKey": "Enter the channel key",
+  "joinForwarded": "The server put you in {channel}",
+  "@joinForwarded": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
   "joinFull": "This channel is full",
   "joinInviteOnly": "Only invited people can join this channel",
   "joinKey": "Channel key",
   "joinNeedsAccount": "Log in to join this channel",
   "joinNeedsKey": "This channel needs a key",
+  "joinOpenForwarded": "Open channel",
   "joinTitle": "Join {channel}",
   "@joinTitle": {
     "placeholders": {
@@ -1029,6 +1039,7 @@
   "personSelf": "This is you",
   "personServer": "Connected to",
   "personSession": "Session",
+  "personSessions": "Sessions",
   "personSignedOn": "Signed on",
   "problemBadAddress": "No server answers at this address. Check the host and the port",
   "problemCertificateChanged": "The server shows another certificate. Check it before you connect",

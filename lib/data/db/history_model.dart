@@ -35,6 +35,7 @@ final class SavedMessage {
              kind: const MessageKindNotice(),
              text: '',
              mentionsMe: false,
+             ignored: false,
              tags: const {},
              historical: true,
              own: false,

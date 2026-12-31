@@ -43,6 +43,7 @@ ChatMessage demoMessage(
   context: context,
   recipient: recipient,
   mentionsMe: mentionsMe,
+  ignored: false,
   tags: tags,
   historical: historical,
   own: own,

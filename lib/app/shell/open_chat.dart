@@ -106,7 +106,7 @@ class _Chat extends StatelessWidget {
               // The list says it too, where it stays beside the chat.
               if (!PaneScope.of(context).listDocked)
                 ProblemStrip(session, news, shell),
-              RefusedStrip(session, news, channel: chat),
+              RefusedStrip(session, news, channel: chat, onOpen: _open),
             ],
             Expanded(
               child: switch ((session, startup.news[session])) {

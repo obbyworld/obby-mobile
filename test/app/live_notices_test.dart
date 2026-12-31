@@ -151,6 +151,32 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('a server without a message of the day says so when asked', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start(
+      answer: (client, line) {
+        if (line != 'motd') return false;
+        client.say(':irc.test 422 maya :MOTD File is missing');
+        return true;
+      },
+    );
+    await tester.open(
+      await phoneOn(
+        server.port,
+        change: (values) =>
+            values.of(Setting.openChat, server: 'one').value = '#tea',
+      ),
+    );
+    await tester.until(() => hasJoined(server, '#tea'));
+    await tester.enterText(find.byType(TextField), '/motd');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.untilShown('This server has no message of the day');
+    expect(row(tester).hasAlerts, isFalse);
+    await tester.leave();
+  });
+
   test('a message of the day without end stops growing', () {
     var notice = ServerNotice(id: 1, time: DateTime(2026), text: '');
     for (var line = 0; line < 1000; line++) {

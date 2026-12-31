@@ -108,14 +108,6 @@ class _PersonProfileState extends State<PersonProfile> {
     switch (event) {
       case ObbyEventRegistered():
         _forget();
-      case ObbyEventRawLine(
-            message: RawMessage(command: '401', params: [_, final nick, ...]),
-          )
-          when _isSame(nick):
-        setState(() {
-          _whois = null;
-          _isGone = true;
-        });
       case ObbyEventEventsLost():
         _startOver();
       case ObbyEventPresenceChanged(:final nick, :final online)
@@ -129,10 +121,12 @@ class _PersonProfileState extends State<PersonProfile> {
 
   void _onChange(ModelChange change) {
     switch (change) {
-      // The engine tells once more what it knew of somebody who is gone.
       case ModelChangeWhoisReceived(:final nick, :final whois)
-          when _isSame(nick) && !_isGone:
-        setState(() => _whois = whois);
+          when _isSame(nick):
+        setState(() {
+          _whois = whois;
+          _isGone = whois == null;
+        });
       case ModelChangeNickChanged(:final from, :final to) when _isSame(from):
         setState(() {
           _nick = to;

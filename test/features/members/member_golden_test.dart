@@ -84,12 +84,8 @@ void main() {
       person: somePeople[4].person,
       onSend: (command) => [
         if (command is CommandWhois)
-          const ObbyEventRawLine(
-            message: RawMessage(
-              tags: [],
-              command: '401',
-              params: ['maya', 'evil2', 'No such nick'],
-            ),
+          const ObbyEventModelChanged(
+            change: ModelChangeWhoisReceived(nick: 'evil2'),
           ),
       ],
     );

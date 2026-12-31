@@ -146,8 +146,8 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
       change: ModelChangeWhoisReceived(:final whois),
     )) {
       setState(() {
-        _host ??= whois.host;
-        _account ??= whois.account;
+        _host ??= whois?.host;
+        _account ??= whois?.account;
       });
     }
   }

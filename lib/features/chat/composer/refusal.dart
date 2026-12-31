@@ -31,6 +31,18 @@ CommandRefusal? refusalOf(ObbyEvent event, String line, L10n texts) {
     ObbyEventServerReply(severity: .fail, :final command, :final text)
         when isOurs(command) =>
       ours(shownName(text)),
+    ObbyEventModelChanged(
+      change: ModelChangeChannelParted(
+        :final channel,
+        why: PartedRefused(:final text),
+      ),
+    )
+        when words.contains(channel.toLowerCase()) =>
+      ours(shownName(text)),
+    ObbyEventMessageOfTheDay(text: null) when isOurs('motd') => (
+      reason: texts.composerNoMotd,
+      namesCommand: false,
+    ),
     ObbyEventMessageWithheld() => ours(texts.composerWithheldNotEncryptable),
     ObbyEventLineRefused() => ours(texts.composerInvalid),
     ObbyEventCommandRefused(:final command, :final reason)

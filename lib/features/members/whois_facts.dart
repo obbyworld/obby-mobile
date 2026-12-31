@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/features/members/member_row.dart';
@@ -64,6 +66,10 @@ class PersonFacts extends StatelessWidget {
           [?whois?.server, ?whois?.serverInfo].join(' · '),
         ),
         _Fact(l10n.personModes, whois?.modes),
+        // Those that we may see have a part of their own.
+        if (whois case Whois(sessionCount: final count?, :final sessions)
+            when count > max(1, sessions.length))
+          _Fact(l10n.personSessions, '$count'),
         _Fact(l10n.personGroups, whois?.securityGroups.join(', ')),
         for (final note in whois?.notes ?? const <String>[]) _Fact(null, note),
       ],
@@ -100,7 +106,11 @@ class SessionFacts extends StatelessWidget {
                 : '${l10n.personSession} $number',
           ),
         ),
-        _Fact(l10n.personSecure, session.secure),
+        _Fact(l10n.personSecure, switch (session.encryption) {
+          LinkEncryptionEncrypted(:final text) => text,
+          LinkEncryptionPlain() => l10n.chatNotEncrypted,
+          LinkEncryptionUnknown() => null,
+        }),
         _Fact(l10n.personCertificate, session.certificate, isCode: true),
         _Fact(l10n.personHostname, session.host, isCode: true),
         _Fact(l10n.personIp, session.ip, isCode: true),

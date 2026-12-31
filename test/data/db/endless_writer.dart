@@ -29,6 +29,7 @@ Future<void> main(List<String> arguments) async {
               kind: const MessageKindPrivmsg(),
               text: 'word $batch ${'x' * 500}',
               mentionsMe: false,
+              ignored: false,
               tags: const {},
               historical: false,
               own: false,

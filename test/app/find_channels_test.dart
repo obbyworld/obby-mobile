@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -13,7 +14,7 @@ import '../engine/scripted_server.dart';
 import 'live_app.dart';
 
 /// Has the channels #tea, #coffee, which is private to those who know that the
-/// key is `beans`, and #club for the invited.
+/// key is `beans`, #club for the invited, and #lounge, which leads to #tea.
 bool _answer(ScriptedClient client, String line) {
   void say(String reply) => client.say(':irc.test $reply');
   switch (line.split(' ')) {
@@ -26,10 +27,15 @@ bool _answer(ScriptedClient client, String line) {
       say('322 ${client.nick} #tea 7 :[+nt] Green or black');
       say('322 ${client.nick} #coffee 42 :Beans');
       say('322 ${client.nick} #club 3 :');
+      say('322 ${client.nick} #lounge 2 :');
       say('323 ${client.nick} :End');
       return true;
     case ['JOIN', '#coffee', ...final key] when key.firstOrNull != 'beans':
       say('475 ${client.nick} #coffee :Cannot join channel (+k)');
+      return true;
+    case ['JOIN', '#lounge', ...]:
+      say('470 ${client.nick} #lounge #tea :Forwarding to another channel');
+      client.answer('JOIN #tea');
       return true;
     case ['JOIN', '#club', ...]:
       say('473 ${client.nick} #club :Cannot join channel (+i)');
@@ -183,6 +189,21 @@ void main() {
     await tester.until(
       () => !isShown('Only invited people can join this channel'),
     );
+    await tester.leave();
+  });
+
+  testWidgets('a channel that sends us on names the other one', (tester) async {
+    final server = await ScriptedServer.start(answer: _answer);
+    await tester.open(await phoneOn(server.port, channels: const []));
+    await tester.until(() => server.clients.isNotEmpty);
+    await findChannels(tester);
+    await tester.tapText('#lounge');
+    await tester.untilShown('The server put you in #tea');
+    await tester.tapText('Open channel');
+    await tester.until(
+      () => find.widgetWithText(ChatHeader, 'tea').evaluate().isNotEmpty,
+    );
+    expect(isShown('The server put you in #tea'), isFalse);
     await tester.leave();
   });
 

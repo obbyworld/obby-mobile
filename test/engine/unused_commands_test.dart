@@ -20,6 +20,8 @@ const _unused = {
   'CommandEncryption',
   'CommandResetEncryptionIdentity',
   'CommandQuit',
+  'CommandSetHighlights',
+  'CommandSetIgnored',
 };
 
 void main() {

@@ -176,6 +176,8 @@ final class Session {
     can: Abilities(reply: false, react: false, unreact: false, delete: false),
     me: LocalUser(nick: '', modes: '', metadata: {}),
     caps: [],
+    confirmsCommands: false,
+    extendedBans: ExtendedBans(),
     isupport: {},
     bouncerNetworks: [],
     offeredModes: [],
@@ -700,9 +702,7 @@ final class Session {
           ObbyEventNamedModesOffered() ||
           ObbyEventBouncerNetworkRemoved() ||
           ObbyEventBouncerNetworkChanged() ||
-          ObbyEventPersistenceChanged() ||
-          // A mode of our own changes with no other event.
-          ObbyEventRawLine():
+          ObbyEventPersistenceChanged():
         _state.markStale();
       case ObbyEventServerReply(command: 'BOUNCER', code: 'INVALID_NETID')
           when _of(Setting.bouncerNetwork).value.isNotEmpty:
@@ -729,11 +729,14 @@ final class Session {
           ObbyEventHistoryGap() ||
           ObbyEventMasksListed() ||
           ObbyEventChannelsListed() ||
+          ObbyEventChannelListFailed() ||
+          ObbyEventMessageOfTheDay() ||
           ObbyEventInviteLinks() ||
           ObbyEventInvited() ||
           ObbyEventLineRefused() ||
           ObbyEventKeysChanged() ||
           ObbyEventMessageWithheld() ||
+          ObbyEventRawLine() ||
           ObbyEventTagMessage():
     }
   }
@@ -781,6 +784,9 @@ final class Session {
       case ModelChangeChannelRenamed(:final from, :final to):
         renameChannel(_values, _drafts, server, from, to, fold: fold);
         _moveChannelKey(fold(from), fold(to));
+        _targets.markStale();
+      case ModelChangeOurModesChanged():
+        _state.markStale();
         _targets.markStale();
       case ModelChangeMessageEdited() || ModelChangeWhoisReceived():
     }

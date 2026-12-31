@@ -430,6 +430,7 @@ class _ChatViewState extends State<ChatView> {
       recipient: context == null ? null : target,
       context: context,
       mentionsMe: false,
+      ignored: false,
       tags: const {},
       historical: false,
       own: true,

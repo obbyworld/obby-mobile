@@ -95,6 +95,7 @@ class LeakChat extends StatelessWidget {
       kind: const MessageKindPrivmsg(),
       text: message.text,
       mentionsMe: false,
+      ignored: false,
       tags: const {},
       historical: false,
       own: false,

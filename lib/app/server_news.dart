@@ -313,11 +313,7 @@ final class ServerNews {
     if (noticeOf(event, isGreeting: _isGreeting) case final notice?) {
       _addNotice(notice);
     }
-    if (event case ObbyEventRawLine(
-      message: RawMessage(command: '376' || '422'),
-    )) {
-      _isGreeting = false;
-    }
+    if (event is ObbyEventMessageOfTheDay) _isGreeting = false;
     if (event case ObbyEventInvited(:final channel, :final nick)
         when _session.fold(nick) ==
             _session.fold(_session.state.value.me.nick)) {
@@ -381,7 +377,7 @@ final class ServerNews {
 
   void _addNotice(NoticeText notice) {
     final (:kind, :text) = notice;
-    if (kind.isWelcome && !_values.of(Setting.showMotd).value) return;
+    if (kind == .welcome && !_values.of(Setting.showMotd).value) return;
     final isEnabled = _values.of(Setting.isEnabled, server: _session.server);
     // A server also ends the connection with an error when we ask it to.
     if (kind == .problem && !isEnabled.value) return;
@@ -389,8 +385,6 @@ final class ServerNews {
     final known = _notices.value;
     final now = DateTime.now();
     final goesOn = switch (known.lastOrNull) {
-      ServerNotice(kind: final before) when kind == .welcomeLine =>
-        before.isWelcome,
       // Nothing tells where a long text ends, so what comes at once is one.
       ServerNotice(kind: final before, :final time)
           when kind == before && kind != .problem =>
@@ -414,7 +408,7 @@ final class ServerNews {
     }
     final kept = [
       for (final notice in known)
-        if (!kind.isWelcome || !notice.kind.isWelcome) notice,
+        if (kind != .welcome || notice.kind != .welcome) notice,
     ];
     _notices.value = [
       ...kept.skip(max(0, kept.length + 1 - _mostNotices)),
