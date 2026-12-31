@@ -203,6 +203,22 @@ void main() {
       expect(rig.player.playable, isNotNull);
     });
 
+    testMedia('a video plays in the next window after the first was closed', (
+      tester,
+      rig,
+    ) async {
+      rig.players.size = const Size(640, 360);
+      await play(tester, rig, 'a.mp4');
+      await tester.goHome();
+      const <AppLifecycleState>[
+        .detached,
+        .resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      rig.player.resume();
+      await tester.pump();
+      expect(rig.players.isPlaying, isTrue);
+    });
+
     testMedia(
       'a video goes on in a small window, and the app waits as it was',
       (tester, rig) async {

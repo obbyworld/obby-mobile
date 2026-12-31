@@ -64,10 +64,9 @@ class _SmallWindowState extends State<SmallWindow> {
         _isAway = true;
         _update();
       }),
-      onRestart: () {
-        _leaving?.cancel();
-        _isAway = false;
-      },
+      onRestart: _comeBack,
+      // Android opens a new window for a closed one without a restart.
+      onResume: _comeBack,
     );
     _follow();
   }
@@ -81,6 +80,11 @@ class _SmallWindowState extends State<SmallWindow> {
     _lifecycle.dispose();
     _leaving?.cancel();
     super.dispose();
+  }
+
+  void _comeBack() {
+    _leaving?.cancel();
+    _isAway = false;
   }
 
   Future<void> _answer(MethodCall call) async {
