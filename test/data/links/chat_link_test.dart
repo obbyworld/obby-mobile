@@ -87,6 +87,7 @@ void main() {
       ('ircs://host/#tea,#tea', ['#tea']),
       ('ircs://host/#caf%C3%A9', ['#café']),
       ('ircs://host/tea', ['#tea']),
+      (r'ircs://host/%5Etea,$stage', ['^tea', r'$stage']),
       ('ircs://host/tea,&local,needkey', ['#tea', '&local']),
       ('ircs://host/#a%2Cb,#c%20d,#e%0D%0AQUIT,#f%2523', ['#f%23']),
       ('ircs://host/#${'a' * 64},#b', ['#b']),
@@ -128,7 +129,14 @@ void main() {
     test('we make ourselves leads back to the channel', () {
       ServerLink? link(String channel, {String host = 'irc.example'}) =>
           ServerLink.to(channel, host: host, port: 6697, isSecure: true);
-      for (final channel in ['#tea', '&local', '#a/b?c', '#café', '#50%']) {
+      for (final channel in [
+        '#tea',
+        '&local',
+        '^tea',
+        '#a/b?c',
+        '#café',
+        '#50%',
+      ]) {
         final made = server(link(channel)!.address);
         expect(made.channels, [channel]);
         expect(
@@ -137,7 +145,7 @@ void main() {
         );
       }
       expect(server(link('#tea', host: '::1')!.address).host, '::1');
-      expect(link('^voice'), isNull);
+      expect(link('maya'), isNull);
       expect(link('#tea', host: ''), isNull);
     });
   });

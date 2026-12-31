@@ -37,7 +37,7 @@ const Map<String, MediaKind> _kinds = {
 };
 
 final _unsafeCharacter = RegExp(r'[\s\\\x00-\x1f\x7f-\x9f]');
-final _channelName = RegExp(r'^[#&+!][^\s,:\x00-\x1f\x7f-\x9f]+$');
+final _channelName = RegExp(r'^[#&+!^$][^\s,:\x00-\x1f\x7f-\x9f]+$');
 final _nickName = RegExp(r'^[^\s,!@*?:\x00-\x1f\x7f-\x9f]+$');
 final _hostInText = RegExp(
   r'(?:(?<=://)|(?<![\p{L}\p{N}_/.%=&?#-]))'
@@ -126,7 +126,7 @@ sealed class ChatLink {
   /// Most links leave the `#` out, since it has a meaning of its own there.
   static String? _channelIn(String? name) {
     if (name == null || name.isEmpty || _linkWords.contains(name)) return null;
-    final channel = '#&+!'.contains(name[0]) ? name : '#$name';
+    final channel = r'#&+!^$'.contains(name[0]) ? name : '#$name';
     return _isName(channel, _channelName) ? channel : null;
   }
 
