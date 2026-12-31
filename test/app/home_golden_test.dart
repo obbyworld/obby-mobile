@@ -11,6 +11,7 @@ import 'package:obby_mobile/app/obby_app.dart';
 
 import '../../tool/leak_chat/canary.dart';
 import '../engine/engine_fixture.dart';
+import '../let_work.dart';
 import 'golden_app.dart';
 
 const List<(String, String, int?, int?)> _publicServers = [
@@ -63,13 +64,7 @@ void main() {
     final app = tester.state<ObbyAppState>(find.byType(ObbyApp));
     final servers = app.startup!.publicServers;
     unawaited(servers.refresh());
-    for (var round = 0; servers.isLoading && round < 400; round++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await tester.pump(const Duration(milliseconds: 5));
-    }
-    expect(servers.isLoading, isFalse);
+    await tester.letWorkUntil(() => !servers.isLoading);
   }
 
   Future<void> openHome(WidgetTester tester) async {

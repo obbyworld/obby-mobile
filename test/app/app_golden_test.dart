@@ -10,6 +10,7 @@ import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/startup.dart';
 
 import '../engine/engine_fixture.dart';
+import '../let_work.dart';
 import 'golden_app.dart';
 
 void main() {
@@ -62,12 +63,7 @@ void main() {
       textScale: 2,
       before: () async {
         final app = tester.state<ObbyAppState>(find.byType(ObbyApp));
-        for (var i = 0; i < 200 && app.startup!.problem == null; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump();
-        }
+        await tester.letWorkUntil(() => app.startup!.problem != null);
         expect(app.startup!.problem, StartProblem.failed);
       },
     );

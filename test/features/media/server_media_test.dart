@@ -5,6 +5,7 @@ import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 
 import '../../data/net/sample_files.dart';
+import '../../engine/engine_fixture.dart';
 import 'media_rig.dart';
 
 void main() {
@@ -20,15 +21,8 @@ void main() {
     await rig.close();
   });
 
-  Future<void> until(bool Function() isRight) async {
-    for (var i = 0; !isRight() && i < 200; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
-    expect(isRight(), isTrue);
-  }
-
   Future<void> loaded(String chat, String name) =>
-      until(() => rig.media.emojiAt(chat, name) != null);
+      soon(() => rig.media.emojiAt(chat, name) != null);
 
   test('the emoji of a chat win over the ones of the network', () async {
     rig
@@ -45,7 +39,7 @@ void main() {
       chats: {'#cats': '$files/chat.json'},
     );
     // The one of the network counts until the list of the chat is here.
-    await until(
+    await soon(
       () => rig.media.emojiAt('#cats', 'a') != rig.media.emojiAt('#dogs', 'a'),
     );
     for (final (chat, path) in [('#cats', '/c/a.png'), ('#dogs', '/n/a.png')]) {
