@@ -335,6 +335,19 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('offers nothing against others after we were kicked', (
+    tester,
+  ) async {
+    final server = await openBob(tester);
+    server.clients.single.say(':irc.test MODE #tea +o maya');
+    await tester.untilShown('Kick user');
+    server.clients.single.say(':eve!u@h KICK #tea maya :bye');
+    await tester.until(() => !isShown(find.text('Kick user')));
+    expect(find.text('Ban user'), findsNothing);
+    expect(find.text('Change rank'), findsNothing);
+    await tester.leave();
+  });
+
   testWidgets('offers what the server may refuse to one of its operators', (
     tester,
   ) async {
