@@ -45,11 +45,16 @@ Uint8List _name(int type) =>
 /// Overwrites everything in the MP4, MOV or M4A [film] that is not its pictures
 /// or its sound, and returns false when we do not understand it. Each part
 /// keeps its size and its place, so nothing else has to change.
+///
+/// The film of an iPhone is a MOV, which many hosts and browsers refuse. It
+/// comes out as MP4 when MP4 can hold its sound.
 bool cleanMp4(RandomAccessFile film) {
   final length = film.lengthSync();
   final hidden = <_Range>[];
   var hasIndex = false;
   var hasFragments = false;
+  var fitsMp4 = false;
+  _Range? brands;
   var at = 0;
   for (var count = 0; at < length; count++) {
     if (count == _mostBoxes || length - at < 8) return false;
@@ -63,6 +68,8 @@ bool cleanMp4(RandomAccessFile film) {
         ..setPositionSync(at + 4)
         ..writeFromSync(_name(_free));
       blank(film, at + start, at + end);
+    } else if (type == _type('ftyp')) {
+      brands = (from: at + start, to: at + end);
     } else if (type == _type('moof')) {
       hasFragments = true;
     } else if (type == _moov) {
@@ -73,7 +80,8 @@ bool cleanMp4(RandomAccessFile film) {
       if (index.length < end - start) return false;
       final found = _cleanIndex(index);
       if (found == null) return false;
-      hidden.addAll(found);
+      hidden.addAll(found.hidden);
+      fitsMp4 = found.fitsMp4;
       film
         ..setPositionSync(at + start)
         ..writeFromSync(index);
@@ -88,7 +96,22 @@ bool cleanMp4(RandomAccessFile film) {
     if (to > length) return false;
     blank(film, from, to);
   }
+  if (brands != null && fitsMp4) _nameMp4(film, brands);
   return true;
+}
+
+void _nameMp4(RandomAccessFile film, _Range brands) {
+  const longest = 1 << 10;
+  if (brands.to - brands.from > longest) return;
+  film.setPositionSync(brands.from);
+  final names = ByteData.sublistView(film.readSync(brands.to - brands.from));
+  for (var at = 0; at + 4 <= names.lengthInBytes; at += 4) {
+    if (names.getUint32(at) == _type('qt  ')) {
+      film
+        ..setPositionSync(brands.from + at)
+        ..writeFromSync(_name(_type('mp42')));
+    }
+  }
 }
 
 typedef _Range = ({int from, int to});
@@ -112,9 +135,10 @@ _Box? _boxAt(ByteData data, int at, int room) {
 
 /// Cleans the content of the box `moov`, and returns where the tracks lie that
 /// nobody sees or hears.
-List<_Range>? _cleanIndex(Uint8List index) {
+({List<_Range> hidden, bool fitsMp4})? _cleanIndex(Uint8List index) {
   final data = ByteData.sublistView(index);
   final hidden = <_Range>[];
+  final sounds = <bool>[];
   // Each entry is the content of a box that we still have to read.
   final open = <_Range>[(from: 0, to: index.length)];
   for (var count = 0; open.isNotEmpty;) {
@@ -134,6 +158,7 @@ List<_Range>? _cleanIndex(Uint8List index) {
         if (track == null) return null;
         if (_shown.contains(track.handler)) {
           track.hideRecorder();
+          if (track.handler == _type('soun')) sounds.add(track.fitMp4());
           open.add((from: start, to: end));
         } else {
           final samples = track.samples();
@@ -158,7 +183,8 @@ List<_Range>? _cleanIndex(Uint8List index) {
       at = end;
     }
   }
-  return hidden;
+  // An iPhone can add a second sound of a kind that players skip.
+  return (hidden: hidden, fitsMp4: sounds.isEmpty || sounds.contains(true));
 }
 
 /// Where a track has its samples: each of its tables is a box in `stbl`.
@@ -207,6 +233,59 @@ class _Track {
       if (size < 36) return;
       at += size;
     }
+  }
+
+  /// Describes AAC the way MP4 does. A MOV has more numbers before the details
+  /// of the decoder, and packs those into a box that only its own players open.
+  /// Returns false for a sound that is not described like that.
+  bool fitMp4() {
+    const numbers = 36;
+    const moreNumbers = 16;
+    final kinds = _boxes[_type('stsd')];
+    if (kinds == null) return false;
+    final start = kinds.from + 8;
+    final entry = _boxAt(_data, start, kinds.to - start);
+    if (entry == null || entry.type != _type('mp4a')) return false;
+    final version = start + 16;
+    if (entry.end < start + numbers + moreNumbers) return false;
+    if (_data.getUint16(version) == 0) {
+      return _find('esds', (from: start + numbers, to: entry.end)) != null;
+    }
+    if (_data.getUint16(version) != 1) return false;
+    final parts = (from: start + numbers + moreNumbers, to: entry.end);
+    final wave = _find('wave', parts);
+    if (wave == null || wave.to - wave.from < 8) return false;
+    final details = _find('esds', (from: wave.from + 8, to: wave.to));
+    if (details == null) return false;
+    final rest = wave.to - details.to;
+    if (rest > 0 && rest < 8) return false;
+    _data
+      ..setUint16(version, 0)
+      // How a MOV packs its sound. MP4 has zeros there.
+      ..setUint32(start + 28, 0);
+    _setFree(start + numbers, start + numbers + moreNumbers);
+    _setFree(wave.from, details.from);
+    if (rest > 0) _setFree(details.to, wave.to);
+    return true;
+  }
+
+  _Range? _find(String name, _Range parts) {
+    for (var at = parts.from; at < parts.to;) {
+      final box = _boxAt(_data, at, parts.to - at);
+      if (box == null) return null;
+      if (box.type == _type(name)) return (from: at, to: box.end);
+      at = box.end;
+    }
+    return null;
+  }
+
+  void _setFree(int from, int to) {
+    for (var at = from; at < to; at++) {
+      _data.setUint8(at, 0);
+    }
+    _data
+      ..setUint32(from, to - from)
+      ..setUint32(from + 4, _free);
   }
 
   /// Null when its tables make no sense.

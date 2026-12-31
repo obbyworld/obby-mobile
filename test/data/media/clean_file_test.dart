@@ -81,6 +81,30 @@ void main() {
     });
   }
 
+  test('the film of an iPhone comes out as MP4', () async {
+    final file = put(_sample('film.mov'));
+    await cleanFile(file);
+    final film = latin1.decode(file.readAsBytesSync());
+    expect(film.substring(4, 12), 'ftypmp42');
+    expect(film.substring(16, 20), 'mp42');
+    final start = film.indexOf('mp4a');
+    final sound = film.substring(start, film.indexOf('stts', start));
+    expect(sound.codeUnitAt(13), 0, reason: 'the version');
+    expect(sound.substring(32, 40), '\x00\x00\x00\x10free');
+    expect(sound, contains('esds'));
+    expect(sound, isNot(contains('wave')));
+  });
+
+  test('a film stays a MOV when MP4 cannot hold its sound', () async {
+    final before = _sample('film.mov');
+    final sound = latin1.decode(before).indexOf('mp4a');
+    final file = put(before..setAll(sound, 'sowt'.codeUnits));
+    await cleanFile(file);
+    final film = latin1.decode(file.readAsBytesSync());
+    expect(film.substring(4, 12), 'ftypqt  ');
+    expect(film.contains('wave'), isTrue);
+  });
+
   test('a photo that lies on its side comes out upright', () async {
     mockRedraw(_sample('photo.jpg'));
     final file = put(_sample('turned.jpg'));
