@@ -143,7 +143,7 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
     task = UIApplication.shared.beginBackgroundTask(expirationHandler: end)
     let channel = FlutterMethodChannel(
-      name: "world.obby.mobile/background",
+      name: "world.obby.mobile/press",
       binaryMessenger: RunningApp.start(hasWindow: false).binaryMessenger)
     // What we send waits until Dart listens.
     channel.resizeBuffer(20)

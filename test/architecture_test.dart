@@ -234,6 +234,23 @@ void main() {
     expect(unguarded, isEmpty);
   });
 
+  test('the app listens on every channel that the phone code uses', () {
+    final name = RegExp(r'world\.obby\.mobile/(\w+)');
+    Set<String> namesIn(String source) => {
+      for (final match in name.allMatches(source)) match[1]!,
+    };
+    final known = namesIn(sources.values.join('\n'));
+    for (final folder in ['ios/Runner', 'android/app/src/main/kotlin']) {
+      final used = {
+        for (final file in Directory(folder).listSync(recursive: true))
+          if (file is File && RegExp(r'\.(swift|kt)$').hasMatch(file.path))
+            ...namesIn(file.readAsStringSync()),
+      };
+      expect(used, isNotEmpty);
+      expect(used.difference(known), isEmpty, reason: folder);
+    }
+  });
+
   test('no package renders html, loads by itself or reports to someone', () {
     final banned = _bannedPackages
         .allMatches(File('pubspec.lock').readAsStringSync())

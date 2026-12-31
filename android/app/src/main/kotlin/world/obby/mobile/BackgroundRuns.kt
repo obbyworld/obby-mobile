@@ -104,6 +104,11 @@ class PushEvents : UnifiedPushService() {
         super.onCreate()
     }
 
+    override fun onDestroy() {
+        starting.release()
+        super.onDestroy()
+    }
+
     override fun onMessage(message: PushMessage, instance: String) {
         val awake = stayAwake()
         starting.release()
