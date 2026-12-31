@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
+import android.provider.Settings
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -41,6 +42,7 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
                 when (call.method) {
                     "show" -> show(call)
                     "remove" -> manager.cancel(call.arguments as String, ID)
+                    "openSettings" -> openSettings(call.arguments as String)
                     "shown" -> return@setMethodCallHandler result.success(shown())
                     "allow" -> return@setMethodCallHandler allow(result)
                     else -> return@setMethodCallHandler result.notImplemented()
@@ -66,11 +68,7 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
         val network = call.argument<String>("network")!!
         val channel = call.argument<String>("channel")
         val messages = call.argument<List<Map<String, Any>>>("messages")!!
-        manager.createNotificationChannel(
-            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
-                .setName(call.argument<String>("kind")!!)
-                .build()
-        )
+        createChannel(call.argument<String>("kind")!!)
         val me = Person.Builder().setName(call.argument<String>("me")!!).build()
         val style =
             NotificationCompat.MessagingStyle(me)
@@ -159,6 +157,30 @@ class ChatNotifications(private val context: Context, messenger: BinaryMessenger
             .setAuthenticationRequired(call.argument<Boolean>("isEncrypted")!!)
             .setShowsUserInterface(false)
             .build()
+
+    private fun createChannel(kind: String) =
+        manager.createNotificationChannel(
+            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
+                .setName(kind)
+                .build()
+        )
+
+    /** The page of a channel shows nothing before the channel exists. */
+    private fun openSettings(kind: String) {
+        createChannel(kind)
+        val page =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL)
+            } else {
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null),
+                )
+            }
+        activity?.startActivity(page)
+    }
 
     /** Only Android 13 and newer ask. The reader finds the switch in the settings after a no. */
     private fun allow(result: MethodChannel.Result) {

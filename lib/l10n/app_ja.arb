@@ -776,6 +776,7 @@
   "settingsNoise": "ノイズサプレッション",
   "settingsNoiseAbout": "マイクの背景ノイズを軽減",
   "settingsNoneFound": "結果がありません。文字数を減らしてみてください",
+  "settingsNotificationSound": "音とバイブレーション",
   "settingsNotifications": "通知",
   "settingsNotificationsRefused": "通知を有効にするには、システム設定で Obby の通知を許可してください",
   "settingsPrivacy": "プライバシー",

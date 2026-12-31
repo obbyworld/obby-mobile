@@ -31,7 +31,7 @@ import UserNotifications
       name: "world.obby.mobile/language", binaryMessenger: messenger
     ).setMethodCallHandler { call, result in
       guard call.method == "choose" else { return result(FlutterMethodNotImplemented) }
-      UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
+      openSettings()
       result(nil)
     }
     FlutterMethodChannel(
@@ -52,6 +52,10 @@ import UserNotifications
       }
       result(nil)
     }
+  }
+
+  static func openSettings() {
+    UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
   }
 
   private static func copyPrivately(_ text: String) {

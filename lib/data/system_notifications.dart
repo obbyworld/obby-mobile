@@ -91,3 +91,8 @@ Stream<NotifiedChat> get pressedChats =>
 /// notifications.
 Future<bool> allowNotifications() async =>
     await _channel.invokeMethod<bool>('allow') ?? false;
+
+/// Opens the page of the system for our notifications, which are of this
+/// [kind].
+Future<void> openNotificationSettings({required String kind}) =>
+    _channel.invokeMethod('openSettings', kind);

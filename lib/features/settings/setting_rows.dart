@@ -26,6 +26,11 @@ List<SettingRow> settingRows(
       connections,
       words: '${l10n.settingsClearHistory} delete erase storage size space',
     ),
+  NotificationSoundRow(
+    .notifications,
+    l10n.settingsNotificationSound,
+    words: 'ringtone silent badge',
+  ),
   LanguageRow(
     .appearance,
     l10n.settingsLanguage,

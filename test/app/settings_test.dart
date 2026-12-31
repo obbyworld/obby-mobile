@@ -260,6 +260,8 @@ void main() {
     expect(isOn.value, isTrue);
     await tap(tester, 'Show Notifications');
     expect(isOn.value, isFalse);
+    await tap(tester, 'Sound and Vibration');
+    expect(shade.opened, ['Messages']);
   });
 
   testWidgets('the system chooses the language', (tester) async {

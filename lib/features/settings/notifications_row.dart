@@ -40,3 +40,17 @@ class NotificationsRow extends SettingRow {
     );
   }
 }
+
+/// The system keeps the sound of our notifications, so this only leads there.
+class NotificationSoundRow extends SettingRow {
+  const new(super.group, super.title, {super.words});
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    title: Text(title),
+    trailing: const Icon(Icons.open_in_new_rounded),
+    onTap: () => unawaited(
+      openNotificationSettings(kind: L10n.of(context).notificationKind),
+    ),
+  );
+}

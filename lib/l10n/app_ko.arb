@@ -776,6 +776,7 @@
   "settingsNoise": "노이즈 억제",
   "settingsNoiseAbout": "마이크의 배경 소음 줄이기",
   "settingsNoneFound": "결과가 없습니다. 글자 수를 줄여 보세요",
+  "settingsNotificationSound": "소리 및 진동",
   "settingsNotifications": "알림",
   "settingsNotificationsRefused": "알림을 켜려면 시스템 설정에서 Obby 알림을 허용하세요",
   "settingsPrivacy": "개인정보 보호",

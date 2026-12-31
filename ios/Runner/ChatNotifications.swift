@@ -32,6 +32,9 @@ final class ChatNotifications: NSObject, UNUserNotificationCenterDelegate {
         center.requestAuthorization(options: [.alert, .sound]) { isAllowed, _ in
           DispatchQueue.main.async { result(isAllowed) }
         }
+      case ("openSettings", _):
+        AppDelegate.openSettings()
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }

@@ -27,6 +27,9 @@ final class NotificationShade {
   /// What is on the screen, by its tag.
   final Map<String, Notified> shown = {};
 
+  /// The kinds whose page in the system is open.
+  final List<String> opened = [];
+
   /// How often the phone made a sound.
   int sounds = 0;
 
@@ -46,6 +49,8 @@ final class NotificationShade {
     switch (call.method) {
       case 'allow':
         return allows;
+      case 'openSettings':
+        opened.add(call.arguments as String);
       case 'shown':
         return shown.keys.toList();
       case 'remove':

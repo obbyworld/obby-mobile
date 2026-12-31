@@ -776,6 +776,7 @@
   "settingsNoise": "雜訊抑制",
   "settingsNoiseAbout": "降低麥克風的背景雜訊",
   "settingsNoneFound": "沒有結果，請嘗試減少字母",
+  "settingsNotificationSound": "聲音和震動",
   "settingsNotifications": "通知",
   "settingsNotificationsRefused": "請在系統設定中允許 Obby 傳送通知以開啟此功能",
   "settingsPrivacy": "隐私",
