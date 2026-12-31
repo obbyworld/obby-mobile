@@ -11,6 +11,16 @@ void main() {
     expect(all.all, const [HistoryGap(10, 30)]);
   });
 
+  test('the end of a gap moves back once we know it better', () {
+    final all = gaps(const [HistoryGap(5, 10, isLost: true)])
+        .recorded((fromMs: 5, toMs: 40))
+        .recorded((fromMs: 5, toMs: 30));
+    expect(all.all, const [
+      HistoryGap(5, 10, isLost: true),
+      HistoryGap(10, 30),
+    ]);
+  });
+
   test('gaps with a known message between them stay apart', () {
     final all = gaps(const [HistoryGap(10, 20)])
         .recorded((fromMs: 20, toMs: 30));

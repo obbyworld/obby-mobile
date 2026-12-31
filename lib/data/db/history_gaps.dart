@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
 /// A stretch of time in milliseconds since the epoch.
@@ -53,7 +54,12 @@ final class HistoryGaps {
     for (final lost in _lost) {
       open = [for (final gap in open) ..._without(gap, _spanOf(lost))];
     }
-    for (final known in _open) {
+    // The engine first names our own clock as the end, which can be ahead of
+    // the server, and then the first message that comes.
+    bool isReplaced(HistoryGap known) => open.any(
+      (gap) => gap.afterMs == known.afterMs && gap.beforeMs < known.beforeMs,
+    );
+    for (final known in _open.whereNot(isReplaced).toList()) {
       final touching = open.where(
         (gap) => gap.afterMs < known.beforeMs && gap.beforeMs > known.afterMs,
       );
