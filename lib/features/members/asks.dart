@@ -37,7 +37,8 @@ String failureText(ObbyEvent? event, L10n l10n) => switch (event) {
   ObbyEventServerReply(:final text) => l10n.accountRefused(shownName(text)),
   ObbyEventCommandRefused(:final reason) => refusalText(reason, l10n),
   ObbyEventLineRefused() => l10n.accountInvalid,
-  ObbyEventSendFailed(:final reason) => _sendFailureText(reason, l10n),
+  ObbyEventSendFailed(:final reason) ||
+  ObbyEventChannelListFailed(:final reason) => _sendFailureText(reason, l10n),
   ObbyEventMasksListed() => l10n.moderationUnchanged,
   ObbyEventModelChanged() => l10n.channelSettingsUnchanged,
   null ||
@@ -80,7 +81,6 @@ String failureText(ObbyEvent? event, L10n l10n) => switch (event) {
   ObbyEventHistoryFailed() ||
   ObbyEventHistoryGap() ||
   ObbyEventChannelsListed() ||
-  ObbyEventChannelListFailed() ||
   ObbyEventMessageOfTheDay() ||
   ObbyEventInviteLinks() ||
   ObbyEventInvited() => l10n.accountNoAnswer,

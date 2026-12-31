@@ -26,6 +26,7 @@ import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/outgoing_strip.dart';
 import 'package:obby_mobile/features/chat/topic_sheet.dart';
+import 'package:obby_mobile/features/members/asks.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_scope.dart';
 import 'package:obby_mobile/ui/panes/while_visible.dart';
@@ -267,6 +268,7 @@ class _NoChat extends StatelessWidget {
                         isJoined: (channel) => isJoined(session, channel),
                         onOpen: (channel) =>
                             openChannel(shell, session, channel),
+                        failureText: failureText,
                         header: greeting,
                       ),
                       _ => greeting,

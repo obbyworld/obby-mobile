@@ -119,6 +119,7 @@ void main() {
               state: session.state.value,
               isJoined: (channel) => channel == '#garden',
               onOpen: (_) {},
+              failureText: (_, _) => '',
             ),
           ),
         ),

@@ -128,7 +128,12 @@ void main() {
     await tester.open(await phoneOn(server.port));
     await tester.until(() => hasJoined(server, '#tea'));
     await findChannels(tester);
-    await tester.untilShown('Could not load the channels');
+    await tester.until(
+      () => find
+          .textContaining('The server refused: Unknown command')
+          .evaluate()
+          .isNotEmpty,
+    );
     server.clients.last.say(':irc.test NOTICE maya :Restart at noon');
     NoticesRow row() =>
         tester.widget(find.byType(NoticesRow, skipOffstage: false));
@@ -236,4 +241,31 @@ void main() {
     await tester.untilShown('#coffee');
     await tester.leave();
   });
+
+  for (final refusal in [
+    '263 maya LIST :Wait a while',
+    '421 maya LIST :Wait a while',
+    '481 maya :Wait a while',
+    'FAIL LIST NOT_NOW :Wait a while',
+  ]) {
+    testWidgets('a typed /list says why it failed: $refusal', (tester) async {
+      final server = await ScriptedServer.start(
+        answer: (client, line) {
+          if (!line.toUpperCase().startsWith('LIST')) return false;
+          client.say(':irc.test $refusal');
+          return true;
+        },
+      );
+      await tester.open(await phoneOn(server.port));
+      await tester.until(() => hasJoined(server, '#tea'));
+      await tester.tapText('tea');
+      await tester.enterText(find.byType(EditableText).last, '/list');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byTooltip('Send message'));
+      await tester.until(
+        () => find.textContaining('Wait a while').evaluate().isNotEmpty,
+      );
+      await tester.leave();
+    });
+  }
 }

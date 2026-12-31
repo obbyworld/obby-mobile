@@ -79,6 +79,10 @@ final class ChannelDirectory extends ChangeNotifier {
   bool get hasFailed => _hasFailed;
   bool _hasFailed = false;
 
+  /// What came back when it failed, if anything.
+  ObbyEvent? get failure => _failure;
+  ObbyEvent? _failure;
+
   /// What the reader typed for each filter.
   Map<ChannelFilter, String> get filters => _filters;
   Map<ChannelFilter, String> _filters = const {};
@@ -117,7 +121,7 @@ final class ChannelDirectory extends ChangeNotifier {
       if (isTyped) onTyped?.call();
     } else if (event is ObbyEventChannelListFailed && _asked > 0) {
       _asked--;
-      _fail();
+      _fail(event);
     }
   }
 
@@ -130,9 +134,10 @@ final class ChannelDirectory extends ChangeNotifier {
     }
   }
 
-  void _fail() {
+  void _fail([ObbyEvent? failure]) {
     _stopWaiting();
     _hasFailed = true;
+    _failure = failure;
     notifyListeners();
   }
 
