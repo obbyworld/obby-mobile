@@ -29,7 +29,6 @@ import com.twilio.audioswitch.AudioDevice
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import org.webrtc.audio.JavaAudioDeviceModule
 
 private const val CHANNEL = "call"
 const val LEAVE = "world.obby.mobile.LEAVE"
@@ -136,15 +135,12 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private fun watchScreen(track: String) {
-        val media =
-            hidden<GetUserMediaImpl>(
-                hidden(FlutterWebRTCPlugin.sharedSingleton, "methodCallHandler")!!,
-                "getUserMediaImpl",
-            )
-        val capturer = media?.getCapturerInfo(track)?.capturer ?: return projection.onStop()
-        val shared =
-            hidden<MediaProjection>(capturer, "mediaProjection") ?: return projection.onStop()
-        shared.registerCallback(projection, handler)
+        val plugin = HiddenField.PLUGIN_CALLS.of(FlutterWebRTCPlugin.sharedSingleton)
+        val captures = HiddenField.CAPTURES.of(plugin) as? GetUserMediaImpl
+        val capturer = captures?.getCapturerInfo(track)?.capturer
+        val shared = HiddenField.PROJECTION.of(capturer) as? MediaProjection
+        // A screen whose end we would not notice is not shared.
+        shared?.registerCallback(projection, handler) ?: projection.onStop()
     }
 
     private fun show(call: MethodCall) {
@@ -230,14 +226,9 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     private fun onMicrophone() = channel.invokeMethod("microphoneTaken", isHeld || isSilenced)
 
     private fun recorder(): AudioRecord? {
-        val module = FlutterWebRTCPlugin.sharedSingleton.audioDeviceModule ?: return null
-        val input = JavaAudioDeviceModule::class.java.getField("audioInput").get(module)
-        return hidden(input, "audioRecord")
+        val module = FlutterWebRTCPlugin.sharedSingleton.audioDeviceModule
+        return HiddenField.RECORDER.of(HiddenField.SOUND_INPUT.of(module)) as? AudioRecord
     }
-
-    // The plugin keeps these to itself, and its rules for R8 leave their names as they are.
-    private inline fun <reified T> hidden(owner: Any, name: String): T? =
-        owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner) as T?
 
     private fun onDevices(devices: List<AudioDevice>, used: AudioDevice?) {
         if (isShown && used is AudioDevice.Earpiece) darkAtTheEar.acquire()

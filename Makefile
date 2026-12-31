@@ -4,7 +4,7 @@ COVERAGE_MIN := 80
 
 .DEFAULT_GOAL := help
 .PHONY: help install fix precommit check check-format check-analyze check-unused check-deps \
-	check-duplication check-security check-l10n test goldens update-goldens l10n apk ipa server server-down clean
+	check-duplication check-security check-l10n test test-android goldens update-goldens l10n apk ipa server server-down clean
 
 help: ## list the targets
 	@grep -E '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -51,6 +51,9 @@ l10n:
 test: ## run the unit and widget tests with the coverage floor
 	$(FLUTTER) test --coverage --exclude-tags=golden
 	@$(DART) run tool/coverage.dart $(COVERAGE_MIN)
+
+test-android: ## check that the Android plugin for calls still has what we need of it, after `make apk`
+	cd android && ./gradlew :app:testReleaseUnitTest
 
 goldens: ## compare the screenshots
 	$(FLUTTER) test --tags=golden

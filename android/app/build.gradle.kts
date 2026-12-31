@@ -45,6 +45,7 @@ dependencies {
     // versions of its build.gradle.
     compileOnly("io.github.webrtc-sdk:android:150.7871.10")
     compileOnly("com.github.davidliu:audioswitch:039a35aefab7747c557242fa216c9ea11743b604")
+    testImplementation("junit:junit:4.13.2")
 }
 
 flutter {
