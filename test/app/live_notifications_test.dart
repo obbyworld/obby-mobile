@@ -291,7 +291,12 @@ void main() {
       ('they encrypt and we would not', '["one","bob",1,true,null]'),
       ('/msg NickServ identify secret', null),
     ]) {
-      final isDone = shade.press(_bob, answer: text, about: about, id: text);
+      final isDone = shade.press(
+        _bob,
+        answer: text,
+        about: about,
+        id: '$about',
+      );
       expect(await isDone, isTrue);
       expect(
         shade.shown[_bob]!.note,
