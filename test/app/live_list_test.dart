@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
+import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
@@ -93,6 +94,14 @@ void main() {
     await tester.tap(find.text('work').first);
     await tester.pump(const Duration(seconds: 1));
     expect(pencil, findsNothing);
+
+    // What could not be sent comes back to a chat that is not open.
+    tester
+        .state<ObbyAppState>(find.byType(ObbyApp))
+        .startup!
+        .drafts
+        .add('one', '#tea', const Draft(text: 'not sent'), isKept: false);
+    await tester.until(() => pencil.evaluate().isNotEmpty);
     await tester.leave();
   });
 

@@ -173,6 +173,7 @@ void main() {
       pause(' ');
       expect(told, isEmpty);
       type('h');
+      expect(told, [true]);
       type('he');
       pause('he');
       type('hel');
