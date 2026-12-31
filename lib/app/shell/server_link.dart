@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
-import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/add_server.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';

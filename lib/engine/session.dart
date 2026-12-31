@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show InternetAddress;
 import 'dart:isolate';
 import 'dart:math';
 
@@ -63,6 +64,10 @@ final class Session {
   /// Why we are not connected, or null.
   ValueListenable<LinkProblem?> get problem => _problem;
 
+  /// Where the server is while we are connected to it, so it knows ours too.
+  InternetAddress? get address => _address;
+  InternetAddress? _address;
+
   /// Whether private messages can be sent, and why not.
   ValueListenable<KeysStatus> get keys => _keys.status;
 
@@ -74,6 +79,11 @@ final class Session {
   /// How often the reader deleted messages. What was read before may be gone.
   ValueListenable<int> get clearings => _clearings;
   final ValueNotifier<int> _clearings = ValueNotifier(0);
+
+  /// How often our stay on the server ended for good, so that whatever comes
+  /// next is a new one: under another login, at another address or never.
+  ValueListenable<int> get departures => _departures;
+  final ValueNotifier<int> _departures = ValueNotifier(0);
 
   void onHistoryCleared() {
     _clearings.value++;
@@ -228,6 +238,7 @@ final class Session {
     // What the reader gave us for another address stays there.
     final hasMoved = _network?.address != networkOf(_values, server).address;
     if (hasMoved) {
+      _departures.value++;
       _newPassword = _unverifiedPassword = null;
       _channelKeys.clear();
     }
@@ -331,6 +342,7 @@ final class Session {
 
   /// What the engine before still reports is about another login.
   void _connectAnew() {
+    _departures.value++;
     _engines.add(newId());
     _network = null;
     connect();
@@ -338,6 +350,7 @@ final class Session {
 
   /// Leaves the server and stays away until [connect].
   void disconnect() {
+    _departures.value++;
     _of(Setting.isEnabled).value = false;
     send(_quit);
   }
@@ -480,7 +493,8 @@ final class Session {
         _keys.onLoaded();
       case HistorySaved(:final changes):
         changes.forEach(_changes.add);
-      case LinkChanged(:final problem):
+      case LinkChanged(:final problem, :final address):
+        _address = address;
         _problem.value =
             problem ??
             switch (_problem.value) {
@@ -532,6 +546,7 @@ final class Session {
 
   /// Leaves the server, and ends once all of it is saved.
   Future<void> close() async {
+    _departures.value++;
     final left = _answerTo<Object>((done) => Remove(server, _quit, done));
     _isClosed = true;
     await left;
@@ -545,6 +560,7 @@ final class Session {
     _problem.dispose();
     _isPasswordUnsaved.dispose();
     _clearings.dispose();
+    _departures.dispose();
     _members.dispose();
     _people.dispose();
     unawaited(_events.close());
@@ -591,6 +607,7 @@ final class Session {
     );
     final isLoginKnown = network == saved;
     if (network != _network) {
+      _departures.value++;
       _network = network;
       _engines.add(newId());
       _stsPort = _stsDurationS = null;

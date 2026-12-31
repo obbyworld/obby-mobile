@@ -6,11 +6,6 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 
-String nameOfServer(ValueStore values, String server) {
-  final name = values.of(Setting.serverName, server: server).value;
-  return name.isEmpty ? values.of(Setting.host, server: server).value : name;
-}
-
 /// The link that brings others to [channel], or null when only our own way
 /// leads there.
 ServerLink? linkTo(ValueStore values, String server, String channel) {

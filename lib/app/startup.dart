@@ -14,6 +14,7 @@ import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
@@ -52,6 +53,14 @@ final class Startup extends ChangeNotifier {
   final MediaPlayer player = MediaPlayer();
 
   late final PublicServers publicServers = PublicServers(gate);
+
+  late final Calls calls = Calls(values)..current.addListener(_quietPlayer);
+
+  /// The people in a call would hear it.
+  void _quietPlayer() {
+    if (calls.current.value == null) return;
+    player.state is PlayLoading ? player.stop() : player.pause();
+  }
 
   /// Null until the key store has opened.
   SecretStore? get secrets => _secrets;
@@ -138,6 +147,7 @@ final class Startup extends ChangeNotifier {
 
   Future<void> _close() async {
     player.stop();
+    calls.leave();
     gate.close();
     for (final news in _news.values) {
       news.dispose();

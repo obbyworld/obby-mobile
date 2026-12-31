@@ -32,7 +32,7 @@ void main() {
   ]) {
     testWidgets(look, (tester) async {
       tester.view
-        ..physicalSize = Size(width, scale == 1 ? 520 : 700)
+        ..physicalSize = Size(width, scale == 1 ? 576 : 700)
         ..devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.view.reset);
@@ -65,6 +65,7 @@ void main() {
                       sampleTarget('iris', online: true),
                       sampleTarget('theo'),
                       sampleTarget('#off', topic: topic),
+                      sampleTarget('^talk', topic: topic),
                     ])
                       ChatHeader(
                         target: target,
@@ -73,6 +74,7 @@ void main() {
                             ? ConnectionPhase.disconnected
                             : ConnectionPhase.registered,
                         onTap: () {},
+                        onCall: target.name == '^talk' ? () {} : null,
                       ),
                     const ChatHeader.titled(
                       'Server Notices',

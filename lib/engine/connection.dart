@@ -165,7 +165,7 @@ final class Connection {
       problem = const Unreachable();
     }
     if (!identical(attempt, _attempt)) return await link?.close();
-    _report(LinkChanged(engine, problem));
+    _report(LinkChanged(engine, problem: problem, address: link?.address));
     if (link != null) {
       _isLinked = true;
       _driver.attachStream(

@@ -16,10 +16,11 @@ Future<(Phone, Session)> connectedSession(
   List<Capability> caps = const [],
   Object? Function(Read<Object> call)? onRead,
   List<ObbyEvent> Function(Command command)? onSend,
+  VoiceRoom? Function()? onCall,
 }) async {
   final phone = await Phone.start()
     ..addServer('one', port: 1, nick: 'maya');
-  final state = ClientState(
+  ClientState state() => ClientState(
     phase: ConnectionPhase.registered,
     can: const Abilities(
       reply: false,
@@ -48,6 +49,7 @@ Future<(Phone, Session)> connectedSession(
     bots: const [],
     watched: const [],
     services: const Services(openFileHosts: [], tokenServices: {}),
+    call: onCall?.call(),
   );
   late final Session session;
   late int engine;
@@ -58,14 +60,14 @@ Future<(Phone, Session)> connectedSession(
         case SetUp():
           engine = call.engine;
         case Read<ClientState>(:final answer):
-          answer.send(state);
+          answer.send(state());
         case Read(:final answer):
           answer.send(onRead?.call(call));
         case Send(:final command):
           session.handle(Happened(engine, onSend?.call(command) ?? const []));
-        case FinishSaving(:final done):
+        case FinishSaving(:final done) || Remove(:final done):
           done.send(null);
-        case Connect() || Ask() || Remove() || CheckLinks() || ChangeRules():
+        case Connect() || Ask() || CheckLinks() || ChangeRules():
       }
     },
     values: phone.values,

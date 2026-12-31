@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/router.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/app_shell.dart';
@@ -21,6 +22,8 @@ import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart' show foldName;
+import 'package:obby_mobile/features/calls/call_bar.dart';
+import 'package:obby_mobile/features/calls/call_page.dart';
 import 'package:obby_mobile/features/media/player/small_window.dart';
 import 'package:obby_mobile/features/media/player/system_controls.dart';
 import 'package:obby_mobile/features/settings/settings_page.dart';
@@ -72,6 +75,32 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
         SidePane.bot => const SizedBox.expand(),
       },
     ),
+    frame: (child) => Consumer<Startup>(
+      builder: (_, startup, _) => CallFrame(
+        startup.calls,
+        onOpen: () {
+          // Two taps can come before the page is there.
+          if (_router.state.path != '/call') unawaited(_router.push('/call'));
+        },
+        child: child,
+      ),
+    ),
+    aboveFrame: [
+      GoRoute(
+        path: '/call',
+        builder: (_, _) => Consumer<Startup>(
+          builder: (_, startup, _) => CallPage(
+            startup.calls,
+            picturesOf: (server) =>
+                (_, metadata, fallback) => GatedPicture(
+                  server: server,
+                  address: metadata['avatar'],
+                  fallback: fallback,
+                ),
+          ),
+        ),
+      ),
+    ],
     screens: [
       GoRoute(
         path: 'settings',

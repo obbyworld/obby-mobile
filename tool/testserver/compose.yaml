@@ -29,6 +29,10 @@ services:
 
   obby-api:
     image: obbyworld/obby-api:0.1.5
+    # The relay sends to the media server at the address of your machine, which leads back here only if we own it.
+    command: ["sh", "-c", "ip addr add $$VOICE_PUBLIC_IP dev lo; exec backend"]
+    user: root
+    cap_add: [NET_ADMIN]
     depends_on:
       obbyircd:
         condition: service_healthy

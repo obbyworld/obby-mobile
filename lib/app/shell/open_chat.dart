@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
@@ -15,6 +16,7 @@ import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_browser.dart';
@@ -76,6 +78,7 @@ class _Chat extends StatelessWidget {
                 session?.state,
                 session?.problem,
                 startup.values.of(Setting.ignoreList),
+                startup.calls.current,
               ]),
               builder: (context, _) => ListenableBuilder(
                 listenable: Listenable.merge([
@@ -169,6 +172,12 @@ class _Chat extends StatelessWidget {
       onSearch: session == null ? null : () => shell.openSide(SidePane.search),
       onMembers: session != null && target.isChannel
           ? () => shell.openSide(SidePane.members)
+          : null,
+      onCall: session != null && startup.calls.canJoin(session, target)
+          ? () {
+              startup.calls.join(session, target.name);
+              unawaited(context.push('/call'));
+            }
           : null,
       ignores: session?.ignores ?? (_) => false,
       pictures: _picture,

@@ -101,6 +101,84 @@
   "browseSortUsers": "Sort by users",
   "browseTopicAfter": "Topic set after (min ago)",
   "browseTopicBefore": "Topic set before (min ago)",
+  "callsAskDirect": "This server offers no relay for calls, so the machines it names see your IP address, also the one in your own network.",
+  "callsAskRelay": "{server} sends the call through {hosts}, which will see your IP address. Obby asks only once.",
+  "@callsAskRelay": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "hosts": {
+        "type": "String"
+      }
+    }
+  },
+  "callsCamera": "Camera",
+  "callsCameraDenied": "Allow camera access in settings to share video",
+  "callsCameraFailed": "Turn the camera on to try again",
+  "callsCameraTaken": "The camera is in use elsewhere",
+  "callsDemote": "Demote to viewer",
+  "callsExitFull": "Exit full screen",
+  "callsFull": "The call is full. Try again when somebody leaves.",
+  "callsHandUp": "Hand raised",
+  "callsInvite": "Invite to stream",
+  "callsJoin": "Join call",
+  "callsJoinAgain": "Join again",
+  "callsJoinStream": "Join stream {channelName}",
+  "@callsJoinStream": {
+    "placeholders": {
+      "channelName": {
+        "type": "String"
+      }
+    }
+  },
+  "callsJoinVoice": "Join voice channel {channelName}",
+  "@callsJoinVoice": {
+    "placeholders": {
+      "channelName": {
+        "type": "String"
+      }
+    }
+  },
+  "callsKicked": "You were removed from the channel",
+  "callsLeave": "Leave call",
+  "callsLost": "The call lost its connection",
+  "callsLowerHand": "Lower hand",
+  "callsMicrophone": "Microphone",
+  "callsMicrophoneDenied": "Allow microphone access in settings to talk",
+  "callsMicrophoneFailed": "Turn the mic on to try again",
+  "callsMicrophoneOff": "Microphone off",
+  "callsMicrophoneOn": "Microphone on",
+  "callsMicrophoneTaken": "The microphone is in use elsewhere",
+  "callsNickChanged": "The call ended because your nickname changed",
+  "callsOpen": "Open call",
+  "callsParted": "You left the channel",
+  "callsRaiseHand": "Raise hand",
+  "callsReact": "React",
+  "callsReconnecting": "Reconnecting",
+  "callsRefused": "The call server refused the request. Try again in a moment.",
+  "callsRenamed": "The channel is now called {channelName}",
+  "@callsRenamed": {
+    "placeholders": {
+      "channelName": {
+        "type": "String"
+      }
+    }
+  },
+  "callsSpeaking": "Speaking",
+  "callsSwitchCamera": "Switch camera",
+  "callsTakenOver": "You joined this call on another device",
+  "callsUnanswered": "The call server does not answer",
+  "callsUnsupported": "This channel has no calls",
+  "callsViewers": "Viewers ({count})",
+  "@callsViewers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "callsWatchFull": "Watch full screen",
   "cancel": "Cancel",
   "certificateChanged": "{host} shows another certificate than the one you trusted. Compare the fingerprint with the one the network publishes, and trust it only if they match.",
   "@certificateChanged": {
@@ -1039,12 +1117,17 @@
   },
   "settingsAdd": "Add",
   "settingsAppearance": "Appearance",
+  "settingsAutoGain": "Auto Gain Control",
+  "settingsAutoGainAbout": "Automatically adjust your microphone volume",
   "settingsAwayMessage": "Away Message",
   "settingsAwayMessageAbout": "Default message when marking yourself as away",
+  "settingsCalls": "Calls",
   "settingsChat": "Chat",
   "settingsClearHistory": "Clear history",
   "settingsClearHistoryAbout": "Delete all messages and their pictures from this device for good, also those not sent yet",
   "settingsClearHistoryTitle": "Clear all saved history?",
+  "settingsEcho": "Echo Cancellation",
+  "settingsEchoAbout": "Reduce echo from your speakers picked up by your microphone",
   "settingsEvents": "Events",
   "settingsGigabytes": "{size} GB",
   "@settingsGigabytes": {
@@ -1117,6 +1200,8 @@
   "settingsMotd": "Show the message of the day",
   "settingsMultiline": "Enable Multiline Input",
   "settingsMultilineAbout": "Allow entering multiple lines of text",
+  "settingsNoise": "Noise Suppression",
+  "settingsNoiseAbout": "Reduce background noise on your microphone",
   "settingsNoneFound": "No results. Try fewer letters",
   "settingsPrivacy": "Privacy",
   "settingsQuitMessage": "Quit Message",

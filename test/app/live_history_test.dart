@@ -51,6 +51,8 @@ void main() {
   Future<void> openHistoryGroup(WidgetTester tester) async {
     await tester.tapText('maya');
     await tester.tapText('Settings');
+    await tester.untilShown('Privacy');
+    await tester.ensureVisible(find.text('Privacy'));
     await tester.tapText('History');
     await tester.until(() => shows(' used'));
   }

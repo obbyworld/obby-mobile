@@ -22,10 +22,14 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Show yourself to others in calls.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Talk to others in voice calls.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save pictures from your chats to your photos.</string>
 	<key>NSPrincipalClass</key>

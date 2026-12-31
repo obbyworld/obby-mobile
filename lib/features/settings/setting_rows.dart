@@ -193,6 +193,27 @@ SettingRow? _rowOf(
       ),
     },
   ),
+  .echoCancellation => ToggleRow(
+    .calls,
+    Setting.echoCancellation,
+    l10n.settingsEcho,
+    about: l10n.settingsEchoAbout,
+    words: 'microphone voice',
+  ),
+  .noiseSuppression => ToggleRow(
+    .calls,
+    Setting.noiseSuppression,
+    l10n.settingsNoise,
+    about: l10n.settingsNoiseAbout,
+    words: 'microphone voice',
+  ),
+  .autoGain => ToggleRow(
+    .calls,
+    Setting.autoGain,
+    l10n.settingsAutoGain,
+    about: l10n.settingsAutoGainAbout,
+    words: 'microphone voice volume',
+  ),
   .keepHistory => ToggleRow(
     .history,
     Setting.keepHistory,
@@ -220,6 +241,7 @@ SettingRow? _rowOf(
           );
     },
   ),
+  .cameraFacing ||
   .muted ||
   .recentEmojis ||
   .emojiTone ||
@@ -234,6 +256,8 @@ SettingRow? _rowOf(
   .allowsPlainText ||
   .keysMark ||
   .acceptedCertificate ||
+  .callRelays ||
+  .allowsDirectCalls ||
   .stsHost ||
   .stsPort ||
   .stsUntilMs ||

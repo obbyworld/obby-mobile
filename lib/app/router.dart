@@ -7,15 +7,24 @@ import 'package:go_router/go_router.dart';
 /// A location never names a chat. It holds what is on top of the shell, and
 /// each screen carries the server or channel it was opened for in its path.
 ///
+/// [frame] stands around the shell and those screens, and [aboveFrame] covers
+/// all of it.
+///
 /// Links from outside never reach this router: the platform's own link routing
 /// is off, and the start location ignores the one the platform passes.
 GoRouter obbyRouter({
   required Widget shell,
+  required Widget Function(Widget child) frame,
   List<RouteBase> screens = const [],
+  List<RouteBase> aboveFrame = const [],
 }) => GoRouter(
   initialLocation: '/',
   overridePlatformDefaultLocation: true,
   routes: [
-    GoRoute(path: '/', builder: (context, state) => shell, routes: screens),
+    ShellRoute(
+      builder: (_, _, child) => frame(child),
+      routes: [GoRoute(path: '/', builder: (_, _) => shell, routes: screens)],
+    ),
+    ...aboveFrame,
   ],
 );
