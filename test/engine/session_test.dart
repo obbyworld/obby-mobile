@@ -15,6 +15,7 @@ import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/engine/transport/login.dart';
+import 'package:obby_mobile/engine/without_window.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
@@ -161,6 +162,23 @@ void main() {
       final moment = DateTime.parse(since.split('=').last);
       expect(bobWrote.difference(moment).inSeconds, 0);
     }
+  });
+
+  test('waits only so long for a server that never says that is all', () async {
+    final server = await ScriptedServer.start(
+      offers: 'draft/chathistory batch server-time message-tags',
+      answer: (_, line) =>
+          line.startsWith('CHATHISTORY') ||
+          line.startsWith('PING obby-caught-up'),
+    );
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    server.clients.single.say(':bob!u@h PRIVMSG ada :hi');
+    await session.settle(patience: const Duration(milliseconds: 500));
+    expect(session.isCaughtUp, isFalse);
+    expect(await session.texts('bob'), ['hi']);
   });
 
   test('counts at the start by the rules it has now', () async {
