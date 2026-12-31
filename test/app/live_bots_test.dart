@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
 import 'package:obby_mobile/features/chat/composer/bot_form.dart';
@@ -66,6 +67,10 @@ void main() {
       server.clients.last.say(
         '@obby.world/bot-info=$info :irc.test TAGMSG maya',
       );
+      final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+      final session = startup.connections!['one']!;
+      // The menu offers what is known when it opens.
+      await tester.until(() => session.state.value.bots.isNotEmpty);
 
       final menu = find.byType(NetworkHeader).hitTestable();
       if (menu.evaluate().isEmpty) await tester.binding.handlePopRoute();
@@ -73,7 +78,12 @@ void main() {
       await tester.tap(menu);
       await tester.tapText('Bots');
       await tester.tapText('bob');
-      await tester.untilShown('/weather <city>');
+      final weather = find.widgetWithText(ListTile, '/weather <city>');
+      await tester.until(
+        () =>
+            weather.evaluate().isNotEmpty &&
+            tester.widget<ListTile>(weather).onTap != null,
+      );
       expect(find.text('What weather does'), findsOneWidget);
       await tester.tapText('/weather <city>');
       await tester.until(() => find.byType(BotForm).evaluate().isNotEmpty);
