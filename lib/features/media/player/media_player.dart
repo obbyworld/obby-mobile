@@ -29,8 +29,8 @@ final class Playable {
 
   bool get isVideo => media.kind == MediaKind.video;
 
-  /// What its address calls the file. It can be empty.
-  String get fileName => media.link.fileName;
+  /// What the sender calls the file. It can be empty.
+  String get fileName => media.fileName;
 
   (String, CaseFolded, int, int, WebLink) get _id {
     final MessageKey(:timeMs, :seq) = media.message.key;

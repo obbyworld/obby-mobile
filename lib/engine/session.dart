@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show InternetAddress;
+import 'dart:io' show File, FileSystemException, InternetAddress;
 import 'dart:isolate';
 import 'dart:math';
 
@@ -537,6 +537,13 @@ final class Session {
   /// The number others compare to be sure they encrypt with us, or null before
   /// the first encrypted chat.
   Future<String?> safetyNumber() => _read(_safetyNumberOf);
+
+  /// Encrypts [file] into another one, and returns what opens that, or null
+  /// when the disk does not let us.
+  Future<({String key, String nonce})?> encryptFile(
+    File file, {
+    required File into,
+  }) => _read(_encrypt(file.path, into.path));
 
   /// Whether a text to [target], such as a draft, may reach the disk. Ask each
   /// time, since the answer changes.
@@ -1202,6 +1209,20 @@ final class Session {
 
   static bool Function(ObbyClient) _mayKeep(String target) =>
       (client) => client.mayKeep(target);
+  static ({String key, String nonce})? Function(ObbyClient) _encrypt(
+    String path,
+    String into,
+  ) => (client) {
+    try {
+      final (:key, :nonce, :upload) = client.encryptFile(
+        File(path).readAsBytesSync(),
+      );
+      File(into).writeAsBytesSync(upload);
+      return (key: key, nonce: nonce);
+    } on FileSystemException {
+      return null;
+    }
+  };
   static ClientState _stateOf(ObbyClient client) => client.state();
   static List<TargetSummary> _targetsOf(ObbyClient client) => client.targets();
   static String? _safetyNumberOf(ObbyClient client) => client.safetyNumber;

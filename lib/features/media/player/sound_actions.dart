@@ -17,7 +17,7 @@ List<RowAction> soundActions(
   Gate gate,
 ) {
   final l10n = L10n.of(context);
-  final LinkedMedia(:link, :allowed) = sound;
+  final LinkedMedia(:fileName, :allowed) = sound;
 
   Future<void> handOver(
     Future<HandOver> Function(GatedFile file) action, {
@@ -42,7 +42,7 @@ List<RowAction> soundActions(
       handOver(
         (file) => shareFile(
           file,
-          link.fileName,
+          fileName,
           from: end.translate(-1, -2) & const Size(2, 2),
         ),
         failed: l10n.mediaFailed,
@@ -62,7 +62,7 @@ List<RowAction> soundActions(
         icon: Icons.download_rounded,
         onPressed: () => unawaited(
           handOver(
-            (file) => saveToDownloads(file, link.fileName),
+            (file) => saveToDownloads(file, fileName),
             done: l10n.mediaSaved,
             failed: l10n.mediaNotSaved,
           ),

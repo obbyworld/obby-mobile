@@ -708,8 +708,7 @@ class _ComposerState extends State<Composer> {
 
   /// An offer of theirs changes nothing until the reader accepts it.
   bool get _isSecret =>
-      _waitsForEncryption([_readers]) ||
-      (_session.targetOf(_readers).value?.isMeantEncrypted ?? false);
+      _waitsForEncryption([_readers]) || _encryption.isMeantEncrypted;
 
   /// Whether the engine would give a private message back to us now.
   bool get _awaitsLock =>
@@ -1495,7 +1494,7 @@ class _ComposerState extends State<Composer> {
           onPressed: _offerFiles,
         ),
       ),
-      .encrypted ||
+      .notEncrypted ||
       .keysBlocked ||
       .notHere ||
       .notOffered => const SizedBox.shrink(),
@@ -1553,7 +1552,7 @@ class _ComposerState extends State<Composer> {
             isEmpty &&
             _calls.running == null &&
             _outbox.sendingTo(_readers) == .offered &&
-            _outbox.mayTake(VoiceRecording.ending);
+            _outbox.mayTake(_readers, VoiceRecording.ending);
         final hasSent = SentTexts.of(_session, _chat).isNotEmpty;
         return SizedBox(
           height: _lineHeightOf(context),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -67,10 +68,12 @@ void main() {
     String address, {
     MediaUse use = MediaUse.media,
     GateContext? context,
+    Seal? seal,
   }) => (decide(
     ChatLink.parse(address)!,
     use,
     context ?? at(MediaLevel.safe),
+    seal: seal,
   ) as LoadIt).url;
 
   TrustedUrl tapped(String address) => (allowOnce(
@@ -913,6 +916,91 @@ void main() {
     });
   });
 
+  group('a sealed file', () {
+    TrustedUrl sealed(
+      String address, {
+      MediaUse use = MediaUse.picture,
+      int key = 1,
+    }) => trusted(address, use: use, seal: _sealOf(key));
+
+    void serve(List<int> content, {int key = 1}) => canary.answer = (request) {
+      request.response.headers.contentType = ContentType.binary;
+      request.response.add(_sealed(content, key));
+    };
+
+    test('is opened before anything looks at it', () async {
+      serve(onePixelPng);
+      final fetched = await gate.fetch(sealed('$_files/a.obb'));
+      expect(await fetched.readBytes(), onePixelPng);
+      expect(fetched.format, MediaFormat.png);
+      expect(fetched.size, const Size(1, 1));
+      final files = folder.listSync(recursive: true).whereType<File>();
+      expect(files.map((it) => it.path), [fetched.file.path]);
+    });
+
+    test('that does not open leaves nothing behind', () async {
+      serve(onePixelPng, key: 2);
+      expect(await failureOf(sealed('$_files/a.obb')), GateFailure.altered);
+      expect(folder.listSync(recursive: true).whereType<File>(), isEmpty);
+    });
+
+    test('is never taken for the one that another key opens', () async {
+      serve(onePixelPng);
+      await gate.fetch(sealed('$_files/a.obb'));
+      expect(
+        await failureOf(sealed('$_files/a.obb', key: 2)),
+        GateFailure.altered,
+      );
+      expect(await failureOf(trusted('$_files/a.obb')), GateFailure.wrongType);
+    });
+
+    for (final (what, content) in [
+      ('a drawing that can name addresses', '<svg xmlns="http://a.test"/>'),
+      ('a page', '<!DOCTYPE html><script>1</script>'),
+      ('a document', '%PDF-1.7'),
+      ('data', '{"a": 1}'),
+    ]) {
+      test('that says it is a picture and is $what is none', () async {
+        serve(latin1.encode(content));
+        expect(await failureOf(sealed('$_files/a.obb')), GateFailure.wrongType);
+        final file = await gate.fetch(
+          sealed('$_files/b.obb', use: MediaUse.file),
+        );
+        expect(await file.readBytes(), latin1.encode(content));
+        expect(file.format.kind, MediaKind.document);
+      });
+    }
+
+    test('is kept as it is when nothing shows it', () async {
+      serve(webmSound());
+      final file = await gate.fetch(
+        sealed('$_files/a.obb', use: MediaUse.file),
+      );
+      expect(await file.readBytes(), webmSound());
+      expect(file.format, MediaFormat.webm);
+    });
+
+    for (final tellsLength in [true, false]) {
+      test('that is too large is refused, '
+          '${tellsLength ? 'before' : 'while'} it loads', () async {
+        canary.answer = (request) {
+          final bytes = _sealed(List.filled(_mostSealed, 0), 1);
+          if (tellsLength) request.response.contentLength = bytes.length;
+          request.response.add(bytes);
+        };
+        expect(await failureOf(sealed('$_files/a.obb')), GateFailure.tooLarge);
+      });
+    }
+
+    test('stays sealed on its way through a redirect', () async {
+      canary.answer = (request) => request.uri.path == '/a'
+          ? redirect(request, '/b')
+          : request.response.add(_sealed(onePixelPng, 1));
+      final file = await gate.fetch(sealed('$_files/a'));
+      expect(await file.readBytes(), onePixelPng);
+    });
+  });
+
   group('a picture inside an emoji pack', () {
     Future<GateFailure?> unpack(String data) {
       final context = at(MediaLevel.off);
@@ -978,6 +1066,19 @@ void main() {
     });
   });
 }
+
+const _mostSealed = 4096;
+
+Uint8List _sealed(List<int> content, int key) =>
+    bytesOf([key, for (final byte in content) byte ^ key]);
+
+Seal _sealOf(int key) => Seal(
+  '$key',
+  mostBytes: _mostSealed,
+  open: (sealed) => sealed.first == key
+      ? Uint8List.fromList([for (final byte in sealed.skip(1)) byte ^ key])
+      : null,
+);
 
 bool _opensClient() {
   try {

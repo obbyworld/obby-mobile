@@ -267,8 +267,8 @@ void main() {
         UploadFailure.wrongType,
       ),
     );
-    expect(session.outbox.mayTake('png'), isFalse);
-    expect(session.outbox.mayTake('aac'), isTrue);
+    expect(session.outbox.mayTake('#tea', 'png'), isFalse);
+    expect(session.outbox.mayTake('#tea', 'aac'), isTrue);
   });
 
   test('the reader takes it back while it uploads', () async {
@@ -326,27 +326,30 @@ void main() {
       await attach('c.txt', content: utf8.encode('words')),
       await attach('d.mov', content: sowt),
     );
-    expect(await session.outbox.check([small]), isNull);
+    expect(await session.outbox.check('#tea', [small]), isNull);
     expect(
-      await session.outbox.check([small, large]),
+      await session.outbox.check('#tea', [small, large]),
       isA<FileTooLarge>().having((it) => it.mostBytes, 'most', 100),
     );
     expect(
-      await session.outbox.check([text]),
+      await session.outbox.check('#tea', [text]),
       isA<FileTypeRefused>().having((it) => it.taken, 'taken', {
         MediaKind.image,
         MediaKind.video,
       }),
     );
     expect(
-      await session.outbox.check([film]),
+      await session.outbox.check('#tea', [film]),
       isA<FileFormatRefused>().having((it) => it.ending, 'ending', 'mov'),
     );
-    expect(session.outbox.mayTake('aac'), isTrue);
-    expect(await session.outbox.checkEnding('aac'), isA<FileTypeRefused>());
-    expect(session.outbox.mayTake('aac'), isFalse);
-    expect(await session.outbox.checkEnding('png'), isNull);
-    expect(session.outbox.mayTake('png'), isTrue);
+    expect(session.outbox.mayTake('#tea', 'aac'), isTrue);
+    expect(
+      await session.outbox.checkEnding('#tea', 'aac'),
+      isA<FileTypeRefused>(),
+    );
+    expect(session.outbox.mayTake('#tea', 'aac'), isFalse);
+    expect(await session.outbox.checkEnding('#tea', 'png'), isNull);
+    expect(session.outbox.mayTake('#tea', 'png'), isTrue);
   });
 
   test('an address on another host waits for the reader', () async {
@@ -502,7 +505,9 @@ void main() {
     session.send(
       const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
     );
-    await soon(() => session.outbox.sendingTo('bob') == FileSending.encrypted);
+    await soon(
+      () => session.outbox.sendingTo('bob') == FileSending.notEncrypted,
+    );
   }
 
   /// A new film can be on its way from the camera while that happens.
@@ -553,7 +558,7 @@ void main() {
       isA<NoFilesHere>().having(
         (it) => it.sending,
         'why',
-        FileSending.encrypted,
+        FileSending.notEncrypted,
       ),
     );
     final draft = drafts.read('one', 'bob');
@@ -697,14 +702,16 @@ void main() {
       const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
     );
     await soon(() => session.outbox.to('bob').isEmpty);
-    expect(session.outbox.problemIn('bob'), isA<NoFilesHere>());
+    expect(session.outbox.problemIn('bob'), OtherFileProblem.encryptionChanged);
     expect(drafts.read('one', session.fold('bob')).text, 'our secret');
     await phone.values.file.save();
     expect(
       File('${phone.folder.path}/values.json').readAsStringSync(),
       isNot(contains('our')),
     );
-    await soon(() => session.outbox.sendingTo('bob') == FileSending.encrypted);
+    await soon(
+      () => session.outbox.sendingTo('bob') == FileSending.notEncrypted,
+    );
     canary.forget();
     session.outbox.send(
       'bob',
@@ -815,7 +822,7 @@ void main() {
     await session.encryptionRequests.until(
       (all) => all['bob']?.isRefused ?? false,
     );
-    expect(session.outbox.problemIn('bob'), isA<NoFilesHere>());
+    expect(session.outbox.problemIn('bob'), OtherFileProblem.encryptionChanged);
     expect(drafts.read('one', session.fold('bob')).text, 'our secret');
     expect(heard(), isEmpty);
     phone.emptyDisk();

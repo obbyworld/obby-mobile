@@ -88,7 +88,7 @@ final class VoiceMessage extends ChangeNotifier {
 
   /// The reader learns that the host takes none before they have said it all.
   Future<void> _askHost(VoiceRecording recording) async {
-    final problem = await _outbox.checkEnding(VoiceRecording.ending);
+    final problem = await _outbox.checkEnding(chat, VoiceRecording.ending);
     if (problem != null) await _finish(recording);
   }
 

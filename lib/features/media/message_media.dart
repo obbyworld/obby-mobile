@@ -4,9 +4,11 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
+import 'package:obby_mobile/features/media/file_row.dart';
 import 'package:obby_mobile/features/media/player/full_screen_video.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/media/player/player_sight.dart';
@@ -24,6 +26,9 @@ const _mostTiles = 4;
 typedef LinkedMedia = ({
   WebLink link,
 
+  /// Set when what is there is encrypted for us.
+  EncryptedFile? file,
+
   /// What it is as far as the message says.
   MediaKind kind,
   String text,
@@ -34,8 +39,14 @@ typedef LinkedMedia = ({
 /// What the message calls [media], or null when that is a name that only its
 /// host made.
 String? calledIn(LinkedMedia media) {
-  final LinkedMedia(:text, link: WebLink(:fileName)) = media;
+  final LinkedMedia(:text, :fileName) = media;
   return isNameOfHost(fileName) && text.contains(fileName) ? null : text;
+}
+
+extension MediaName on LinkedMedia {
+  /// What the sender calls the file. It can be empty.
+  String get fileName => file?.name ?? link.fileName;
+  bool get isVoiceMessage => isVoiceMessageName(fileName);
 }
 
 /// What [message] shows or plays in [chat], each address once.
@@ -45,7 +56,24 @@ List<LinkedMedia> mediaIn(
   ServerMedia media,
   CaseFolded chat,
 ) {
-  if (message.encryption != null || message.redacted != null) return const [];
+  if (message.redacted != null) return const [];
+  if (message.encryption case MessageEncryptionFile(:final file)) {
+    final link = ChatLink.parse(file.url);
+    if (link is! WebLink) return const [];
+    final allowed = media.mediaAt(chat, link, file: file);
+    return [
+      if (allowed != null)
+        (
+          link: link,
+          file: file,
+          kind: kindOf(file),
+          text: shownName(file.name),
+          allowed: allowed,
+          message: message,
+        ),
+    ];
+  }
+  if (message.encryption != null) return const [];
   final found = <String, LinkedMedia>{};
   for (final MapEntry(key: target, value: text) in parsed.links.entries) {
     final link = ChatLink.parse(target.value);
@@ -57,6 +85,7 @@ List<LinkedMedia> mediaIn(
     if (allowed == null) continue;
     found[link.address] ??= (
       link: link,
+      file: null,
       kind: kind!,
       text: text,
       allowed: allowed,
@@ -100,6 +129,16 @@ class MessageMedia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final found = mediaIn(message, parsed, media, chat);
+    if (message.encryption case MessageEncryptionFile(:final file)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: _gap,
+        children: [
+          if (message.text.isNotEmpty) text(parsed),
+          _buildFile(context, file, found.firstOrNull),
+        ],
+      );
+    }
     final pictures = [
       for (final it in found)
         if (it.kind == MediaKind.image) it,
@@ -133,6 +172,32 @@ class MessageMedia extends StatelessWidget {
         if (!found.any((it) => it.link.address == _previewed)) ?preview,
       ],
     );
+  }
+
+  Widget _buildFile(
+    BuildContext context,
+    EncryptedFile file,
+    LinkedMedia? found,
+  ) {
+    if (found == null) {
+      final link = ChatLink.parse(file.url);
+      return FileElsewhere(
+        file,
+        link,
+        onLoad: link == null ? null : media.loaderOf(chat, link, file: file),
+      );
+    }
+    return switch (found.kind) {
+      .image => _build(context, found, PictureShape.large),
+      .audio || .video => _buildPlayer(context, found),
+      .document || .data => FileRow(
+        file,
+        found.allowed.url,
+        // Another file does not take over what this one is doing.
+        key: ValueKey(found.allowed.url),
+        gate: media.gate,
+      ),
+    };
   }
 
   String? get _previewed => switch (parsed.firstLink) {
@@ -188,17 +253,18 @@ class MessageMedia extends StatelessWidget {
 
   Widget _buildPlayer(BuildContext context, LinkedMedia it) {
     final playable = _playableOf(it);
-    final LinkedMedia(:link, :text, :allowed) = it;
+    final LinkedMedia(:link, :file, :text, :allowed) = it;
     void play() => unawaited(player.play(playable));
     final again = (
       play: play,
-      loadLarge: allowed.url.isGranted
+      loadLarge: file != null || allowed.url.isGranted
           ? null
           : () {
               media.loaderOf(chat, link)?.call();
               if (media.mediaAt(chat, link) case final allowed?) {
                 final large = (
                   link: link,
+                  file: file,
                   kind: it.kind,
                   text: text,
                   allowed: allowed,
@@ -208,7 +274,7 @@ class MessageMedia extends StatelessWidget {
               }
             },
       askAboutLink: (ChatLink? movedTo) {
-        final load = media.loaderOf(chat, link, movedTo: movedTo);
+        final load = media.loaderOf(chat, link, file: file, movedTo: movedTo);
         onLink(
           movedTo ?? link,
           text,
@@ -243,7 +309,7 @@ class MessageMedia extends StatelessWidget {
   }
 
   Widget _build(BuildContext context, LinkedMedia picture, PictureShape shape) {
-    final LinkedMedia(:link, :allowed, :text) = picture;
+    final LinkedMedia(:link, :file, :allowed, :text) = picture;
     return ChatPicture(
       // One that failed starts over when the reader asks again.
       key: ValueKey((link.address, allowed.tries)),
@@ -251,13 +317,15 @@ class MessageMedia extends StatelessWidget {
       gate: media.gate,
       shape: shape,
       text: calledIn(picture) ?? L10n.of(context).mediaImage,
-      name: link.fileName,
+      name: picture.fileName,
       onOpen: () => onOpen(picture),
-      onFailed: (movedTo) => onLink(
-        movedTo ?? link,
-        text,
-        media.loaderOf(chat, link, movedTo: movedTo),
-      ),
+      onFailed: (movedTo) {
+        final load = media.loaderOf(chat, link, file: file, movedTo: movedTo);
+        // Nobody else can open what is at the address of an encrypted file.
+        file != null && movedTo == null
+            ? load?.call()
+            : onLink(movedTo ?? link, text, load);
+      },
     );
   }
 }

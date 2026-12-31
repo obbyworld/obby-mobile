@@ -15,6 +15,9 @@ enum GateFailure {
   /// The host answered with anything but the file.
   noFile,
   wrongType,
+
+  /// The bytes are not the ones that the sender encrypted.
+  altered,
   tooLarge,
 
   /// The device has no room for the file.

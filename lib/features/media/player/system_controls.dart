@@ -80,9 +80,14 @@ class _SystemControlsState extends State<SystemControls> {
     }
     final l10n = L10n.of(context);
     final isVideo = !value.size.isEmpty;
+    final playable = _player.playable!;
+    final kind = isVideo ? l10n.mediaVideo : l10n.mediaSound;
     final playing = {
-      'title': playableTitle(_player.playable!, l10n),
-      'kind': isVideo ? l10n.mediaVideo : l10n.mediaSound,
+      // Everybody can read the lock screen.
+      'title': playable.media.file == null
+          ? playableTitle(playable, l10n)
+          : kind,
+      'kind': kind,
       'isVideo': isVideo,
       'isPlaying': value.isPlaying,
       'isReading': value.isBuffering,

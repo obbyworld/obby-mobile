@@ -1,4 +1,5 @@
 import 'package:obby_mobile/data/net/media_format.dart';
+import 'package:obby_mobile/engine/encrypted_files.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 
@@ -28,10 +29,10 @@ String textOfFileProblem(FileProblem problem, L10n texts) => switch (problem) {
     ending.toUpperCase(),
   ),
   NoFilesHere(:final sending) => switch (sending) {
-    .encrypted => texts.fileEncryptedChat,
     .keysBlocked => texts.encryptionKeysUnreadable,
     .notHere => texts.fileNotHere,
     .needsLogin => texts.fileNeedsLogin,
+    .notEncrypted => texts.fileNotEncrypted,
     .notOffered || .offered => texts.composerNotOffered,
   },
   OtherFileProblem.unclean => texts.fileUnclean,
@@ -39,4 +40,9 @@ String textOfFileProblem(FileProblem problem, L10n texts) => switch (problem) {
   OtherFileProblem.gone => texts.fileGone,
   OtherFileProblem.elsewhere => texts.fileElsewhere,
   OtherFileProblem.notReady => texts.composerNotConnected,
+  OtherFileProblem.encryptionChanged => texts.fileEncryptionChanged,
+  OtherFileProblem.encryptedRefused => texts.fileEncryptedRefused,
+  OtherFileProblem.tooLargeToEncrypt => texts.fileTooLargeToEncrypt(
+    texts.settingsMegabytes(mostEncryptedBytes ~/ _megabyte),
+  ),
 };

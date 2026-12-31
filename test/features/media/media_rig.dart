@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meta/meta.dart';
-import 'package:obby_client/types.dart';
+import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -96,6 +96,43 @@ final class MediaRig {
     request.response.add(bytes);
   };
 
+  final _sender = ObbyClient(const Config(nick: 'iris'))
+    ..seedRandom(Uint8List(32));
+
+  /// A message with [content], which the host has encrypted, as the file
+  /// [name].
+  ChatMessage encrypted(
+    String name,
+    List<int> content, {
+    required String mime,
+    String caption = '',
+    String host = files,
+    String? msgid,
+    bool isAltered = false,
+  }) {
+    final (:key, :nonce, :upload) = _sender.encryptFile(
+      Uint8List.fromList(content),
+    );
+    if (isAltered) upload.last ^= 1;
+    final path = '/${Uri.encodeComponent(name)}.obb';
+    serve(path, upload);
+    return demoMessage(
+      'iris',
+      caption,
+      msgid: msgid,
+      encryption: MessageEncryptionFile(
+        file: EncryptedFile(
+          url: '$host$path',
+          key: key,
+          nonce: nonce,
+          mime: mime,
+          name: name,
+          size: content.length,
+        ),
+      ),
+    );
+  }
+
   Future<void> paint(
     WidgetTester tester,
     String path,
@@ -106,10 +143,15 @@ final class MediaRig {
     (await tester.runAsync(() => paintedPicture(size, hue: hue)))!,
   );
 
+  /// The files on the device.
+  Iterable<File> get kept => _cache.existsSync()
+      ? _cache.listSync(recursive: true).whereType<File>()
+      : const [];
+
   /// Neither the host nor the device has a file any more.
   void loseFiles() {
     answers.clear();
-    for (final file in _cache.listSync(recursive: true).whereType<File>()) {
+    for (final file in kept) {
       file.deleteSync();
     }
   }
@@ -119,6 +161,7 @@ final class MediaRig {
   Future<void> close() async {
     player.dispose();
     media.dispose();
+    _sender.close();
     await values.file.save();
     await canary.stop();
     await _folder.delete(recursive: true);

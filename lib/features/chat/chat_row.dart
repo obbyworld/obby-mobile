@@ -223,13 +223,24 @@ class _MessageRow extends StatelessWidget {
         MessageEncryptionUnreadable() => [
           _Note(Icons.lock_rounded, L10n.of(context).chatEncryptedMessage),
         ],
-        MessageEncryptionFile(:final file) => [
-          _Note(Icons.lock_rounded, shownName(file.name)),
-        ],
+        MessageEncryptionFile(:final file) => _buildFile(context, file),
         null ||
         MessageEncryptionEncrypted() ||
         MessageEncryptionUnprotected() => _buildSaid(context, actor),
       };
+
+  List<Widget> _buildFile(BuildContext context, EncryptedFile file) {
+    final parsed = scope.parser.parse(_message.text);
+    Widget text(ParsedMessage said) => _buildText(context, said, null);
+    return [
+      if (scope.media case final media?)
+        media(context, _message, parsed, scope, text: text)
+      else ...[
+        _Note(Icons.lock_rounded, shownName(file.name)),
+        if (_message.text.isNotEmpty) text(parsed),
+      ],
+    ];
+  }
 
   List<Widget> _buildSaid(BuildContext context, MessageAuthor? actor) {
     final parsed = scope.parser.parse(_message.text);

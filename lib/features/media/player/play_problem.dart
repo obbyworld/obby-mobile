@@ -47,6 +47,11 @@ class PlayProblem extends StatelessWidget {
             l10n.mediaLoadLarge((bytes / _megabyte).ceil()),
             again.loadLarge,
           ),
+        GateException(failure: .tooLarge) when playable.media.file != null => (
+          l10n.mediaFileTooLarge,
+          '',
+          null,
+        ),
         GateException(failure: .tooLarge) => (
           l10n.mediaFileTooLarge,
           l10n.linkOpen,
@@ -58,7 +63,11 @@ class PlayProblem extends StatelessWidget {
           () => again.askAboutLink(movedTo),
         ),
         GateException(:final failure) => (
-          failure == .noFile ? l10n.mediaFileExpired : l10n.mediaFileNotLoaded,
+          switch (failure) {
+            .noFile => l10n.mediaFileExpired,
+            .altered => l10n.mediaAltered,
+            _ => l10n.mediaFileNotLoaded,
+          },
           l10n.chatTryAgain,
           again.play,
         ),
@@ -71,16 +80,17 @@ class PlayProblem extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          padding: EdgeInsets.fromLTRB(12, 8, 12, onAction == null ? 8 : 0),
           child: Text(reason, style: Theme.of(context).textTheme.bodySmall),
         ),
-        TextButton(
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+        if (onAction != null)
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            onPressed: onAction,
+            child: Text(action),
           ),
-          onPressed: onAction,
-          child: Text(action),
-        ),
       ],
     );
   }

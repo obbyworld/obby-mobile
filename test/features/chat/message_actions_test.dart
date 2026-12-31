@@ -217,6 +217,32 @@ void main() {
     });
   });
 
+  testWidgets('copies what somebody wrote about an encrypted file', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      demoMessage(
+        'ada',
+        'My cat',
+        encryption: const MessageEncryptionFile(
+          file: EncryptedFile(
+            url: 'https://files.example.test/a.obb',
+            key: 'a',
+            nonce: 'b',
+            mime: 'image/png',
+            name: 'cat.png',
+            size: 1,
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('cat.png'), findsOne);
+    await tester.longPress(find.textContaining('My cat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy'), findsOne);
+  });
+
   group('without', () {
     for (final (what, message, can) in [
       ('a message id', demoMessage('Maya', 'hi', own: true), demoAbilities),

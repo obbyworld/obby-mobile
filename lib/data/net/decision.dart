@@ -33,6 +33,9 @@ enum MediaUse {
   emojiPack(_megabyte),
   emojiImage(512 * _kilobyte),
 
+  /// A file that the reader hands to another app. We never look into it.
+  file(20 * _megabyte),
+
   /// The public list of servers.
   serverList(512 * _kilobyte);
 
@@ -42,6 +45,7 @@ enum MediaUse {
   final bool trustsProviders;
 
   bool _accepts(MediaFormat format) => switch (this) {
+    file => true,
     media => format.kind != MediaKind.data,
     picture ||
     avatar ||
@@ -109,6 +113,20 @@ final class GateContext {
       uri.host == typedHost || _isDevelopmentHost(uri);
 }
 
+/// What the bytes at an address have to go through before they are a file.
+@immutable
+final class Seal {
+  const new(this.id, {required this.mostBytes, required this.open});
+
+  /// Tells one seal from another.
+  final String id;
+  final int mostBytes;
+
+  /// Returns the file, or null when the bytes are not what the sender sealed.
+  /// It runs in an isolate of its own.
+  final Uint8List? Function(Uint8List sealed) open;
+}
+
 /// An address the gate agreed to contact. Only [decide] and [allowOnce] make
 /// one, and only a [Gate] can read what is inside.
 @immutable
@@ -139,17 +157,23 @@ sealed class TrustedUrl {
 }
 
 final class _RemoteUrl extends TrustedUrl {
-  const new(this.uri, super._use, super._context, {this.isGranted = false})
-    : super._();
+  const new(
+    this.uri,
+    super._use,
+    super._context, {
+    this.seal,
+    this.isGranted = false,
+  }) : super._();
 
   final Uri uri;
+  final Seal? seal;
 
   /// The reader tapped this one address, which counts for one request.
   @override
   final bool isGranted;
 
   @override
-  String get _address => '$uri';
+  String get _address => seal == null ? '$uri' : '$uri ${seal!.id}';
 }
 
 /// A picture that came inside an emoji pack.
@@ -188,13 +212,18 @@ final class ShowLink extends GateDecision {
 }
 
 /// Whether [link] may load for [use], without touching the network.
-GateDecision decide(ChatLink link, MediaUse use, GateContext context) {
+GateDecision decide(
+  ChatLink link,
+  MediaUse use,
+  GateContext context, {
+  Seal? seal,
+}) {
   if (link is! WebLink || !_isSafe(link, context)) {
     return ShowLink(LinkReason.unsafeAddress);
   }
   final uri = link.contactUri;
   return context.level >= _neededLevel(uri, use, context)
-      ? LoadIt(_RemoteUrl(uri, use, context))
+      ? LoadIt(_RemoteUrl(uri, use, context, seal: seal))
       : ShowLink(LinkReason.level);
 }
 
@@ -206,11 +235,18 @@ MediaLevel _neededLevel(Uri uri, MediaUse use, GateContext context) {
 }
 
 /// The reader tapped "load" on [link], which counts for this one address.
-GateDecision allowOnce(ChatLink link, MediaUse use, GateContext context) {
+GateDecision allowOnce(
+  ChatLink link,
+  MediaUse use,
+  GateContext context, {
+  Seal? seal,
+}) {
   if (link is! WebLink || !_isSafe(link, context)) {
     return ShowLink(LinkReason.unsafeAddress);
   }
-  return LoadIt(_RemoteUrl(link.contactUri, use, context, isGranted: true));
+  return LoadIt(
+    _RemoteUrl(link.contactUri, use, context, seal: seal, isGranted: true),
+  );
 }
 
 /// Decides about an image that [pack] names, by its full address, by a path

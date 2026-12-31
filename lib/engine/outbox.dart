@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -14,6 +15,7 @@ import 'package:obby_mobile/data/settings/media_rules.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/encrypted_files.dart';
 import 'package:obby_mobile/engine/file_host_token.dart';
 import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -27,9 +29,8 @@ enum FileSending {
   /// The server only takes files from people it knows.
   needsLogin,
 
-  /// The file would be readable for everybody who has its address, which nobody
-  /// expects in an encrypted chat.
-  encrypted,
+  /// The chat is to be encrypted, and is not now.
+  notEncrypted,
 
   /// Private messages wait for the encryption keys.
   keysBlocked,
@@ -89,6 +90,14 @@ enum OtherFileProblem implements FileProblem {
 
   /// The chat took no messages in time.
   notReady,
+
+  /// Somebody started or ended the encryption of the chat, so the reader
+  /// decides again.
+  encryptionChanged,
+
+  /// The host takes no file that it cannot look into.
+  encryptedRefused,
+  tooLargeToEncrypt,
 }
 
 class _Preparing {
@@ -100,8 +109,12 @@ class _Preparing {
 
 /// A message whose files are on their way.
 final class Outgoing {
-  new _(this._chat, this._draft, {required this._isKept})
-    : _files = _draft.attachments {
+  new _(
+    this._chat,
+    this._draft, {
+    required this._isKept,
+    required this._isEncrypted,
+  }) : _files = _draft.attachments {
     _stopped.future.ignore();
   }
 
@@ -109,6 +122,9 @@ final class Outgoing {
   Draft _draft;
   final List<String> _files;
   final bool _isKept;
+
+  /// Whether the chat was encrypted when the reader sent it.
+  final bool _isEncrypted;
 
   /// Whether one that we sent before it is in the draft again.
   bool _comesLater = false;
@@ -166,6 +182,9 @@ final class Outbox extends ChangeNotifier {
 
   /// Where a file is that we uploaded for a message which came back.
   final Map<String, String> _addresses = {};
+
+  /// The same for those that only the readers of the chat can open.
+  final Map<String, EncryptedFile> _encrypted = {};
   bool _isClosed = false;
 
   String get _server => _session.server;
@@ -194,7 +213,9 @@ final class Outbox extends ChangeNotifier {
   FileSending sendingTo(String chat) {
     if (!_session.isChannel(chat)) {
       if (_session.keys.value.isBlocking) return .keysBlocked;
-      if (_isEncrypted(chat)) return .encrypted;
+      if (_session.showsEncrypted(chat) && !_isEncrypted(chat)) {
+        return .notEncrypted;
+      }
     }
     return switch (_host) {
       OpenHost() => .offered,
@@ -215,7 +236,9 @@ final class Outbox extends ChangeNotifier {
   /// each name of the people we encrypt with.
   Future<FileSending> _askSendingTo(String chat) async {
     final sending = sendingTo(chat);
-    if (sending != .offered || _session.isChannel(chat)) return sending;
+    if (sending != .offered || _session.isChannel(chat) || _isEncrypted(chat)) {
+      return sending;
+    }
     return await _session.sendsPlain(chat) ?? false ? sending : .notHere;
   }
 
@@ -225,11 +248,19 @@ final class Outbox extends ChangeNotifier {
 
   Endpoint get _endpoint => Endpoint.of(_values, _server, now: DateTime.now());
 
-  bool _isEncrypted(String chat) => _session.targets.value.any(
-    (target) =>
-        _session.fold(target.name) == _session.fold(chat) &&
-        target.encryption is! EncryptionStateNone,
-  );
+  EncryptionState _stateOf(String chat) =>
+      _session.targets.value
+          .firstWhereOrNull(
+            (target) => _session.fold(target.name) == _session.fold(chat),
+          )
+          ?.encryption ??
+      const EncryptionStateNone();
+
+  /// Whether they can open now what we encrypt.
+  bool _isEncrypted(String chat) {
+    final state = _stateOf(chat);
+    return state is EncryptionStateEstablished && !state.peerClosed;
+  }
 
   FileHost? get _host {
     final Services(:fileHost, :openFileHosts) = _session.state.value.services;
@@ -257,18 +288,23 @@ final class Outbox extends ChangeNotifier {
 
   /// Why these files cannot go out, as far as we and the host can tell before
   /// it gets them.
-  Future<FileProblem?> check(Iterable<String> attachments) async =>
-      _against(await _limits, attachments);
+  Future<FileProblem?> check(String chat, Iterable<String> attachments) async =>
+      _against(await _limits, attachments, isEncrypted: _isEncrypted(chat));
 
   Future<HostLimits> get _limits async => switch (_host) {
     final host? => await limitsOf(_gate, host, _context),
     null => unknownLimits,
   };
 
-  /// What the host has against a file with this [ending], without its dot.
-  Future<FileProblem?> checkEnding(String ending) async {
-    final problem = _againstEnding(await _limits, ending);
-    if (problem != null) _refuse(ending);
+  /// What the host has against a file for [chat] with this [ending], without
+  /// its dot.
+  Future<FileProblem?> checkEnding(String chat, String ending) async {
+    final problem = _againstEnding(
+      await _limits,
+      ending,
+      isEncrypted: _isEncrypted(chat),
+    );
+    if (problem != null) _refuse(_uploadedAs(chat, ending));
     return problem;
   }
 
@@ -279,35 +315,68 @@ final class Outbox extends ChangeNotifier {
     if (_refused.add(ending) && !_isClosed) notifyListeners();
   }
 
-  /// Whether the host may take files with this [ending], as far as we heard.
-  bool mayTake(String ending) => !_refused.contains(ending);
+  /// Whether the host may take files for [chat] with this [ending], as far as
+  /// we heard.
+  bool mayTake(String chat, String ending) =>
+      !_refused.contains(_uploadedAs(chat, ending));
 
-  static String _endingOf(String attachment) =>
-      p.extension(attachment).toLowerCase().replaceFirst('.', '');
+  String _uploadedAs(String chat, String ending) =>
+      _isEncrypted(chat) ? encryptedEnding : ending;
 
-  static FileProblem? _againstEnding(HostLimits limits, String ending) {
+  static String _endingOf(String name) =>
+      p.extension(name).toLowerCase().replaceFirst('.', '');
+
+  static FileProblem? _againstEnding(
+    HostLimits limits,
+    String ending, {
+    required bool isEncrypted,
+  }) {
     final (mostBytes: _, :endings) = limits;
-    if (endings.isEmpty || endings.contains(ending)) return null;
+    if (endings.isEmpty ||
+        endings.contains(isEncrypted ? encryptedEnding : ending)) {
+      return null;
+    }
+    if (isEncrypted) return OtherFileProblem.encryptedRefused;
     final taken = _kindsOf(endings);
     return taken.intersection(_kindsOf({ending})).isEmpty
         ? FileTypeRefused(taken)
         : FileFormatRefused(ending);
   }
 
-  FileProblem? _against(HostLimits limits, Iterable<String> attachments) {
-    final (:mostBytes, endings: _) = limits;
+  FileProblem? _against(
+    HostLimits limits,
+    Iterable<String> attachments, {
+    required bool isEncrypted,
+  }) {
     for (final attachment in attachments) {
       if (!_drafts.isClean(attachment)) return OtherFileProblem.unclean;
-      final problem = _againstEnding(limits, _endingOf(attachment));
+      final problem =
+          _againstEnding(
+            limits,
+            _endingOf(attachment),
+            isEncrypted: isEncrypted,
+          ) ??
+          _againstSize(limits, attachment, isEncrypted: isEncrypted);
       if (problem != null) return problem;
-      final file = _drafts.fileOf(attachment);
-      if (mostBytes != null &&
-          file.existsSync() &&
-          file.lengthSync() > mostBytes) {
-        return FileTooLarge(mostBytes);
-      }
     }
     return null;
+  }
+
+  FileProblem? _againstSize(
+    HostLimits limits,
+    String attachment, {
+    required bool isEncrypted,
+  }) {
+    final (:mostBytes, endings: _) = limits;
+    final file = _drafts.fileOf(attachment);
+    final length = file.existsSync() ? file.lengthSync() : 0;
+    if (isEncrypted && length > mostEncryptedBytes) {
+      return OtherFileProblem.tooLargeToEncrypt;
+    }
+    final added = isEncrypted ? encryptionLength : 0;
+    return mostBytes != null && length + added > mostBytes
+        ? FileTooLarge(mostBytes - added)
+        : null;
   }
 
   static Set<MediaKind> _kindsOf(Set<String> endings) => {
@@ -373,7 +442,7 @@ final class Outbox extends ChangeNotifier {
           ? await _askSendingTo(chat)
           : sendingTo(chat);
       problem = sending == .offered
-          ? _against(named, [attachment])
+          ? _against(named, [attachment], isEncrypted: _isEncrypted(chat))
           : NoFilesHere(sending);
     } on FileSystemException catch (error) {
       problem = error.osError?.errorCode == _diskIsFull
@@ -388,12 +457,13 @@ final class Outbox extends ChangeNotifier {
     _drafts.send(_server, _session.fold(chat), draft, isKept: isKept);
     _problems.remove(_session.fold(chat));
     final earlier = [for (final message in _outgoing) message._settled.future];
-    final message = Outgoing._(chat, draft, isKept: isKept);
+    final message = Outgoing._(
+      chat,
+      draft,
+      isKept: isKept,
+      isEncrypted: _isEncrypted(draft.answered?.readers ?? chat),
+    );
     _outgoing.add(message);
-    // It can wait behind others until the encryption has ended.
-    if (_isEncrypted(message._readers)) {
-      message._stop(const NoFilesHere(.encrypted));
-    }
     notifyListeners();
     unawaited(_run(message, earlier));
   }
@@ -423,7 +493,9 @@ final class Outbox extends ChangeNotifier {
   }
 
   void _forget(Outgoing message) {
-    message._files.forEach(_addresses.remove);
+    message._files
+      ..forEach(_addresses.remove)
+      ..forEach(_encrypted.remove);
     try {
       _drafts.forget(_server, _session.fold(message._chat), message._files);
     } on FileSystemException {
@@ -453,51 +525,67 @@ final class Outbox extends ChangeNotifier {
     final attachments = message._draft.attachments;
     if (message._stopped.isCompleted) await message._stopped.future;
     await _ready(message);
-    if (await check(attachments) case final problem?) throw _Stopped(problem);
+    if (await check(message._readers, attachments) case final problem?) {
+      throw _Stopped(problem);
+    }
+    final uploaded = message._isEncrypted ? _encrypted : _addresses;
     for (final (index, attachment) in attachments.indexed) {
-      if (_addresses.containsKey(attachment)) continue;
+      if (uploaded.containsKey(attachment)) continue;
       await _ready(message);
-      _addresses[attachment] = await _upload(message, index);
+      message._isEncrypted
+          ? _encrypted[attachment] = await _uploadEncrypted(message, index)
+          : _addresses[attachment] = await _uploadOpen(message, index);
     }
     await _ready(message);
     if (message._stopped.isCompleted) await message._stopped.future;
+    message._isEncrypted ? _sayEncrypted(message) : _sayOpen(message);
+  }
+
+  void _sayOpen(Outgoing message) {
+    final Draft(:text, :answered, :attachments) = message._draft;
     _session.send(
       _session.say(
         message._chat,
         [
-          if (message._draft.text.isNotEmpty) messageOf(message._draft.text),
+          if (text.isNotEmpty) messageOf(text),
           for (final attachment in attachments) _addresses[attachment]!,
         ].join(' '),
-        answered: message._draft.answered,
+        answered: answered,
       ),
     );
   }
 
-  Future<String> _upload(Outgoing message, int index) async {
+  /// A message holds one file, so the text goes with the first.
+  void _sayEncrypted(Outgoing message) {
+    final Draft(:text, :answered, :attachments) = message._draft;
+    for (final (index, attachment) in attachments.indexed) {
+      _session.send(
+        _session.say(
+          message._chat,
+          index == 0 && text.isNotEmpty ? messageOf(text) : '',
+          answered: index == 0 || answered == null
+              ? answered
+              : (
+                  msgid: null,
+                  readers: answered.readers,
+                  isWhisper: answered.isWhisper,
+                ),
+          file: _encrypted[attachment],
+        ),
+      );
+    }
+  }
+
+  Future<String> _uploadOpen(Outgoing message, int index) async {
     final attachments = message._draft.attachments;
     final attachment = attachments[index];
-    final host = _host;
-    if (host == null) throw const UploadException(UploadFailure.refused);
-    if (message._stopped.isCompleted) return await message._stopped.future;
-    final upload = message._upload = Upload(
-      _gate,
-      host,
-      _context,
-      file: _drafts.fileOf(attachment),
+    final (:address, :isOnHost) = await _upload(
+      message,
+      index,
+      _drafts.fileOf(attachment),
       name: p.basename(attachment),
       mimeType: _mimeTypeOf(attachment),
-      onProgress: (sent, total) => message._progress.value =
-          (index + sent / total!) / attachments.length,
     );
-    final UploadedFile uploaded;
-    try {
-      uploaded = await upload.run();
-    } on UploadException catch (error) {
-      if (error.failure == .wrongType) _refuse(_endingOf(attachment));
-      rethrow;
-    }
-    final (:address, :isOnHost) = uploaded;
-    if (message._stopped.isCompleted) return await message._stopped.future;
     if (isOnHost) return address;
     _drafts.delete(attachment);
     message._draft = Draft(
@@ -511,6 +599,80 @@ final class Outbox extends ChangeNotifier {
     throw const _Stopped(OtherFileProblem.elsewhere);
   }
 
+  /// The host gets the encrypted file under a name of its own, so that nothing
+  /// tells what it is.
+  Future<EncryptedFile> _uploadEncrypted(Outgoing message, int index) async {
+    final attachment = message._draft.attachments[index];
+    final file = _drafts.fileOf(attachment);
+    final name = '${_newName()}.$encryptedEnding';
+    final encrypted = File(p.join(file.parent.path, name));
+    try {
+      final opener = await _session.encryptFile(file, into: encrypted);
+      if (opener == null) {
+        throw _Stopped(
+          file.existsSync() ? OtherFileProblem.noRoom : OtherFileProblem.gone,
+        );
+      }
+      final (:address, :isOnHost) = await _upload(
+        message,
+        index,
+        encrypted,
+        name: name,
+        mimeType: 'application/octet-stream',
+      );
+      if (!isOnHost) throw const UploadException(UploadFailure.badAnswer);
+      return EncryptedFile(
+        url: address,
+        key: opener.key,
+        nonce: opener.nonce,
+        mime: _mimeTypeOf(attachment),
+        name: p.basename(attachment),
+        size: file.lengthSync(),
+      );
+    } finally {
+      if (encrypted.existsSync()) encrypted.deleteSync();
+    }
+  }
+
+  static String _newName() {
+    final random = Random.secure();
+    return [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+  }
+
+  Future<UploadedFile> _upload(
+    Outgoing message,
+    int index,
+    File file, {
+    required String name,
+    required String mimeType,
+  }) async {
+    final host = _host;
+    if (host == null) throw const UploadException(UploadFailure.refused);
+    if (message._stopped.isCompleted) return await message._stopped.future;
+    final upload = message._upload = Upload(
+      _gate,
+      host,
+      _context,
+      file: file,
+      name: name,
+      mimeType: mimeType,
+      onProgress: (sent, total) => message._progress.value =
+          (index + sent / total!) / message._draft.attachments.length,
+    );
+    final UploadedFile uploaded;
+    try {
+      uploaded = await upload.run();
+    } on UploadException catch (error) {
+      if (error.failure == .wrongType) _refuse(_endingOf(name));
+      rethrow;
+    }
+    if (message._stopped.isCompleted) return await message._stopped.future;
+    return uploaded;
+  }
+
   /// Waits until the chat takes messages and files.
   Future<void> _ready(Outgoing message) async {
     final changes = Listenable.merge([
@@ -522,10 +684,15 @@ final class Outbox extends ChangeNotifier {
     void look() {
       final sending = sendingTo(message._readers);
       if (isReady.isCompleted) return;
-      if (sending == .encrypted ||
-          sending == .keysBlocked ||
+      if (sending == .keysBlocked ||
+          sending == .notEncrypted && !message._isEncrypted ||
           _isConnected && sending == .needsLogin) {
         isReady.completeError(_Stopped(NoFilesHere(sending)));
+      } else if (_session.showsEncrypted(message._readers) !=
+          message._isEncrypted) {
+        isReady.completeError(
+          const _Stopped(OtherFileProblem.encryptionChanged),
+        );
       } else if (sending == .offered &&
           _mayAsk(message._readers) &&
           _takesMessages(message._chat)) {
@@ -552,6 +719,9 @@ final class Outbox extends ChangeNotifier {
     }
     final sending = await _askSendingTo(message._readers);
     if (sending != .offered) throw _Stopped(NoFilesHere(sending));
+    if (_isEncrypted(message._readers) != message._isEncrypted) {
+      throw const _Stopped(OtherFileProblem.encryptionChanged);
+    }
   }
 
   bool get _isConnected => _session.state.value.phase == .registered;
@@ -585,19 +755,24 @@ final class Outbox extends ChangeNotifier {
           _session.fold,
         );
       }
-    } else if (event case ObbyEventEncryptionChanged(:final nick, :final state)
-        when state is! EncryptionStateNone) {
-      _stopEncrypted({_session.fold(nick)});
+    } else if (event case ObbyEventEncryptionChanged(
+      :final nick,
+      :final state,
+    )) {
+      _onEncryption({_session.fold(nick)}, isEncrypted: state.isMeantEncrypted);
     }
   }
 
-  void _onEncryptionRequest() =>
-      _stopEncrypted(_session.encryptionRequests.value.keys.toSet());
+  void _onEncryptionRequest() => _onEncryption(
+    _session.encryptionRequests.value.keys.toSet(),
+    isEncrypted: true,
+  );
 
-  void _stopEncrypted(Set<CaseFolded> chats) {
+  void _onEncryption(Set<CaseFolded> chats, {required bool isEncrypted}) {
     for (final message in _outgoing) {
-      if (chats.contains(_session.fold(message._readers))) {
-        message._stop(const NoFilesHere(.encrypted));
+      if (message._isEncrypted != isEncrypted &&
+          chats.contains(_session.fold(message._readers))) {
+        message._stop(OtherFileProblem.encryptionChanged);
       }
     }
   }

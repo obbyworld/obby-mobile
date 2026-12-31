@@ -7,12 +7,25 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_failure.dart';
+import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/settings/media_rules.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/encrypted_files.dart';
 
 /// A file that may load, and how often the reader asked for it.
 typedef AllowedMedia = ({TrustedUrl url, int tries});
+
+/// What the sender says that [file] is. Only its content tells for sure.
+MediaKind kindOf(EncryptedFile file) {
+  final type = file.mime.toLowerCase();
+  return switch (type.split('/').first) {
+    'image' when !type.startsWith('image/svg') => .image,
+    'audio' => .audio,
+    'video' => .video,
+    _ => .document,
+  };
+}
 
 /// Decides what the chats of one server show, and tells when that changes.
 final class ServerMedia extends ChangeNotifier {
@@ -61,23 +74,30 @@ final class ServerMedia extends ChangeNotifier {
 
   /// Deletes what [chat] may not leave behind. The reader closed it.
   void close(CaseFolded chat) {
-    if (!keepsHistory) _asked.removeWhere((it, _) => it.chat == chat);
+    _asked.removeWhere(
+      (it, _) => it.chat == chat && (it.file != null || !keepsHistory),
+    );
     unawaited(gate.forgetChat(server, chat));
   }
 
   /// What the reader asked for, by the address in the message. A redirect can
   /// have led us to another link.
   final _asked =
-      <({CaseFolded chat, String address}), ({ChatLink link, int tries})>{};
+      <
+        ({CaseFolded chat, String address, EncryptedFile? file}),
+        ({ChatLink link, int tries})
+      >{};
 
-  /// What [link] in [chat] shows or plays, or null when it stays a link.
-  AllowedMedia? mediaAt(CaseFolded chat, ChatLink link) {
-    final asked = _asked[(chat: chat, address: link.address)];
-    final context = _contextIn(chat);
+  /// What [link] in [chat] shows or plays, or null when it stays a link. What
+  /// is there can be an encrypted [file].
+  AllowedMedia? mediaAt(CaseFolded chat, ChatLink link, {EncryptedFile? file}) {
+    final asked = _asked[(chat: chat, address: link.address, file: file)];
+    final context = _contextOf(chat, file);
     if (context == null) return null;
+    final (use, seal) = _useOf(link, file);
     final decision = asked == null
-        ? decide(link, _useOf(link), context)
-        : allowOnce(asked.link, _useOf(link), context);
+        ? decide(link, use, context, seal: seal)
+        : allowOnce(asked.link, use, context, seal: seal);
     return switch (decision) {
       LoadIt(:final url) => (url: url, tries: asked?.tries ?? 0),
       ShowLink() => null,
@@ -87,12 +107,18 @@ final class ServerMedia extends ChangeNotifier {
   /// Shows what is at [link] in [chat] from now on, because the reader
   /// wants that. Null when we never contact this address. [movedTo] is where it
   /// leads.
-  VoidCallback? loaderOf(CaseFolded chat, ChatLink link, {ChatLink? movedTo}) {
-    final context = _contextIn(chat);
+  VoidCallback? loaderOf(
+    CaseFolded chat,
+    ChatLink link, {
+    EncryptedFile? file,
+    ChatLink? movedTo,
+  }) {
+    final context = _contextOf(chat, file);
     if (context == null) return null;
     final target = movedTo ?? link;
-    final key = (chat: chat, address: link.address);
-    return switch (allowOnce(target, _useOf(link), context)) {
+    final key = (chat: chat, address: link.address, file: file);
+    final (use, seal) = _useOf(link, file);
+    return switch (allowOnce(target, use, context, seal: seal)) {
       LoadIt(:final url) => () {
         _asked[key] = (link: target, tries: (_asked[key]?.tries ?? 0) + 1);
         gate.askAgain(url);
@@ -102,10 +128,24 @@ final class ServerMedia extends ChangeNotifier {
     };
   }
 
-  static MediaUse _useOf(ChatLink link) => switch (link) {
-    WebLink(namedKind: .audio || .video) => MediaUse.media,
-    _ => MediaUse.picture,
-  };
+  /// A file that somebody encrypted for us is nobody else's, so it never lies
+  /// among the others.
+  GateContext? _contextOf(CaseFolded chat, EncryptedFile? file) =>
+      file == null ? _contextIn(chat) : _context.untilClosed(chat);
+
+  static (MediaUse, Seal?) _useOf(ChatLink link, EncryptedFile? file) {
+    final kind = switch ((file, link)) {
+      (final file?, _) => kindOf(file),
+      (null, WebLink(:final namedKind)) => namedKind,
+      _ => null,
+    };
+    final use = switch (kind) {
+      .audio || .video => MediaUse.media,
+      .document || .data when file != null => MediaUse.file,
+      _ => MediaUse.picture,
+    };
+    return (use, file == null ? null : sealOf(file));
+  }
 
   TrustedUrl? previewImageAt(CaseFolded chat, String address) =>
       _allowed(address, MediaUse.previewImage, _contextIn(chat));

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/l10n/app_localizations.dart';
 
 import '../../../tool/demo/messages.dart';
 import 'media_rig.dart';
@@ -60,6 +61,76 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/$look.png'),
+      );
+    });
+  }
+
+  for (final (look, size, brightness, scale, language) in [
+    ('dark', const Size(360, 1040), Brightness.dark, 1.0, 'en'),
+    ('light', const Size(360, 1040), Brightness.light, 1.0, 'en'),
+    ('large_text', const Size(320, 1700), Brightness.dark, 2.0, 'de'),
+    ('landscape', const Size(800, 1040), Brightness.dark, 1.0, 'en'),
+    ('right_to_left', const Size(360, 1040), Brightness.light, 1.0, 'ja'),
+  ]) {
+    testMedia('encrypted_$look', (tester, rig) async {
+      final picture = (await tester.runAsync(
+        () => paintedPicture(const Size(400, 300)),
+      ))!;
+      final text = 'hello'.codeUnits;
+      await rig.show(
+        tester,
+        [
+          rig.encrypted(
+            'river.png',
+            picture,
+            mime: 'image/png',
+            caption: 'From the bridge',
+          ),
+          rig.encrypted(
+            'changed.png',
+            picture,
+            mime: 'image/png',
+            isAltered: true,
+          ),
+          rig.encrypted('voice-message-1.mp3', text, mime: 'audio/mpeg'),
+          rig.encrypted(
+            'Minutes of the meeting in March, second draft.pdf',
+            text,
+            mime: 'application/pdf',
+            isAltered: true,
+          ),
+          rig.encrypted('map.svg', text, mime: 'image/svg+xml'),
+          rig.encrypted(
+            'elsewhere.png',
+            picture,
+            mime: 'image/png',
+            host: stranger,
+          ),
+          rig.encrypted(
+            'nowhere.zip',
+            text,
+            mime: 'application/zip',
+            host: 'https://192.168.1.1',
+          ),
+        ],
+        size: size,
+        brightness: brightness,
+        textScale: scale,
+        language: language,
+        direction: look == 'right_to_left'
+            ? TextDirection.rtl
+            : TextDirection.ltr,
+      );
+      await rig.pictures(tester, 1);
+      await tester.tap(find.byIcon(Icons.share_rounded).first);
+      final changed = find.text(
+        L10n.of(tester.element(find.byType(ListView))).mediaAltered,
+      );
+      await rig.until(tester, () => changed.evaluate().length == 2);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/encrypted_$look.png'),
       );
     });
   }

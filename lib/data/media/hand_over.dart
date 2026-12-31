@@ -48,7 +48,7 @@ Future<HandOver> saveToDownloads(GatedFile media, String name) =>
     _saveToDownloads(
       media.file,
       safeFileName(name, media.format),
-      media.format.mimeType,
+      _mimeTypeOf(media, name),
     );
 
 Future<HandOver> _saveToDownloads(
@@ -70,6 +70,12 @@ Future<HandOver> _saveToDownloads(
 
 const _downloads = OptionalMethodChannel('world.obby.mobile/downloads');
 
+/// A file that we do not know is what its name says.
+String _mimeTypeOf(GatedFile media, String name) => switch (media.format) {
+  MediaFormat.other => lookupMimeType(name) ?? media.format.mimeType,
+  final format => format.mimeType,
+};
+
 /// Lets the reader pick an app for [media]. A tablet points at [from].
 Future<HandOver> shareFile(
   GatedFile media,
@@ -82,7 +88,7 @@ Future<HandOver> shareFile(
       name,
       (path) => SharePlus.instance.share(
         ShareParams(
-          files: [XFile(path, mimeType: media.format.mimeType)],
+          files: [XFile(path, mimeType: _mimeTypeOf(media, name))],
           sharePositionOrigin: from,
         ),
       ),

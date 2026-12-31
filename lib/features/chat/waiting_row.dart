@@ -76,10 +76,11 @@ class WaitingRow extends StatelessWidget {
               Wrap(
                 children: [
                   _buildSendAgain(l10n),
-                  _buildButton(
-                    l10n.messageCopy,
-                    () => copyMessage(context, message),
-                  ),
+                  if (message.text.isNotEmpty)
+                    _buildButton(
+                      l10n.messageCopy,
+                      () => copyMessage(context, message),
+                    ),
                   _buildButton(l10n.chatDelete, () => scope.forgetSend(send)),
                 ],
               ),
@@ -95,7 +96,10 @@ class WaitingRow extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([target, scope.keys]),
       builder: (context, _) {
-        final isPlain = send.isPrivate && _sendsPlain(target.value);
+        final isPlain =
+            send.isPrivate &&
+            message.encryption is! MessageEncryptionFile &&
+            _sendsPlain(target.value);
         return _buildButton(
           isPlain ? l10n.serverSendPlain : l10n.chatTryAgain,
           () => scope.sendAgain(send, mayBePlain: isPlain),
@@ -105,7 +109,8 @@ class WaitingRow extends StatelessWidget {
   }
 
   bool _sendsPlain(TargetSummary? target) =>
-      !scope.keys.value.isBlocking && !(target?.isMeantEncrypted ?? false);
+      !scope.keys.value.isBlocking &&
+      !(target?.encryption.isMeantEncrypted ?? false);
 
   // The key ends a press when the button changes under the finger.
   Widget _buildButton(String label, VoidCallback onPressed) => TextButton(

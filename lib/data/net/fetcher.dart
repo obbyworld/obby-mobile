@@ -234,10 +234,11 @@ final class Gate {
         link.contactUri,
         from._use,
         from._context,
+        seal: from.seal,
         isGranted: true,
       );
     }
-    return switch (decide(link, from._use, from._context)) {
+    return switch (decide(link, from._use, from._context, seal: from.seal)) {
       LoadIt(url: final _RemoteUrl next) => next,
       _ => throw GateException(
         GateFailure.refusedRedirect,
@@ -296,20 +297,29 @@ final class Gate {
     File? part;
     try {
       final head = await _readHead(transfer, content);
-      final format = _formatOf(url, response, head);
-      if (format.kind == MediaKind.audio || format.kind == MediaKind.video) {
+      final seal = url.seal;
+      final seen = seal == null ? _formatOf(url, response, head) : null;
+      final mostBytes = seen == null ? seal!.mostBytes : _mostBytes(url, seen);
+      final total = response.contentLength;
+      if (total > mostBytes) {
+        throw GateException(GateFailure.tooLarge, bytes: total);
+      }
+      if (const {null, MediaKind.audio, MediaKind.video}.contains(seen?.kind)) {
         transfer.finishWithin(times.longMedia);
       }
       part = await _cache.newPart();
-      final total = response.contentLength;
       await _write(
         transfer,
         content,
         head,
         part,
-        mostBytes: _mostBytes(url, format),
+        mostBytes: mostBytes,
         total: total < 0 ? null : total,
       );
+      final format = seen ?? await _open(part, seal!, url._use);
+      if (url._use == MediaUse.file) {
+        return await _cache.keep(part, url._key, format);
+      }
       Size? size;
       if (format.kind == MediaKind.image || format.kind == MediaKind.data) {
         final bytes = await part.readAsBytes();
@@ -387,8 +397,31 @@ final class Gate {
         !url._use._accepts(format)) {
       throw const GateException(GateFailure.wrongType);
     }
-    if (response.contentLength > _mostBytes(url, format)) {
-      throw GateException(GateFailure.tooLarge, bytes: response.contentLength);
+    return format;
+  }
+
+  /// Puts the file that [part] holds in its place, and tells what it is.
+  static Future<MediaFormat> _open(File part, Seal seal, MediaUse use) async {
+    final (:isOpen, :format) = await Isolate.run(() {
+      installNetworkGuard();
+      final bytes = seal.open(part.readAsBytesSync());
+      if (bytes == null) return (isOpen: false, format: null);
+      part.writeAsBytesSync(bytes);
+      final head = Uint8List.sublistView(
+        bytes,
+        0,
+        min(bytes.length, MediaFormat.headLength),
+      );
+      return (isOpen: true, format: MediaFormat.detect(head));
+    });
+    if (!isOpen) throw const GateException(GateFailure.altered);
+    if (use == MediaUse.file) {
+      return format == null || format.kind == MediaKind.data
+          ? MediaFormat.other
+          : format;
+    }
+    if (format == null || !use._accepts(format)) {
+      throw const GateException(GateFailure.wrongType);
     }
     return format;
   }

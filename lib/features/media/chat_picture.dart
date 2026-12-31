@@ -134,6 +134,7 @@ class ChatPicture extends StatelessWidget {
 String whyNoPicture(Object error, L10n l10n) => switch (error) {
   GateException(failure: GateFailure.noFile) => l10n.mediaExpired,
   GateException(failure: GateFailure.tooLarge) => l10n.mediaTooLarge,
+  GateException(failure: GateFailure.altered) => l10n.mediaAltered,
   _ => l10n.mediaNotLoaded,
 };
 
