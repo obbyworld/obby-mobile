@@ -10,12 +10,18 @@ class SceneDelegate: FlutterSceneDelegate {
     options connectionOptions: UIScene.ConnectionOptions
   ) {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
-    LinkStream.shared.take(connectionOptions.urlContexts)
+    take(connectionOptions.urlContexts)
   }
 
   override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
     super.scene(scene, openURLContexts: URLContexts)
-    LinkStream.shared.take(URLContexts)
+    take(URLContexts)
+  }
+
+  private func take(_ contexts: Set<UIOpenURLContext>) {
+    let addresses = contexts.map(\.url)
+    ReceivedFiles.shared.take(addresses.filter(\.isFileURL))
+    LinkStream.shared.take(addresses.first { !$0.isFileURL })
   }
 
   // iOS takes the picture for the app switcher right after this.
@@ -42,8 +48,8 @@ class LinkStream: NSObject, FlutterStreamHandler {
   private var sink: FlutterEventSink?
   private var waiting: String?
 
-  func take(_ links: Set<UIOpenURLContext>) {
-    guard let link = links.first?.url.absoluteString else { return }
+  func take(_ link: URL?) {
+    guard let link = link?.absoluteString else { return }
     waiting = link
     deliver()
   }

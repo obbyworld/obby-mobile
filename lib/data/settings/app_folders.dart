@@ -20,13 +20,13 @@ final class AppFolders {
 
   final Directory settings;
 
-  /// For chat history and downloaded media.
+  /// For chat history, downloaded media and the files of unsent messages.
   final Directory noBackup;
 
   File get history => File(p.join(noBackup.path, 'history.db'));
   File get values => File(p.join(settings.path, 'values.json'));
   File get secretNames => File(p.join(settings.path, 'secret_names.json'));
-  Directory get attachments => Directory(p.join(settings.path, 'attachments'));
+  Directory get attachments => Directory(p.join(noBackup.path, 'attachments'));
 
   /// Ask before anything is saved.
   bool get isFreshInstall => !values.existsSync() && !history.existsSync();

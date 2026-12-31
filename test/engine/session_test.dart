@@ -709,6 +709,7 @@ void main() {
         drafts: phone.openDrafts(),
         disk: phone.disk,
         memory: phone.memory,
+        gate: phone.gate,
       );
     });
 

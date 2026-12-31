@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStream;
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/data/media/hand_over.dart';
 import 'package:obby_mobile/features/media/player/sound_row.dart';
 import 'package:obby_mobile/features/media/player/video_box.dart';
 import 'package:video_player/video_player.dart';
@@ -63,6 +64,8 @@ void main() {
     rig,
   ) async {
     final saved = tester.listen('world.obby.mobile/downloads', answer: true);
+    await findDownloads();
+    saved.clear();
     rig.serve('/a.mp3', bytesOf(['ID3', List.filled(600, 0)]));
     await rig.show(tester, [demoMessage('iris', '$files/a.mp3')]);
     await tester.longPress(find.text('a.mp3'));
@@ -75,7 +78,22 @@ void main() {
     expect(saved.single.arguments, containsPair('mimeType', 'audio/mpeg'));
   });
 
+  testMedia('nothing offers to save where that cannot work', (
+    tester,
+    rig,
+  ) async {
+    tester.listen('world.obby.mobile/downloads');
+    await findDownloads();
+    await rig.show(tester, [demoMessage('iris', '$files/a.mp3')]);
+    await tester.longPress(find.text('a.mp3'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share'), findsOne);
+    expect(find.text('Save'), findsNothing);
+  });
+
   testMedia('a sound that cannot be saved says so', (tester, rig) async {
+    tester.listen('world.obby.mobile/downloads', answer: true);
+    await findDownloads();
     await rig.show(tester, [demoMessage('iris', '$files/gone.mp3')]);
     await tester.longPress(find.text('gone.mp3'));
     await tester.pumpAndSettle();

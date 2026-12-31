@@ -429,7 +429,7 @@ void main() {
       expect(it.text, isEmpty);
     });
 
-    testWidgets('gives way to a text that waits under the new name', (
+    testWidgets('stays before a text that waits under the new name', (
       tester,
     ) async {
       final it = await _start(tester);
@@ -437,9 +437,15 @@ void main() {
       await it.says('/roll 20 luck');
       await it.renameChannel('#garden', '#park');
       await tester.pumpAndSettle();
+      expect(_fields, findsWidgets);
+      expect(it.drafts.read(server, '#park').later, 'before');
+      await tester.sendKeyEvent(.escape);
+      await tester.pumpAndSettle();
       expect(_fields, findsNothing);
-      expect(it.text, '/roll 20 luck\nbefore');
-      expect(it.drafts.read(server, '#park').text, it.text);
+      expect(it.text, '/roll 20 luck');
+      expect(it.drafts.read(server, '#park').later, 'before');
+      await it.hearFromEngine();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('waits for the connection', (tester) async {
@@ -515,5 +521,46 @@ void main() {
     await tester.tap(it.sendButton);
     expect(it.sent, isEmpty);
     expect(it.text, 'hello');
+  });
+
+  testWidgets('a text from another app waits behind the form', (tester) async {
+    final it = await _start(tester);
+    await it.keyboardSays('/roll ');
+    await tester.pump();
+    final sides = find.descendant(
+      of: find.byType(BotForm),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(sides.first, '20');
+    void share() => it.drafts.add(
+      server,
+      '#garden',
+      const Draft(text: 'from elsewhere'),
+      isKept: true,
+    );
+    share();
+    await it.hearFromEngine();
+    expect(find.byType(BotForm), findsOne);
+    expect(find.text('20'), findsOne);
+    expect(it.drafts.read(server, '#garden').later, 'from elsewhere');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(BotForm), findsNothing);
+    expect(it.commands.whereType<CommandRunBotCommand>(), hasLength(1));
+    expect(it.text, 'from elsewhere');
+
+    await it.keyboardSays('');
+    await it.keyboardSays('/roll ');
+    await tester.pump();
+    share();
+    await it.hearFromEngine();
+    await tester.sendKeyEvent(.escape);
+    await tester.pump();
+    await tester.pump();
+    expect(it.text, '/roll');
+    await it.keyboardSays('');
+    await tester.pump();
+    expect(it.text, 'from elsewhere');
   });
 }

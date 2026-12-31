@@ -49,8 +49,8 @@ void main() {
     ];
     values.of(Setting.host, server: id).value = 'IRC.example.org';
     values.of(Setting.account, server: id).value = account;
-    final picked = File('${folder.path}/$id.png')..writeAsStringSync(id);
-    final copy = await drafts.attach(picked, isKept: true);
+    final picked = File('${folder.path}/$id.txt')..writeAsStringSync(id);
+    final copy = await drafts.attach(picked);
     drafts.write(
       id,
       '#general',
@@ -148,14 +148,11 @@ void main() {
         forgetChat('home', chat, disk: disk, drafts: drafts, values: values);
     final closedAt = values.of(Setting.closedAtMs, server: 'home', chat: 'bob')
       ..value = 7;
-    final picked = File('${folder.path}/cat.png')..writeAsStringSync('cat');
+    final picked = File('${folder.path}/cat.txt')..writeAsStringSync('cat');
     drafts.write(
       'home',
       'bob',
-      Draft(
-        text: 'psst',
-        attachments: [await drafts.attach(picked, isKept: true)],
-      ),
+      Draft(text: 'psst', attachments: [await drafts.attach(picked)]),
       isKept: true,
     );
     of(Setting.pinnedChats).value = ['bob', '#tea'];

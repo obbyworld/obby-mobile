@@ -173,7 +173,7 @@ void main() {
     final history = await open();
     await server.stop();
     await session.state.until((state) => state.phase != .registered);
-    for (final text in ['one', 'two']) {
+    for (final text in ['one', '/raw QUIT']) {
       session.send(
         CommandSend(id: Session.newId(), target: '#tea', text: text),
       );
@@ -188,7 +188,7 @@ void main() {
     await history.sendAgain(failed);
     await soon(() => history.sends.singleOrNull?.failure != null);
     expect(history.sends.single.id, isNot(failed.id));
-    expect((history.sends.single.command as CommandSend).text, 'two');
+    expect((history.sends.single.command as CommandSend).text, '/raw QUIT');
   });
 
   test('finds a message that only the server has', () async {
