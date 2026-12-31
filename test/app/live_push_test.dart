@@ -215,7 +215,12 @@ void main() {
       ),
     ]);
     await stage.openWindow();
-    await tester.until(() => said('in the fridge').evaluate().isNotEmpty);
+    await tester.until(
+      () => [
+        'who has milk',
+        'in the fridge',
+      ].every((text) => said(text).evaluate().isNotEmpty),
+    );
     expect(said('the milk is'), findsOneWidget);
     expect(
       tester.getTopLeft(said('who has milk')).dy,

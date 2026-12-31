@@ -11,7 +11,7 @@ import 'package:obby_mobile/features/servers/server_tile.dart';
 import 'package:obby_mobile/ui/panes/list_divider.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 
-import 'live_app.dart';
+import '../let_work.dart';
 import 'saved_app.dart';
 
 void main() {
@@ -126,7 +126,7 @@ void main() {
     expect(find.byType(StoneTile), findsWidgets);
     expect(asked, isEmpty);
     await tester.tap(find.byTooltip('Refresh'));
-    await tester.until(() => asked.isNotEmpty);
+    await tester.letWorkUntil(() => asked.isNotEmpty);
     expect(asked, ['raw.githubusercontent.com']);
   });
 

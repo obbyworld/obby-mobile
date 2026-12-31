@@ -344,7 +344,9 @@ void main() {
     addTearDown(() => turn(.resumed));
     turn(.hidden);
     turn(.inactive);
-    await tester.until(() => hasJoined(server, '#tea'));
+    await tester.until(
+      () => server.clients.length == 2 && hasJoined(server, '#tea'),
+    );
     await tester.until(() => hasJoined(other, '#tea'));
     // After what we said just now.
     start = DateTime.timestamp();
