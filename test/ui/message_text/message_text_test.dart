@@ -16,17 +16,12 @@ void main() {
   final tapped = <String>[];
   setUp(tapped.clear);
 
-  MessageText message(
-    String text, {
-    PictureBuilder? emoji,
-    PictureBuilder? pictures,
-  }) => MessageText(
+  MessageText message(String text, {PictureBuilder? emoji}) => MessageText(
     parser.parse(text),
     onLink: (address, shownText) => tapped.add('$shownText > $address'),
     channelAction: (channel) =>
         channel == '#known' ? () => tapped.add(channel) : null,
     emoji: emoji,
-    pictures: pictures,
   );
 
   testWidgets('a tapped link reports its address and what it said', (
@@ -93,14 +88,14 @@ void main() {
     expect(tapped, ['example.org > https://example.org']);
   });
 
-  testWidgets('a picture without a drawing stays text', (tester) async {
-    const text = ':wave: ![cat](https://example.org/c.png)';
-    await pumpApp(
-      tester,
-      message(text, emoji: (_, _) => null, pictures: (_, _) => null),
-    );
+  testWidgets('a picture is a link in the text', (tester) async {
+    await pumpApp(tester, message('![cat](https://example.org/c.png)'));
     await tester.tapOnText(find.textRange.ofSubstring('cat'));
     expect(tapped, ['cat > https://example.org/c.png']);
+  });
+
+  testWidgets('an emoji without a drawing stays text', (tester) async {
+    await pumpApp(tester, message(':wave:', emoji: (_, _) => null));
     expect(find.textContaining(':wave:'), findsOneWidget);
 
     final drawn = <String>[];
@@ -109,10 +104,9 @@ void main() {
       return const SizedBox.square(dimension: 20);
     }
 
-    await pumpApp(tester, message(text, emoji: draw, pictures: draw));
-    expect(drawn, ['wave', 'https://example.org/c.png']);
+    await pumpApp(tester, message(':wave:', emoji: draw));
+    expect(drawn, ['wave']);
     expect(find.bySemanticsLabel(':wave:'), findsOneWidget);
-    expect(find.bySemanticsLabel('cat'), findsOneWidget);
   });
 
   testWidgets('no message brings its own picture or page', (tester) async {

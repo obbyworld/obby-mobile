@@ -20,6 +20,9 @@ const int _megabyte = 1024 * _kilobyte;
 /// What an address is wanted for. The same address can be fine as a picture in
 /// a message and refused as an emoji.
 enum MediaUse {
+  /// A picture in a message.
+  picture(20 * _megabyte, trustsProviders: true),
+
   /// Media in a message, provider thumbnails and map tiles.
   media(20 * _megabyte, trustsProviders: true),
 
@@ -40,6 +43,7 @@ enum MediaUse {
 
   bool _accepts(MediaFormat format) => switch (this) {
     media => format.kind != MediaKind.data,
+    picture ||
     avatar ||
     thumbnail ||
     previewImage ||
@@ -57,7 +61,8 @@ final class GateContext {
     Iterable<String> trustedOrigins = const [],
     String? typedHost,
     this.allowsLoopback = kDebugMode,
-  }) : typedHost = typedHost == null ? null : asciiHost(typedHost),
+  }) : chat = null,
+       typedHost = typedHost == null ? null : asciiHost(typedHost),
        _trustedOrigins = {
          for (final origin in trustedOrigins)
            if (ChatLink.parse(origin)
@@ -65,8 +70,22 @@ final class GateContext {
              link.contactUri.origin,
        };
 
+  new _in(this.chat, GateContext around)
+    : server = around.server,
+      level = around.level,
+      typedHost = around.typedHost,
+      allowsLoopback = around.allowsLoopback,
+      _trustedOrigins = around._trustedOrigins;
+
+  /// The same rules for a [chat] that may leave nothing behind. What it loads
+  /// is gone after [Gate.forgetChat], and after the next start.
+  GateContext untilClosed(String chat) => GateContext._in(chat, this);
+
   /// Keeps what one server made us load out of the reach of another one.
   final String server;
+
+  /// Set for a chat that may leave nothing behind.
+  final String? chat;
   final MediaLevel level;
 
   /// The host the reader entered for this server. It may be on their own
@@ -100,8 +119,10 @@ sealed class TrustedUrl {
   final GateContext _context;
 
   String get _address;
+  bool get isGranted;
 
-  _AddressKey get _key => (server: _context.server, address: _address);
+  MediaKey get _key =>
+      (server: _context.server, chat: _context.chat, address: _address);
 
   @override
   bool operator ==(Object other) =>
@@ -117,15 +138,14 @@ sealed class TrustedUrl {
   String toString() => 'TrustedUrl(${_use.name})';
 }
 
-typedef _AddressKey = ({String server, String address});
-
 final class _RemoteUrl extends TrustedUrl {
   const new(this.uri, super._use, super._context, {this.isGranted = false})
     : super._();
 
   final Uri uri;
 
-  /// The reader tapped this one address.
+  /// The reader tapped this one address, which counts for one request.
+  @override
   final bool isGranted;
 
   @override
@@ -139,6 +159,9 @@ final class _InlineImage extends TrustedUrl {
 
   @override
   final String _address;
+
+  @override
+  bool get isGranted => false;
 }
 
 enum LinkReason {

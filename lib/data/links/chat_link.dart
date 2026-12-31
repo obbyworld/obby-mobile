@@ -9,6 +9,9 @@ const _mailFields = {'subject', 'body'};
 const _passwordFields = {'password', 'pass', 'key'};
 const _longestName = 64;
 const _mostChannels = 10;
+const _pictureTypes = {
+  'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'heic', 'heif', //
+};
 
 final _unsafeCharacter = RegExp(r'[\s\\\x00-\x1f\x7f-\x9f]');
 final _channelName = RegExp(r'^[#&+!][^\s,:\x00-\x1f\x7f-\x9f]+$');
@@ -167,6 +170,17 @@ final class WebLink extends ExternalLink {
   @override
   bool get isLookalike =>
       contactUri.host.split('.').any((label) => label.startsWith('xn--'));
+
+  /// The end of the path, which the sender picked.
+  String get fileName {
+    final name = contactUri.path.split('/').last;
+    return percentDecoded(name) ?? name;
+  }
+
+  /// Whether the name says that this is a picture we can show. Only the content
+  /// tells for sure.
+  bool get namesPicture =>
+      _pictureTypes.contains(fileName.split('.').last.toLowerCase());
 }
 
 final class MailLink extends ExternalLink {

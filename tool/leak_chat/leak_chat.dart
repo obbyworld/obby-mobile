@@ -2,17 +2,21 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gated_image.dart';
+import 'package:obby_mobile/data/settings/media_rules.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
 import 'package:obby_mobile/features/chat/search/search_result.dart';
 import 'package:obby_mobile/features/chat/server_notice.dart';
+import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
 import 'leak_messages.dart';
@@ -23,14 +27,26 @@ class LeakChat extends StatelessWidget {
   new({
     required this.messages,
     required this.gate,
-    required this.gateContext,
+    required this.values,
     super.key,
   });
 
+  static const server = 'net';
+
   final List<LeakMessage> messages;
   final Gate gate;
-  final GateContext gateContext;
+  final ValueStore values;
   final _parser = MessageParser(linkLabel: ChatLink.labelOf);
+
+  /// Each message has an emoji pack of its own.
+  late final Map<String, ChatMedia> _media = {
+    for (final message in messages)
+      message.path: ChatMedia(
+        ServerMedia(values, gate, server)
+          ..usePacks(network: message.emojiPack, chats: const {}),
+        '#general',
+      ),
+  };
 
   @override
   Widget build(BuildContext context) => ListView.builder(
@@ -51,8 +67,6 @@ class LeakChat extends StatelessWidget {
         _lineOf(message, send: _refusedWith(message.text)),
         scope: _scopeOf(message),
       ),
-      for (final word in message.text.split(RegExp(r'\s')))
-        _image(_trusted(word, MediaUse.media)),
       _found(_lineOf(message).message, _scopeOf(message)),
     ],
   );
@@ -111,61 +125,56 @@ class LeakChat extends StatelessWidget {
     failure: jsonEncode(SendFailureRefused(code: '404', text: text).toJson()),
   );
 
-  ChatScope _scopeOf(LeakMessage message) => ChatScope(
-    target: '#general',
-    me: 'maya',
-    can: const Abilities(reply: true, react: true, unreact: true, delete: true),
-    send: (_) {},
-    sendAgain: (_) {},
-    forgetSend: (_) {},
-    onReply: (_) {},
-    recentEmoji: ValueNotifier(const []),
-    emojiTone: ValueNotifier(0),
-    fold: (name) => name,
-    personOf: (nick) => ValueNotifier(
-      Person(
-        nick: nick,
-        bot: false,
-        operator: false,
-        metadata: {'avatar': ?message.avatar, 'display-name': message.text},
+  ChatScope _scopeOf(LeakMessage message) {
+    final media = _media[message.path]!;
+    return ChatScope(
+      target: '#general',
+      me: 'maya',
+      can: const Abilities(
+        reply: true,
+        react: true,
+        unreact: true,
+        delete: true,
       ),
-    ),
-    parser: _parser,
-    avatars: (_, metadata, fallback) =>
-        _picture(_trusted(metadata['avatar'], MediaUse.avatar)) ?? fallback,
-    onReplyTo: (_) {},
-    onPerson: (_) {},
-    onIrcLink: (_) {},
-    previewImages: (_, address) =>
-        _picture(_trusted(address, MediaUse.previewImage)),
-    emoji: (_, _) => _picture(_emojiOf(message)),
-    pictures: (_, address) => _picture(_trusted(address, MediaUse.media)),
-  );
+      send: (_) {},
+      sendAgain: (_) {},
+      forgetSend: (_) {},
+      onReply: (_) {},
+      recentEmoji: ValueNotifier(const []),
+      emojiTone: ValueNotifier(0),
+      fold: (name) => name,
+      personOf: (nick) => ValueNotifier(
+        Person(
+          nick: nick,
+          bot: false,
+          operator: false,
+          metadata: {'avatar': ?message.avatar, 'display-name': message.text},
+        ),
+      ),
+      parser: _parser,
+      avatars: (_, metadata, fallback) =>
+          _avatarAt(metadata['avatar']) ?? fallback,
+      onReplyTo: (_) {},
+      onPerson: (_) {},
+      onIrcLink: (_) {},
+      messages: ValueNotifier([for (final it in messages) _lineOf(it).message]),
+      media: media.show,
+      loaderOf: media.loaderAt,
+      previewImages: media.previewImage,
+      emoji: media.emoji,
+    );
+  }
 
-  TrustedUrl? _trusted(String? address, MediaUse use) {
+  Widget? _avatarAt(String? address) {
     final link = address == null ? null : ChatLink.parse(address);
     if (link == null) return null;
-    return switch (decide(link, use, gateContext)) {
-      LoadIt(:final url) => url,
+    final rules = gateContextOf(values, server);
+    return switch (decide(link, MediaUse.avatar, rules)) {
+      LoadIt(:final url) => Image(
+        image: GatedImage(url, gate: gate, longestSide: 300),
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
       ShowLink() => null,
     };
   }
-
-  TrustedUrl? _emojiOf(LeakMessage message) {
-    final pack = _trusted(message.emojiPack, MediaUse.emojiPack);
-    if (pack == null) return null;
-    return switch (decideEmojiImage(message.emojiImage!, pack, gateContext)) {
-      LoadIt(:final url) => url,
-      ShowLink() => null,
-    };
-  }
-
-  Widget _image(TrustedUrl? url) => _picture(url) ?? const SizedBox.shrink();
-
-  Widget? _picture(TrustedUrl? url) => url == null
-      ? null
-      : Image(
-          image: GatedImage(url, gate: gate, longestSide: 300),
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-        );
 }

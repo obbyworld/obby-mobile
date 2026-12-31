@@ -4,13 +4,14 @@ import 'package:obby_mobile/data/links/open_link.dart';
 import 'package:obby_mobile/ui/message_text/open_link_dialog.dart';
 
 /// Opens an address from a message. It leaves the app only once the reader
-/// agreed.
+/// agreed. With [onLoad] they can have it in the chat.
 Future<void> openChatLink(
   BuildContext context,
   ValueChanged<ServerLink> onIrcLink,
   String address,
-  String shownText,
-) async {
+  String shownText, {
+  VoidCallback? onLoad,
+}) async {
   switch (ChatLink.parse(address)) {
     case null:
       return;
@@ -27,7 +28,7 @@ Future<void> openChatLink(
           hasLogin: link.hasLogin,
           isLookalike: link.isLookalike,
           isPlaintext: link.isPlaintext,
-        )),
+        ), onLoad: onLoad),
       );
       if (confirmed != null) await openLink(confirmed);
   }

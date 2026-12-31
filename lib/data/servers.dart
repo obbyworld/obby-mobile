@@ -3,6 +3,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -93,7 +94,9 @@ Future<void> forgetServer(
   required Drafts drafts,
   required SecretStore secrets,
   required ValueStore values,
+  required Gate gate,
 }) async {
+  await gate.forgetServer(server);
   final network = networkOf(values, server);
   if (!_isShared(values, server, network)) {
     for (final history in histories) {

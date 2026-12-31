@@ -12,15 +12,14 @@ const _listIndent = 16.0;
 
 /// The body of a message.
 ///
-/// It never loads anything. What a message names is drawn by [emoji] and
-/// [pictures], or stays a link.
+/// It never loads anything. An emoji with a name is drawn by [emoji], and a
+/// picture is a link.
 class MessageText extends StatefulWidget {
   const new(
     this.message, {
     required this.onLink,
     this.channelAction,
     this.emoji,
-    this.pictures,
     this.lead,
     this.tail,
     super.key,
@@ -40,7 +39,6 @@ class MessageText extends StatefulWidget {
   /// What a tap on a channel name does. A name without one is plain text.
   final VoidCallback? Function(String channel)? channelAction;
   final PictureBuilder? emoji;
-  final PictureBuilder? pictures;
 
   @override
   State<MessageText> createState() => _MessageTextState();
@@ -79,7 +77,6 @@ class _MessageTextState extends State<MessageText> {
       onLink: widget.onLink,
       channelAction: widget.channelAction,
       emoji: widget.emoji,
-      pictures: widget.pictures,
     );
     final blocks = message.blocks;
     return Column(

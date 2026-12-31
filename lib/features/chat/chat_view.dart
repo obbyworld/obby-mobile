@@ -49,7 +49,10 @@ class ChatView extends StatefulWidget {
     this.notices,
     this.previewImages,
     this.emoji,
-    this.pictures,
+    this.media,
+    this.loaderOf,
+    this.mediaChanges,
+    this.onClosed,
     this.channelAction,
     super.key,
   });
@@ -77,7 +80,12 @@ class ChatView extends StatefulWidget {
   final ValueChanged<String> onOpen;
   final PictureBuilder? previewImages;
   final PictureBuilder? emoji;
-  final PictureBuilder? pictures;
+  final MediaBuilder? media;
+  final VoidCallback? Function(String address)? loaderOf;
+
+  /// Tells when any of these builders gives something else.
+  final Listenable? mediaChanges;
+  final VoidCallback? onClosed;
   final VoidCallback? Function(String channel)? channelAction;
 
   @override
@@ -102,6 +110,7 @@ class _ChatViewState extends State<ChatView> {
     _values.of(Setting.mentionWords),
     _values.of(Setting.renderMarkdown),
     _values.of(Setting.swipeToReply),
+    ?widget.mediaChanges,
   ]);
   ChatHistory? _history;
   late final ReadState _read = ReadState(
@@ -115,6 +124,7 @@ class _ChatViewState extends State<ChatView> {
   late Widget Function(BuildContext context, ChatItem item) _builder;
   bool _isOnline = false;
   List<ChatItem> _items = const [];
+  final _messages = ValueNotifier<List<ChatMessage>>(const []);
 
   late final LiveValue<List<DayCount>> _days = LiveValue(
     const [],
@@ -181,6 +191,8 @@ class _ChatViewState extends State<ChatView> {
     _settings.removeListener(_onSetting);
     _history?.reader.dispose();
     _history?.dispose();
+    _messages.dispose();
+    widget.onClosed?.call();
     super.dispose();
   }
 
@@ -274,7 +286,7 @@ class _ChatViewState extends State<ChatView> {
   }
 
   void _onHistory() {
-    setState(() => _items = _newItems());
+    setState(_refreshItems);
     _followReader();
     if (_items.isNotEmpty &&
         !(_isInRange(_items.first) && _isInRange(_items.last))) {
@@ -304,8 +316,16 @@ class _ChatViewState extends State<ChatView> {
 
   void _onSetting() => setState(() {
     _refreshScope();
-    _items = _newItems();
+    _refreshItems();
   });
+
+  void _refreshItems() {
+    _items = _newItems();
+    _messages.value = [
+      for (final item in _items)
+        if (item is ChatLine) item.message,
+    ];
+  }
 
   /// This draws every row again.
   void _refreshScope() {
@@ -416,7 +436,9 @@ class _ChatViewState extends State<ChatView> {
       onIrcLink: widget.onIrcLink,
       previewImages: widget.previewImages,
       emoji: widget.emoji,
-      pictures: widget.pictures,
+      media: widget.media,
+      loaderOf: widget.loaderOf,
+      messages: _messages,
       channelAction: widget.channelAction,
       marksMentions: marksMentions,
       swipesToReply: _values.of(Setting.swipeToReply).value,

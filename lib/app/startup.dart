@@ -88,6 +88,7 @@ final class Startup extends ChangeNotifier {
         drafts: drafts,
         disk: disk,
         memory: memory,
+        gate: gate,
         networkChanges: _networkChanges,
       );
       void follow() => _followSessions(connections, disk);
@@ -118,6 +119,7 @@ final class Startup extends ChangeNotifier {
         session,
         values,
         disk.read,
+        gate,
         networks: BouncerNetworks(session, values, connections),
       );
     }

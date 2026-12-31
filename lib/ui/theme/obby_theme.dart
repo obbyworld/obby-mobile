@@ -96,10 +96,12 @@ ThemeData obbyTheme(Brightness brightness) {
         WidgetState.any: colors.raised,
       }),
       labelStyle: text.labelLarge!.copyWith(
-        color: WidgetStateColor.fromMap({
-          WidgetState.selected: colors.onAccent,
-          WidgetState.any: colors.text,
-        }),
+        // A color that is only a map cannot fade when the brightness changes.
+        color: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? colors.onAccent
+              : colors.text,
+        ),
       ),
       side: BorderSide.none,
       elevation: 0,

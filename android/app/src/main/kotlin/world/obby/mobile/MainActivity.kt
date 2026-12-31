@@ -8,10 +8,12 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.PersistableBundle
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     // Android closes a window and lets the process live, so we have to show the same
@@ -46,6 +48,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "world.obby.mobile/privacy")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "copyPicture" -> {
+                        copyPicture(call.arguments as String)
+                        result.success(null)
+                    }
                     "copyPrivately" -> {
                         copyPrivately(call.arguments as String)
                         result.success(null)
@@ -62,6 +68,12 @@ class MainActivity : FlutterActivity() {
 
     private fun applyHiding() {
         window.setFlags(if (isHidden) FLAG_SECURE else 0, FLAG_SECURE)
+    }
+
+    private fun copyPicture(path: String) {
+        val picture = FileProvider.getUriForFile(this, "$packageName.clipboard", File(path))
+        getSystemService(ClipboardManager::class.java)
+            .setPrimaryClip(ClipData.newUri(contentResolver, "", picture))
     }
 
     private fun copyPrivately(text: String) {

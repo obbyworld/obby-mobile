@@ -14,17 +14,24 @@ typedef LinkFacts = ({
 });
 
 /// Shows where a link really goes. True when the reader wants to open it.
-Future<bool> askToOpenLink(BuildContext context, LinkFacts link) async =>
+///
+/// With [onLoad] the reader can have the picture there in the chat.
+Future<bool> askToOpenLink(
+  BuildContext context,
+  LinkFacts link, {
+  VoidCallback? onLoad,
+}) async =>
     await showDialog<bool>(
       context: context,
-      builder: (_) => OpenLinkDialog(link),
+      builder: (_) => OpenLinkDialog(link, onLoad: onLoad),
     ) ??
     false;
 
 class OpenLinkDialog extends StatelessWidget {
-  const new(this.link, {super.key});
+  const new(this.link, {this.onLoad, super.key});
 
   final LinkFacts link;
+  final VoidCallback? onLoad;
 
   @override
   Widget build(BuildContext context) {
@@ -81,6 +88,14 @@ class OpenLinkDialog extends StatelessWidget {
           onPressed: () => Navigator.pop(context, false),
           child: Text(l10n.cancel),
         ),
+        if (onLoad case final onLoad?)
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context, false);
+              onLoad();
+            },
+            child: Text(l10n.linkLoad),
+          ),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
           child: Text(l10n.linkOpen),

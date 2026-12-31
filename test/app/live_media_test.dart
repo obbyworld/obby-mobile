@@ -1,0 +1,161 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/startup.dart';
+import 'package:obby_mobile/data/settings/app_folders.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/media/chat_picture.dart';
+
+import '../data/net/sample_files.dart';
+import '../engine/engine_fixture.dart';
+import '../engine/scripted_server.dart';
+import '../features/chat/history_server.dart';
+import 'live_app.dart';
+
+void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => FlutterSecureStoragePlatform.instance = LockableKeyStore());
+
+  testWidgets('a chat shows the pictures and the emoji of its file host, '
+      'without asking twice', (tester) async {
+    final asked = <String>[];
+    final host = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => host.close(force: true));
+    host.defaultResponseHeaders.clear();
+    host.listen((request) {
+      asked.add(request.uri.path);
+      request.response.add(
+        request.uri.path == '/pack.json'
+            ? '{"emoji": {"wave": {"url": "wave.png"}}}'.codeUnits
+            : onePixelPng,
+      );
+      unawaited(request.response.close());
+    });
+    final files = 'http://127.0.0.1:${host.port}';
+    final tea = HistoryServer()..add(1);
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: (client, line) {
+        if (line.startsWith('USER')) {
+          client.say(
+            ':irc.test 005 maya draft/FILEHOST=$files '
+            'draft/EMOJI=$files/pack.json :are supported',
+          );
+        }
+        return tea.answer(client, line);
+      },
+    );
+    final folders = await phoneOn(
+      server.port,
+      change: (values) =>
+          values.of(Setting.openChat, server: 'one').value = '#tea',
+    );
+    int shown() => tester
+        .widgetList<RawImage>(find.byType(RawImage))
+        .where((it) => it.image != null)
+        .length;
+
+    await tester.open(folders);
+    await tester.until(() => hasJoined(server, '#tea'));
+    server.clients.last
+      ..say('@msgid=p :bob!u@h PRIVMSG #tea :$files/a.png')
+      ..say('@msgid=e :bob!u@h PRIVMSG #tea :hello :wave:');
+    await tester.until(() => shown() == 2);
+    expect(find.byType(ChatPicture), findsOne);
+    expect(find.byType(SmallPicture), findsOne);
+    expect(asked, unorderedEquals(['/a.png', '/pack.json', '/wave.png']));
+    await tester.leave();
+  });
+
+  group('no picture stays behind', () {
+    late HttpServer host;
+    late ScriptedServer server;
+    late AppFolders folders;
+
+    setUp(() async {
+      host = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => host.close(force: true));
+      host.defaultResponseHeaders.clear();
+      host.listen((request) {
+        request.response.add(onePixelPng);
+        unawaited(request.response.close());
+      });
+      final tea = HistoryServer()..add(1);
+      server = await ScriptedServer.start(
+        offers: HistoryServer.offers,
+        answer: (client, line) {
+          if (line.startsWith('USER')) {
+            client.say(
+              ':irc.test 005 maya draft/FILEHOST=http://127.0.0.1:${host.port} '
+              ':are supported',
+            );
+          }
+          return tea.answer(client, line);
+        },
+      );
+    });
+
+    List<File> pictures() {
+      final media = Directory('${folders.noBackup.path}/media');
+      return media.existsSync()
+          ? media.listSync(recursive: true).whereType<File>().toList()
+          : const [];
+    }
+
+    Future<Startup> showPicture(
+      WidgetTester tester, {
+      required bool keepsHistory,
+    }) async {
+      folders = await phoneOn(
+        server.port,
+        change: (values) => values
+          ..of(Setting.openChat, server: 'one').value = '#tea'
+          ..of(Setting.keepHistory).value = keepsHistory,
+      );
+      await tester.open(folders);
+      await tester.until(() => hasJoined(server, '#tea'));
+      server.clients.last.say(
+        '@msgid=p :bob!u@h PRIVMSG #tea :http://127.0.0.1:${host.port}/a.png',
+      );
+      await tester.until(() => pictures().isNotEmpty);
+      return tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    }
+
+    testWidgets('of a server that is deleted', (tester) async {
+      final startup = await showPicture(tester, keepsHistory: true);
+      await tester.runAsync(() => startup.connections!.forget('one'));
+      expect(pictures(), isEmpty);
+      await tester.leave();
+    });
+
+    testWidgets('of a chat that is cleared', (tester) async {
+      final startup = await showPicture(tester, keepsHistory: true);
+      final connections = startup.connections!;
+      await tester.runAsync(() => connections.clearChat('one', '#tea'));
+      expect(pictures(), isEmpty);
+      final chat = connections['one']!.timelineOf('#tea');
+      expect((await chat.newest()).messages, isEmpty);
+      await tester.leave();
+    });
+
+    testWidgets('when everything is cleared', (tester) async {
+      final startup = await showPicture(tester, keepsHistory: true);
+      await tester.runAsync(startup.connections!.clearEverything);
+      expect(pictures(), isEmpty);
+      await tester.leave();
+    });
+
+    testWidgets('of a chat without a history when it closes', (tester) async {
+      final startup = await showPicture(tester, keepsHistory: false);
+      await tester.pumpWidget(const SizedBox());
+      await tester.until(() => pictures().isEmpty);
+      await startup.close();
+      await startup.values.file.save();
+    });
+  });
+}

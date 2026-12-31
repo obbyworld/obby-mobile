@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
@@ -183,6 +185,21 @@ void main() {
       await retrying.fetch(trusted('$_files/a.png'));
       expect(canary.requests, hasLength(1));
     });
+  });
+
+  test('a picture that turns out to be a film ends at once', () async {
+    canary.answer = (request) {
+      request.response
+        ..headers.set('content-type', 'video/mp4')
+        ..headers.set('content-length', '${30 << 20}')
+        ..add(bytesOf([big32(16), 'ftypisom', List.filled(1 << 20, 0)]));
+      return Completer<void>().future;
+    };
+    final url = trusted('$_files/a.png', use: MediaUse.picture);
+    expect(
+      await failureOf(url).timeout(const Duration(seconds: 2)),
+      GateFailure.wrongType,
+    );
   });
 
   group('a redirect is decided like a link in a message', () {
@@ -537,9 +554,67 @@ void main() {
       expect(await failureOf(url), GateFailure.noFile);
       expect(await failureOf(url), GateFailure.noFile);
       expect(canary.requests, hasLength(1));
-      expect(await failureOf(tapped('$_files/a.png')), GateFailure.noFile);
-      expect(canary.requests, hasLength(2), reason: 'a tap tries again');
     });
+
+    group('that the reader tapped is asked for once', () {
+      const address = 'https://stranger.example.test/a.png';
+
+      test('whatever comes back', () async {
+        for (final status in [404, 503]) {
+          canary
+            ..forget()
+            ..answer = (request) => request.response.statusCode = status;
+          final url = tapped(address);
+          final failure = await failureOf(url);
+          expect(failure, isNotNull);
+          for (var round = 0; round < 5; round++) {
+            expect(await failureOf(url), failure);
+          }
+          expect(canary.requests, hasLength(1));
+          gate.askAgain(url);
+          expect(await failureOf(url), failure);
+          expect(canary.requests, hasLength(2), reason: 'a new tap');
+          gate.askAgain(url);
+        }
+      });
+
+      test('also after the file is gone', () async {
+        final file = await gate.fetch(tapped(address));
+        await gate.fetch(tapped(address));
+        await file.file.delete();
+        expect(await failureOf(tapped(address)), GateFailure.notHere);
+        expect(canary.requests, hasLength(1));
+        gate.askAgain(tapped(address));
+        await gate.fetch(tapped(address));
+        expect(canary.requests, hasLength(2));
+      });
+
+      test('and goes on when it leaves the screen', () async {
+        final hold = Completer<void>();
+        canary.answer = (request) async {
+          await hold.future;
+          request.response.add(onePixelPng);
+        };
+        final first = gate.fetch(tapped(address));
+        gate.leave(tapped(address));
+        hold.complete();
+        await first;
+        await gate.fetch(tapped(address));
+        expect(canary.requests, hasLength(1));
+      });
+    });
+
+    for (final status in [408, 429, 500]) {
+      test('that answers $status is tried again soon', () async {
+        gate = newGate(times: _quick);
+        canary.answer = (request) => request.response.statusCode = status;
+        final url = trusted('$_files/a.png');
+        expect(await failureOf(url), GateFailure.unreachable);
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        expect(await failureOf(url), GateFailure.unreachable);
+        expect(canary.requests, hasLength(2));
+      });
+    }
 
     test('that was unreachable is tried again soon', () async {
       var isDown = true;
@@ -598,6 +673,101 @@ void main() {
     expect(canary.requests, hasLength(12));
   });
 
+  group('a load that is left', () {
+    late Completer<void> hold;
+    setUp(() {
+      hold = Completer();
+      canary.answer = (request) async {
+        await hold.future;
+        request.response.add(onePixelPng);
+      };
+    });
+
+    Future<void> untilAsked(int times) async {
+      while (canary.requests.length < times) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    test('gives its turn to the next one', () async {
+      final [first, second, third] = [
+        for (var i = 0; i < 3; i++) trusted('$_files/$i'),
+      ];
+      final left = failureOf(first);
+      final shown = failureOf(second);
+      final next = failureOf(third);
+      await untilAsked(2);
+      gate.leave(first);
+      expect(await left, GateFailure.cancelled);
+      await untilAsked(3);
+      hold.complete();
+      expect(await Future.wait([shown, next]), [null, null]);
+      expect(await failureOf(first), isNull);
+    });
+
+    test('goes on while somebody else waits for it', () async {
+      final url = trusted('$_files/a');
+      final all = [failureOf(url), failureOf(url)];
+      await untilAsked(1);
+      gate.leave(url);
+      hold.complete();
+      expect(await Future.wait(all), [null, null]);
+      expect(canary.requests, hasLength(1));
+    });
+  });
+
+  test('a load tells how far it is', () async {
+    canary.answer = (request) async {
+      final response = request.response
+        ..bufferOutput = false
+        ..contentLength = 1000
+        ..add(bytesOf([onePixelPng, List.filled(600 - onePixelPng.length, 0)]));
+      await response.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      response.add(List.filled(400, 0));
+    };
+    final told = <(int, int?)>[];
+    await gate.fetch(
+      trusted('$_files/a'),
+      onProgress: (received, total) => told.add((received, total)),
+    );
+    expect(told.last, (1000, 1000));
+  });
+
+  group('a picture is measured when it is here', () {
+    for (final (name, bytes, size) in [
+      ('as it is', gif(300, 200), const Size(300, 200)),
+      ('the way up it was taken', turnedJpeg, const Size(4, 8)),
+      ('unless this device cannot open it', png(3, 2), null),
+    ]) {
+      test(name, () async {
+        canary.answer = (request) => request.response.add(bytes);
+        final url = trusted('$_files/a');
+        expect(gate.sizeOf(url), isNull);
+        await gate.fetch(url);
+        expect(gate.sizeOf(url), size);
+        gate.close();
+        gate = newGate();
+        await gate.fetch(url);
+        expect(gate.sizeOf(url), size);
+        expect(canary.requests, hasLength(1));
+      });
+    }
+  });
+
+  test('an emoji pack is asked for again, and the old one helps out', () async {
+    final url = trusted('$_files/pack.json', use: MediaUse.emojiPack);
+    Future<String> read() async =>
+        utf8.decode(await (await gate.fetch(url)).readBytes());
+    var pack = '{"emoji":1}';
+    canary.answer = (request) => request.response.write(pack);
+    expect(await read(), pack);
+    pack = '{"emoji":2}';
+    expect(await read(), pack);
+    canary.answer = (request) => request.response.statusCode = 500;
+    expect(await read(), pack);
+  });
+
   group('the cache', () {
     test('drops the file used longest ago when it is full', () async {
       gate = newGate(mostCachedBytes: onePixelPng.length * 2);
@@ -624,6 +794,42 @@ void main() {
       expect(canary.requests, isEmpty);
     });
 
+    group('of a chat that may leave nothing behind', () {
+      GateContext secret(String chat, {String server = 'net'}) =>
+          at(MediaLevel.safe, server: server).untilClosed(chat);
+      List<File> files() =>
+          folder.listSync(recursive: true).whereType<File>().toList();
+
+      test('is gone when the chat closes', () async {
+        await gate.fetch(trusted('$_files/a'));
+        await gate.fetch(trusted('$_files/a', context: secret('#tea')));
+        await gate.fetch(trusted('$_files/a', context: secret('#milk')));
+        expect(files(), hasLength(3));
+        await gate.forgetChat('net', '#tea');
+        expect(files(), hasLength(2));
+        canary.forget();
+        await gate.fetch(trusted('$_files/a', context: secret('#milk')));
+        expect(canary.requests, isEmpty);
+        await gate.fetch(trusted('$_files/a', context: secret('#tea')));
+        expect(canary.requests, hasLength(1));
+      });
+
+      test('is gone at the next start', () async {
+        await gate.fetch(trusted('$_files/a'));
+        await gate.fetch(trusted('$_files/b', context: secret('#tea')));
+        final restarted = newGate();
+        addTearDown(restarted.close);
+        await restarted.fetch(trusted('$_files/a'));
+        expect(files(), hasLength(1));
+      });
+
+      test('is gone with the server', () async {
+        await gate.fetch(trusted('$_files/a', context: secret('#tea')));
+        await gate.forgetServer('net');
+        expect(files(), isEmpty);
+      });
+    });
+
     test('survives the system clearing its folder', () async {
       final kept = await gate.fetch(trusted('$_files/a'));
       await kept.file.delete();
@@ -634,7 +840,10 @@ void main() {
     test('drops downloads that never finished', () async {
       await File('${folder.path}/7.part').writeAsString('half');
       final cache = MediaCache(folder, mostBytes: 100);
-      expect(await cache.find('net', 'x'), isNull);
+      expect(
+        await cache.find((server: 'net', chat: null, address: 'x')),
+        isNull,
+      );
       expect(folder.listSync(), isEmpty);
     });
   });

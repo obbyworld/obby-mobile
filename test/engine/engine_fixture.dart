@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
@@ -103,6 +104,9 @@ final class Phone {
   final HistoryStore memory;
   final StreamController<void> networkChanges = StreamController.broadcast();
   late ValueStore values = ValueStore.open(File('${folder.path}/values.json'));
+  late final Gate gate = Gate(
+    cacheDirectory: Directory('${folder.path}/media'),
+  );
   Connections? _connections;
 
   void addServer(
@@ -145,6 +149,7 @@ final class Phone {
     drafts: openDrafts(),
     disk: disk,
     memory: memory,
+    gate: gate,
     networkChanges: networkChanges.stream,
   );
 

@@ -1,7 +1,7 @@
 import 'package:obby_mobile/data/links/chat_link.dart';
 
 enum GateFailure {
-  /// No route, no such host, or the connection broke.
+  /// No route, no such host, a broken connection, or a host in trouble.
   unreachable,
   timedOut,
   badCertificate,
@@ -19,6 +19,9 @@ enum GateFailure {
 
   /// The device has no room for the file.
   notSaved,
+
+  /// The reader tapped it, and the one request that allows is used up.
+  notHere,
   cancelled;
 
   /// Whether the same request may work a moment later.

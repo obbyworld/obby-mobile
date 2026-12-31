@@ -125,6 +125,7 @@ void main() {
         onReplyTo: base.onReplyTo,
         onPerson: base.onPerson,
         onIrcLink: base.onIrcLink,
+        messages: base.messages,
       ),
     );
     expect(find.text('Ada'), findsNothing);

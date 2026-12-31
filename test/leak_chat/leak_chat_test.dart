@@ -6,9 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/preview_card.dart';
 import 'package:obby_mobile/features/chat/reactions_bar.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
+import 'package:obby_mobile/features/media/chat_picture.dart';
+import 'package:obby_mobile/features/media/message_media.dart';
+import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
@@ -19,6 +25,7 @@ import '../../tool/leak_chat/canary.dart';
 import '../../tool/leak_chat/leak_chat.dart';
 import '../../tool/leak_chat/leak_messages.dart';
 import '../../tool/leak_chat/network_watch.dart';
+import '../data/net/sample_files.dart';
 
 const _fileHost = 'https://files.example.test';
 
@@ -34,7 +41,10 @@ void main() {
   setUp(() async {
     canary = await Canary.start();
     folder = await Directory.systemTemp.createTemp('leak');
-    gate = Gate(cacheDirectory: folder, network: canary.network);
+    gate = Gate(
+      cacheDirectory: Directory('${folder.path}/cache'),
+      network: canary.network,
+    );
     watch = NetworkWatch();
     opened.clear();
     copies = 0;
@@ -59,6 +69,13 @@ void main() {
     await folder.delete(recursive: true);
   });
 
+  ValueStore valuesWith(MediaLevel level) {
+    final values = ValueStore.open(File('${folder.path}/values.json'));
+    values.of(Setting.mediaLevel).value = level;
+    values.of(Setting.fileHosts, server: LeakChat.server).value = [_fileHost];
+    return values;
+  }
+
   /// Lets files, name lookups and sockets make progress, which a widget test
   /// otherwise holds still.
   Future<void> settle(WidgetTester tester) async {
@@ -70,9 +87,18 @@ void main() {
     }
   }
 
+  Future<void> hearSomething(WidgetTester tester) async {
+    for (var round = 0; canary.requests.isEmpty && round < 100; round++) {
+      await settle(tester);
+    }
+    expect(canary.requests, isNotEmpty);
+  }
+
   Future<void> stopLoading(WidgetTester tester) async {
     gate.close();
     await settle(tester);
+    // The loads and connections that were open hold timers of up to a minute.
+    await tester.pump(const Duration(minutes: 1));
   }
 
   Future<void> show(WidgetTester tester, Widget chat) async {
@@ -113,6 +139,12 @@ void main() {
       );
       await settle(tester);
       final text = find.descendant(of: row, matching: find.byType(MessageText));
+      final said = find.descendant(
+        of: find.descendant(of: row, matching: find.byType(ChatRow)).first,
+        matching: find.byWidgetPredicate(
+          (it) => it is MessageText || it is MessageMedia,
+        ),
+      );
 
       for (final link in linksIn(tester, text)) {
         await tester.tapAt(link);
@@ -122,11 +154,16 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pump(const Duration(milliseconds: 300));
       }
-      for (final part in [ReplyQuote, PreviewCard, ReactionsBar]) {
-        await tester.tap(
-          find.descendant(of: row, matching: find.byType(part)).first,
-        );
-        await tester.pump(const Duration(milliseconds: 300));
+      for (final part in [ReplyQuote, PreviewCard, ReactionsBar, ChatPicture]) {
+        final found = find.descendant(of: row, matching: find.byType(part));
+        if (found.evaluate().isEmpty) continue;
+        await tester.tap(found.first);
+        await settle(tester);
+        if (find.byType(PictureViewer).evaluate().isNotEmpty) {
+          await tester.tap(find.byTooltip('Close viewer'));
+          await settle(tester);
+          continue;
+        }
         if (find.byType(OpenLinkDialog).evaluate().isEmpty) continue;
         await tester.tap(find.text('Cancel'));
         await tester.pump(const Duration(milliseconds: 300));
@@ -141,12 +178,12 @@ void main() {
         await tester.tap(find.byWidget(copy.widget));
         await tester.pump(const Duration(seconds: 3));
       }
-      await tester.ensureVisible(text.first);
+      await tester.ensureVisible(said.first);
       await tester.pump();
 
       for (final action in ['Copy link', 'Copy', 'Select text']) {
         await tester.longPressAt(
-          tester.getTopLeft(text.first) + const Offset(8, 8),
+          tester.getTopLeft(said.first) + const Offset(8, 8),
         );
         await tester.pump(const Duration(milliseconds: 400));
         await tester.tap(switch (find.text(action)) {
@@ -181,15 +218,7 @@ void main() {
       final messages = leakMessages(originOf);
       await show(
         tester,
-        LeakChat(
-          messages: messages,
-          gate: gate,
-          gateContext: GateContext(
-            server: 'net',
-            level: level,
-            trustedOrigins: const [_fileHost],
-          ),
-        ),
+        LeakChat(messages: messages, gate: gate, values: valuesWith(level)),
       );
       expect(await useChat(tester, messages), greaterThan(20));
       expect(copies, greaterThan(messages.length ~/ 2));
@@ -211,17 +240,71 @@ void main() {
       LeakChat(
         messages: messages,
         gate: gate,
-        gateContext: GateContext(
-          server: 'net',
-          level: MediaLevel.trustedSources,
-          trustedOrigins: const [_fileHost],
-        ),
+        values: valuesWith(MediaLevel.trustedSources),
       ),
     );
+    // What leaves the screen stops loading, so the first ones get their time.
+    await hearSomething(tester);
     await useChat(tester, messages);
     await stopLoading(tester);
-    expect(canary.requests, isNotEmpty);
     expect(canary.lookups.toSet(), {'files.example.test'});
+  });
+
+  testWidgets('the viewer leads past what may not load', (tester) async {
+    canary.answer = (request) => request.response.add(onePixelPng);
+    final messages = leakMessages(
+      (path) => path == 'image' || path == 'heading' ? _fileHost : named(path),
+    );
+    await show(
+      tester,
+      LeakChat(
+        messages: messages,
+        gate: gate,
+        values: valuesWith(MediaLevel.trustedSources),
+      ),
+    );
+    await hearSomething(tester);
+    await settle(tester);
+    await tester.tap(find.byType(ChatPicture).first);
+    await settle(tester);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next image'));
+    await settle(tester);
+    expect(find.text('2 / 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open Link'));
+    await settle(tester);
+    expect(find.byType(OpenLinkDialog), findsOneWidget);
+    expect(opened, isEmpty);
+    expect(canary.lookups.toSet(), {'files.example.test'});
+    await stopLoading(tester);
+  });
+
+  testWidgets('a list of emoji cannot name a stranger', (tester) async {
+    canary.answer = (request) => request.response.write(
+      '{"emoji": {"wave": {"url": "https://evil.example.test/a.png"}}}',
+    );
+    await show(
+      tester,
+      LeakChat(
+        messages: [
+          ...leakMessages((path) => _fileHost)
+              .where((it) => it.path == 'emoji'),
+        ],
+        gate: gate,
+        values: valuesWith(MediaLevel.trustedSources),
+      ),
+    );
+    bool hasPack() => folder
+        .listSync(recursive: true)
+        .any((it) => it.path.endsWith('.json') && it.path.contains('/cache/'));
+    for (var round = 0; !hasPack() && round < 100; round++) {
+      await settle(tester);
+    }
+    expect(hasPack(), isTrue);
+    await settle(tester);
+    expect(canary.requests.map((it) => it.path), ['/pack.json']);
+    expect(canary.lookups, ['files.example.test']);
+    await stopLoading(tester);
   });
 
   group('the canary would notice', () {
@@ -232,7 +315,7 @@ void main() {
         LeakChat(
           messages: messages,
           gate: gate,
-          gateContext: GateContext(server: 'net', level: MediaLevel.external),
+          values: valuesWith(MediaLevel.external),
         ),
       );
       await useChat(tester, messages);

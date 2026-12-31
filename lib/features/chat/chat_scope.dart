@@ -1,10 +1,23 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
+import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 import 'package:obby_mobile/ui/message_text/piece_spans.dart';
+
+/// Shows [message] with what it links to. [text] is what it says, and [preview]
+/// what the server found at its first link.
+typedef MediaBuilder = Widget Function(
+  BuildContext context,
+  ChatMessage message,
+  ParsedMessage parsed,
+  ChatScope scope, {
+  required Widget text,
+  Widget? preview,
+});
 
 /// What every row of a chat needs beside its message. A new one builds all rows
 /// again, so it changes only with the chat, our nick or a setting.
@@ -27,9 +40,11 @@ final class ChatScope {
     required this.onReplyTo,
     required this.onPerson,
     required this.onIrcLink,
+    required this.messages,
     this.previewImages,
     this.emoji,
-    this.pictures,
+    this.media,
+    this.loaderOf,
     this.channelAction,
     this.marksMentions = true,
     this.swipesToReply = false,
@@ -68,7 +83,14 @@ final class ChatScope {
   /// Draws the image of a link preview, or returns null when it may not load.
   final PictureBuilder? previewImages;
   final PictureBuilder? emoji;
-  final PictureBuilder? pictures;
+  final MediaBuilder? media;
+
+  /// Shows what is at an address in the chat from now on, or null when there is
+  /// nothing more to show.
+  final VoidCallback? Function(String address)? loaderOf;
+
+  /// The messages we have in memory, oldest first.
+  final ValueListenable<List<ChatMessage>> messages;
   final VoidCallback? Function(String channel)? channelAction;
   final bool marksMentions;
 

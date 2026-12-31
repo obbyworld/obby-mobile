@@ -77,6 +77,16 @@ final _guarded = <_Guard>[
     example: 'link.contactUri',
   ),
   (
+    name: RegExp('package:(gal|share_plus)/'),
+    homes: ['lib/data/media/hand_over.dart'],
+    example: "import 'package:gal/gal.dart';",
+  ),
+  (
+    name: RegExp(r'\bwrite\s*\.clear(Chat|Everything|Server)\b'),
+    homes: ['lib/data/servers.dart', 'lib/engine/connections.dart'],
+    example: 'store.write.clearChat(chat)',
+  ),
+  (
     name: RegExp(r'package:url_launcher|\blaunchUrl(String)?\b'),
     homes: ['lib/data/links/open_link.dart'],
     example: 'launchUrl(uri)',

@@ -33,6 +33,11 @@ import UniformTypeIdentifiers
       name: "world.obby.mobile/privacy", binaryMessenger: messenger
     ).setMethodCallHandler { call, result in
       switch (call.method, call.arguments) {
+      case ("copyPicture", let path as String):
+        guard let png = FileManager.default.contents(atPath: path) else {
+          return result(FlutterError(code: "no_picture", message: nil, details: nil))
+        }
+        UIPasteboard.general.setData(png, forPasteboardType: UTType.png.identifier)
       case ("copyPrivately", let text as String):
         Self.copyPrivately(text)
       case ("hideFromCapture", let isHidden as Bool):
