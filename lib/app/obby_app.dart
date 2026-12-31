@@ -215,12 +215,15 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       supportedLocales: L10n.supportedLocales,
       localeListResolutionCallback: resolveLocale,
       routerConfig: _router,
-      builder: (context, shell) => startup == null
-          ? _Unreadable(() => setState(_start))
-          : SmallWindow(
-              startup.player,
-              child: SystemControls(startup.player, child: shell!),
-            ),
+      builder: (context, shell) => AnnotatedRegion(
+        value: Theme.of(context).appBarTheme.systemOverlayStyle!,
+        child: startup == null
+            ? _Unreadable(() => setState(_start))
+            : SmallWindow(
+                startup.player,
+                child: SystemControls(startup.player, child: shell!),
+              ),
+      ),
     );
     return startup == null
         ? app(.system)

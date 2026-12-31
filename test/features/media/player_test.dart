@@ -58,6 +58,32 @@ void main() {
     expect(rig.players.isPlaying, isTrue);
   });
 
+  testMedia('a sound can be paused while the player reads', (
+    tester,
+    rig,
+  ) async {
+    rig.serve('/a.mp3', _mp3);
+    await rig.show(tester, [demoMessage('iris', '$files/a.mp3')]);
+    await play(tester, rig);
+    Future<void> read({required bool isReading}) async {
+      rig.players.read(isReading: isReading);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await read(isReading: true);
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+    expect(find.byTooltip('Play'), findsOne);
+    await read(isReading: false);
+    expect(find.byTooltip('Play'), findsOne);
+
+    await tester.tap(find.byTooltip('Play'));
+    await read(isReading: true);
+    await read(isReading: false);
+    expect(find.byTooltip('Pause'), findsOne);
+  });
+
   testMedia('a voice message is called that, and other files by their name', (
     tester,
     rig,
