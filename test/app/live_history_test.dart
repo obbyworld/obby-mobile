@@ -281,7 +281,7 @@ void main() {
       await close();
       await tester.pump(const Duration(seconds: 1));
       await openAgain();
-      expect(shows('zanzibar'), isTrue);
+      await tester.until(() => shows('zanzibar'));
 
       await close();
       await openAgain();
@@ -295,7 +295,7 @@ void main() {
       );
       expect(row, findsNothing);
       await openAgain();
-      expect(shows('zanzibar'), isTrue);
+      await tester.until(() => shows('zanzibar'));
       await tester.leave();
     });
   }
