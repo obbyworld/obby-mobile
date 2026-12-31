@@ -291,7 +291,9 @@ final class ServerNews {
 
   void _onEvent(ObbyEvent event) {
     if (event is ObbyEventRegistered) _isGreeting = true;
-    if (noticeOf(event, isGreeting: _isGreeting) case final notice?) {
+    final isShown = event is ObbyEventChannelListFailed && channels.isShown;
+    if (noticeOf(event, isGreeting: _isGreeting) case final notice?
+        when !isShown) {
       _addNotice(notice);
     }
     if (event is ObbyEventMessageOfTheDay) _isGreeting = false;

@@ -87,6 +87,9 @@ final class ChannelDirectory extends ChangeNotifier {
   Map<ChannelFilter, String> get filters => _filters;
   Map<ChannelFilter, String> _filters = const {};
 
+  /// Whether a page shows what comes of it.
+  bool get isShown => hasListeners;
+
   /// Called for a list that the reader asked for with a typed command.
   VoidCallback? onTyped;
 
