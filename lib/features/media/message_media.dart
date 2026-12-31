@@ -163,11 +163,7 @@ class MessageMedia extends StatelessWidget {
           if (it.kind != MediaKind.image)
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: Semantics(
-                container: true,
-                label: calledIn(it),
-                child: _buildPlayer(context, it),
-              ),
+              child: _buildPlayer(context, it),
             ),
         if (!found.any((it) => it.link.address == _previewed)) ?preview,
       ],
@@ -297,7 +293,7 @@ class MessageMedia extends StatelessWidget {
         );
       },
     );
-    return ListenableBuilder(
+    final box = ListenableBuilder(
       listenable: player,
       builder: (context, _) {
         final state = player.stateOf(playable);
@@ -316,6 +312,7 @@ class MessageMedia extends StatelessWidget {
             : PlayerSight(playable, player: player, child: view);
       },
     );
+    return Semantics(container: true, label: calledIn(it), child: box);
   }
 
   Widget _build(BuildContext context, LinkedMedia picture, PictureShape shape) {

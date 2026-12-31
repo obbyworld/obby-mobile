@@ -175,6 +175,7 @@ void main() {
       rig.encrypted('voice-message-1.mp3', _mp3, mime: 'audio/mpeg'),
     ]);
     expect(find.text('Voice message'), findsOne);
+    expect(find.bySemanticsLabel(RegExp('voice-message-1.mp3')), findsOne);
     expect(rig.canary.heardNothing, isTrue);
     await tester.tap(find.byTooltip('Play'));
     await rig.until(tester, () => rig.players.isPlaying);
