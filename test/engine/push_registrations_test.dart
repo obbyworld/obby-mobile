@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obby_client/types.dart';
+import 'package:obby_client/types.dart' hide Secret;
+import 'package:obby_mobile/data/secrets/secret.dart';
+import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/push_registrations.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -132,10 +134,16 @@ final class _Stage {
     await settle();
   }
 
+  /// The store writes one secret after the other, so what is on its way there
+  /// has arrived when it took ours.
   Future<void> settle() async {
     for (var turn = 0; turn < 5; turn++) {
       await tester.pump(const Duration(milliseconds: 5));
       await pumpEventQueue();
+      await phone.secrets.save(
+        const SecretId('another', .channelKey),
+        const Secret('sesame'),
+      );
     }
   }
 

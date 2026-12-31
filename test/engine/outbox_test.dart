@@ -593,12 +593,12 @@ void main() {
 
   test('a token that no header can carry stops only its message', () async {
     await start(onToken: ':irc.test TOKEN GENERATE FILEHOST $_files :to\x01k');
-    for (final name in ['a.png', 'b.png']) {
-      session.outbox.send(
-        '#tea',
+    final drafts = [
+      for (final name in ['a.png', 'b.png'])
         Draft(text: name, attachments: [await attach(name)]),
-        isKept: true,
-      );
+    ];
+    for (final draft in drafts) {
+      session.outbox.send('#tea', draft, isKept: true);
     }
     await settled();
     expect(session.outbox.problemIn('#tea'), isA<UploadFailed>());

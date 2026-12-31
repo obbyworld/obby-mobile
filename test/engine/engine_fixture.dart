@@ -266,7 +266,7 @@ extension SessionHelpers on Session {
   Future<void> untilSaved(
     String chat,
     bool Function(List<String> texts) isRight,
-  ) => _soon(() async => isRight(await texts(chat)));
+  ) => soon(() async => isRight(await texts(chat)));
 }
 
 extension Until<T> on ValueListenable<T> {
@@ -274,15 +274,13 @@ extension Until<T> on ValueListenable<T> {
     bool Function(T value) isRight, {
     Duration patience = const Duration(seconds: 25),
   }) async {
-    await _soon(() async => isRight(value), patience);
+    await soon(() => isRight(value), patience);
     return value;
   }
 }
 
-Future<void> soon(bool Function() isRight) => _soon(() async => isRight());
-
-Future<void> _soon(
-  Future<bool> Function() isRight, [
+Future<void> soon(
+  FutureOr<bool> Function() isRight, [
   Duration patience = const Duration(seconds: 25),
 ]) async {
   final start = StackTrace.current;

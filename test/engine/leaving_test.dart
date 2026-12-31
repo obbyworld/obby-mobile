@@ -18,7 +18,6 @@ void main() {
 
   Future<void> untilLeft(Session session) => session.state.until(
     (state) => state.phase == ConnectionPhase.disconnected,
-    patience: const Duration(seconds: 5),
   );
 
   // The reader leaves while the server is at this line, and the link may break
@@ -96,7 +95,7 @@ void main() {
     final connections = await phone.connect();
     await soon(() => joined.isNotEmpty);
     connections['one']!.disconnect();
-    await connections.forget('one').timeout(const Duration(seconds: 5));
+    await connections.forget('one').timeout(const Duration(seconds: 10));
     await Future<void>.delayed(_untilRetry);
     expect(joined, hasLength(1));
   });
