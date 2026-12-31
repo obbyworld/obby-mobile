@@ -42,6 +42,20 @@ class HistoryDatabase extends _$HistoryDatabase {
     },
   );
 
+  /// A full disk makes SQLite roll back by itself, and drift then fails to do
+  /// it again. We throw what the disk said, as for every other refusal.
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+  }) async {
+    try {
+      return await super.transaction(action, requireNew: requireNew);
+    } on CouldNotRollBackException catch (error) {
+      Error.throwWithStackTrace(error.cause, error.originalStackTrace);
+    }
+  }
+
   Future<void>? _closing;
 
   /// Ends what was begun. Everything after that throws a

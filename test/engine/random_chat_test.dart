@@ -262,7 +262,7 @@ final class _World {
         _file.execute(
           refuses
               ? 'CREATE TRIGGER ${table}_$change BEFORE $change ON $table '
-                    "BEGIN SELECT RAISE(ABORT, 'no'); END"
+                    "BEGIN SELECT RAISE(ROLLBACK, 'no'); END"
               : 'DROP TRIGGER ${table}_$change',
         );
       }

@@ -914,7 +914,7 @@ void main() {
     final other = sqlite3.open('${phone.folder.path}/history.db')
       ..execute('''
         CREATE TRIGGER refuse BEFORE INSERT ON messages
-        BEGIN SELECT RAISE(ABORT, 'no'); END''');
+        BEGIN SELECT RAISE(ROLLBACK, 'no'); END''');
     addTearDown(other.close);
     server.clients.single.say(':bob!u@h PRIVMSG #tea :one');
     await connections.savingFailure.until((code) => code != null);

@@ -205,7 +205,7 @@ void main() {
     final other = sqlite3.open(file.path)
       ..execute('''
         CREATE TRIGGER refuse BEFORE DELETE ON sends
-        BEGIN SELECT RAISE(ABORT, 'no'); END''');
+        BEGIN SELECT RAISE(ROLLBACK, 'no'); END''');
     addTearDown(other.close);
     await timeline.removeSend(1);
     expect(await memory.read.sends(general), isEmpty);
@@ -221,7 +221,7 @@ void main() {
     final other = sqlite3.open(file.path)
       ..execute('''
         CREATE TRIGGER refuse BEFORE INSERT ON gaps
-        BEGIN SELECT RAISE(ABORT, 'no'); END''');
+        BEGIN SELECT RAISE(ROLLBACK, 'no'); END''');
     addTearDown(other.close);
     saver.addGap(
       const ObbyEventHistoryGap(target: '#general', afterMs: 1, beforeMs: 9),
