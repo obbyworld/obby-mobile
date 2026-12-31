@@ -8,6 +8,7 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/features/servers/server_rail.dart';
 import 'package:obby_mobile/features/servers/server_rail_model.dart';
+import 'package:obby_mobile/ui/panes/while_visible.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:provider/provider.dart';
 
@@ -28,27 +29,29 @@ class SavedServers extends StatelessWidget {
         listenable: Listenable.merge([
           for (final server in servers) ..._sourcesOf(startup, server),
         ]),
-        builder: (context, _) => ServerRail(
-          entries: [for (final server in servers) _entryOf(startup, server)],
-          order: const OrderTree().including(servers),
-          selectedId: shell.server,
-          pictureBuilder: (context, server, fallback) => GatedPicture(
-            server: server,
-            address: values.of(Setting.icon, server: server).value,
-            fallback: fallback,
+        builder: (context, _) => WhileVisible(
+          builder: (context) => ServerRail(
+            entries: [for (final server in servers) _entryOf(startup, server)],
+            order: const OrderTree().including(servers),
+            selectedId: shell.server,
+            pictureBuilder: (context, server, fallback) => GatedPicture(
+              server: server,
+              address: values.of(Setting.icon, server: server).value,
+              fallback: fallback,
+            ),
+            onAdd: () => addServer(context, shell),
+            onHome: () => shell.openServer(null),
+            onSelect: (server) => shell.openServer(
+              server,
+              chat: switch (values.of(Setting.openChat, server: server).value) {
+                '' => null,
+                final chat => chat,
+              },
+            ),
+            onReconnect: (server) => startup.connections?[server]?.connect(),
+            onOrderChanged: (order) =>
+                saved.value = [for (final node in order.nodes) node.id],
           ),
-          onAdd: () => addServer(context, shell),
-          onHome: () => shell.openServer(null),
-          onSelect: (server) => shell.openServer(
-            server,
-            chat: switch (values.of(Setting.openChat, server: server).value) {
-              '' => null,
-              final chat => chat,
-            },
-          ),
-          onReconnect: (server) => startup.connections?[server]?.connect(),
-          onOrderChanged: (order) =>
-              saved.value = [for (final node in order.nodes) node.id],
         ),
       ),
     );

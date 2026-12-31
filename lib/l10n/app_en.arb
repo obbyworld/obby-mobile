@@ -371,6 +371,12 @@
     }
   },
   "reorderUndo": "Undo",
+  "searchEverywhere": "Everywhere",
+  "searchMessages": "Search messages",
+  "searchMoreChats": "Search more chats",
+  "searchNoMatch": "No messages match",
+  "searchOlder": "Search older messages on the server",
+  "searchStop": "Stop searching",
   "serverAccount": "Account name",
   "serverAskPlain": "Send your password unencrypted?",
   "serverConnect": "Connect",

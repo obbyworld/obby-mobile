@@ -26,6 +26,7 @@ extension PaneTester on WidgetTester {
     bool hasSide = true,
     TextDirection direction = TextDirection.ltr,
     VoidCallback? onChatBuilt,
+    Widget? list,
   }) async {
     resize(size);
     addTearDown(view.reset);
@@ -40,6 +41,7 @@ extension PaneTester on WidgetTester {
             initialPane: initialPane,
             hasSide: hasSide,
             onChatBuilt: onChatBuilt,
+            list: list,
           ),
         ),
       ),
@@ -119,11 +121,13 @@ class _Host extends StatefulWidget {
     required this.initialPane,
     required this.hasSide,
     required this.onChatBuilt,
+    required this.list,
   });
 
   final Pane initialPane;
   final bool hasSide;
   final VoidCallback? onChatBuilt;
+  final Widget? list;
 
   @override
   State<_Host> createState() => _HostState();
@@ -145,7 +149,7 @@ class _HostState extends State<_Host> with SingleTickerProviderStateMixin {
     controller: controller,
     listWidth: _listWidth,
     onListWidthChanged: (width) => setState(() => _listWidth = width),
-    list: const _Rows(key: ValueKey('list'), name: 'list'),
+    list: widget.list ?? const _Rows(key: ValueKey('list'), name: 'list'),
     chat: _Chat(key: const ValueKey('chat'), onBuilt: widget.onChatBuilt),
     side: widget.hasSide
         ? const _Rows(key: ValueKey('side'), name: 'side')

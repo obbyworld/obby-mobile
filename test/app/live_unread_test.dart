@@ -133,9 +133,11 @@ void main() {
   testWidgets('a channel we never read starts at its end', (tester) async {
     final server = await serverWith(HistoryServer()..add(100), read: null);
     await tester.open(await phoneOn(server.port, change: openTea));
-    await tester.until(() => said('line 100').evaluate().isNotEmpty);
-    await tester.until(() => marksOf(server).isNotEmpty);
-    expect(lineIn(tester), isNull);
+    await tester.until(() {
+      expect(lineIn(tester), isNull);
+      return said('line 100').evaluate().isNotEmpty &&
+          marksOf(server).isNotEmpty;
+    });
     // The server hears when we came, and nothing after that.
     await tester.pump(const Duration(seconds: 2));
     expect(marksOf(server), hasLength(1));
