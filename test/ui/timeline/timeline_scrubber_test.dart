@@ -152,6 +152,40 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 2));
   });
 
+  testWidgets('a pause on screen leaves the thumb at the end and where the '
+      'finger lets go', (tester) async {
+    final items = [
+      for (var id = 0; id < 43; id++)
+        Line(id, start.add(Duration(minutes: id, hours: id < 40 ? 0 : 5))),
+    ];
+    final rig = Rig(tester, items: items)
+      ..range = rangeOf(items)
+      ..useView();
+    await rig.show();
+    await wake(tester);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pump();
+    expect(rig.controller.intent, TimelineIntent.following);
+    expect(tester.getBottomLeft(_thumb).dy, closeTo(phone.height, _still));
+    final finger = await tester.startGesture(tester.getCenter(_thumb));
+    for (var i = 0; i < 12; i++) {
+      await finger.moveBy(const Offset(0, -60));
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+      final held = thumbTop(tester);
+      await finger.up();
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+      expect(thumbTop(tester), closeTo(held, _still));
+      await finger.down(tester.getCenter(_thumb));
+    }
+    await finger.up();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 9000));
+    await tester.pump();
+    expect(thumbTop(tester), closeTo(0, _still));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+  });
+
   for (final (name, direction) in [('up', 1.0), ('down', -1.0)]) {
     testWidgets('scrolling $name never moves the thumb the other way', (
       tester,

@@ -60,13 +60,35 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
   double _grab = 0;
   bool _dayIsDue = false;
 
-  double get _fraction =>
-      widget.pending.value ?? widget.layout.fractionIn(_range) ?? 1;
+  /// Where the finger was last, and where the list says that this is. The two
+  /// differ a little around a pause in the history, so the thumb goes on from
+  /// where it was let go.
+  double? _held;
+  double? _found;
+
+  double get _fraction {
+    if (widget.pending.value case final pending?) return pending;
+    final now = widget.layout.fractionIn(_range);
+    final held = _held;
+    if (now == null || held == null) return now ?? held ?? 1;
+    final found = _found ??= now;
+    if (now < found) return held * now / found;
+    if (now > found) return 1 - (1 - held) * (1 - now) / (1 - found);
+    return held;
+  }
+
+  void _hold() {
+    final pending = widget.pending.value;
+    if (pending == null) return;
+    _held = pending;
+    _found = null;
+  }
 
   @override
   void initState() {
     super.initState();
     widget.layout.addListener(_updateDayAfterFrame);
+    widget.pending.addListener(_hold);
     widget.opacity.addStatusListener(_adoptRangeWhenHidden);
   }
 
@@ -79,6 +101,7 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
   @override
   void dispose() {
     widget.layout.removeListener(_updateDayAfterFrame);
+    widget.pending.removeListener(_hold);
     widget.opacity.removeStatusListener(_adoptRangeWhenHidden);
     super.dispose();
   }
@@ -88,6 +111,7 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
         MediaQuery.accessibleNavigationOf(context) &&
             widget.pending.value == null) {
       _range = widget.range;
+      _held = null;
     }
   }
 
