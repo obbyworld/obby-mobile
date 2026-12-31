@@ -6,8 +6,9 @@ import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 
-/// Where a server pushes to, at which host and for which account.
-typedef PushAddress = ({String host, String account, String url});
+/// Where a server pushes to, at which host and for which account. One account
+/// can have several names, and `login` is the one that the reader gave.
+typedef PushAddress = ({String host, String account, String login, String url});
 
 /// The addresses that a server has from us until it said that it forgot them.
 /// Whoever knows one can send to this phone, so they are secrets.
@@ -46,9 +47,10 @@ final class PushAddresses {
           if (it case [
             final String host,
             final String account,
+            final String login,
             final String url,
           ])
-            (host: host, account: account, url: url),
+            (host: host, account: account, login: login, url: url),
   };
 
   /// Returns whether it is saved, which has to be before the server gets it.
@@ -74,8 +76,8 @@ final class PushAddresses {
                 _id,
                 Secret(
                   jsonEncode([
-                    for (final (:host, :account, :url) in all)
-                      [host, account, url],
+                    for (final (:host, :account, :login, :url) in all)
+                      [host, account, login, url],
                   ]),
                 ),
                 replaceLost: true,

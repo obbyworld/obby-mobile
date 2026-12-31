@@ -27,6 +27,7 @@ import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/system_notifications.dart';
+import 'package:obby_mobile/engine/push_registrations.dart';
 import 'package:obby_mobile/engine/session.dart' show Session, foldName;
 import 'package:obby_mobile/features/calls/call_bar.dart';
 import 'package:obby_mobile/features/calls/call_page.dart';
@@ -157,6 +158,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     _start(connects: _hasWindow);
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     onPress(_onPress);
+    unawaited(PushRegistrations.onPush(_onPushed));
     _links = widget.links.listen((text) {
       if (ChatLink.parse(text) case final ServerLink link) {
         _link = link;
@@ -177,12 +179,22 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   int _acting = 0;
   Future<void> _leaving = Future.value();
 
-  Future<bool> _onPress(Press press) async {
+  Future<bool> _onPress(Press press) async =>
+      await _act((startup) => startup.press(press)) ?? false;
+
+  Future<void> _onPushed(Pushed pushed) =>
+      _act((startup) => startup.readPushed(pushed));
+
+  /// Does what the system started us for, and leaves when there is no window.
+  Future<T?> _act<T extends Object>(
+    Future<T?> Function(Startup startup) act,
+  ) async {
     _acting++;
     try {
       await _leaving;
       if (_startup == null) _start(connects: false);
-      return await _startup?.press(press) ?? false;
+      if (_startup case final startup?) return await act(startup);
+      return null;
     } finally {
       _acting--;
       if (_acting == 0 && !_hasWindow) {

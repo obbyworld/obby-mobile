@@ -22,6 +22,7 @@ import 'package:obby_mobile/data/system_notifications.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/connections.dart';
+import 'package:obby_mobile/engine/push_registrations.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/servers/public_servers.dart';
@@ -168,6 +169,19 @@ final class Startup extends ChangeNotifier {
       ..connect(server)
       ..wake(server);
     return await notifier.press(press);
+  }
+
+  final List<Pushed> _pushed = [];
+
+  /// Shows what a push brought, without the network. What we cannot save now
+  /// comes with the history later.
+  Future<void> readPushed(Pushed pushed) async {
+    _pushed.add(pushed);
+    await _run(connects: false);
+    final all = [..._pushed];
+    _pushed.clear();
+    await connections?.push.read(all);
+    await _notifiers.values.map((notifier) => notifier.isUpToDate).wait;
   }
 
   bool get _isPicking => values.servers.any(

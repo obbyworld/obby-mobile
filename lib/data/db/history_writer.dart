@@ -507,12 +507,6 @@ final class HistoryWriter {
     var result = gaps;
     if (writes.gap case final gap?) {
       result = result.recorded(gap);
-      assert(
-        newestMs == null ||
-            newestMs < gap.toMs ||
-            '${result.all}' == '${gaps.all}',
-        'the gap came after messages behind it',
-      );
     }
     if (writes.page case (:final covered, :final isEmpty)) {
       if (newestMs != null && covered.fromMs > newestMs) {

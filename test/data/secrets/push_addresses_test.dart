@@ -3,8 +3,18 @@ import 'package:obby_mobile/data/secrets/push_addresses.dart';
 
 import '../../engine/engine_fixture.dart';
 
-const PushAddress _a = (host: 'h', account: 'maya', url: 'https://a.test');
-const PushAddress _b = (host: 'h', account: 'maya', url: 'https://b.test');
+const PushAddress _a = (
+  host: 'h',
+  account: 'maya',
+  login: 'may',
+  url: 'https://a.test',
+);
+const PushAddress _b = (
+  host: 'h',
+  account: 'maya',
+  login: 'may',
+  url: 'https://b.test',
+);
 
 void main() {
   test('says that it has an address only once that is saved', () async {

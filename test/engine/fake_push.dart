@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unifiedpush_platform_interface/data/failed_reason.dart';
 import 'package:unifiedpush_platform_interface/data/public_key_set.dart';
@@ -7,8 +9,8 @@ import 'package:unifiedpush_platform_interface/unifiedpush_platform_interface.da
 
 /// The apps of a phone that bring a push.
 final class FakePush extends UnifiedPushPlatform {
-  /// Until the test ends.
-  new install({this.carriers = const []}) {
+  /// Until the test ends. With [carrier], an earlier run chose that app.
+  new install({this.carriers = const [], this.carrier}) {
     final before = UnifiedPushPlatform.instance;
     UnifiedPushPlatform.instance = this;
     addTearDown(() => UnifiedPushPlatform.instance = before);
@@ -33,6 +35,12 @@ final class FakePush extends UnifiedPushPlatform {
     PushEndpoint(address, PublicKeySet('public', 'secret')),
     server,
   );
+
+  late void Function(PushMessage message, String instance) _onMessage;
+
+  /// Brings a line of [server], which the phone can only open with our keys.
+  void bring(String server, String line, {bool opens = true}) =>
+      _onMessage(PushMessage(utf8.encode(line), opens), server);
 
   late void Function(String instance) _onEnd;
 
@@ -83,6 +91,7 @@ final class FakePush extends UnifiedPushPlatform {
     _onAddress = onNewEndpoint!;
     _onFailure = onRegistrationFailed!;
     _onEnd = onUnregistered!;
+    _onMessage = onMessage!;
   }
 
   @override

@@ -136,6 +136,9 @@ final class ChatNotifier {
     _checkShown();
   }
 
+  /// Ends when all that was saved until now is shown.
+  Future<void> get isUpToDate => _checks;
+
   void _checkShown() => _shownHere.forEach(_check);
 
   void _onChange(ChatChanges change) {
@@ -159,7 +162,8 @@ final class ChatNotifier {
     final unread = await _unreadIn(chat);
     if (_isDisposed) return;
     final before = _shown[_about(chat)];
-    final isNews = unread.isNotEmpty && news.contains(unread.last.id);
+    // A push can come later than the one behind it.
+    final isNews = unread.any((saved) => news.contains(saved.id));
     if (before != null && !isNews) {
       final saysMore =
           before.messages == null || unread.isEmpty && before.note != null;

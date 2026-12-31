@@ -95,8 +95,10 @@ final class _Worker {
         }, answer: done);
         unawaited(_connections.remove(server));
       case FinishSaving(:final server, :final done):
-        _with(server, (connection) {
+        _with(server, (connection) async {
           if (connection == null) return done.send(null);
+          // What the engine said just now is still on its way to the saver.
+          await Future<void>.delayed(Duration.zero);
           connection.saver.whenSaved(() => done.send(null));
         }, answer: done);
       case CheckLinks(:final only):

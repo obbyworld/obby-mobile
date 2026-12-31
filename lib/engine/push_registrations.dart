@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show InternetAddress;
 
 import 'package:collection/collection.dart';
@@ -16,6 +17,9 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:unifiedpush_platform_interface/data/failed_reason.dart';
 import 'package:unifiedpush_platform_interface/data/push_endpoint.dart';
 import 'package:unifiedpush_platform_interface/unifiedpush_platform_interface.dart';
+
+/// A line that a server pushed to us.
+typedef Pushed = ({String server, String line});
 
 /// Lets each server tell us what we miss while the app is closed, through the
 /// app that the reader chose to bring it.
@@ -37,6 +41,30 @@ final class PushRegistrations extends ChangeNotifier {
   /// listen once for as long as the process lives.
   static UnifiedPushPlatform? _heard;
   static PushRegistrations? _running;
+  static void Function(Pushed pushed)? _onPushed;
+
+  /// Gives [act] each push of this process, also those that came before.
+  static Future<void> onPush(void Function(Pushed pushed) act) async {
+    _onPushed = act;
+    if (platform case final platform?) await _listenTo(platform);
+  }
+
+  static Future<void> _listenTo(UnifiedPushPlatform platform) async {
+    if (identical(_heard, platform)) return;
+    _heard = platform;
+    await platform.initializeCallback(
+      onNewEndpoint: (address, server) => _running?._onAddress(address, server),
+      onRegistrationFailed: (reason, server) =>
+          _running?._onFailure(reason, server),
+      onUnregistered: (server) => _running?._onEnd(server),
+      onMessage: (message, server) {
+        // Only a server that has our key can have written the others.
+        if (!message.decrypted) return;
+        final line = utf8.decode(message.content, allowMalformed: true);
+        _onPushed?.call((server: server, line: line));
+      },
+    );
+  }
 
   final ValueListenable<List<Session>> _sessions;
   final ValueStore _values;
@@ -63,16 +91,7 @@ final class PushRegistrations extends ChangeNotifier {
     final platform = PushRegistrations.platform;
     if (_running == this || platform == null) return;
     _running = this;
-    if (!identical(_heard, platform)) {
-      _heard = platform;
-      await platform.initializeCallback(
-        onNewEndpoint: (address, server) =>
-            _running?._onAddress(address, server),
-        onRegistrationFailed: (reason, server) =>
-            _running?._onFailure(reason, server),
-        onUnregistered: (server) => _running?._onEnd(server),
-      );
-    }
+    await _listenTo(platform);
     final carrier = await platform.getDistributor();
     _isAllowed = await areNotificationsAllowed();
     if (_running != this) return;
@@ -82,6 +101,42 @@ final class PushRegistrations extends ChangeNotifier {
     _lifecycle = AppLifecycleListener(onResume: _askSystem);
     _follow();
     if (carrier != null && carrier != _carrier.value) _onCarrier();
+  }
+
+  /// Takes in what came for the servers that still push to us, and ends when it
+  /// is saved. It needs no connection.
+  Future<void> read(List<Pushed> all) async {
+    final sessions = <Session>{};
+    for (final (:server, :line) in all.sortedBy((it) => _timeOf(it.line))) {
+      final session = _sessions.value.firstWhereOrNull(
+        (session) => session.server == server,
+      );
+      if (session == null || !await _isExpected(session)) continue;
+      session.send(CommandReadPushed(line: line));
+      sessions.add(session);
+    }
+    await sessions.map((session) => session.finishSaving()).wait;
+  }
+
+  static final _time = RegExp('^@(?:[^ ]*;)?time=([^; ]+)');
+
+  /// What says how far we read has no time, and counts for all that we have.
+  static String _timeOf(String line) => _time.firstMatch(line)?[1] ?? '~';
+
+  /// A push can be on its way while the reader turns it off or logs in as
+  /// somebody else.
+  Future<bool> _isExpected(Session session) async {
+    final Session(:server) = session;
+    final given = PushAddresses(server, _secrets);
+    return await given.load() &&
+        _isOn.value &&
+        hasCarrier(_carrier.value) &&
+        _values.of(Setting.isEnabled, server: server).value &&
+        given.all.any(
+          (it) =>
+              it.host == networkOf(_values, server).address &&
+              it.login == session.account,
+        );
   }
 
   Future<void> _askSystem() async {
@@ -152,7 +207,7 @@ final class PushRegistrations extends ChangeNotifier {
     if (it.hasNoWay && account != null) return notifyListeners();
     final host = networkOf(_values, it.server).address;
     final asked = _isWanted(it) && account != null
-        ? (host: host, account: account, key: pushKey!)
+        ? (host: host, account: account, login: session.account, key: pushKey!)
         : null;
     if (asked == null || it.asked != null && it.asked != asked) {
       _drop(it);
@@ -200,7 +255,7 @@ final class PushRegistrations extends ChangeNotifier {
         it.isTold &&
         now.phase == .registered &&
         now.me.account == asked.account) {
-      it.takeBack((host: asked.host, account: asked.account, url: address.url));
+      it.takeBack(asked.at(address));
     }
     _drop(it);
   }
@@ -222,7 +277,7 @@ final class PushRegistrations extends ChangeNotifier {
     final _Registration(:asked, :address) = it;
     final keys = address?.pubKeySet;
     if (asked == null || address == null || keys == null || it.isTold) return;
-    final given = (host: asked.host, account: asked.account, url: address.url);
+    final given = asked.at(address);
     final isOfOther = it.given.all.any(
       (old) => old.url == given.url && old != given,
     );
@@ -315,6 +370,13 @@ final class PushRegistrations extends ChangeNotifier {
   }
 }
 
+typedef _Asked = ({String host, String account, String login, String key});
+
+extension on _Asked {
+  PushAddress at(PushEndpoint address) =>
+      (host: host, account: account, login: login, url: address.url);
+}
+
 /// How far one server is.
 final class _Registration {
   new(
@@ -344,7 +406,7 @@ final class _Registration {
 
   /// What we asked an address for. Without an address we ask again with the
   /// next connection.
-  ({String host, String account, String key})? asked;
+  _Asked? asked;
   PushEndpoint? address;
 
   /// Whether we asked once more, since somebody else had the address.

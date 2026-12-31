@@ -347,17 +347,20 @@ void main() {
       expect(await store.texts(), ['after']);
     });
 
-    test(
-      'a gap that comes after the messages behind it is a mistake',
-      () async {
-        final store = await openHistory();
-        await store.save([said('before', at: 10), said('after', at: 50)]);
-        await expectLater(
-          store.save([], gap: (fromMs: 10, toMs: 50)),
-          throwsA(isA<AssertionError>()),
-        );
-      },
-    );
+    test('a push that is late has its gap before it as well', () async {
+      final store = await openHistory();
+      await store.save([
+        said('before', at: 10),
+        said('after', at: 50, pushed: true),
+      ]);
+      await store.save(
+        [said('late', at: 30, pushed: true)],
+        gap: (fromMs: 10, toMs: 30),
+      );
+      final window = await store.read.window(general);
+      expect(window.texts, ['late', 'after']);
+      expect((window.older as MissingHere).gap, const HistoryGap(10, 30));
+    });
 
     test('a copy keeps its id, and a message comes once', () async {
       final disk = await openHistory();
