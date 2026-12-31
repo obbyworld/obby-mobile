@@ -75,9 +75,15 @@ class WaitingRow extends StatelessWidget {
               Wrap(
                 children: [
                   for (final (label, onPressed) in [
-                    (l10n.chatTryAgain, () => scope.sendAgain(send)),
-                    (l10n.messageCopy, () => copyMessage(context, message)),
-                    (l10n.chatDelete, () => scope.forgetSend(send)),
+                    (
+                      _buildSendAgain(failure, l10n),
+                      () => scope.sendAgain(send),
+                    ),
+                    (
+                      Text(l10n.messageCopy),
+                      () => copyMessage(context, message),
+                    ),
+                    (Text(l10n.chatDelete), () => scope.forgetSend(send)),
                   ])
                     TextButton(
                       style: TextButton.styleFrom(
@@ -86,7 +92,7 @@ class WaitingRow extends StatelessWidget {
                         alignment: AlignmentDirectional.centerStart,
                       ),
                       onPressed: onPressed,
-                      child: Text(label),
+                      child: label,
                     ),
                 ],
               ),
@@ -96,6 +102,30 @@ class WaitingRow extends StatelessWidget {
       ],
     );
   }
+
+  Widget _buildSendAgain(SendFailure failure, L10n l10n) {
+    final CommandSend(:target) = send.command as CommandSend;
+    return ValueListenableBuilder(
+      valueListenable: scope.targetOf(target),
+      builder: (context, summary, _) => Text(
+        _wouldLosePrivacy(failure, summary)
+            ? l10n.serverSendPlain
+            : l10n.chatTryAgain,
+      ),
+    );
+  }
+
+  /// Whether the message was meant to be encrypted, or may have been, and would
+  /// now leave as plain text.
+  bool _wouldLosePrivacy(SendFailure failure, TargetSummary? summary) =>
+      switch (summary?.encryption ?? const EncryptionStateNone()) {
+        EncryptionStateNone() || EncryptionStateOfferReceived() =>
+          failure is SendFailureWithheld || summary?.safetyNumber != null,
+        EncryptionStateNegotiating() ||
+        EncryptionStateEstablished() ||
+        EncryptionStateKeyChanged() ||
+        EncryptionStateStopped() => false,
+      };
 
   String _reasonOf(SendFailure failure, L10n l10n) => switch (failure) {
     SendFailureRefused(:final text) => l10n.chatNotSentBecause(

@@ -120,6 +120,7 @@ void main() {
         emojiTone: base.emojiTone,
         fold: base.fold,
         personOf: (_) => person,
+        targetOf: base.targetOf,
         parser: base.parser,
         ignores: (_) => false,
         hostsOf: (_) => ValueNotifier(null),

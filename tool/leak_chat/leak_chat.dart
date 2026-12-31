@@ -148,6 +148,7 @@ class LeakChat extends StatelessWidget {
       recentEmoji: ValueNotifier(const []),
       emojiTone: ValueNotifier(0),
       fold: (name) => name,
+      targetOf: (_) => ValueNotifier(null),
       personOf: (nick) => ValueNotifier(
         Person(
           nick: nick,

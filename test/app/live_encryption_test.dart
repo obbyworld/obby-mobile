@@ -122,4 +122,63 @@ void main() {
     expect(wasPlain(server, 'only for maya'), isFalse);
     await leave(tester);
   });
+
+  testWidgets('what encryption held back goes out plain only when we say so', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final (server, iris) = await open(tester);
+    await tester.tap(lock('Not encrypted'));
+    await tester.tapText('Encrypt this chat');
+    await tester.draw(
+      iris.untilEncryption<EncryptionStateOfferReceived>('maya'),
+    );
+    iris.send(
+      const CommandEncryption(nick: 'maya', action: EncryptionActionReject()),
+    );
+    await tester.untilShown('\u2068iris\u2069 declined encryption.');
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final texts = [
+      'secret one',
+      '/me has a secret two',
+      '/msg iris secret three',
+      '/msg IRIS secret four',
+    ];
+    for (final text in texts) {
+      await say(tester, text);
+      await tester.until(
+        () =>
+            find.text('Try again').evaluate().length == texts.indexOf(text) + 1,
+      );
+      await tester.enterText(find.byType(TextField), '');
+    }
+    for (final line in ['PRIVMSG iris', 'NOTICE iris', 'PRIVMSG x,iris']) {
+      await say(tester, '/raw $line :secret five');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.enterText(find.byType(TextField), '');
+    }
+    await tester.tap(find.text('Try again').first);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Try again'), findsNWidgets(texts.length));
+    expect(find.text('Send unencrypted'), findsNothing);
+    expect(wasPlain(server, 'secret'), isFalse);
+
+    await tester.tapText('Cancel encryption');
+    await tester.untilShown('End encryption?');
+    await tester.tapText('End encryption');
+    await untilLock(tester, 'Not encrypted');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Send unencrypted'), findsNWidgets(texts.length));
+    expect(wasPlain(server, 'secret'), isFalse);
+
+    await tester.tap(find.text('Send unencrypted').first);
+    await tester.until(() => wasPlain(server, 'secret'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Send unencrypted'), findsNWidgets(texts.length - 1));
+    await leave(tester);
+  });
 }

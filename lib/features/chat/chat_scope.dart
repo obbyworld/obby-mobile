@@ -50,6 +50,7 @@ final class ChatScope {
     required this.emojiTone,
     required this.fold,
     required this.personOf,
+    required this.targetOf,
     required this.parser,
     required this.avatars,
     required this.onReplyTo,
@@ -89,6 +90,7 @@ final class ChatScope {
   final ValueNotifier<int> emojiTone;
   final CaseFolded Function(String nick) fold;
   final ValueListenable<Person?> Function(String nick) personOf;
+  final ValueListenable<TargetSummary?> Function(String name) targetOf;
   final MessageParser parser;
 
   /// Whose reactions nobody wants to see.

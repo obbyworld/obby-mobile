@@ -457,6 +457,7 @@ class _ChatViewState extends State<ChatView> {
       emojiTone: _values.of(Setting.emojiTone),
       fold: _session.fold,
       personOf: _session.personOf,
+      targetOf: _session.targetOf,
       parser: MessageParser(
         linkLabel: ChatLink.labelOf,
         readsMarkdown: _values.of(Setting.renderMarkdown).value,

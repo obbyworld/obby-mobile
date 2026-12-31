@@ -124,6 +124,7 @@ ChatScope demoScope({
   emojiTone: ValueNotifier(0),
   fold: (name) => name.toLowerCase(),
   personOf: (nick) => ValueNotifier(people[nick.toLowerCase()]),
+  targetOf: (_) => ValueNotifier(null),
   parser: MessageParser(
     linkLabel: ChatLink.labelOf,
     fold: (text) => text.toLowerCase(),
