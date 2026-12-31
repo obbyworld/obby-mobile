@@ -37,7 +37,10 @@ final class ReceivedFiles: NSObject, FlutterStreamHandler {
     let ours = files.compactMap { file in
       move(file).map { ["path": $0.path, "name": file.lastPathComponent] }
     }
-    waiting = ["files": ours, "isComplete": ours.count == files.count]
+    for replaced in waiting?["files"] as? [[String: String]] ?? [] {
+      try? FileManager.default.removeItem(atPath: replaced["path"] ?? "")
+    }
+    waiting = ["text": "", "files": ours, "isComplete": ours.count == files.count]
     deliver()
   }
 

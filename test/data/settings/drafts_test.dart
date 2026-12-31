@@ -186,6 +186,19 @@ void main() {
     expect(drafts.fileOf(attachment).path, endsWith('/photo-1.png'));
   });
 
+  for (final (typed, more, both) in [
+    ('/join #cake', 'a text', '/join #cake\na text'),
+    ('words', '//etc/hosts', 'words\n//etc/hosts'),
+    ('// a comment', 'a text', '// a comment\na text'),
+  ]) {
+    test('$more goes behind $typed', () {
+      drafts
+        ..hold('home', '#tea', Draft(text: typed))
+        ..add('home', '#tea', Draft(text: more), isKept: true);
+      expect(drafts.read('home', '#tea').text, both);
+    });
+  }
+
   group('a new name', () {
     const Answered toAll = (msgid: 'a', readers: null, isWhisper: false);
     const Answered toCarol = (msgid: 'b', readers: 'carol', isWhisper: true);
@@ -213,7 +226,7 @@ void main() {
     for (final (written, there, both) in [
       ('new', 'old', 'old\nnew'),
       ('/oper ada x', 'old', '/oper ada x\nold'),
-      ('new', '/msg carol x', 'new'),
+      ('new', '/msg carol x', '/msg carol x\nnew'),
       ('/msg carol x', '/oper ada x', '/msg carol x'),
       ('', '/oper ada x', '/oper ada x'),
     ]) {

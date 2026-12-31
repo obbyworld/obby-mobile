@@ -130,11 +130,14 @@ void main() {
     expect(find.text('Could not load this file'), findsOne);
   });
 
-  testWidgets('says where a chat takes no picture', (tester) async {
+  testWidgets('a chat that takes no picture says so, and keeps it', (
+    tester,
+  ) async {
     final it = await start(tester, fileHosts: const []);
     await pasteWithKeys(tester);
     await it.hearFromEngine();
+    await it.finishAttaching();
     expect(find.text('This server does not support that'), findsOne);
-    expect(picture.existsSync(), isFalse);
+    expect(filesIn(it), [isPhoto]);
   });
 }

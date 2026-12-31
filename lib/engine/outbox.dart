@@ -276,22 +276,21 @@ final class Outbox extends ChangeNotifier {
       lookupMimeType(name) ?? 'application/octet-stream';
 
   /// Moves [picked] files into the draft of [chat], without what they tell
-  /// about the reader. Where it takes none, it deletes them.
+  /// about the reader.
   Future<void> attach(String chat, List<ReceivedFile> picked) async {
-    final sending = sendingTo(chat);
-    if (_isClosed || sending != .offered) {
-      deleteReceived(picked);
-      if (_isClosed) return;
-      _problems[_session.fold(chat)] = NoFilesHere(sending);
-      return notifyListeners();
-    }
+    if (_isClosed) return deleteReceived(picked);
     final preparing = _Preparing(chat, picked.length);
     _preparing.add(preparing);
     _problems.remove(_session.fold(chat));
     notifyListeners();
     final limits = _limits;
     for (final (:file, :name) in picked) {
-      final (:attachment, :problem) = await _prepare(file, name, limits);
+      final (:attachment, :problem) = await _prepare(
+        preparing.chat,
+        file,
+        name,
+        limits,
+      );
       final isKept = await _session.isKept(preparing.chat);
       final isWanted = _preparing.contains(preparing);
       final to = _session.fold(preparing.chat);
@@ -315,6 +314,7 @@ final class Outbox extends ChangeNotifier {
   }
 
   Future<({String? attachment, FileProblem? problem})> _prepare(
+    String chat,
     File file,
     String? name,
     Future<HostLimits> limits,
@@ -323,7 +323,11 @@ final class Outbox extends ChangeNotifier {
     FileProblem? problem;
     try {
       attachment = await _drafts.attach(file, name: name);
-      problem = _against(await limits, [attachment]);
+      final named = await limits;
+      final sending = sendingTo(chat);
+      problem = sending == .offered
+          ? _against(named, [attachment])
+          : NoFilesHere(sending);
     } on FileSystemException catch (error) {
       problem = error.osError?.errorCode == _diskIsFull
           ? OtherFileProblem.noRoom

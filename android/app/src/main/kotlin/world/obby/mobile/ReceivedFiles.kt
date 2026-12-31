@@ -5,7 +5,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.BadParcelableException
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
@@ -20,7 +19,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
-import kotlin.concurrent.thread
+import java.util.concurrent.Executors
 
 private const val MOST_FILES = 20
 private const val MOST_BYTES = 500L shl 20
@@ -36,8 +35,11 @@ class ReceivedFiles(private val context: Context, messenger: BinaryMessenger) :
     private val folder = File(context.cacheDir, "received").apply { deleteRecursively() }
     private val main = Handler(Looper.getMainLooper())
     private val clipboard = context.getSystemService(ClipboardManager::class.java)
+    // Another app decides how long a copy takes, and can never answer.
+    private val copying = Executors.newSingleThreadExecutor()
     private var sink: EventChannel.EventSink? = null
-    private var waiting: Map<String, Any?>? = null
+    private var newest = 0
+    private val waiting = mutableListOf<Map<String, Any?>>()
 
     init {
         EventChannel(messenger, "world.obby.mobile/shared").setStreamHandler(this)
@@ -59,65 +61,74 @@ class ReceivedFiles(private val context: Context, messenger: BinaryMessenger) :
     fun take(intent: Intent) {
         val isRepeated = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (isRepeated) return
-        val addresses =
-            try {
-                when (intent.action) {
-                    Intent.ACTION_SEND ->
-                        listOfNotNull(
-                            IntentCompat.getParcelableExtra(
-                                intent,
-                                Intent.EXTRA_STREAM,
-                                Uri::class.java,
-                            )
-                        )
-                    Intent.ACTION_SEND_MULTIPLE ->
-                        IntentCompat.getParcelableArrayListExtra(
-                                intent,
-                                Intent.EXTRA_STREAM,
-                                Uri::class.java,
-                            )
-                            .orEmpty()
-                            .filterIsInstance<Uri>()
-                    else -> return
-                }
-            } catch (_: BadParcelableException) {
-                return
-            }.distinct()
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-        // Another app decides how long this takes.
-        thread {
+        val (addresses, text) = ask { read(intent) } ?: return
+        val id = ++newest
+        waiting.forEach(::deleteFiles)
+        waiting.clear()
+        if (addresses.isEmpty()) {
+            return deliver(
+                mapOf("text" to text, "files" to emptyList<Any>(), "isComplete" to true)
+            )
+        }
+        deliver(mapOf("id" to id, "text" to text))
+        copying.execute {
             val room = Room(MOST_BYTES)
             val files =
                 addresses.take(MOST_FILES).mapNotNull { address ->
                     copy(address, room)?.let { mapOf("path" to it.path, "name" to nameOf(address)) }
                 }
-            val shared =
+            val copied =
                 mapOf(
+                    "id" to id,
                     "files" to files,
-                    "text" to text,
                     "isComplete" to (files.size == addresses.size),
                 )
-            main.post {
-                waiting = shared
-                deliver()
-            }
+            // A newer one took its place before anybody listened.
+            main.post { if (sink == null && id != newest) deleteFiles(copied) else deliver(copied) }
         }
+    }
+
+    private fun read(intent: Intent): Pair<List<Uri>, String?>? {
+        val addresses =
+            when (intent.action) {
+                Intent.ACTION_SEND ->
+                    listOfNotNull(
+                        IntentCompat.getParcelableExtra(
+                            intent,
+                            Intent.EXTRA_STREAM,
+                            Uri::class.java,
+                        )
+                    )
+                Intent.ACTION_SEND_MULTIPLE ->
+                    IntentCompat.getParcelableArrayListExtra(
+                            intent,
+                            Intent.EXTRA_STREAM,
+                            Uri::class.java,
+                        )
+                        .orEmpty()
+                        .filterIsInstance<Uri>()
+                else -> return null
+            }
+        return addresses.distinct() to intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+    }
+
+    private fun deleteFiles(event: Map<String, Any?>) {
+        (event["files"] as? List<*>)?.forEach { File((it as Map<*, *>)["path"] as String).delete() }
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         sink = events
-        deliver()
+        waiting.forEach(events::success)
+        waiting.clear()
     }
 
     override fun onCancel(arguments: Any?) {
         sink = null
     }
 
-    private fun deliver() {
-        val shared = waiting ?: return
-        val sink = sink ?: return
-        waiting = null
-        sink.success(shared)
+    private fun deliver(event: Map<String, Any?>) {
+        val sink = sink
+        if (sink == null) waiting.add(event) else sink.success(event)
     }
 
     private fun hasPicture(): Boolean =

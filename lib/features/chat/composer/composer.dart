@@ -347,16 +347,20 @@ class _ComposerState extends State<Composer> {
   /// before ours.
   void _readDraft() {
     final draft = _drafts.read(_session.server, _session.fold(_chat));
-    if (draft.text != _draft.text) {
+    final form = _call == null ? null : '${_call!.line}\n';
+    if (form != null && draft.text.startsWith(form)) {
+      _text.readRaw(draft.text.substring(form.length));
+    } else if (draft.text != _draft.text) {
       if (_call != null) _cancelCall();
       final TextEditingValue(text: typed, selection: caret) = _text.value;
       _text.readRaw(draft.text);
       final added = _text.text.length - typed.length;
       final start = _text.text.endsWith(typed) ? added : 0;
       if (caret.isValid) {
+        final end = _text.text.length;
         _text.selection = TextSelection(
-          baseOffset: caret.baseOffset + start,
-          extentOffset: caret.extentOffset + start,
+          baseOffset: min(caret.baseOffset + start, end),
+          extentOffset: min(caret.extentOffset + start, end),
         );
       }
     }
@@ -541,7 +545,8 @@ class _ComposerState extends State<Composer> {
       };
 
   Draft get _draft => Draft(
-    text: _call?.line ?? _raw,
+    // What joins the draft while a form is open waits in the field behind it.
+    text: [?_call?.line, if (_call == null || _raw.isNotEmpty) _raw].join('\n'),
     answered: _answered,
     attachments: _attachments,
   );
@@ -677,7 +682,7 @@ class _ComposerState extends State<Composer> {
   void _cancelCall() {
     final call = _call!;
     _leftCall = call.offered.typed;
-    _text.readRaw(call.line);
+    _text.readRaw(_draft.text);
     _leaveCall();
     WidgetsBinding.instance.addPostFrameCallback((_) => call.dispose());
   }

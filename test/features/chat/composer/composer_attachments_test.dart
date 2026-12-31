@@ -242,4 +242,23 @@ void main() {
       48,
     );
   });
+
+  testWidgets('a text joins a command, and the caret stays in it', (
+    tester,
+  ) async {
+    final it = await start(tester);
+    await it.focus();
+    await it.keyboardSays('/join #a-long-name');
+    it.drafts.add(server, '#garden', const Draft(text: 'hi'), isKept: true);
+    await it.hearFromEngine();
+    expect(it.text, '/join #a-long-name\nhi');
+    expect(it.value.selection.baseOffset, '/join #a-long-name'.length);
+    // The draft can also become shorter.
+    it.drafts
+      ..hold(server, '#garden', const Draft())
+      ..add(server, '#garden', const Draft(text: 'x'), isKept: true);
+    await it.hearFromEngine();
+    expect(it.text, 'x');
+    expect(tester.takeException(), isNull);
+  });
 }

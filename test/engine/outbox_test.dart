@@ -434,17 +434,6 @@ void main() {
     expect(heard(), isEmpty);
   });
 
-  test('files for a chat that takes none are deleted', () async {
-    await start(isLoggedIn: false);
-    final folder = Directory.systemTemp.createTempSync('picked');
-    addTearDown(() => folder.deleteSync(recursive: true));
-    final file = File('${folder.path}/a.txt')..writeAsStringSync('words');
-    await session.outbox.attach('#tea', [(file: file, name: null)]);
-    expect(session.outbox.problemIn('#tea'), isA<NoFilesHere>());
-    expect(file.existsSync(), isFalse);
-    expect(inTea().isEmpty, isTrue);
-  });
-
   /// Encrypts what we say to bob from now on.
   Future<void> encryptBob() async {
     server.clients.last.say(':bob!u@h PRIVMSG ada :hi');
@@ -454,6 +443,60 @@ void main() {
     );
     await soon(() => session.outbox.sendingTo('bob') == FileSending.encrypted);
   }
+
+  /// A new film can be on its way from the camera while that happens.
+  Future<void> attachTo(String chat) async {
+    final folder = Directory.systemTemp.createTempSync('picked');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final file = File('${folder.path}/a.txt')..writeAsStringSync('words');
+    await session.outbox.attach(chat, [(file: file, name: null)]);
+  }
+
+  test('files for a chat that takes none stay in its draft', () async {
+    await start(isLoggedIn: false);
+    await attachTo('#tea');
+    expect(
+      session.outbox.problemIn('#tea'),
+      isA<NoFilesHere>().having(
+        (it) => it.sending,
+        'why',
+        FileSending.needsLogin,
+      ),
+    );
+    expect(inTea().attachments, hasLength(1));
+  });
+
+  test('files for a chat that is encrypted by now stay in its draft', () async {
+    await start();
+    await encryptBob();
+    await attachTo('bob');
+    expect(
+      session.outbox.problemIn('bob'),
+      isA<NoFilesHere>().having(
+        (it) => it.sending,
+        'why',
+        FileSending.encrypted,
+      ),
+    );
+    final draft = drafts.read('one', 'bob');
+    expect(draft.attachments, hasLength(1));
+    drafts.write('one', 'bob', const Draft(), isKept: false);
+    session.outbox.send('bob', draft, isKept: false);
+    await soon(() => session.outbox.to('bob').isEmpty);
+    expect(uploaded, isEmpty);
+    expect(drafts.read('one', 'bob').attachments, draft.attachments);
+  });
+
+  test('files for a server that is gone are deleted', () async {
+    await start();
+    final outbox = session.outbox;
+    await connections.forget('one');
+    final folder = Directory.systemTemp.createTempSync('picked');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final file = File('${folder.path}/a.txt')..writeAsStringSync('words');
+    await outbox.attach('#tea', [(file: file, name: null)]);
+    expect(file.existsSync(), isFalse);
+  });
 
   test('a whisper to somebody we encrypt for carries no file', () async {
     await start();

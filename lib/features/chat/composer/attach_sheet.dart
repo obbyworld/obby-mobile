@@ -9,8 +9,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mime/mime.dart';
+import 'package:obby_mobile/data/media/cleaning/clean_file.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
+import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 import 'package:path/path.dart' as p;
@@ -107,10 +108,7 @@ List<ReceivedFile> namePictures(List<File> files) {
         file: file,
         name:
             [
-              if (lookupMimeType(file.path)?.startsWith('video/') ?? false)
-                'video'
-              else
-                'photo',
+              if (formatOf(file)?.kind == MediaKind.video) 'video' else 'photo',
               time,
               if (files.length > 1) index + 1,
             ].join('-') +

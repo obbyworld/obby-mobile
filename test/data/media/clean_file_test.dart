@@ -146,22 +146,84 @@ void main() {
     expect(after.sublist(mdat + 4, end), expected.sublist(mdat + 4, end));
   });
 
-  // Old programs count each sample of a sound as one byte.
-  for (final size in [2, 1]) {
-    test('plain sound stays whole when a sample has $size bytes', () async {
-      final before = _sample('pcm.mov');
-      final sizes = latin1.decode(before).lastIndexOf('stsz') + 8;
-      expect(before.sublist(sizes, sizes + 4), big32(2));
-      before.setAll(sizes, big32(size));
-      final file = put(before);
-      await cleanFile(file);
-      final (from, to) = (36, latin1.decode(before).indexOf('moov') - 4);
-      expect(
-        file.readAsBytesSync().sublist(from, to),
-        before.sublist(from, to),
-      );
-    });
+  for (final (name, size) in [
+    ('pcm.mov', 2),
+    ('pcm_v1.mov', 3),
+    ('pcm_v2.mov', 3),
+  ]) {
+    // Old programs count each sample of a sound as one byte.
+    for (final told in [size, 1]) {
+      test('the plain sound of $name stays whole, told $told', () async {
+        final before = _sample(name);
+        final sizes = latin1.decode(before).lastIndexOf('stsz') + 8;
+        expect(before.sublist(sizes, sizes + 4), big32(size));
+        before.setAll(sizes, big32(told));
+        final file = put(before);
+        await cleanFile(file);
+        final (from, to) = (36, latin1.decode(before).indexOf('moov') - 4);
+        expect(
+          file.readAsBytesSync().sublist(from, to),
+          before.sublist(from, to),
+        );
+      });
+    }
   }
+
+  test('a film that scatters its sound over too many places is refused', () {
+    // The table of the places is the last box of the track.
+    Uint8List scattered(int count, {required int apart}) {
+      final whole = _sample('pcm.mov');
+      final text = latin1.decode(whole);
+      final sound = text.lastIndexOf('soun');
+      Uint8List box(String name, List<Object> parts) {
+        final content = bytesOf(parts);
+        return bytesOf([big32(content.length + 8), name, content]);
+      }
+
+      final stsd = text.indexOf('stsd', sound) - 4;
+      final kinds = whole.sublist(
+        stsd,
+        stsd + ByteData.sublistView(whole).getUint32(stsd),
+      );
+      final places = Uint8List(count * 4);
+      final view = ByteData.sublistView(places);
+      for (var i = 0; i < count; i++) {
+        view.setUint32(i * 4, i * apart);
+      }
+      return bytesOf([
+        box('ftyp', ['qt  ', big32(0)]),
+        box('moov', [
+          box('trak', [
+            box('mdia', [
+              box('hdlr', [big32(0), 'mhlr', 'soun', big32(0)]),
+              box('minf', [
+                box('stbl', [
+                  kinds,
+                  box('stsz', [big32(0), big32(2), big32(count)]),
+                  box('stsc', [
+                    big32(0),
+                    big32(1),
+                    ...[1, 1, 1].map(big32),
+                  ]),
+                  box('stco', [big32(0), big32(count), places]),
+                ]),
+              ]),
+            ]),
+          ]),
+        ]),
+      ]);
+    }
+
+    bool isClean(Uint8List film) {
+      final file = put(film).openSync(mode: FileMode.append);
+      addTearDown(file.closeSync);
+      return cleanMp4(Film(file));
+    }
+
+    expect(isClean(scattered(1 << 21, apart: 2)), isTrue, reason: 'they touch');
+    expect(isClean(scattered(1 << 21, apart: 4)), isFalse);
+    expect(isClean(scattered(1 << 10, apart: 4)), isTrue);
+  });
 
   test('a film in pieces keeps no box that we do not know', () async {
     final before = _sample('pieces.mp4');

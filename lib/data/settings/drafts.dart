@@ -247,10 +247,10 @@ final class Drafts {
   }
 
   /// A command with a password would go to the chat if a text came before it,
-  /// and an older one would take the newer text along.
+  /// and to somebody else if another command did.
   static String _joined(String older, String newer) {
-    bool isCommand(String text) => text.trimLeft().startsWith('/');
-    if (older.isEmpty || newer.isNotEmpty && isCommand(older)) return newer;
+    bool isCommand(String text) => text.startsWith(RegExp(r'\s*/(?!/)'));
+    if (older.isEmpty || isCommand(older) && isCommand(newer)) return newer;
     if (newer.isEmpty) return older;
     return isCommand(newer) ? '$newer\n$older' : '$older\n$newer';
   }

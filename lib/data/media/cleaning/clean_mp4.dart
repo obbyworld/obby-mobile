@@ -8,6 +8,10 @@ import 'package:obby_mobile/data/media/cleaning/film.dart';
 const int _largestIndex = 64 << 20;
 const _mostBoxes = 10000;
 
+/// The places in a film that have its pictures and its sound. More would take
+/// too much memory.
+const int _mostRanges = 1 << 20;
+
 final int _moov = _type('moov');
 final int _moof = _type('moof');
 final int _trak = _type('trak');
@@ -169,6 +173,7 @@ _Index? _cleanIndex(Uint8List index) {
         if (_shown.contains(track.handler)) {
           final samples = track.samples();
           if (samples == null) return null;
+          if (shown.length + samples.length > _mostRanges) return null;
           shown.addAll(samples);
           track.hideRecorder();
           if (track.handler == _type('soun')) sounds.add(track.fitMp4());
@@ -303,16 +308,29 @@ class _Track {
       ..setUint32(from + 4, _free);
   }
 
-  /// How many bytes a sample of a sound has that is not compressed.
-  int get _plainSize {
+  /// How many bytes so many samples of a sound have together, as its
+  /// description says. Null when it does not say so.
+  ({int bytes, int samples})? get _packet {
     final kinds = _boxes[_type('stsd')];
-    if (handler != _type('soun') ||
-        kinds == null ||
-        kinds.to < kinds.from + 36) {
-      return 0;
-    }
-    final channels = _data.getUint16(kinds.from + 32);
-    return channels * _data.getUint16(kinds.from + 34) ~/ 8;
+    if (kinds == null || kinds.to < kinds.from + 36) return null;
+    final start = kinds.from + 8;
+    final room = kinds.to - start;
+    final packet = switch (_data.getUint16(start + 16)) {
+      0 => (
+        bytes: _data.getUint16(start + 24) * _data.getUint16(start + 26) ~/ 8,
+        samples: 1,
+      ),
+      1 when room >= 48 => (
+        bytes: _data.getUint32(start + 44),
+        samples: _data.getUint32(start + 36),
+      ),
+      2 when room >= 72 => (
+        bytes: _data.getUint32(start + 64),
+        samples: _data.getUint32(start + 68),
+      ),
+      _ => (bytes: 0, samples: 0),
+    };
+    return packet.bytes == 0 || packet.samples == 0 ? null : packet;
   }
 
   /// Null when its tables make no sense.
@@ -325,11 +343,14 @@ class _Track {
     final width = small == null ? 8 : 4;
     final namedSize = _data.getUint32(sizes.from + 4);
     // Old programs count each sample of a sound as one byte.
-    final sameSize = namedSize == 0 ? 0 : max(namedSize, _plainSize);
+    final packet = namedSize == 1 && handler == _type('soun')
+        ? _packet
+        : (bytes: namedSize, samples: 1);
+    if (packet == null) return null;
     final samples = _data.getUint32(sizes.from + 8);
     final count = _data.getUint32(chunks.from + 4);
     final runCount = _data.getUint32(runs.from + 4);
-    if (sameSize == 0 && sizes.to - sizes.from - 12 < samples * 4 ||
+    if (namedSize == 0 && sizes.to - sizes.from - 12 < samples * 4 ||
         chunks.to - chunks.from - 8 < count * width ||
         runs.to - runs.from - 8 < runCount * 12) {
       return null;
@@ -346,8 +367,8 @@ class _Track {
       final inChunk = _data.getUint32(runs.from + 8 + run * 12 + 4);
       final last = min(sample + inChunk, samples);
       var length = 0;
-      if (sameSize > 0) {
-        length = (last - sample) * sameSize;
+      if (namedSize > 0) {
+        length = ((last - sample) * packet.bytes / packet.samples).ceil();
         sample = last;
       }
       for (; sample < last; sample++) {
@@ -357,8 +378,14 @@ class _Track {
       final from = small == null
           ? _data.getUint64(place)
           : _data.getUint32(place);
-      if (from < 0 || length < 0) return null;
-      found.add((from: from, to: from + length));
+      final to = from + length;
+      if (from < 0 || to < from) return null;
+      if (found.lastOrNull case final last? when last.to == from) {
+        found.last = (from: last.from, to: to);
+      } else {
+        if (found.length == _mostRanges) return null;
+        found.add((from: from, to: to));
+      }
     }
     return sample < samples ? null : found;
   }

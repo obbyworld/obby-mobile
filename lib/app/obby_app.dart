@@ -145,6 +145,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       }
     });
     _shares = widget.shared.listen((shared) {
+      if (_shared case final replaced?) unawaited(deleteShared(replaced));
       _shared = shared;
       _openWaiting();
     });

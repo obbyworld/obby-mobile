@@ -1,11 +1,14 @@
 @Tags(['golden'])
 library;
 
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 
 import '../engine/engine_fixture.dart';
@@ -20,6 +23,7 @@ void main() {
     ('dark', const Size(360, 800), Brightness.dark, 1.0),
     ('light', const Size(360, 800), Brightness.light, 1.0),
     ('landscape', const Size(800, 360), Brightness.dark, 1.0),
+    ('copying', const Size(360, 800), Brightness.dark, 1.0),
     ('tablet', const Size(1180, 820), Brightness.light, 1.0),
     ('large_text', const Size(320, 640), Brightness.dark, 2.0),
   ]) {
@@ -50,9 +54,15 @@ void main() {
         brightness: brightness,
         textScale: textScale,
         shared: Stream.value((
-          files: [(file: File('${folders.settings.path}/a.png'), name: null)],
           text: '',
-          isComplete: name != 'light',
+          files: name == 'copying'
+              ? Completer<SharedFiles>().future
+              : SynchronousFuture((
+                  files: [
+                    (file: File('${folders.settings.path}/a.png'), name: null),
+                  ],
+                  isComplete: name != 'light',
+                )),
         )),
         before: () async {
           while (find.text('Choose a chat').evaluate().isEmpty) {

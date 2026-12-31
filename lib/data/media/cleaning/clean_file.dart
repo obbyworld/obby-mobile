@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:mime/mime.dart';
@@ -26,7 +25,7 @@ const int _largestPicture = 64 << 20;
 /// Throws an [UncleanFile] for a picture or a film that we do not understand,
 /// which then stays as it was.
 Future<MediaFormat?> cleanFile(File copy) async {
-  final head = await _headOf(copy);
+  final head = _headOf(copy);
   final format = MediaFormat.detect(head);
   switch (format?.kind) {
     case MediaKind.image:
@@ -44,7 +43,7 @@ Future<MediaFormat?> cleanFile(File copy) async {
       };
       if (!isClean) throw const UncleanFile();
       // A MOV can be an MP4 now.
-      return MediaFormat.detect(await _headOf(copy));
+      return formatOf(copy);
     case MediaKind.document || MediaKind.data || null:
       return _isPicture(copy, head) ? throw const UncleanFile() : format;
   }
@@ -55,10 +54,16 @@ class UncleanFile implements Exception {
   const new();
 }
 
-Future<Uint8List> _headOf(File file) async {
-  final head = BytesBuilder();
-  await file.openRead(0, MediaFormat.headLength).forEach(head.add);
-  return head.takeBytes();
+/// What a file is, whatever its name says.
+MediaFormat? formatOf(File file) => MediaFormat.detect(_headOf(file));
+
+Uint8List _headOf(File file) {
+  final open = file.openSync();
+  try {
+    return open.readSync(MediaFormat.headLength);
+  } finally {
+    open.closeSync();
+  }
 }
 
 /// Null when the system has to draw the picture again first.
@@ -77,7 +82,7 @@ Future<MediaFormat?> _cleanPicture(File copy, MediaFormat format) {
 Future<MediaFormat> _redraw(File copy) async {
   try {
     final isDone = await _pictures.invokeMethod<bool>('redraw', copy.path);
-    final format = MediaFormat.detect(await _headOf(copy));
+    final format = formatOf(copy);
     if (isDone == true && format != null) return format;
   } on PlatformException {
     // We say the same about a picture that the system cannot open.

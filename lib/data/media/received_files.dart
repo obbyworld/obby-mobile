@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:obby_mobile/data/media/hand_over.dart';
 
@@ -14,27 +16,51 @@ void deleteReceived(List<ReceivedFile> picked) {
   }
 }
 
-/// What another app shares with us. It is not complete when a file was too
-/// large, or when we could not read one.
-typedef Shared = ({List<ReceivedFile> files, String text, bool isComplete});
+/// The files are not complete when one was too large, or when we could not read
+/// one.
+typedef SharedFiles = ({List<ReceivedFile> files, bool isComplete});
+
+/// What another app shares with us. That app decides how long it takes until we
+/// have copies of its files.
+typedef Shared = ({String text, Future<SharedFiles> files});
+
+Future<void> deleteShared(Shared shared) async =>
+    deleteReceived((await shared.files).files);
 
 /// More would only slow the field down.
 const _longestText = 20000;
 
 /// One waits in the system's part of the app until somebody listens.
-Stream<Shared> get sharedWithUs =>
-    const EventChannel('world.obby.mobile/shared')
-        .receiveBroadcastStream()
-        .map((event) => readShared(event as Map<Object?, Object?>));
+Stream<Shared> get sharedWithUs => readShared(
+  const EventChannel('world.obby.mobile/shared').receiveBroadcastStream(),
+);
 
-Shared readShared(Map<Object?, Object?> event) => (
+/// Files that take a while come in a second event with the same id.
+Stream<Shared> readShared(Stream<Object?> events) {
+  final copying = <Object?, Completer<SharedFiles>>{};
+  return events.cast<Map<Object?, Object?>>().expand((event) {
+    if (!event.containsKey('text')) {
+      copying.remove(event['id'])?.complete(_filesOf(event));
+      return const [];
+    }
+    return [
+      (
+        text: String.fromCharCodes(
+          (event['text'] as String? ?? '').runes.take(_longestText),
+        ),
+        files: event.containsKey('files')
+            ? SynchronousFuture(_filesOf(event))
+            : (copying[event['id']] = Completer()).future,
+      ),
+    ];
+  });
+}
+
+SharedFiles _filesOf(Map<Object?, Object?> event) => (
   files: [
     for (final file in (event['files']! as List).cast<Map<Object?, Object?>>())
       (file: File(file['path']! as String), name: file['name'] as String?),
   ],
-  text: String.fromCharCodes(
-    (event['text'] as String? ?? '').runes.take(_longestText),
-  ),
   isComplete: event['isComplete']! as bool,
 );
 
