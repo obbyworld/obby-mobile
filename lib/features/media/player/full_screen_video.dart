@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/media/player/video_stage.dart';
 import 'package:obby_mobile/features/media/viewer/media_actions.dart';
-import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
@@ -13,7 +12,6 @@ import 'package:obby_mobile/ui/theme/obby_theme.dart';
 Future<void> showFullScreenVideo(BuildContext context, MediaPlayer player) =>
     Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder<void>(
-        settings: const RouteSettings(name: viewerRoute),
         fullscreenDialog: true,
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
