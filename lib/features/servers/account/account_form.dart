@@ -105,8 +105,11 @@ String? _failureOf(L10n l10n, ObbyEvent? answer) => switch (answer) {
   ObbyEventCommandRefused(:final reason) => switch (reason) {
     RefusalInsecureLink() => l10n.accountNotEncrypted,
     RefusalNotOffered() => l10n.accountNotOffered,
+    RefusalDisconnected() => l10n.channelsNotConnected,
     RefusalInvalid() ||
     RefusalTooLong() ||
+    RefusalUnknownBotCommand() ||
+    RefusalBotOption() ||
     RefusalKeysUnavailable() => l10n.accountInvalid,
   },
   _ => null,

@@ -63,6 +63,8 @@ ClientState savedState(ValueStore values, String server) => ClientState(
   ),
   caps: const [],
   isupport: const {},
+  bouncerNetworks: const [],
+  offeredModes: const [],
   commands: const [],
   bots: const [],
   services: const Services(openFileHosts: [], tokenServices: {}),

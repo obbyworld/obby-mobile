@@ -26,6 +26,7 @@ String? refusalOf(ObbyEvent event, String line, L10n texts) {
 }
 
 String reasonOf(Refusal reason, L10n texts) => switch (reason) {
+  RefusalDisconnected() => texts.composerNotConnected,
   RefusalNotOffered() => texts.composerNotOffered,
   RefusalInvalid() ||
   RefusalTooLong() ||

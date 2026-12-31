@@ -123,6 +123,8 @@ final class Session {
     me: LocalUser(nick: '', modes: '', metadata: {}),
     caps: [],
     isupport: {},
+    bouncerNetworks: [],
+    offeredModes: [],
     commands: [],
     bots: [],
     watched: [],
@@ -384,6 +386,7 @@ final class Session {
         _state.markStale();
       case ObbyEventLoginStep(:final step):
         _problem.value = LoginStepNeeded(step);
+        _state.markStale();
       case ObbyEventSaslFailed(:final reason):
         _problem.value = LoginFailed(reason);
       case ObbyEventStsPolicy(:final port, :final durationS):
@@ -413,12 +416,13 @@ final class Session {
           ObbyEventVoice() ||
           ObbyEventCallEnded() ||
           ObbyEventPresenceChanged() ||
+          ObbyEventNamedModesOffered() ||
+          ObbyEventBouncerNetworkRemoved() ||
+          ObbyEventBouncerNetworkChanged() ||
+          ObbyEventPersistenceChanged() ||
           ObbyEventServerReply():
         _state.markStale();
       case ObbyEventTwoFactor() ||
-          ObbyEventPersistenceChanged() ||
-          ObbyEventBouncerNetworkChanged() ||
-          ObbyEventBouncerNetworkRemoved() ||
           ObbyEventNickInUse() ||
           ObbyEventLinkDead() ||
           ObbyEventReconnectAfter() ||
@@ -430,10 +434,9 @@ final class Session {
           ObbyEventSendFailed() ||
           ObbyEventHistoryFailed() ||
           ObbyEventHistoryGap() ||
-          ObbyEventMaskListed() ||
-          ObbyEventChannelListed() ||
+          ObbyEventMasksListed() ||
+          ObbyEventChannelsListed() ||
           ObbyEventInviteLinks() ||
-          ObbyEventNamedModesOffered() ||
           ObbyEventInvited() ||
           ObbyEventCommandRefused() ||
           ObbyEventLineRefused() ||

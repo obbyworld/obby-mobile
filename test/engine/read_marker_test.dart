@@ -28,6 +28,8 @@ void main() {
   test('a channel nobody read starts now, for every session', () async {
     final asked = <String>[];
     String? marker;
+    // The clock of the server is far from ours.
+    var joins = 1;
     final server = await ScriptedServer.start(
       offers: 'sasl=PLAIN draft/read-marker',
       answer: (client, line) {
@@ -40,7 +42,10 @@ void main() {
         switch (line.split(' ')) {
           case ['JOIN', final channel]:
             client
-              ..say(':${client.nick}!u@h JOIN $channel')
+              ..say(
+                '@time=1970-01-01T00:00:0${++joins}.000Z '
+                ':${client.nick}!u@h JOIN $channel',
+              )
               ..say(':irc.test MARKREAD $channel ${marker ?? '*'}');
           case ['MARKREAD', final chat, final time]:
             asked.add('$chat $time');

@@ -278,6 +278,17 @@ void main() {
     expect(told, [isA<AccountUpdateRegistered>()]);
   });
 
+  test('the state follows what the server says of our stay', () async {
+    final server = await ScriptedServer.start(offers: 'draft/persistence');
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    final session = (await phone.connect())['one']!;
+    await session.untilRegistered();
+    server.clients.single.say(':irc.test PERSISTENCE STATUS ON ON');
+    final state = await session.state.until((it) => it.persistence != null);
+    expect(state.persistence!.active, isTrue);
+  });
+
   test('checks every link when the network changes', () async {
     final servers = [
       await ScriptedServer.start(),

@@ -20,7 +20,7 @@ const _textProtocol = 'text.ircv3.net';
 /// An open connection to a server: bytes in, bytes out.
 final class Link {
   new _(
-    Stream<List<int>> source, {
+    Stream<Uint8List> source, {
     required this.write,
     required this._sayGoodbye,
     this._destroy,
@@ -56,8 +56,8 @@ final class Link {
   final void Function() _sayGoodbye;
   final void Function()? _destroy;
   final Completer<void> _ended = Completer();
-  late final StreamSubscription<List<int>> _reading;
-  late final StreamController<List<int>> _incoming = StreamController(
+  late final StreamSubscription<Uint8List> _reading;
+  late final StreamController<Uint8List> _incoming = StreamController(
     sync: true,
     onListen: () => _reading.resume(),
     onPause: () => _reading.pause(),
@@ -65,10 +65,10 @@ final class Link {
   );
 
   /// Ends with the link, for whatever reason.
-  Stream<List<int>> get incoming => _incoming.stream;
+  Stream<Uint8List> get incoming => _incoming.stream;
 
   /// Takes one whole line.
-  final void Function(List<int> line) write;
+  final void Function(Uint8List line) write;
 
   /// Hangs up once the server did, or after a moment. Only its end tells that
   /// it has all we wrote, since a secure socket does not say so.
@@ -130,9 +130,9 @@ final class Link {
     ..._lineEnd,
   ]);
 
-  static void _writeFrame(WebSocket socket, List<int> line) {
+  static void _writeFrame(WebSocket socket, Uint8List line) {
     if (socket.readyState != WebSocket.open) return;
-    final text = line.sublist(0, line.length - _lineEnd.length);
+    final text = Uint8List.sublistView(line, 0, line.length - _lineEnd.length);
     if (socket.protocol == _binaryProtocol) {
       socket.add(text);
     } else {

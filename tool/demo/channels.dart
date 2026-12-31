@@ -153,6 +153,8 @@ ClientState sampleState(ConnectionPhase phase) => ClientState(
   me: const LocalUser(nick: 'maya', modes: '', metadata: {'status': 'she/her'}),
   caps: const [],
   isupport: const {},
+  bouncerNetworks: const [],
+  offeredModes: const [],
   commands: const [],
   bots: const [],
   can: const Abilities(reply: true, react: true, unreact: true, delete: true),

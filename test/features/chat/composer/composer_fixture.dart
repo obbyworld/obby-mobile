@@ -187,6 +187,8 @@ final class ComposerFixture {
         delete: false,
       ),
       isupport: const {},
+      bouncerNetworks: const [],
+      offeredModes: const [],
       commands: commands,
       bots: bots,
       services: const Services(openFileHosts: [], tokenServices: {}),

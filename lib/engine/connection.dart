@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
+import 'dart:typed_data';
 
-import 'package:collection/collection.dart';
-import 'package:obby_client/obby_client.dart';
 import 'package:obby_client/obby_client_async.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
@@ -63,13 +63,16 @@ final class Connection {
 
   bool _areKeysKnown = false;
 
+  /// When we joined each channel, by the clock of the server.
+  final Map<String, int> _joinedAtMs = {};
+
   /// Who waits for the page with this id.
   final Map<int, SendPort> _asking = {};
 
   static const int _mostAtOnce = 8 * 1024;
 
   Endpoint _endpoint;
-  Link? _link;
+  bool _isLinked = false;
   Future<void> _hangingUp = Future.value();
   Timer? _retry;
 
@@ -122,7 +125,7 @@ final class Connection {
   /// Ends when everything is saved.
   Future<void> close() async {
     _stopTrying();
-    if (_link != null) _driver.send(const CommandQuit());
+    if (_isLinked) _driver.send(const CommandQuit());
     // The last events are still on their way to us and can hold new keys.
     await Future<void>.delayed(Duration.zero);
     unawaited(_events.cancel());
@@ -130,18 +133,13 @@ final class Connection {
     // One of them can have asked for another attempt.
     _stopTrying();
     _stopAsking();
-    if (_link case final link?) _onLinkEnded(link);
     await _hangingUp;
     await saver.close();
   }
 
   void _hangUp() {
     _stopTrying();
-    if (_link case final link?) {
-      _onLinkEnded(link);
-    } else {
-      _report(LinkChanged(engine));
-    }
+    if (!_isLinked) _report(LinkChanged(engine));
     _driver.detach();
   }
 
@@ -167,8 +165,17 @@ final class Connection {
     if (!identical(attempt, _attempt)) return await link?.close();
     _report(LinkChanged(engine, problem));
     if (link != null) {
-      _link = link;
-      _driver.attach(_paced(link), link.write, secure: endpoint.isSecure);
+      _isLinked = true;
+      _driver.attachStream(
+        _paced(link.incoming),
+        write: link.write,
+        close: () {
+          _isLinked = false;
+          _hangingUp = link!.close();
+          _report(LinkChanged(engine));
+        },
+        secure: endpoint.isSecure,
+      );
       return;
     }
     if (problem is Unreachable) _driver.connectFailed();
@@ -177,25 +184,15 @@ final class Connection {
   /// Gives the other servers their turn after each part of a burst, and reads
   /// no further while a lot waits to be saved. The server then waits too, so
   /// its burst does not fill our memory.
-  Stream<List<int>> _paced(Link link) async* {
-    try {
-      await for (final chunk in link.incoming) {
-        for (final part in chunk.slices(_mostAtOnce)) {
-          yield part;
-          await Future<void>.delayed(Duration.zero);
-          await saver.hasRoom();
-        }
+  Stream<Uint8List> _paced(Stream<Uint8List> incoming) async* {
+    await for (final chunk in incoming) {
+      for (var at = 0; at < chunk.length; at += _mostAtOnce) {
+        final end = min(at + _mostAtOnce, chunk.length);
+        yield Uint8List.sublistView(chunk, at, end);
+        await Future<void>.delayed(Duration.zero);
+        await saver.hasRoom();
       }
-    } finally {
-      _onLinkEnded(link);
     }
-  }
-
-  void _onLinkEnded(Link link) {
-    if (!identical(link, _link)) return;
-    _link = null;
-    _hangingUp = link.close();
-    _report(LinkChanged(engine));
   }
 
   void _onEvents(List<ObbyEvent> events) {
@@ -221,7 +218,7 @@ final class Connection {
     final serverTellsMarker =
         me.account != null &&
         caps.any((cap) => cap.name == 'draft/read-marker');
-    for (final TargetSummary(:name, :isChannel, :readMarker, :newest)
+    for (final TargetSummary(:name, :isChannel, :readMarker)
         in client.targets()) {
       final isNew = switch (readMarker) {
         ReadMarkerNeverRead() => true,
@@ -230,15 +227,14 @@ final class Connection {
       };
       if (!isChannel || !isNew) continue;
       final now = DateTime.now().millisecondsSinceEpoch;
-      _driver.send(CommandMarkRead(target: name, atMs: newest?.timeMs ?? now));
+      _driver.send(
+        CommandMarkRead(target: name, atMs: _joinedAtMs[name] ?? now),
+      );
     }
   }
 
   void _onEvent(ObbyEvent event) {
     switch (event) {
-      case ObbyEventLinkDead():
-        if (_link case final link?) _onLinkEnded(link);
-        _driver.detach();
       case ObbyEventReconnectAfter(:final afterMs):
         _attempt = null;
         _retry?.cancel();
@@ -284,8 +280,9 @@ final class Connection {
       case ModelChangeChannelRenamed(:final from, :final to) ||
           ModelChangeNickChanged(:final from, :final to):
         saver.renameChat(from, to);
-      case ModelChangeChannelJoined() ||
-          ModelChangeChannelParted() ||
+      case ModelChangeChannelJoined(:final channel, :final atMs):
+        if (atMs != null) _joinedAtMs[channel] = atMs;
+      case ModelChangeChannelParted() ||
           ModelChangeMemberChanged() ||
           ModelChangeMemberLeft() ||
           ModelChangeMembersReset() ||
