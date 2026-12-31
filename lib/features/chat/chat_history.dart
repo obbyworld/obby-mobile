@@ -105,7 +105,7 @@ final class ChatHistory extends ChangeNotifier {
     if (oldest.older is NothingSaved) return await _askForOlder(oldest);
     if (await fill(oldest)) return true;
     if (oldest.older case MissingHere(:final gap)) {
-      final past = await timeline.before(ChatTimeline.pastGap(gap));
+      final past = await timeline.beforeGap(gap);
       if (_oldest != oldest) return true;
       if (past.messages.isEmpty) return _endOffline();
       _show([past, ..._windows]);
@@ -140,7 +140,7 @@ final class ChatHistory extends ChangeNotifier {
     if (newest.newer case MissingHere(:final gap)) {
       final answer = await timeline.ask(HistoryRangeAfter(at: _pointOf(last)));
       if (answer is! ObbyEventHistoryPage) {
-        final past = await timeline.after((timeMs: gap.beforeMs, id: -1));
+        final past = await timeline.afterGap(gap);
         if (_windows.lastOrNull != newest) return true;
         if (past.messages.isEmpty) return false;
         _show([..._windows, past]);

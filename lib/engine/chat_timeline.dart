@@ -116,6 +116,24 @@ final class ChatTimeline {
   static MessagePlace pastGap(HistoryGap gap) =>
       (timeMs: gap.afterMs, id: _end.id);
 
+  /// The messages before [gap], which can follow right after another gap.
+  Future<HistoryWindow> beforeGap(HistoryGap gap) async {
+    final past = await before(pastGap(gap));
+    final older = past.older;
+    return past.messages.isEmpty && older is MissingHere
+        ? await beforeGap(older.gap)
+        : past;
+  }
+
+  /// The messages after [gap], which can lead right to another gap.
+  Future<HistoryWindow> afterGap(HistoryGap gap) async {
+    final past = await after((timeMs: gap.beforeMs, id: -1));
+    final newer = past.newer;
+    return past.messages.isEmpty && newer is MissingHere
+        ? await afterGap(newer.gap)
+        : past;
+  }
+
   /// The messages just before [place].
   Future<HistoryWindow> before(MessagePlace place, {int limit = 100}) => _read(
     place,

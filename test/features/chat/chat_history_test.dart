@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/chat_history.dart';
 import 'package:obby_mobile/ui/timeline/timeline_controller.dart';
 
+import '../../data/db/history_fixture.dart';
 import '../../engine/engine_fixture.dart';
 import '../../engine/scripted_server.dart';
 import 'history_server.dart';
@@ -141,6 +143,30 @@ void main() {
       expect(await history.loadOlder(), isTrue);
     }
     expect(textsIn(history).first, lines(1, 20));
+  });
+
+  test('reads on over gaps with nothing between them', () async {
+    await connect(offers: null);
+    server.clients.single.say(':bob!u@h PRIVMSG #tea :hello');
+    await session.untilSaved('#tea', (texts) => texts.contains('hello'));
+    final chat = (network: networkOf(phone.values, 'one'), target: '#tea');
+    final hello = (await phone.disk.read.window(chat)).messages.single.place;
+    for (final from in [hello.timeMs + 10, hello.timeMs + 20]) {
+      final gap = (fromMs: from, toMs: from + 5);
+      await phone.disk.save([], chat: chat, gap: gap);
+    }
+    await phone.disk.save([said('again', at: hello.timeMs + 30)], chat: chat);
+
+    final fromEnd = await open();
+    expect(await fromEnd.loadOlder(), isTrue);
+    final fromStart = await open(hello);
+    expect(await fromStart.loadNewer(), isTrue);
+    for (final history in [fromEnd, fromStart]) {
+      expect(textsIn(history), [
+        ['hello'],
+        ['again'],
+      ]);
+    }
   });
 
   test('our messages show at once, and once', () async {
