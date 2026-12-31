@@ -20,7 +20,7 @@ class MemberRow extends StatelessWidget {
     required this.id,
     required this.pictures,
     required this.onTap,
-    this.onMore,
+    required this.onMore,
     super.key,
   });
 
@@ -30,7 +30,7 @@ class MemberRow extends StatelessWidget {
   final String id;
   final AvatarBuilder pictures;
   final VoidCallback onTap;
-  final VoidCallback? onMore;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {

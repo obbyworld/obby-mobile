@@ -8,7 +8,7 @@ import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
-import 'package:obby_mobile/app/shell/person_menu.dart';
+import 'package:obby_mobile/app/shell/open_person.dart';
 import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
@@ -118,7 +118,7 @@ class _Chat extends StatelessWidget {
       emoji: media?.emoji,
       onClosed: media?.close,
       avatars: _picture,
-      onPerson: (nick) => showPersonMenu(context, shell, session, nick),
+      onPerson: (nick) => openPerson(context, shell, session, nick),
       onIrcLink: (link) => openServerLink(context, shell, link),
       onOpen: _open,
       goal: shell.goal,
@@ -162,7 +162,7 @@ class _Chat extends StatelessWidget {
                 },
               ),
             )
-          : () => showPersonMenu(context, shell, session, chat),
+          : () => openPerson(context, shell, session, chat),
     );
   }
 

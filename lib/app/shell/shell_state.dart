@@ -32,6 +32,13 @@ class ShellState extends ChangeNotifier {
   SidePane? get side => _side;
   SidePane? _side;
 
+  /// The nick of whom [SidePane.profile] is about.
+  String? get person => _person;
+  String? _person;
+
+  /// What the profile took the place of, to go back to.
+  SidePane? _behindPerson;
+
   /// Whether the reader wants the members beside a channel.
   bool _showsMembers = true;
 
@@ -89,7 +96,19 @@ class ShellState extends ChangeNotifier {
     panes.show(Pane.list);
   }
 
+  void openPerson(String nick) {
+    if (_side != .profile) {
+      _behindPerson = panes.pane == Pane.side ? _side : null;
+    }
+    _person = nick;
+    openSide(.profile);
+  }
+
   void closeSide() {
+    if ((_side, _behindPerson) case (.profile, final behind?)) {
+      _side = behind;
+      return notifyListeners();
+    }
     if (_side == .members) _showsMembers = false;
     _side = _usualSide;
     notifyListeners();

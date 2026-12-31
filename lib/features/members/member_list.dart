@@ -18,6 +18,7 @@ class MemberList extends StatefulWidget {
     required this.pictures,
     required this.onClose,
     required this.onPerson,
+    required this.onMore,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class MemberList extends StatefulWidget {
   final AvatarBuilder pictures;
   final VoidCallback onClose;
   final ValueChanged<String> onPerson;
+
+  /// Lists what can be done with somebody.
+  final ValueChanged<String> onMore;
 
   @override
   State<MemberList> createState() => _MemberListState();
@@ -150,7 +154,7 @@ class _MemberListState extends State<MemberList> {
       id: widget.session.fold(nick),
       pictures: widget.pictures,
       onTap: () => widget.onPerson(nick),
-      onMore: () => widget.onPerson(nick),
+      onMore: () => widget.onMore(nick),
     );
   }
 

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/features/members/member_row.dart';
 
-import 'member_list_fixture.dart';
+import 'members_fixture.dart';
 import 'people.dart';
 
 void main() {

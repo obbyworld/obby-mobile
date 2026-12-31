@@ -3,38 +3,37 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
 
 import '../../app/golden_app.dart';
-import 'member_list_fixture.dart';
+import 'members_fixture.dart';
 import 'people.dart';
 
 void main() {
   setUpAll(loadFonts);
 
-  for (final (name, size, brightness, textScale, language, direction) in [
-    ('phone_dark', const Size(360, 800), Brightness.dark, 1.0, 'en', null),
-    ('phone_light', const Size(360, 800), Brightness.light, 1.0, 'de', null),
-    ('large_text', const Size(320, 1200), Brightness.dark, 2.0, 'de', null),
-    ('landscape', const Size(800, 360), Brightness.light, 1.0, 'en', null),
-    ('tablet', const Size(280, 820), Brightness.dark, 1.0, 'fr', null),
+  for (final (name, look) in [
+    ('phone_dark', const Look()),
     (
-      'right_to_left',
-      const Size(360, 800),
-      Brightness.dark,
-      1.0,
-      'en',
-      TextDirection.rtl,
+      'phone_light',
+      const Look(brightness: Brightness.light, locale: Locale('de')),
     ),
+    (
+      'large_text',
+      const Look(size: Size(320, 1600), textScale: 2, locale: Locale('de')),
+    ),
+    (
+      'landscape',
+      const Look(size: Size(800, 360), brightness: Brightness.light),
+    ),
+    ('tablet', const Look(size: Size(280, 820), locale: Locale('fr'))),
+    ('right_to_left', const Look(direction: TextDirection.rtl)),
   ]) {
     testWidgets('list $name', (tester) async {
       await openMembers(
         tester,
         (await serverWith(tester, somePeople)).session,
-        size: size,
-        brightness: brightness,
-        textScale: textScale,
-        locale: Locale(language),
-        direction: direction,
+        look: look,
         isDocked: name == 'tablet',
       );
       await expectLater(
@@ -42,5 +41,39 @@ void main() {
         matchesGoldenFile('goldens/list_$name.png'),
       );
     });
+
+    testWidgets('profile $name', (tester) async {
+      await openProfile(tester, await bookworm(tester), look: look);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/profile_$name.png'),
+      );
+    });
   }
+
+  testWidgets('profile of who hides', (tester) async {
+    final server = await serverWith(
+      tester,
+      somePeople,
+      person: somePeople[4].person,
+      onSend: (command) => [
+        if (command is CommandWhois)
+          whoisEvent(
+            const Whois(
+              nick: 'evil2',
+              channels: [],
+              securityGroups: [],
+              notes: [],
+              sessions: [],
+              complete: true,
+            ),
+          ),
+      ],
+    );
+    await openProfile(tester, server, nick: 'evil2');
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/profile_of_who_hides.png'),
+    );
+  });
 }

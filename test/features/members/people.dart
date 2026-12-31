@@ -3,7 +3,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
 
-import '../../engine/engine_fixture.dart';
+import '../../engine/connected_session.dart';
 
 Person person(
   String nick, {
@@ -62,72 +62,113 @@ final List<Member> somePeople = [
   member(person('Yuki|a-very-long-nick-that-does-not-fit-on-a-phone')),
 ];
 
+ObbyEvent whoisEvent(Whois whois) => ObbyEventModelChanged(
+  change: ModelChangeWhoisReceived(nick: whois.nick, whois: whois),
+);
+
+/// Somebody who tells a lot of themselves.
+Future<Server> bookworm(WidgetTester tester) {
+  final person = somePeople[1].person;
+  return serverWith(
+    tester,
+    somePeople,
+    person: Person.fromJson({
+      ...person.toJson(),
+      'metadata': {
+        ...person.metadata,
+        'pronouns': 'she/her',
+        'homepage': 'https://books.example.org/marie/shelf',
+        'status': 'Reading in the garden',
+      },
+    }),
+    targets: [savedTarget('#tea')],
+    onSend: (command) => [
+      if (command is CommandWhois)
+        whoisEvent(
+          const Whois(
+            nick: 'bookworm',
+            username: '~books',
+            host: 'E925565C8.12058D86.IP',
+            realname: 'Reads all day',
+            server: 'irc.example.org',
+            serverInfo: 'Books and tea',
+            account: 'bookworm',
+            channels: ['@#library', '#tea', '~&#very-long-name-of-a-channel'],
+            modes: '+iwx',
+            securityGroups: ['known-users', 'webirc'],
+            notes: ['is identified for this nick'],
+            sessions: [
+              WhoisSession(
+                host: '~books@home.example.org',
+                ip: '2001:db8:1234:5678:9abc:def0:1234:5678',
+                secure: 'TLSv1.3-TLS_CHACHA20_POLY1305_SHA256',
+                idleS: 340,
+                signonMs: 1772440000000,
+                country: 'Germany',
+              ),
+              WhoisSession(idleS: 7300),
+            ],
+            complete: true,
+          ),
+        ),
+    ],
+  );
+}
+
+TargetSummary savedTarget(String name) => TargetSummary(
+  name: name,
+  isChannel: true,
+  modes: const {},
+  mayWrite: true,
+  namedModes: const {},
+  channelMetadata: const {},
+  memberCount: 0,
+  unread: 0,
+  mentions: 0,
+  readMarker: const ReadMarkerNotTold(),
+  typing: const [],
+  encryption: const EncryptionStateNone(),
+);
+
 typedef Server = ({Session session, void Function(ModelChange change) change});
 
-/// A session that is connected without a worker, and whose engine knows only
-/// [people], all in one channel. [onSend] says what happens after a command.
+/// A server whose engine knows only [people], all in one channel. [onSend] says
+/// what happens after a command.
 Future<Server> serverWith(
   WidgetTester tester,
   List<Member> people, {
   Map<String, String> isupport = const {'PREFIX': '(qaohv)~&@%+'},
+  Person? person,
+  List<TargetSummary> targets = const [],
   void Function()? onRead,
   List<ObbyEvent> Function(Command command)? onSend,
-}) async => (await tester.runAsync(() async {
-  final phone = await Phone.start()
-    ..addServer('one', port: 1, nick: 'maya');
-  final state = ClientState(
-    phase: ConnectionPhase.registered,
-    can: const Abilities(
-      reply: false,
-      react: false,
-      unreact: false,
-      delete: false,
+}) async {
+  final changes = <ModelChange>[];
+  final (_, session) = (await tester.runAsync(
+    () => connectedSession(
+      tester,
+      isupport: isupport,
+      caps: const [Capability(name: 'draft/metadata-2')],
+      onRead: (call) {
+        if (call is Read<List<Member>>) onRead?.call();
+        return switch (call) {
+          Read<List<Member>>() => people,
+          Read<Person>() => person,
+          Read<List<TargetSummary>>() => targets,
+          _ => null,
+        };
+      },
+      onSend: (command) {
+        if (changes.isEmpty) return onSend?.call(command) ?? const [];
+        return [ObbyEventModelChanged(change: changes.removeLast())];
+      },
     ),
-    me: const LocalUser(nick: 'maya', modes: '', metadata: {}),
-    caps: const [Capability(name: 'draft/metadata-2')],
-    isupport: isupport,
-    bouncerNetworks: const [],
-    offeredModes: const [],
-    commands: const [],
-    bots: const [],
-    watched: const [],
-    services: const Services(openFileHosts: [], tokenServices: {}),
-  );
-  late final Session session;
-  late int engine;
-  session = Session(
-    'one',
-    (call) {
-      switch (call) {
-        case SetUp():
-          engine = call.engine;
-        case Read<ClientState>(:final answer):
-          answer.send(state);
-        case Read<List<Member>>(:final answer):
-          onRead?.call();
-          answer.send(people);
-        case Read(:final answer):
-          answer.send(null);
-        case Send(:final command):
-          session.handle(Happened(engine, onSend?.call(command) ?? const []));
-        case _:
-      }
-    },
-    values: phone.values,
-    secrets: phone.secrets,
-    drafts: phone.openDrafts(),
-    disk: phone.disk,
-    memory: phone.memory,
-  );
-  session.setUp();
-  while (session.state.value.phase != ConnectionPhase.registered) {
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    await tester.pump();
-  }
+  ))!;
   return (
     session: session,
-    change: (ModelChange change) => session.handle(
-      Happened(engine, [ObbyEventModelChanged(change: change)]),
-    ),
+    change: (ModelChange change) {
+      changes.add(change);
+      session.send(const CommandSetAway());
+    },
   );
-}))!;
+}

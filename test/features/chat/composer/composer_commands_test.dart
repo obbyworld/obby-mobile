@@ -37,6 +37,12 @@ RawMessage _line(String command, List<String> params) =>
     RawMessage(tags: const [], command: command, params: params);
 
 void main() {
+  testWidgets('/whois opens a profile', (tester) async {
+    final it = await _start(tester);
+    expect(await it.run(tester, '/whois bob irc.example.org'), isEmpty);
+    expect(it.lookedUp, ['bob']);
+  });
+
   for (final (line, expected) in [
     (
       '/Me waves\nand sits',
@@ -130,6 +136,7 @@ void main() {
     ('/msg bob', 'Add a text after /msg'),
     ('/join', 'Add a channel after /join'),
     ('/nick ', 'Add a nick after /nick'),
+    ('/whois', 'Add a nick after /whois'),
   ]) {
     testWidgets('says what $line needs', (tester) async {
       final it = await _start(tester);

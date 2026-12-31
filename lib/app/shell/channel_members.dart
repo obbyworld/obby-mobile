@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
-import 'package:obby_mobile/app/shell/person_menu.dart';
+import 'package:obby_mobile/app/shell/open_person.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/features/members/member_list.dart';
@@ -29,7 +29,8 @@ class ChannelMembers extends StatelessWidget {
                 fallback: fallback,
               ),
               onClose: shell.closeSide,
-              onPerson: (nick) => showPersonMenu(context, shell, session, nick),
+              onPerson: (nick) => openPerson(context, shell, session, nick),
+              onMore: (nick) => showPersonMenu(context, shell, session, nick),
             ),
             _ => const SizedBox.expand(),
           },

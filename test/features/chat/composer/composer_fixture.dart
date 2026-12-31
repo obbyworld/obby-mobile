@@ -130,6 +130,9 @@ final class ComposerFixture {
   /// The chats that the composer opened.
   final List<String> opened = [];
 
+  /// The people whose profile it opened.
+  final List<String> lookedUp = [];
+
   late ClientState _state;
   late List<TargetSummary> _targets;
   List<Member> members = const [];
@@ -289,6 +292,7 @@ final class ComposerFixture {
                         quote: (message) =>
                             ReplyQuote(message, demoScope(), onTap: () {}),
                         onOpen: opened.add,
+                        onPerson: lookedUp.add,
                       ),
                     ),
                   ],

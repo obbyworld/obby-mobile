@@ -6,7 +6,7 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
 import 'package:obby_mobile/features/members/member_list.dart';
 import 'package:obby_mobile/features/members/member_row.dart';
-
+import 'package:obby_mobile/features/members/person_profile.dart';
 import 'package:provider/provider.dart';
 
 import '../engine/engine_fixture.dart';
@@ -14,7 +14,10 @@ import '../engine/scripted_server.dart';
 import 'live_app.dart';
 
 void main() {
-  LiveTestWidgetsFlutterBinding.ensureInitialized();
+  // The navigator takes a held finger away by such an event.
+  LiveTestWidgetsFlutterBinding.ensureInitialized()
+          .shouldPropagateDevicePointerEvents =
+      true;
 
   setUp(() => FlutterSecureStoragePlatform.instance = LockableKeyStore());
 
@@ -29,7 +32,15 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final server = await ScriptedServer.start();
+    final server = await ScriptedServer.start(
+      answer: (client, line) {
+        if (line != 'WHOIS bob') return false;
+        client
+          ..say(':irc.test 311 maya bob u h * :Likes tea')
+          ..say(':irc.test 318 maya bob :End');
+        return true;
+      },
+    );
     await tester.open(
       await phoneOn(
         server.port,
@@ -53,13 +64,17 @@ void main() {
         .read<ValueStore>()
         .of(Setting.ignoreList);
     final before = ignored.value;
-    await tester.tap(bob);
+    await tester.longPress(bob);
     await tester.tapText('Ignore user');
     expect(ignored.value, [...before, 'bob!*@*']);
-    await tester.tap(bob);
+    await tester.until(() => !isShown(find.byType(BottomSheet)));
+    await tester.longPress(bob);
+    await tester.tapText('View profile');
+    await tester.untilShown('Likes tea');
     await tester.tapText('Unignore user');
     expect(ignored.value, before);
 
+    await tester.until(() => !isShown(find.byType(BottomSheet)));
     await tester.tap(bob);
     await tester.tapText('Open private chat');
     await tester.until(() => !isShown(list));
@@ -83,6 +98,25 @@ void main() {
     expect(isShown(list), isFalse);
 
     await tester.tap(find.byTooltip('Members'));
+    await tester.until(() => isShown(bob));
+    await tester.tap(bob);
+    await tester.until(() => isShown(find.byType(PersonProfile)));
+    await tester.tap(find.byType(CloseButton));
+    await tester.until(() => isShown(bob));
+    await tester.leave();
+  });
+
+  testWidgets('a profile beside the chat leads back to the members', (
+    tester,
+  ) async {
+    await open(tester, const Size(1000, 800));
+    await tester.until(() => isShown(find.byTooltip('Members').hitTestable()));
+    await tester.tap(find.byTooltip('Members'));
+    await tester.until(() => isShown(bob));
+    await tester.tap(bob);
+    await tester.until(() => isShown(find.byType(PersonProfile)));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byType(BackButton).hitTestable());
     await tester.until(() => isShown(bob));
     await tester.leave();
   });
