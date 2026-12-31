@@ -449,14 +449,18 @@ final class Call {
 
   /// Plays a sound when [track] goes to the others again without a tap.
   void _announce(OwnTrack track) {
-    var before = track.now.value.state;
+    var wasTaken = false;
     track.now.addListener(() {
-      final state = track.now.value.state;
-      if (state == .on && (_comesBack || before == .taken)) {
-        _comesBack = false;
-        CallPhone.playReturn();
+      switch (track.now.value.state) {
+        case .taken:
+          wasTaken = true;
+        case .starting:
+        case .on:
+          if (_comesBack || wasTaken) CallPhone.playReturn();
+          _comesBack = wasTaken = false;
+        case .off || .denied || .failed:
+          wasTaken = false;
       }
-      before = state;
     });
   }
 

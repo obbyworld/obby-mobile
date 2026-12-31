@@ -59,6 +59,8 @@ final class OwnTrack {
     _change();
   }
 
+  void captureAgain() => _change();
+
   /// The reader has seen why it does not run.
   void forgetProblem() => _now.value = _nothing;
 

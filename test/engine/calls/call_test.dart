@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/secrets/secret.dart';
@@ -169,6 +170,37 @@ void main() {
     expect(stage.said, contains(const VoiceSignalVideo(state: .off)));
     await wait(pictures: 30);
     expect(picture.now.value.state, CaptureState.on);
+    expect(stage.webRtc.sent, {'microphone', 'camera'});
+    expect(stage.returnSounds, 1);
+    stage.calls.leave();
+  });
+
+  testWidgets('Android opens a camera that was taken only once the reader is '
+      'back in the app', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    final picture = stage.call.picture..wish = .camera;
+    await stage.settle();
+    Future<void> wait() async {
+      await tester.pump(const Duration(seconds: 1));
+      await stage.settle();
+    }
+
+    stage.webRtc.pictureCount = 30;
+    await wait();
+    await wait();
+    expect(picture.now.value.state, CaptureState.taken);
+    const <AppLifecycleState>[
+      .inactive,
+      .hidden,
+      .paused,
+      .hidden,
+      .inactive,
+      .resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await stage.settle();
+    expect(stage.webRtc.started, ['microphone', 'camera', 'camera']);
+    expect(stage.webRtc.captured, hasLength(2));
     expect(stage.webRtc.sent, {'microphone', 'camera'});
     expect(stage.returnSounds, 1);
     stage.calls.leave();

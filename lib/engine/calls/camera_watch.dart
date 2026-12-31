@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:obby_mobile/engine/calls/media_link.dart';
 import 'package:obby_mobile/engine/calls/own_track.dart';
 
@@ -14,6 +16,7 @@ final class CameraWatch {
 
   final OwnTrack _picture;
   Timer? _timer;
+  AppLifecycleListener? _lifecycle;
   num? _lastCount;
 
   void _onPicture() {
@@ -22,10 +25,19 @@ final class CameraWatch {
     if (isRunning == (_timer != null)) return;
     if (isRunning) {
       _timer = Timer.periodic(_between, (_) => unawaited(_look()));
+      _lifecycle = AppLifecycleListener(onResume: _onResume);
     } else {
       _timer?.cancel();
-      _timer = _lastCount = null;
+      _lifecycle?.dispose();
+      _timer = _lifecycle = _lastCount = null;
       _picture.isTaken = false;
+    }
+  }
+
+  /// Android closes a camera that another app takes, while iOS starts it again.
+  void _onResume() {
+    if (_picture.isTaken && defaultTargetPlatform == .android) {
+      _picture.captureAgain();
     }
   }
 
