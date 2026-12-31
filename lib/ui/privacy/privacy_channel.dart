@@ -9,3 +9,9 @@ bool get hasPrivacyChannel => switch (defaultTargetPlatform) {
   .android || .iOS => true,
   .fuchsia || .linux || .macOS || .windows => false,
 };
+
+/// Whether the system itself tells the reader that something was copied.
+Future<bool> confirmsCopies() async =>
+    await OptionalMethodChannel(privacyChannel.name)
+        .invokeMethod<bool>('confirmsCopies') ??
+    false;

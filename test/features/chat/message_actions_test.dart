@@ -8,6 +8,7 @@ import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/emoji/emoji_picker.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
+import 'package:obby_mobile/ui/privacy/privacy_channel.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 import '../../../tool/demo/messages.dart';
@@ -23,12 +24,14 @@ void main() {
   late List<Command> sent;
   late List<ChatMessage> replies;
   late List<String> copied;
+  late bool systemSaysSo;
   late ValueNotifier<List<String>> recent;
 
   setUp(() {
     sent = [];
     replies = [];
     copied = [];
+    systemSaysSo = false;
     recent = ValueNotifier(const []);
   });
 
@@ -56,6 +59,10 @@ void main() {
         }
         return null;
       },
+    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      privacyChannel,
+      (_) async => systemSaysSo,
     );
     final scope = demoScope(
       people: demoPeople,
@@ -125,6 +132,7 @@ void main() {
       );
       await hold(tester);
       await choose(tester, 'Copy');
+      await tester.pumpAndSettle();
       expect(find.text('Copied'), findsOne);
       await hold(tester);
       await choose(tester, 'Copy link');
@@ -132,6 +140,18 @@ void main() {
         '**red** https://example.org/x?a=1\nend',
         'https://example.org/x?a=1',
       ]);
+    });
+
+    testWidgets('leaves it to the system to say that it copied', (
+      tester,
+    ) async {
+      systemSaysSo = true;
+      await show(tester, theirs);
+      await hold(tester);
+      await choose(tester, 'Copy');
+      await tester.pumpAndSettle();
+      expect(copied, [theirs.text]);
+      expect(find.text('Copied'), findsNothing);
     });
 
     testWidgets('deletes only our own, after a question', (tester) async {
