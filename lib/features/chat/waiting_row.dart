@@ -55,7 +55,7 @@ class WaitingRow extends StatelessWidget {
         ),
       );
     }
-    final colors = ObbyColors.of(context);
+    final target = scope.targetOf(scope.target);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -65,46 +65,48 @@ class WaitingRow extends StatelessWidget {
             start: showsPictures(context) ? 68 : 16,
             end: 16,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _reasonOf(failure, l10n),
-                style: Theme.of(context).textTheme.bodySmall!
-                    .copyWith(color: colors.danger),
-              ),
-              Wrap(
-                children: [
-                  _buildSendAgain(l10n),
-                  if (message.text.isNotEmpty)
-                    _buildButton(
-                      l10n.messageCopy,
-                      () => copyMessage(context, message),
-                    ),
-                  _buildButton(l10n.chatDelete, () => scope.forgetSend(send)),
-                ],
-              ),
-            ],
+          child: ListenableBuilder(
+            listenable: Listenable.merge([target, scope.keys]),
+            builder: (context, _) =>
+                _buildFailure(context, failure, target.value),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildSendAgain(L10n l10n) {
-    final target = scope.targetOf(scope.target);
-    return ListenableBuilder(
-      listenable: Listenable.merge([target, scope.keys]),
-      builder: (context, _) {
-        final isPlain =
-            send.isPrivate &&
-            message.encryption is! MessageEncryptionFile &&
-            _sendsPlain(target.value);
-        return _buildButton(
-          isPlain ? l10n.serverSendPlain : l10n.chatTryAgain,
-          () => scope.sendAgain(send, mayBePlain: isPlain),
-        );
-      },
+  Widget _buildFailure(
+    BuildContext context,
+    SendFailure failure,
+    TargetSummary? target,
+  ) {
+    final l10n = L10n.of(context);
+    final isPlain = send.isPrivate && _sendsPlain(target);
+    final needsLock = isPlain && message.encryption is MessageEncryptionFile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          needsLock ? l10n.fileNotEncrypted : _reasonOf(failure, l10n),
+          style: Theme.of(context).textTheme.bodySmall!
+              .copyWith(color: ObbyColors.of(context).danger),
+        ),
+        Wrap(
+          children: [
+            if (!needsLock)
+              _buildButton(
+                isPlain ? l10n.serverSendPlain : l10n.chatTryAgain,
+                () => scope.sendAgain(send, mayBePlain: isPlain),
+              ),
+            if (message.text.isNotEmpty)
+              _buildButton(
+                l10n.messageCopy,
+                () => copyMessage(context, message),
+              ),
+            _buildButton(l10n.chatDelete, () => scope.forgetSend(send)),
+          ],
+        ),
+      ],
     );
   }
 
