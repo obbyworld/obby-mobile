@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/composer/composer.dart';
@@ -52,6 +52,15 @@ void main() {
       expect(setup['inputAction'], 'TextInputAction.newline');
       expect((setup['inputType'] as Map)['name'], 'TextInputType.multiline');
       expect(setup['textCapitalization'], 'TextCapitalization.sentences');
+    });
+
+    testWidgets('is all that a screen reader calls a text field', (
+      tester,
+    ) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      final field = find.byType(TextField);
+      expect(tester.getSemantics(field).rect.size, tester.getSize(field));
     });
 
     testWidgets('stays open when we send', variant: _phones, (tester) async {

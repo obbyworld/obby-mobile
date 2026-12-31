@@ -1453,7 +1453,11 @@ class _ComposerState extends State<Composer> {
         maintainAnimation: true,
         maintainSize: true,
         maintainFocusability: true,
-        child: _buildField(context),
+        child: Semantics(
+          // Without buttons beside it the whole page would become the field.
+          container: true,
+          child: _buildField(context),
+        ),
       ),
       if (_voice.recording case final recording?)
         Positioned.fill(child: RecordingRow(recording)),
