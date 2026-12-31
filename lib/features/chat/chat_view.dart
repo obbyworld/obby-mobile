@@ -147,6 +147,10 @@ class _ChatViewState extends State<ChatView> {
   String? _note;
   VoidCallback? _onNote;
   int? _answer;
+
+  /// Servers also send such lines without a question.
+  final _sinceAsked = Stopwatch();
+  static const _answerTime = Duration(seconds: 30);
   Timer? _unnote;
   late final StreamSubscription<void> _events;
 
@@ -486,6 +490,7 @@ class _ChatViewState extends State<ChatView> {
     if (notice == null || notice.kind != .answer || notice.id == _answer) {
       return;
     }
+    if (!_sinceAsked.isRunning || _sinceAsked.elapsed > _answerTime) return;
     _answer = notice.id;
     // Its first line stands for all of them.
     _tell(shownName(notice.text), onTap: widget.onShowNotices);
@@ -564,6 +569,9 @@ class _ChatViewState extends State<ChatView> {
             quote: _buildAnswered,
             onOpen: widget.onOpen,
             onPerson: widget.onPerson,
+            onAsk: () => _sinceAsked
+              ..reset()
+              ..start(),
           ),
         ),
       ],
