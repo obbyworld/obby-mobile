@@ -11,6 +11,9 @@ updates:
     directory: /android
     schedule:
       interval: weekly
+    groups:
+      gradle:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directories: ["/", "/.github/actions/setup"]
     schedule:
