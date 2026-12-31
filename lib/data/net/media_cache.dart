@@ -72,10 +72,11 @@ final class MediaCache {
         ? ''
         : '.${size.width.round()}x${size.height.round()}';
     final file = File('${directory.path}/$name$measured.${format.name}');
-    await file.parent.create(recursive: true);
     await _delete(name);
     final bytes = await part.length();
-    await part.rename(file.path);
+    // In one go, since [forget] can take the folder away in between.
+    file.parent.createSync(recursive: true);
+    part.renameSync(file.path);
     final media = GatedFile(file, format, size: size);
     _kept[name] = (media: media, bytes: bytes);
     await _makeRoom(keeping: name);
@@ -88,7 +89,11 @@ final class MediaCache {
     final folder = _folderOf(server, chat);
     _kept.removeWhere((name, _) => name.startsWith('$folder/'));
     final files = Directory('${directory.path}/$folder');
-    if (files.existsSync()) await files.delete(recursive: true);
+    if (!files.existsSync()) return;
+    // The chat can load its next file before these are deleted.
+    final leaving = Directory('${directory.path}/leaving')..createSync();
+    final moved = files.renameSync('${leaving.path}/${_nextPart++}');
+    await moved.delete(recursive: true);
   }
 
   Future<void> _makeRoom({required String keeping}) async {
