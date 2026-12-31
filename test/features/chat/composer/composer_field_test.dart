@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/chat/composer/composer.dart';
 
 import 'composer_fixture.dart';
 
@@ -210,6 +211,27 @@ void main() {
     await it.keyboardSays('a\nb\nc\nd\ne\nf');
     expect(tester.getRect(it.field).height, greaterThanOrEqualTo(48));
     expect(tester.getRect(it.field).bottom, lessThanOrEqualTo(104));
+  });
+
+  testWidgets('a reply leaves room for a message in landscape', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    // A phone of 360 without its header and with a keyboard of 180.
+    const size = Size(800, 304);
+    await it.show(size: size);
+    it.answering.value = messageOf('bob', 'a question');
+    await tester.pump();
+    await it.keyboardSays('hel');
+    final before = tester.getRect(it.field);
+    await it.show(size: size, keyboard: 180);
+    expect(find.text('a question'), findsOne);
+    expect(tester.getRect(find.byType(Composer)).top, greaterThan(50));
+    expect(tester.getRect(it.field).left, greaterThan(before.left));
+    expect(tester.testTextInput.isVisible, isTrue);
+    await it.keyboardSays('hello');
+    expect(it.text, 'hello');
+    await tester.tap(find.byTooltip('Cancel reply'));
+    await tester.pump();
+    expect(find.text('a question'), findsNothing);
   });
 
   group('the draft', () {

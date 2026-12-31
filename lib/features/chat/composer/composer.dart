@@ -87,6 +87,13 @@ class _ComposerState extends State<Composer> {
     texts: () => L10n.of(context),
   );
 
+  /// The part of the width that a reply takes next to the field.
+  static const double _widthOfReply = 0.4;
+
+  /// With less height than this, a reply above the field would leave no room
+  /// for the messages.
+  static const double _heightForReply = 200;
+
   /// What we sent with a command, until the engine says how that ended.
   final Map<int, _Sent> _sent = {};
 
@@ -652,50 +659,69 @@ class _ComposerState extends State<Composer> {
           color: ObbyColors.of(context).raised,
           borderRadius: BorderRadius.circular(ObbyRadius.panel),
           child: LayoutBuilder(
-            builder: (context, constraints) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    reverse: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+            builder: (context, constraints) {
+              final hasRoom = constraints.maxHeight >= _heightForReply;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      reverse: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildNotice(),
+                          if (hasRoom && _answered != null)
+                            _buildAnswered(
+                              const EdgeInsets.fromLTRB(4, 4, 0, 0),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: max(
+                        kMinInteractiveDimension,
+                        constraints.maxHeight * _mostForText,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        _buildNotice(),
-                        if (_answered != null) _buildAnswered(),
+                        if (!hasRoom && _answered != null)
+                          SizedBox(
+                            width: constraints.maxWidth * _widthOfReply,
+                            child: SingleChildScrollView(
+                              child: _buildAnswered(
+                                const EdgeInsets.fromLTRB(4, 2, 0, 2),
+                              ),
+                            ),
+                          ),
+                        // It stays the same field when a reply comes before it.
+                        Expanded(
+                          key: const ValueKey('field'),
+                          child: _buildField(context),
+                        ),
+                        _buildEmojiButton(context),
+                        _buildSendButton(context),
                       ],
                     ),
                   ),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: max(
-                      kMinInteractiveDimension,
-                      constraints.maxHeight * _mostForText,
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(child: _buildField(context)),
-                      _buildEmojiButton(context),
-                      _buildSendButton(context),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
         ),
       ),
     ),
   );
 
-  Widget _buildAnswered() {
+  Widget _buildAnswered(EdgeInsets padding) {
     final texts = L10n.of(context);
     final name = shownName(_readers);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
+      padding: padding,
       child: Row(
         children: [
           Expanded(

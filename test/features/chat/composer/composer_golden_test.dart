@@ -185,6 +185,21 @@ void main() {
     await compare(tester, 'rtl_refused');
   });
 
+  for (final keyboard in <double>[0, 180]) {
+    testWidgets('a reply on its side, keyboard: $keyboard', (tester) async {
+      final it = await start(tester);
+      await it.show(
+        size: const Size(800, 304),
+        keyboard: keyboard,
+        messages: _messages,
+      );
+      it.answering.value = messageOf('bob', 'Did you water the tomatoes?');
+      await tester.pump();
+      await it.keyboardSays('Yes, at eight.');
+      await compare(tester, 'side_reply_${keyboard.toInt()}');
+    });
+  }
+
   testWidgets('a whisper to a message that is gone', (tester) async {
     final it = await start(tester);
     it.drafts.write(
