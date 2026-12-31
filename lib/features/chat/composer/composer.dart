@@ -17,6 +17,7 @@ import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/engine/saying.dart';
@@ -43,6 +44,7 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/emoji/emoji_picker.dart';
 import 'package:obby_mobile/ui/message_text/text_direction.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
+import 'package:obby_mobile/ui/strips/action_strip.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:provider/provider.dart';
@@ -206,6 +208,9 @@ class _ComposerState extends State<Composer> {
 
   /// Why the last text came back, until the reader goes on.
   String? _notice;
+
+  /// Whether only the settings of the phone still allow the microphone.
+  bool _isMicrophoneBlocked = false;
 
   /// Whether the reader wanted to send while the chat takes no messages, and
   /// changed nothing since.
@@ -428,14 +433,15 @@ class _ComposerState extends State<Composer> {
   void _onVoiceProblem(VoiceProblem problem) {
     if (!mounted) return;
     final texts = L10n.of(context);
-    setState(
-      () => _notice = switch (problem) {
-        .notAllowed => texts.voiceNotAllowed,
+    setState(() {
+      _isMicrophoneBlocked = problem == .blocked;
+      _notice = switch (problem) {
+        .notAllowed || .blocked => texts.voiceNotAllowed,
         .failed => texts.voiceFailed,
         .tooLong => texts.voiceTooLong,
         .noRoom => texts.voiceNoRoom,
-      },
-    );
+      };
+    });
   }
 
   /// Files joined it, or came back with their message.
@@ -1408,6 +1414,14 @@ class _ComposerState extends State<Composer> {
         (_isHeld ? _sayHeld(context) : null) ??
         _sayFileProblem(context)) {
       null => const SizedBox.shrink(),
+      final notice
+          when _isMicrophoneBlocked &&
+              notice == L10n.of(context).voiceNotAllowed =>
+        ActionStrip(
+          notice,
+          action: L10n.of(context).callsOpenSettings,
+          onAction: CallPhone.openSettings,
+        ),
       final notice => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Semantics(

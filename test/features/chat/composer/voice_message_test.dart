@@ -20,17 +20,28 @@ const _host = ['https://files.example.test/put'];
 void main() {
   late FakeRecorder microphone;
   late List<Object?> screenIsKeptOn;
+  late bool asksAgain;
+  late int openedSettings;
 
   setUp(() {
     RecordPlatform.instance = microphone = FakeRecorder();
     screenIsKeptOn = [];
+    asksAgain = false;
+    openedSettings = 0;
   });
 
   Future<ComposerFixture> start(WidgetTester tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('world.obby.mobile/call'),
       (call) async {
-        if (call.method == 'keepScreenOn') screenIsKeptOn.add(call.arguments);
+        switch (call.method) {
+          case 'keepScreenOn':
+            screenIsKeptOn.add(call.arguments);
+          case 'asksForMicrophone':
+            return asksAgain;
+          case 'openSettings':
+            openedSettings++;
+        }
         return null;
       },
     );
@@ -327,16 +338,23 @@ void main() {
     tester,
   ) async {
     final it = await start(tester);
+    final settings = find.text('Open settings');
     microphone.isAllowed = false;
-    await tester.tap(record);
-    await it.hearFromEngine();
-    expect(find.text('Allow microphone access to record sound'), findsOne);
+    for (asksAgain in [true, false]) {
+      await tester.tap(record);
+      await it.hearFromEngine();
+      expect(find.text('Allow microphone access to record sound'), findsOne);
+      expect(settings, asksAgain ? findsNothing : findsOne);
+    }
+    await tester.tap(settings);
+    expect(openedSettings, 1);
     microphone
       ..isAllowed = true
       ..hasMicrophone = false;
     await tester.tap(record);
     await it.hearFromEngine();
     expect(find.text('Try recording again'), findsOne);
+    expect(settings, findsNothing);
     expect(microphone.alive, 0);
     expect(draftOf(it).isEmpty, isTrue);
   });
