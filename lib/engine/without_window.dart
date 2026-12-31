@@ -84,6 +84,7 @@ extension WithoutWindow on Session {
         SendFailureRefused() ||
         SendFailureMissingCapability() ||
         SendFailureInvalid() ||
+        SendFailureInsecureLink() ||
         SendFailureTooLong() ||
         SendFailureWithheld() => false,
       },
