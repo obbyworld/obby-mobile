@@ -303,7 +303,10 @@ void main() {
     final values = await openSettings(tester);
     final carrier = values.of(Setting.pushCarrier);
     await tap(tester, 'Notifications');
-    expect(find.textContaining('ntfy brings them and sees when'), findsOne);
+    expect(
+      find.textContaining('ntfy brings them while the app is closed'),
+      findsOne,
+    );
     expect(find.text('Notifications Source'), findsNothing);
     expect(carrier.value, isEmpty);
     expect(push.carrier, isNull);
@@ -315,7 +318,7 @@ void main() {
     await tap(tester, 'Google');
     expect(carrier.value, 'world.obby.mobile');
     await tap(tester, 'Notifications Source');
-    await tap(tester, 'Off');
+    await tap(tester, 'None');
     expect(find.text('They come only while the app is open'), findsOne);
 
     // The app that the reader chose can be gone.

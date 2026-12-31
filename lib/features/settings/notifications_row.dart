@@ -122,7 +122,10 @@ class _NotificationsState extends State<_Notifications> {
     final l10n = L10n.of(context);
     final push = widget.row.push;
     if (push == null || carrier == null) return null;
-    if (push.needsReader) return l10n.settingsPushFinish(carrier);
+    // There is nothing to open for our own part.
+    if (push.needsReader && carrier != _google) {
+      return l10n.settingsPushFinish(carrier);
+    }
     final silent = push.silentServers;
     return silent.isEmpty
         ? null
