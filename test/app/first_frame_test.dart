@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/list_pane.dart';
+import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/servers/server_tile.dart';
 import 'package:obby_mobile/ui/panes/list_divider.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 
@@ -103,12 +105,28 @@ void main() {
     expect(startup.values.of(Setting.listWidth).value, 420);
   });
 
-  testWidgets('without servers the app opens on Home', (tester) async {
-    await tester.pumpWidget(offlineApp(newFolders()));
+  testWidgets('without servers the app opens on Home, and asks no host', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    final network = GateNetwork(
+      lookup: (host) async {
+        asked.add(host);
+        throw const SocketException('offline');
+      },
+    );
+    await tester.pumpWidget(ObbyApp(newFolders(), gateNetwork: network));
     expect(
       find.text('Discover the world of IRC with Obby').hitTestable(),
       findsOneWidget,
     );
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+    expect(find.byType(StoneTile), findsWidgets);
+    expect(asked, isEmpty);
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.runAsync(pumpEventQueue);
+    expect(asked, ['raw.githubusercontent.com']);
   });
 
   testWidgets('settings we cannot read can be tried again', (tester) async {

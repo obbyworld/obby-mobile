@@ -34,9 +34,10 @@ Future<List<SavedTarget>> _readChats(
   HistoryStore disk,
   HistoryStore memory,
 ) async {
+  final network = server.savedAt;
   final summaries = {
     for (final history in [disk.read, memory.read])
-      for (final summary in await history.summaries(server.network))
+      for (final summary in await history.summaries(network))
         summary.target: summary,
   };
   final channels = {
@@ -53,7 +54,7 @@ Future<List<SavedTarget>> _readChats(
         ChatTimeline.saved(
           disk: disk,
           memory: memory,
-          chat: (network: server.network, target: target),
+          chat: (network: network, target: target),
           casemapping: server.casemapping,
         ),
         target,

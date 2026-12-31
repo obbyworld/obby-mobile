@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/privacy/hidden_from_capture.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
@@ -73,6 +74,8 @@ class NetworkField extends StatelessWidget {
     autofocus: autofocus,
     autocorrect: false,
     enableSuggestions: false,
+    smartDashesType: SmartDashesType.disabled,
+    smartQuotesType: SmartQuotesType.disabled,
     keyboardType: keyboardType,
     textInputAction: TextInputAction.next,
     autofillHints: [?autofillHint],
@@ -120,35 +123,44 @@ class _PasswordFieldState extends State<PasswordField> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    return TextFormField(
-      controller: widget.controller,
-      obscureText: _isHidden,
-      autocorrect: false,
-      enableSuggestions: false,
-      textInputAction: TextInputAction.next,
-      autofillHints: [
-        if (widget.isNew) AutofillHints.newPassword else AutofillHints.password,
-      ],
-      inputFormatters: [
-        FilteringTextInputFormatter.deny(RegExp(r'[\x00\r\n]')),
-      ],
-      validator: (password) => password!.isEmpty
-          ? (widget.isOptional ? null : l10n.serverPasswordRequired)
-          : widget.validator?.call(password),
-      decoration: _decoration(
-        context,
-        label: widget.label,
-        helper: widget.helper,
-        button: IconButton(
-          tooltip: _isHidden
-              ? l10n.serverShowPassword
-              : l10n.serverHidePassword,
-          icon: Icon(
-            _isHidden
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
+    return HiddenFromCapture(
+      isSecretShown: !_isHidden,
+      child: TextFormField(
+        controller: widget.controller,
+        obscureText: _isHidden,
+        autocorrect: false,
+        enableSuggestions: false,
+        smartDashesType: SmartDashesType.disabled,
+        smartQuotesType: SmartQuotesType.disabled,
+        enableIMEPersonalizedLearning: false,
+        textInputAction: TextInputAction.next,
+        autofillHints: [
+          if (widget.isNew)
+            AutofillHints.newPassword
+          else
+            AutofillHints.password,
+        ],
+        inputFormatters: [
+          FilteringTextInputFormatter.deny(RegExp(r'[\x00\r\n]')),
+        ],
+        validator: (password) => password!.isEmpty
+            ? (widget.isOptional ? null : l10n.serverPasswordRequired)
+            : widget.validator?.call(password),
+        decoration: _decoration(
+          context,
+          label: widget.label,
+          helper: widget.helper,
+          button: IconButton(
+            tooltip: _isHidden
+                ? l10n.serverShowPassword
+                : l10n.serverHidePassword,
+            icon: Icon(
+              _isHidden
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+            ),
+            onPressed: () => setState(() => _isHidden = !_isHidden),
           ),
-          onPressed: () => setState(() => _isHidden = !_isHidden),
         ),
       ),
     );
@@ -170,6 +182,9 @@ class CodeField extends StatelessWidget {
       autofocus: true,
       autocorrect: false,
       enableSuggestions: false,
+      smartDashesType: SmartDashesType.disabled,
+      smartQuotesType: SmartQuotesType.disabled,
+      enableIMEPersonalizedLearning: false,
       keyboardType: TextInputType.visiblePassword,
       textInputAction: TextInputAction.done,
       autofillHints: const [AutofillHints.oneTimeCode],

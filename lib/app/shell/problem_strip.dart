@@ -28,10 +28,21 @@ class ProblemStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([session.problem, news.hiddenProblem]),
+    listenable: Listenable.merge([
+      session.problem,
+      news.hiddenProblem,
+      session.isPasswordUnsaved,
+    ]),
     builder: (context, _) {
       final l10n = L10n.of(context);
       final problem = session.problem.value;
+      if (problem == null && session.isPasswordUnsaved.value) {
+        return ActionStrip(
+          l10n.accountPasswordUnsaved,
+          action: l10n.startTryAgain,
+          onAction: session.savePasswordAgain,
+        );
+      }
       if (problem == null || identical(problem, news.hiddenProblem.value)) {
         return const SizedBox.shrink();
       }

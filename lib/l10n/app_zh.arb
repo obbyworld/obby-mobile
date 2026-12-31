@@ -24,6 +24,7 @@
   "accountNotEncrypted": "未发送，因为途中的其他人可能会读到。请先加密连接",
   "accountNotOffered": "此服务器做不到。请向其管理员求助",
   "accountPasswordSignsOut": "更改后，你的其他设备会退出登录。",
+  "accountPasswordUnsaved": "无法保存你的密码。下次你需要再次输入",
   "accountPasswordsDiffer": "两次输入的密码不一致。",
   "accountRefused": "服务器拒绝：{reason}",
   "accountRegister": "注册",

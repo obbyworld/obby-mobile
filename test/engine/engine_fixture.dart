@@ -34,6 +34,9 @@ final class LockableKeyStore extends TestFlutterSecureStoragePlatform {
   /// It then fails in a way that nobody expects.
   bool isBroken = false;
 
+  /// Cannot be written, while everything else can.
+  SecretKind? refused;
+
   /// The names we were asked for.
   final List<String> asked = [];
 
@@ -60,7 +63,11 @@ final class LockableKeyStore extends TestFlutterSecureStoragePlatform {
     required String key,
     required String value,
     required Map<String, String> options,
-  }) => _ifOpen(() => super.write(key: key, value: value, options: options));
+  }) => _ifOpen(
+    () => key.contains('"${refused?.name}"')
+        ? throw PlatformException(code: 'refused')
+        : super.write(key: key, value: value, options: options),
+  );
 
   @override
   Future<void> deleteAll({required Map<String, String> options}) =>

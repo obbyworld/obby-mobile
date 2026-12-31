@@ -19,6 +19,7 @@ final class SetUp extends WorkerCall {
     required this.server,
     required this.engine,
     required this.network,
+    required this.isLoginKnown,
     required this.historyFrom,
     required this.endpoint,
     required this.config,
@@ -35,8 +36,16 @@ final class SetUp extends WorkerCall {
   final int engine;
   final NetworkKey network;
 
+  /// Whether this is the saved login. A new one gets no chats before the server
+  /// took it.
+  final bool isLoginKnown;
+
   /// Whose history [network] goes on with, unless it has one.
   final NetworkKey? historyFrom;
+
+  /// Where the chats are now.
+  NetworkKey get savedAt => isLoginKnown ? network : historyFrom ?? network;
+
   final Endpoint endpoint;
   final Config config;
 

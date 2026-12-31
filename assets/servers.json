@@ -1,0 +1,907 @@
+[
+  {
+    "name": "h4ks.com",
+    "description": "A cool place for tech talk, randomness and nerding.",
+    "ircs": "ircs://irc.h4ks.com:6697"
+  },
+  {
+    "name": "UnrealIRCd Support & Test Network",
+    "description": "Get help with UnrealIRCd configuration, installation and usage.",
+    "ircs": "ircs://irc.unrealircd.org:6697"
+  },
+  {
+    "name": "Ergo Test Network",
+    "description": "Ergo's Test Network for testing IRCv3 things.",
+    "ircs": "ircs://testnet.ergo.chat:6697"
+  },
+  {
+    "name": "zeolia.chat",
+    "description": "French small network, #eggdrop and #linux :)",
+    "ircs": "ircs://irc.zeolia.chat:6697"
+  },
+  {
+    "name": "PTirc IRC Network",
+    "description": "Multi purpose chat network.",
+    "ircs": "ircs://irc.ptirc.org:6697"
+  },
+  {
+    "name": "RusChat",
+    "description": "We are more than just a server.",
+    "ircs": "ircs://irc.ruschat.net:6697"
+  },
+  {
+    "name": "2600net",
+    "description": "",
+    "ircs": "ircs://irc.2600.net:6697"
+  },
+  {
+    "name": "AIN",
+    "description": "",
+    "ircs": "ircs://irc.azirc.net:6697"
+  },
+  {
+    "name": "Albirc",
+    "description": "",
+    "ircs": "ircs://irc.albirc.com:6697"
+  },
+  {
+    "name": "All4masti",
+    "description": "",
+    "ircs": "ircs://irc.all4masti.com:6698"
+  },
+  {
+    "name": "AllNightCafe",
+    "description": "",
+    "ircs": "ircs://irc.allnightcafe.com:6697"
+  },
+  {
+    "name": "AlphaChat",
+    "description": "",
+    "ircs": "ircs://irc.alphachat.net:6697"
+  },
+  {
+    "name": "AlphaIRC",
+    "description": "",
+    "ircs": "ircs://irc.alphairc.com:6697"
+  },
+  {
+    "name": "AmicaChat",
+    "description": "",
+    "ircs": "ircs://irc.amicachat.net:6697"
+  },
+  {
+    "name": "AnimeFriends",
+    "description": "",
+    "ircs": "ircs://irc.animefriends.moe:7000"
+  },
+  {
+    "name": "AnonOps",
+    "description": "",
+    "ircs": "ircs://irc.anonops.com:6697"
+  },
+  {
+    "name": "ApropoRomania",
+    "description": "",
+    "ircs": "ircs://irc.aproporomania.ro:6697"
+  },
+  {
+    "name": "asylum",
+    "description": "",
+    "ircs": "ircs://irc.asylum.xyz:6697"
+  },
+  {
+    "name": "AyoChat",
+    "description": "",
+    "ircs": "ircs://irc.ayochat.or.id:6697"
+  },
+  {
+    "name": "Azzurra",
+    "description": "",
+    "ircs": "ircs://irc.azzurra.chat:6697"
+  },
+  {
+    "name": "BitreichIRC",
+    "description": "",
+    "ircs": "ircs://irc.bitreich.org:6697"
+  },
+  {
+    "name": "Black-Cell.net",
+    "description": "",
+    "ircs": "ircs://irc.black-cell.net:6697"
+  },
+  {
+    "name": "BRASnet",
+    "description": "",
+    "ircs": "ircs://irc.redebrasnet.com.br:6697"
+  },
+  {
+    "name": "BRASnet.chat",
+    "description": "",
+    "ircs": "ircs://irc.brasnet.chat:6697"
+  },
+  {
+    "name": "Brazink",
+    "description": "",
+    "ircs": "ircs://irc.brazink.net:6697"
+  },
+  {
+    "name": "C2H5OH",
+    "description": "",
+    "ircs": "ircs://irc.ludost.net:6697"
+  },
+  {
+    "name": "CakeForceUK",
+    "description": "",
+    "ircs": "ircs://irc.cakeforce.co.uk:6697"
+  },
+  {
+    "name": "Chaat",
+    "description": "",
+    "ircs": "ircs://irc.chaat.fr:6697"
+  },
+  {
+    "name": "ChamberIRC",
+    "description": "",
+    "ircs": "ircs://irc.chamberirc.net:6697"
+  },
+  {
+    "name": "Chat.com.tr",
+    "description": "",
+    "ircs": "ircs://irc.chat.com.tr:6697"
+  },
+  {
+    "name": "ChatArea",
+    "description": "",
+    "ircs": "ircs://irc2.chatarea.nl:6697"
+  },
+  {
+    "name": "Chateo",
+    "description": "",
+    "ircs": "ircs://irc.chateo.org:6697"
+  },
+  {
+    "name": "Chating.ID",
+    "description": "",
+    "ircs": "ircs://irc.chating.id:6697"
+  },
+  {
+    "name": "ChatIRC.net",
+    "description": "",
+    "ircs": "ircs://irc.chatirc.net:6697"
+  },
+  {
+    "name": "ChatLife",
+    "description": "",
+    "ircs": "ircs://irc.chatlife.net:6697"
+  },
+  {
+    "name": "ChatNova",
+    "description": "",
+    "ircs": "ircs://irc.chatnova.fr:6697"
+  },
+  {
+    "name": "ChatNPlay",
+    "description": "",
+    "ircs": "ircs://irc.chatnplay.org:6697"
+  },
+  {
+    "name": "ChatSansar",
+    "description": "",
+    "ircs": "ircs://irc.chatsansar.com:6697"
+  },
+  {
+    "name": "Chattersnet",
+    "description": "",
+    "ircs": "ircs://irc.chattersnet.nl:6697"
+  },
+  {
+    "name": "Chatteurs.fr",
+    "description": "",
+    "ircs": "ircs://irc.chatteurs.fr:6697"
+  },
+  {
+    "name": "ChillNet",
+    "description": "",
+    "ircs": "ircs://irc.chillnet.org:6697"
+  },
+  {
+    "name": "Coders-IRC",
+    "description": "",
+    "ircs": "ircs://irc.coders-irc.net:6697"
+  },
+  {
+    "name": "Communiti-Chat",
+    "description": "",
+    "ircs": "ircs://irc.communiti.chat:6697"
+  },
+  {
+    "name": "Coolsmile.net",
+    "description": "",
+    "ircs": "ircs://irc.coolsmile.net:6697"
+  },
+  {
+    "name": "Cuff-Link",
+    "description": "",
+    "ircs": "ircs://irc.cuff-link.me:6697"
+  },
+  {
+    "name": "Cuplu",
+    "description": "",
+    "ircs": "ircs://irc.cuplu.eu:6697"
+  },
+  {
+    "name": "CyberArmy",
+    "description": "",
+    "ircs": "ircs://irc.cyberarmy.com:6697"
+  },
+  {
+    "name": "CyberIRC",
+    "description": "",
+    "ircs": "ircs://irc.cyberirc.org:6697"
+  },
+  {
+    "name": "CyGen",
+    "description": "",
+    "ircs": "ircs://irc.cygen.net:6697"
+  },
+  {
+    "name": "d3x",
+    "description": "",
+    "ircs": "ircs://irc.afnet.us:6697"
+  },
+  {
+    "name": "DareNET",
+    "description": "",
+    "ircs": "ircs://irc.darenet.org:9999"
+  },
+  {
+    "name": "darkfasel.net",
+    "description": "",
+    "ircs": "ircs://irc.darkfasel.net:6697"
+  },
+  {
+    "name": "darkscience",
+    "description": "",
+    "ircs": "ircs://irc.darchoods.net:6697"
+  },
+  {
+    "name": "DarkWorld",
+    "description": "",
+    "ircs": "ircs://irc.darkworld.network:6697"
+  },
+  {
+    "name": "deepspace.org",
+    "description": "",
+    "ircs": "ircs://irc.deepspace.org:6697"
+  },
+  {
+    "name": "degunino.net",
+    "description": "",
+    "ircs": "ircs://irc.degunino.net:6697"
+  },
+  {
+    "name": "Deutscher-Chat.de",
+    "description": "",
+    "ircs": "ircs://irc.deutscher-chat.de:6697"
+  },
+  {
+    "name": "DigitalIRC",
+    "description": "",
+    "ircs": "ircs://irc.digitalirc.org:6697"
+  },
+  {
+    "name": "Discut.Biz",
+    "description": "",
+    "ircs": "ircs://irc.discut.biz:6697"
+  },
+  {
+    "name": "DynastyNet",
+    "description": "",
+    "ircs": "ircs://irc.dynastynet.net:6697"
+  },
+  {
+    "name": "EfesNet",
+    "description": "",
+    "ircs": "ircs://irc.efes.net:6697"
+  },
+  {
+    "name": "EFnet",
+    "description": "",
+    "ircs": "ircs://irc.efnet.org:6697"
+  },
+  {
+    "name": "ElectroCode",
+    "description": "",
+    "ircs": "ircs://toaster.electrocode.net:6697"
+  },
+  {
+    "name": "Entrechat",
+    "description": "",
+    "ircs": "ircs://irc.entrechat.eu:6677"
+  },
+  {
+    "name": "EvilNET",
+    "description": "",
+    "ircs": "ircs://irc.evilnet.org:6697"
+  },
+  {
+    "name": "EvoChat",
+    "description": "",
+    "ircs": "ircs://irc.evochat.co.id:6697"
+  },
+  {
+    "name": "FlexChat",
+    "description": "",
+    "ircs": "ircs://irc.flexchat.org:6697"
+  },
+  {
+    "name": "ForumCerdas",
+    "description": "",
+    "ircs": "ircs://irc.forumcerdas.net:6697"
+  },
+  {
+    "name": "freenode",
+    "description": "",
+    "ircs": "ircs://chat.freenode.net:6697"
+  },
+  {
+    "name": "FreeUniBG",
+    "description": "",
+    "ircs": "ircs://irc.freeunibg.eu:6697"
+  },
+  {
+    "name": "Genscripts",
+    "description": "",
+    "ircs": "ircs://irc.genscripts.net:6669"
+  },
+  {
+    "name": "GhostNet",
+    "description": "",
+    "ircs": "ircs://irc.daleksandrov.eu:6697"
+  },
+  {
+    "name": "gigachat",
+    "description": "",
+    "ircs": "ircs://irc.gigachat.net:6697"
+  },
+  {
+    "name": "Global-Irc.Eu",
+    "description": "",
+    "ircs": "ircs://irc.global-irc.eu:6697"
+  },
+  {
+    "name": "H4x0red",
+    "description": "",
+    "ircs": "ircs://irc.h4x0.red:6697"
+  },
+  {
+    "name": "hackint",
+    "description": "",
+    "ircs": "ircs://irc.hackint.org:6697"
+  },
+  {
+    "name": "hashbang.sh",
+    "description": "",
+    "ircs": "ircs://irc.hashbang.sh:6697"
+  },
+  {
+    "name": "Hosnet",
+    "description": "",
+    "ircs": "ircs://tchat.hosnet.fr:6697"
+  },
+  {
+    "name": "Hub4Ever.Org",
+    "description": "",
+    "ircs": "ircs://irc.hub4ever.org:6697"
+  },
+  {
+    "name": "HybridIRC",
+    "description": "",
+    "ircs": "ircs://irc.hybridirc.com:6697"
+  },
+  {
+    "name": "IceStarIRC",
+    "description": "",
+    "ircs": "ircs://irc.icestarirc.org:6697"
+  },
+  {
+    "name": "iChat",
+    "description": "",
+    "ircs": "ircs://irc2.ichat.ro:6697"
+  },
+  {
+    "name": "ICQ-Chat",
+    "description": "",
+    "ircs": "ircs://irc.icq-chat.com:6697"
+  },
+  {
+    "name": "Inframonde",
+    "description": "",
+    "ircs": "ircs://irc.inframonde.org:6697"
+  },
+  {
+    "name": "interlinked.me",
+    "description": "",
+    "ircs": "ircs://irc.interlinked.me:9999"
+  },
+  {
+    "name": "IRC-Ban.de",
+    "description": "",
+    "ircs": "ircs://irc.irc-ban.de:6697"
+  },
+  {
+    "name": "IRC-Nerds",
+    "description": "",
+    "ircs": "ircs://irc.irc-nerds.net:6697"
+  },
+  {
+    "name": "IRCCloud",
+    "description": "",
+    "ircs": "ircs://irc.irccloud.com:6697"
+  },
+  {
+    "name": "IRCDrama",
+    "description": "",
+    "ircs": "ircs://irc.ircdrama.ca:6697"
+  },
+  {
+    "name": "IRCGate.it",
+    "description": "",
+    "ircs": "ircs://irc.ircgate.it:6697"
+  },
+  {
+    "name": "IRCnet",
+    "description": "",
+    "ircs": "ircs://irc.us.ircnet.net:6697"
+  },
+  {
+    "name": "IRCNow",
+    "description": "",
+    "ircs": "ircs://irc.ircnow.org:6697"
+  },
+  {
+    "name": "IRCserveR_Italia",
+    "description": "",
+    "ircs": "ircs://irc.ircserver.it:6696"
+  },
+  {
+    "name": "IRCsource",
+    "description": "",
+    "ircs": "ircs://irc.ircsource.net:6697"
+  },
+  {
+    "name": "Jeko",
+    "description": "",
+    "ircs": "ircs://irc.jeko.org:6697"
+  },
+  {
+    "name": "Kahkaha.Gen.Tr",
+    "description": "",
+    "ircs": "ircs://irc.kahkaha.gen.tr:6697"
+  },
+  {
+    "name": "KonnectChatIRC",
+    "description": "",
+    "ircs": "ircs://irc.konnectchatirc.net:6697"
+  },
+  {
+    "name": "LewdChat",
+    "description": "",
+    "ircs": "ircs://irc.lewdchat.com:6697"
+  },
+  {
+    "name": "Libera.Chat",
+    "description": "",
+    "ircs": "ircs://irc.libera.chat:6697"
+  },
+  {
+    "name": "LibertaCasa",
+    "description": "",
+    "ircs": "ircs://irc.liberta.casa:6697"
+  },
+  {
+    "name": "LibraIRC",
+    "description": "",
+    "ircs": "ircs://irc.librairc.net:6697"
+  },
+  {
+    "name": "LinkNet",
+    "description": "",
+    "ircs": "ircs://irc.link-net.org:7000"
+  },
+  {
+    "name": "LizardIRC",
+    "description": "",
+    "ircs": "ircs://irc.lizardirc.org:6697"
+  },
+  {
+    "name": "lowendirc.com",
+    "description": "",
+    "ircs": "ircs://lowendirc.com:6697"
+  },
+  {
+    "name": "Luatic",
+    "description": "",
+    "ircs": "ircs://irc.luatic.net:6697"
+  },
+  {
+    "name": "LUG",
+    "description": "",
+    "ircs": "ircs://irc1.lug.ro:6697"
+  },
+  {
+    "name": "LunarIRC",
+    "description": "",
+    "ircs": "ircs://irc.lunarirc.net:6697"
+  },
+  {
+    "name": "MansionNET",
+    "description": "",
+    "ircs": "ircs://irc.inthemansion.com:6697"
+  },
+  {
+    "name": "Mavra.Net",
+    "description": "",
+    "ircs": "ircs://irc.mavra.net:6697"
+  },
+  {
+    "name": "MeFalcon",
+    "description": "",
+    "ircs": "ircs://irc.mefalcon.org:6697"
+  },
+  {
+    "name": "Mobilci.Net",
+    "description": "",
+    "ircs": "ircs://irc.mobilci.net:6697"
+  },
+  {
+    "name": "Morphie",
+    "description": "",
+    "ircs": "ircs://irc.morphie.net:6697"
+  },
+  {
+    "name": "MyCooldude",
+    "description": "",
+    "ircs": "ircs://irc.mycooldude.info:6697"
+  },
+  {
+    "name": "NekoNet",
+    "description": "",
+    "ircs": "ircs://irc.neko-net.org:6697"
+  },
+  {
+    "name": "Net-Tchat",
+    "description": "",
+    "ircs": "ircs://irc.net-tchat.fr:6697"
+  },
+  {
+    "name": "Nether.RIP",
+    "description": "",
+    "ircs": "ircs://irc.nether.rip:6697"
+  },
+  {
+    "name": "newchat.gr",
+    "description": "",
+    "ircs": "ircs://nostalgia.newchat.gr:6697"
+  },
+  {
+    "name": "NewNet",
+    "description": "",
+    "ircs": "ircs://irc.newnet.net:6697"
+  },
+  {
+    "name": "ngpre",
+    "description": "",
+    "ircs": "ircs://irc.ngp.re:6697"
+  },
+  {
+    "name": "Noxether",
+    "description": "",
+    "ircs": "ircs://irc.noxether.net:6697"
+  },
+  {
+    "name": "OFTC",
+    "description": "",
+    "ircs": "ircs://irc.oftc.net:6697"
+  },
+  {
+    "name": "Orixon",
+    "description": "",
+    "ircs": "ircs://irc.orixon.org:9999"
+  },
+  {
+    "name": "oshaberi",
+    "description": "",
+    "ircs": "ircs://irc.oshaberi.ne.jp:6697"
+  },
+  {
+    "name": "OtakuboX",
+    "description": "",
+    "ircs": "ircs://irc.otakubox.de:6697"
+  },
+  {
+    "name": "ouchnet",
+    "description": "",
+    "ircs": "ircs://lorddank.ouch.chat:6697"
+  },
+  {
+    "name": "out-dated.net",
+    "description": "",
+    "ircs": "ircs://irc.out-dated.net:6697"
+  },
+  {
+    "name": "OzOrg",
+    "description": "",
+    "ircs": "ircs://irc.oz.org:6697"
+  },
+  {
+    "name": "PenguinFriends",
+    "description": "",
+    "ircs": "ircs://irc.penguinfriends.org:6670"
+  },
+  {
+    "name": "PriyoBD",
+    "description": "",
+    "ircs": "ircs://irc.priyobd.com:6697"
+  },
+  {
+    "name": "RadioClick",
+    "description": "",
+    "ircs": "ircs://irc.radioclick.ro:6697"
+  },
+  {
+    "name": "RedeSul",
+    "description": "",
+    "ircs": "ircs://irc.redesul.net.br:6697"
+  },
+  {
+    "name": "RenCorner",
+    "description": "",
+    "ircs": "ircs://irc.rencorner.com:6697"
+  },
+  {
+    "name": "ReplIRC_Solanum",
+    "description": "",
+    "ircs": "ircs://shell.oddprotocol.org:7427"
+  },
+  {
+    "name": "RetroNode",
+    "description": "",
+    "ircs": "ircs://irc.retronode.org:6697"
+  },
+  {
+    "name": "Ring.of.Lightning",
+    "description": "",
+    "ircs": "ircs://irc.ringoflightning.net:6697"
+  },
+  {
+    "name": "RisposteInformatiche",
+    "description": "",
+    "ircs": "ircs://irc.risposteinformatiche.it:6697"
+  },
+  {
+    "name": "RoIRCop",
+    "description": "",
+    "ircs": "ircs://irc.roircop.info:6697"
+  },
+  {
+    "name": "runxiyu",
+    "description": "",
+    "ircs": "ircs://irc.runxiyu.org:6697"
+  },
+  {
+    "name": "RusNet",
+    "description": "",
+    "ircs": "ircs://irc.rus-net.org:6697"
+  },
+  {
+    "name": "SBSeeds",
+    "description": "",
+    "ircs": "ircs://sbseeds.sytes.net:6697"
+  },
+  {
+    "name": "Serverfreakz",
+    "description": "",
+    "ircs": "ircs://irc.serverfreakz.de:6697"
+  },
+  {
+    "name": "Shelltalk",
+    "description": "",
+    "ircs": "ircs://shelltalk.net:6697"
+  },
+  {
+    "name": "SimosNap",
+    "description": "",
+    "ircs": "ircs://irc.simosnap.com:6697"
+  },
+  {
+    "name": "SiSrv",
+    "description": "",
+    "ircs": "ircs://irc.sisrv.net:6697"
+  },
+  {
+    "name": "SkyChatz",
+    "description": "",
+    "ircs": "ircs://irc.skychatz.org:6697"
+  },
+  {
+    "name": "Smurfnet",
+    "description": "",
+    "ircs": "ircs://irc.smurfnet.ch:6697"
+  },
+  {
+    "name": "SohbetBurada",
+    "description": "",
+    "ircs": "ircs://irc.sohbetburada.com:6697"
+  },
+  {
+    "name": "SomeNet",
+    "description": "",
+    "ircs": "ircs://irc.somenet.org:6697"
+  },
+  {
+    "name": "Soyjak-Party",
+    "description": "",
+    "ircs": "ircs://irc.soyjak.st:6697"
+  },
+  {
+    "name": "soyle.net",
+    "description": "",
+    "ircs": "ircs://irc.soyle.net:6697"
+  },
+  {
+    "name": "SoylentNews",
+    "description": "",
+    "ircs": "ircs://irc.soylentnews.org:6697"
+  },
+  {
+    "name": "StayNet",
+    "description": "",
+    "ircs": "ircs://irc.staynet.org:6697"
+  },
+  {
+    "name": "Striked",
+    "description": "",
+    "ircs": "ircs://irc.striked.org:6697"
+  },
+  {
+    "name": "StyxNet",
+    "description": "",
+    "ircs": "ircs://irc.styxnet.tech:6697"
+  },
+  {
+    "name": "Subluminal",
+    "description": "",
+    "ircs": "ircs://irc.subluminal.net:6697"
+  },
+  {
+    "name": "tawx",
+    "description": "",
+    "ircs": "ircs://irc.tawx.net:6668"
+  },
+  {
+    "name": "tChat",
+    "description": "",
+    "ircs": "ircs://irc.tchat.chat:6697"
+  },
+  {
+    "name": "tChatIRC",
+    "description": "",
+    "ircs": "ircs://tchatirc.fr:6697"
+  },
+  {
+    "name": "TeapotChat",
+    "description": "",
+    "ircs": "ircs://irc.teapot.chat:6697"
+  },
+  {
+    "name": "TechNet",
+    "description": "",
+    "ircs": "ircs://irc.technet.chat:6697"
+  },
+  {
+    "name": "techrights",
+    "description": "",
+    "ircs": "ircs://irc.techrights.org:6697"
+  },
+  {
+    "name": "Techtronix",
+    "description": "",
+    "ircs": "ircs://irc.techtronix.net:6697"
+  },
+  {
+    "name": "Teranova",
+    "description": "",
+    "ircs": "ircs://irc.teranova.net:6697"
+  },
+  {
+    "name": "TheAirlock",
+    "description": "",
+    "ircs": "ircs://irc.theairlock.net:7778"
+  },
+  {
+    "name": "tilde.chat",
+    "description": "",
+    "ircs": "ircs://irc.tilde.chat:6697"
+  },
+  {
+    "name": "TransAdvice",
+    "description": "",
+    "ircs": "ircs://irc.transadvice.org:6697"
+  },
+  {
+    "name": "TrYPNET",
+    "description": "",
+    "ircs": "ircs://irc.trypnet.net:6697"
+  },
+  {
+    "name": "TwistedNet",
+    "description": "",
+    "ircs": "ircs://irc.twistednet.org:6697"
+  },
+  {
+    "name": "UnifiedChat",
+    "description": "",
+    "ircs": "ircs://irc.unifiedchat.net:6697"
+  },
+  {
+    "name": "UnitedChat",
+    "description": "",
+    "ircs": "ircs://irc.unitedchat.org:6697"
+  },
+  {
+    "name": "UniversoChat",
+    "description": "",
+    "ircs": "ircs://irc.universochat.com:6697"
+  },
+  {
+    "name": "VoodooNet",
+    "description": "",
+    "ircs": "ircs://irc.voodoonet.biz:6668"
+  },
+  {
+    "name": "w3.org",
+    "description": "",
+    "ircs": "ircs://irc.w3.org:6697"
+  },
+  {
+    "name": "WebIRC",
+    "description": "",
+    "ircs": "ircs://irc.webirc.chat:6697"
+  },
+  {
+    "name": "WetFish",
+    "description": "",
+    "ircs": "ircs://irc.wetfish.net:6697"
+  },
+  {
+    "name": "WNet",
+    "description": "",
+    "ircs": "ircs://irc.wnet.tk:6697"
+  },
+  {
+    "name": "Wotnet",
+    "description": "",
+    "ircs": "ircs://irc.wotnet.com:9000"
+  },
+  {
+    "name": "XeroMem",
+    "description": "",
+    "ircs": "ircs://irc.xeromem.com:6697"
+  },
+  {
+    "name": "Xertion",
+    "description": "",
+    "ircs": "ircs://irc.xertion.org:6697"
+  },
+  {
+    "name": "Zemra",
+    "description": "",
+    "ircs": "ircs://irc.zemra.org:6697"
+  },
+  {
+    "name": "Zik.chat",
+    "description": "",
+    "ircs": "ircs://irc.zik.chat:6697"
+  }
+]

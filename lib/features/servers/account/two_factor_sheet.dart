@@ -9,6 +9,7 @@ import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
+import 'package:obby_mobile/ui/privacy/hidden_from_capture.dart';
 import 'package:obby_mobile/ui/sheets/confirm_dialog.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
@@ -148,58 +149,60 @@ class _TwoFactorSheetState extends State<TwoFactorSheet> with AccountRequests {
       ),
     ];
     if (_enrolment case (:final secret, :final address)?) {
-      return AccountForm(
-        key: const ValueKey('add'),
-        action: l10n.accountVerify,
-        isWaiting: isWaiting,
-        failure: failure,
-        others: back,
-        onSubmit: () => unawaited(
-          _request(
-            TwoFactorRequestConfirmTotp(name: _name.text, code: _code.text),
+      return HiddenFromCapture(
+        child: AccountForm(
+          key: const ValueKey('add'),
+          action: l10n.accountVerify,
+          isWaiting: isWaiting,
+          failure: failure,
+          others: back,
+          onSubmit: () => unawaited(
+            _request(
+              TwoFactorRequestConfirmTotp(name: _name.text, code: _code.text),
+            ),
           ),
-        ),
-        children: [
-          Text(
-            address == null ? l10n.twoFactorEnterSecret : l10n.twoFactorScan,
-          ),
-          if (address != null)
-            Center(
-              child: SizedBox.square(
-                dimension: 200,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(ObbyRadius.control),
-                  child: PrettyQrView.data(
-                    data: address,
-                    decoration: const PrettyQrDecoration(
-                      background: Colors.white,
-                      shape: PrettyQrSquaresSymbol(),
-                      quietZone: PrettyQrQuietZone.standard,
+          children: [
+            Text(
+              address == null ? l10n.twoFactorEnterSecret : l10n.twoFactorScan,
+            ),
+            if (address != null)
+              Center(
+                child: SizedBox.square(
+                  dimension: 200,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(ObbyRadius.control),
+                    child: PrettyQrView.data(
+                      data: address,
+                      decoration: const PrettyQrDecoration(
+                        background: Colors.white,
+                        shape: PrettyQrSquaresSymbol(),
+                        quietZone: PrettyQrQuietZone.standard,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          Row(
-            children: [
-              Expanded(
-                child: SelectableText(
-                  secret,
-                  textDirection: TextDirection.ltr,
-                  style: Theme.of(context).textTheme.bodyLarge!.mono,
+            Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    secret,
+                    textDirection: TextDirection.ltr,
+                    style: Theme.of(context).textTheme.bodyLarge!.mono,
+                  ),
                 ),
-              ),
-              CopyButton(secret, isSecret: true),
-            ],
-          ),
-          NetworkField(
-            _name,
-            label: l10n.twoFactorName,
-            validator: (name) =>
-                name!.isEmpty ? l10n.twoFactorNameRequired : null,
-          ),
-          CodeField(_code),
-        ],
+                CopyButton(secret, isSecret: true),
+              ],
+            ),
+            NetworkField(
+              _name,
+              label: l10n.twoFactorName,
+              validator: (name) =>
+                  name!.isEmpty ? l10n.twoFactorNameRequired : null,
+            ),
+            CodeField(_code),
+          ],
+        ),
       );
     }
     if (_isDisabling) {

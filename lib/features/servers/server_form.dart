@@ -222,10 +222,21 @@ class _ServerFormState extends State<ServerForm> {
       if (_dropsServerPassword) {
         await secrets.delete(SecretId(_server, .serverPassword));
       }
-      if (!mounted && widget.saved == null) await secrets.forgetServer(_server);
+      if (!mounted) await _forgetUnsaved(secrets);
       return true;
     } on SecretException {
+      await _forgetUnsaved(secrets);
       return false;
+    }
+  }
+
+  /// Nothing would ever delete the password of a server that is on no list.
+  Future<void> _forgetUnsaved(SecretStore secrets) async {
+    if (widget.saved != null) return;
+    try {
+      await secrets.forgetServer(_server);
+    } on SecretException {
+      // The next try starts with the same names.
     }
   }
 

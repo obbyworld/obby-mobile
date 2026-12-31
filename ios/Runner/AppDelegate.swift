@@ -27,13 +27,17 @@ import UniformTypeIdentifiers
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     FlutterMethodChannel(
-      name: "world.obby.mobile/clipboard",
+      name: "world.obby.mobile/privacy",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     ).setMethodCallHandler { call, result in
-      guard call.method == "copyPrivately", let text = call.arguments as? String else {
+      switch (call.method, call.arguments) {
+      case ("copyPrivately", let text as String):
+        Self.copyPrivately(text)
+      case ("hideFromCapture", let isHidden as Bool):
+        SceneDelegate.hidesFromCapture = isHidden
+      default:
         return result(FlutterMethodNotImplemented)
       }
-      Self.copyPrivately(text)
       result(nil)
     }
   }

@@ -24,6 +24,7 @@
   "accountNotEncrypted": "No se envió, porque otros podrían leerlo por el camino. Cifra primero la conexión",
   "accountNotOffered": "Este servidor no puede hacerlo. Pide ayuda a sus operadores",
   "accountPasswordSignsOut": "Al cambiarla se cierra la sesión en tus otros dispositivos.",
+  "accountPasswordUnsaved": "No se pudo guardar tu contraseña. La necesitarás de nuevo la próxima vez",
   "accountPasswordsDiffer": "Las contraseñas no coinciden.",
   "accountRefused": "El servidor lo rechazó: {reason}",
   "accountRegister": "Registrar",

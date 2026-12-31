@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Yolda başkaları okuyabileceği için gönderilmedi. Önce bağlantıyı şifreleyin",
   "accountNotOffered": "Bu sunucu bunu yapamıyor. Operatörlerinden yardım isteyin",
   "accountPasswordSignsOut": "Değiştirdiğinizde diğer cihazlarınızdaki oturumlar kapatılır.",
+  "accountPasswordUnsaved": "Parolan kaydedilemedi. Bir dahaki sefere yine gerekecek",
   "accountPasswordsDiffer": "Parolalar eşleşmiyor.",
   "accountRefused": "Sunucu reddetti: {reason}",
   "accountRegister": "Kaydol",

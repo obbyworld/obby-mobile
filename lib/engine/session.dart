@@ -111,9 +111,17 @@ final class Session {
   NetworkKey? _network;
   late Endpoint _endpoint;
 
+  /// The login that the reader gave us, until the server took it and the key
+  /// store has its password.
+  ({String account, Secret password, bool takesHistory})? _newLogin;
+
+  /// We are only here to set a new password, as a guest in no channel.
+  bool _isRecovering = false;
+
   /// What we sent and may have to save, once the server took it.
   final Map<CaseFolded, Secret> _channelKeys = {};
   Secret? _newPassword;
+  Secret? _unverifiedPassword;
 
   /// What we asked about an account on this connection, and the nick we had.
   ({Command command, String nick})? _accountRequest;
@@ -180,14 +188,92 @@ final class Session {
     _keys.onCommandDone();
   }
 
+  /// Whether the answer to a form can still come. It does not say what we
+  /// asked, so it would also count for the next request.
+  bool awaitsAnswer = false;
+
   /// Turns the server on and connects now, with the settings as they are now.
-  /// [takesHistory] is for [setUp].
-  void connect({bool takesHistory = false}) {
+  void connect() => _connect();
+
+  /// Takes the settings that the reader changed. They count from now on, and
+  /// [takesHistory] moves the saved chats to another address or account.
+  void useSettings({required bool takesHistory}) {
+    _newLogin = null;
+    _isRecovering = false;
+    _of(Setting.isEnabled).value
+        ? _connect(takesHistory: takesHistory)
+        : setUp(takesHistory: takesHistory);
+  }
+
+  void _connect({bool takesHistory = false}) {
     _of(Setting.isEnabled).value = true;
     setUp(takesHistory: takesHistory);
     _inOrder(() {
       if (_problem.value is! PasswordMissing) _call(Connect(server));
     });
+  }
+
+  /// Whose password we use now, or an empty name for a guest.
+  String get account => _newLogin?.account ?? _of(Setting.account).value;
+
+  /// Whether the server took a password that the key store refused. We have it
+  /// until the app ends.
+  ValueListenable<bool> get isPasswordUnsaved => _isPasswordUnsaved;
+  final ValueNotifier<bool> _isPasswordUnsaved = ValueNotifier(false);
+
+  void savePasswordAgain() {
+    if (_newLogin case final login?) _savePassword(login.password);
+  }
+
+  /// Connects with another login. The saved one stays until the server took
+  /// this one, and so do the chats when it [takesHistory].
+  void logIn({
+    required String account,
+    required String password,
+    bool takesHistory = false,
+  }) {
+    _newLogin = (
+      account: account,
+      password: Secret(password),
+      takesHistory: takesHistory,
+    );
+    _isPasswordUnsaved.value = false;
+    _isRecovering = false;
+    _connectAnew();
+  }
+
+  void goOnAsGuest() {
+    _of(Setting.account).value = '';
+    _newLogin = null;
+    _isPasswordUnsaved.value = false;
+    _isRecovering = false;
+    _connectAnew();
+  }
+
+  /// Connects for a new password. The server only takes the code from somebody
+  /// it let in, so we come as a guest, and into no channel, where others would
+  /// see the guest.
+  void recover() {
+    _isRecovering = true;
+    _connectAnew();
+  }
+
+  /// Goes back to the saved login after a new one or [recover] was given up. A
+  /// guest whose login failed stays away, since only the reader can choose to
+  /// be seen as a guest.
+  void giveUpLogin() {
+    final hasSaved = _of(Setting.account).value.isNotEmpty;
+    if (!_isRecovering && (_newLogin == null || !hasSaved)) return;
+    _isRecovering = false;
+    if (hasSaved) _newLogin = null;
+    _connectAnew();
+  }
+
+  /// What the engine before still reports is about another login.
+  void _connectAnew() {
+    _engines.add(newId());
+    _network = null;
+    connect();
   }
 
   /// Leaves the server and stays away until [connect].
@@ -200,6 +286,7 @@ final class Session {
   /// Trusts this one certificate for this server, and connects.
   void accept(UntrustedCertificate certificate) {
     _of(Setting.acceptedCertificate).value = certificate.id;
+    _isRecovering = false;
     connect();
   }
 
@@ -344,6 +431,7 @@ final class Session {
       target.dispose();
     }
     _problem.dispose();
+    _isPasswordUnsaved.dispose();
     _members.dispose();
     _people.dispose();
     unawaited(_events.close());
@@ -362,11 +450,30 @@ final class Session {
   /// Takes the settings as they are now, for the next connection. After another
   /// address or account, [takesHistory] moves the saved chats there.
   void setUp({bool takesHistory = false}) => _inOrder(() async {
-    final (:config, :problem) = await loginOf(server, _values, _secrets);
+    await _savingSecrets;
+    final newLogin = _isRecovering ? null : _newLogin;
+    final account = _isRecovering ? '' : newLogin?.account;
+    final (:config, :problem) = await loginOf(
+      server,
+      _values,
+      _secrets,
+      account: account,
+      password: newLogin?.password,
+    );
     final keys = await _keys.load();
-    final channels = await channelsOf(server, _values, _secrets);
-    final network = networkOf(_values, server);
-    final historyFrom = takesHistory ? _network : guestBefore(_values, server);
+    final channels = account == ''
+        ? const <String, String?>{}
+        : await channelsOf(server, _values, _secrets);
+    final saved = networkOf(_values, server);
+    final network = (
+      address: saved.address,
+      login: account ?? saved.login,
+      bouncerNetwork: saved.bouncerNetwork,
+    );
+    final isLoginKnown = network == saved;
+    final historyFrom = isLoginKnown
+        ? (takesHistory ? _network : guestBefore(_values, server))
+        : (newLogin?.takesHistory ?? false ? saved : null);
     if (network != _network) {
       _network = network;
       _engines.add(newId());
@@ -379,6 +486,7 @@ final class Session {
         server: server,
         engine: _engines.last,
         network: network,
+        isLoginKnown: isLoginKnown,
         historyFrom: historyFrom,
         endpoint: _endpoint,
         config: config,
@@ -427,8 +535,11 @@ final class Session {
         _targets.markStale();
       case ObbyEventEventsLost():
         _markAllStale();
+      case ObbyEventRegistered():
+        awaitsAnswer = false;
+        _onLetIn();
+        _state.markStale();
       case ObbyEventCapabilitiesAcknowledged() ||
-          ObbyEventRegistered() ||
           ObbyEventLoggedOut() ||
           ObbyEventAllowedCommandsChanged() ||
           ObbyEventBotsChanged() ||
@@ -439,9 +550,15 @@ final class Session {
           ObbyEventNamedModesOffered() ||
           ObbyEventBouncerNetworkRemoved() ||
           ObbyEventBouncerNetworkChanged() ||
-          ObbyEventPersistenceChanged() ||
-          ObbyEventServerReply():
+          ObbyEventPersistenceChanged():
         _state.markStale();
+      case ObbyEventServerReply(:final severity, :final command):
+        if (severity == .fail && _setsPassword.contains(command)) {
+          _newPassword = null;
+        }
+        _state.markStale();
+      case ObbyEventCommandRefused(:final command):
+        if (_setsPassword.contains(command)) _newPassword = null;
       case ObbyEventTwoFactor() ||
           ObbyEventNickInUse() ||
           ObbyEventLinkDead() ||
@@ -458,7 +575,6 @@ final class Session {
           ObbyEventChannelsListed() ||
           ObbyEventInviteLinks() ||
           ObbyEventInvited() ||
-          ObbyEventCommandRefused() ||
           ObbyEventLineRefused() ||
           ObbyEventKeysChanged() ||
           ObbyEventMessageWithheld() ||
@@ -551,46 +667,89 @@ final class Session {
     _of(Setting.stsUntilMs).value = until.millisecondsSinceEpoch;
   }
 
+  void _onLetIn() {
+    final login = _newLogin;
+    if (login == null || _isRecovering) return;
+    _of(Setting.account).value = login.account;
+    _savePassword(login.password);
+  }
+
+  /// What sets a password, as the server and as the engine calls it.
+  static const _setsPassword = {
+    'REGISTER',
+    'SETPASS',
+    'register',
+    'set_password',
+  };
+
   void _onAccount(AccountUpdate update) {
     switch (update) {
-      case AccountUpdateRegistered(:final account) ||
-          AccountUpdateVerified(:final account):
-        _saveNewPassword(() {
-          _of(Setting.account).value = account;
-          connect();
-        });
+      case AccountUpdateRegistered(:final account):
+        _onOwnAccount(account, _newPassword);
+      case AccountUpdateVerified(:final account):
+        _onOwnAccount(account, _unverifiedPassword);
+      case AccountUpdateVerificationRequired():
+        _unverifiedPassword = _newPassword;
+        _newPassword = null;
       case AccountUpdatePasswordChanged():
-        _saveNewPassword(setUp);
-      case AccountUpdateVerificationRequired() ||
-          AccountUpdateRecoveryCodeSent() ||
-          AccountUpdateRecoveryVerified():
+        // While we recover it belongs to the account that the reader named,
+        // which logs in next.
+        if (_newPassword case final password?
+            when !_isRecovering && account.isNotEmpty) {
+          _savePassword(password);
+          setUp();
+        }
+        _newPassword = null;
+      case AccountUpdateRecoveryCodeSent() || AccountUpdateRecoveryVerified():
     }
   }
 
   /// Without the password, as after a restart in between, the reader has to
   /// enter it again.
-  void _saveNewPassword(void Function() andThen) {
-    final password = _newPassword;
-    _newPassword = null;
-    if (password != null) {
-      _saveSecret(SecretId(server, .accountPassword), password);
-    }
-    _savingSecrets = inOrder(_savingSecrets, () {
-      if (!_isClosed) andThen();
-    });
+  void _onOwnAccount(String account, Secret? password) {
+    _newPassword = _unverifiedPassword = null;
+    _of(Setting.account).value = account;
+    if (password != null) _savePassword(password);
+    connect();
+  }
+
+  void _savePassword(Secret password) {
+    final login = _newLogin = (
+      account: _of(Setting.account).value,
+      password: password,
+      takesHistory: false,
+    );
+    _changeSecrets(
+      () => _secrets.save(
+        SecretId(server, .accountPassword),
+        password,
+        replaceLost: true,
+      ),
+      onEnd: ({required isDone}) {
+        if (_isClosed || !identical(_newLogin?.password, login.password)) {
+          return;
+        }
+        if (isDone) _newLogin = null;
+        _isPasswordUnsaved.value = !isDone;
+      },
+    );
   }
 
   void _saveSecret(SecretId id, Secret secret) =>
       _changeSecrets(() => _secrets.save(id, secret, replaceLost: true));
 
-  void _changeSecrets(Future<void> Function() change) =>
-      _savingSecrets = inOrder(_savingSecrets, () async {
-        try {
-          await change();
-        } on SecretException {
-          // The server refuses us without it, and then the reader enters it.
-        }
-      });
+  void _changeSecrets(
+    Future<void> Function() change, {
+    void Function({required bool isDone})? onEnd,
+  }) => _savingSecrets = inOrder(_savingSecrets, () async {
+    try {
+      await change();
+      onEnd?.call(isDone: true);
+    } on SecretException {
+      // The server refuses us without it, and then the reader enters it.
+      onEnd?.call(isDone: false);
+    }
+  });
 
   void _onJoined(String channel) {
     addChannel(_values, server, channel, fold: fold);

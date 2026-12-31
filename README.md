@@ -12,6 +12,8 @@ make install
 flutter run
 ```
 
+The app ships a copy of the public server list. Run `dart run tool/fetch_server_list.dart` to update it.
+
 ## Licence
 
 [GPL-3.0-or-later](LICENSE)

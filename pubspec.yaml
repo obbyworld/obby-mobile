@@ -45,6 +45,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/Recursive-OFL.txt
+    - assets/servers.json
   fonts:
     - family: Recursive
       fonts:

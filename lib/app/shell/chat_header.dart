@@ -19,10 +19,11 @@ class ChatHeader extends StatelessWidget {
     this.onTap,
     this.onSearch,
     super.key,
-  }) : title = '';
+  }) : title = '',
+       icon = null;
 
   /// For what is no chat.
-  const new titled(this.title, {super.key})
+  const new titled(this.title, {required IconData this.icon, super.key})
     : target = null,
       id = '',
       phase = .registered,
@@ -33,6 +34,7 @@ class ChatHeader extends StatelessWidget {
   /// Null when there is a [title].
   final TargetSummary? target;
   final String title;
+  final IconData? icon;
 
   /// Gives the colour of the circle.
   final String id;
@@ -143,7 +145,7 @@ class ChatHeader extends StatelessWidget {
     if (target == null) {
       return SizedBox.square(
         dimension: PresenceAvatar.size,
-        child: Icon(Icons.dns_outlined, color: ObbyColors.of(context).muted),
+        child: Icon(icon, color: ObbyColors.of(context).muted),
       );
     }
     Widget picture(IdentityCircle fallback) => switch (pictures) {

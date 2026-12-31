@@ -24,6 +24,7 @@
   "accountNotEncrypted": "途中で他人に読まれるおそれがあるため、送信しませんでした。先に接続を暗号化してください",
   "accountNotOffered": "このサーバーではできません。サーバーのオペレーターに相談してください",
   "accountPasswordSignsOut": "変更すると、他の端末からログアウトされます。",
+  "accountPasswordUnsaved": "パスワードを保存できませんでした。次回もう一度必要になります",
   "accountPasswordsDiffer": "パスワードが一致しません。",
   "accountRefused": "サーバーに拒否されました: {reason}",
   "accountRegister": "登録",

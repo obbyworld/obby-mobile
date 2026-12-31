@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/privacy/privacy_channel.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
-
-const _clipboard = MethodChannel('world.obby.mobile/clipboard');
 
 /// Copies [text] and shows for a moment that it did.
 class CopyButton extends StatefulWidget {
@@ -32,7 +31,7 @@ class _CopyButtonState extends State<CopyButton> {
 
   Future<void> _copy() async {
     await (widget.isSecret
-        ? _clipboard.invokeMethod<void>('copyPrivately', widget.text)
+        ? privacyChannel.invokeMethod<void>('copyPrivately', widget.text)
         : Clipboard.setData(ClipboardData(text: widget.text)));
     if (!mounted) return;
     _reset?.cancel();

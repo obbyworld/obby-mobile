@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Inte skickat, eftersom andra kan läsa det på vägen. Kryptera anslutningen först",
   "accountNotOffered": "Den här servern kan inte göra det. Be dess operatörer om hjälp",
   "accountPasswordSignsOut": "Dina andra enheter loggas ut när du byter det.",
+  "accountPasswordUnsaved": "Ditt lösenord kunde inte sparas. Du behöver det igen nästa gång",
   "accountPasswordsDiffer": "Lösenorden matchar inte.",
   "accountRefused": "Servern nekade: {reason}",
   "accountRegister": "Registrera",

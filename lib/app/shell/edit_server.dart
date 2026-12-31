@@ -8,7 +8,6 @@ import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
-import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/remove_server.dart';
 import 'package:obby_mobile/features/servers/server_form.dart';
@@ -34,10 +33,8 @@ Future<void> editServer(BuildContext context, Session session) async {
         hasServerPassword: hasServerPassword,
         history: history,
       ),
-      onSaved: (server, {required takesHistory}) =>
-          values.of(Setting.isEnabled, server: server).value
-          ? session.connect(takesHistory: takesHistory)
-          : session.setUp(takesHistory: takesHistory),
+      onSaved: (_, {required takesHistory}) =>
+          session.useSettings(takesHistory: takesHistory),
     ),
   );
 }

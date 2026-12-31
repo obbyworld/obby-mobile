@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Não enviado, pois outros poderiam ler no caminho. Criptografe a conexão primeiro",
   "accountNotOffered": "Este servidor não consegue fazer isso. Peça ajuda aos operadores",
   "accountPasswordSignsOut": "Ao alterá-la, seus outros dispositivos são desconectados.",
+  "accountPasswordUnsaved": "Não foi possível salvar sua senha. Você precisará dela de novo na próxima vez",
   "accountPasswordsDiffer": "As palavras-passe não coincidem.",
   "accountRefused": "O servidor recusou: {reason}",
   "accountRegister": "Registrar",

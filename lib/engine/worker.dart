@@ -122,7 +122,9 @@ final class _Worker {
       if (known.engine == setUp.engine) return known..update(setUp);
       await known.close();
     }
-    final missedOwner = await _takeHistoryAlong(setUp);
+    final missedOwner = setUp.isLoginKnown
+        ? await _takeHistoryAlong(setUp)
+        : null;
     return Connection(
       setUp,
       _report,
@@ -130,7 +132,7 @@ final class _Worker {
       disk: _disk,
       memory: _memory,
       inMemory: {
-        for (final chat in await _memory.read.summaries(setUp.network))
+        for (final chat in await _memory.read.summaries(setUp.savedAt))
           chat.target,
       },
       missedOwner: missedOwner,

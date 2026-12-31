@@ -41,7 +41,10 @@ class OpenChat extends StatelessWidget {
         ),
         (final server?, null) => Column(
           children: [
-            ChatHeader.titled(L10n.of(context).browseFind),
+            ChatHeader.titled(
+              L10n.of(context).browseFind,
+              icon: Icons.search_rounded,
+            ),
             Expanded(child: _FindChannels(shell, server)),
           ],
         ),
@@ -117,7 +120,10 @@ class _Chat extends StatelessWidget {
 
   Widget _buildHeader(BuildContext context, Startup startup, Session? session) {
     if (_isNotices) {
-      return ChatHeader.titled(L10n.of(context).channelsNotices);
+      return ChatHeader.titled(
+        L10n.of(context).channelsNotices,
+        icon: Icons.dns_outlined,
+      );
     }
     final id = foldName(startup.values, server, chat);
     final target =

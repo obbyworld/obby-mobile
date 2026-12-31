@@ -31,6 +31,7 @@
   "accountNotEncrypted": "Not sent, since others on the way could read it. Encrypt the connection first",
   "accountNotOffered": "This server cannot do this. Ask its operators for help",
   "accountPasswordSignsOut": "Your other devices are signed out when you change it.",
+  "accountPasswordUnsaved": "Your password could not be saved. You will need it again next time",
   "accountPasswordsDiffer": "Passwords don't match.",
   "accountRefused": "The server refused: {reason}",
   "@accountRefused": {

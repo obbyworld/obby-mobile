@@ -127,4 +127,23 @@ void main() {
     expect(account, values.of(Setting.nick, server: id).value);
     await tester.leave();
   });
+
+  testWidgets('no password stays for a server that was never saved', (
+    tester,
+  ) async {
+    final keyStore = LockableKeyStore()..refused = .serverPassword;
+    FlutterSecureStoragePlatform.instance = keyStore;
+    final folders = newFolders();
+    final values = await openForm(tester, folders);
+    await tester.enterText(field('Server Host'), 'localhost');
+    await tap(tester, find.text('Login to an account'));
+    await tester.enterText(field('Password'), 'open sesame');
+    await tap(tester, find.text('Use server password'));
+    await tester.enterText(field('Server password'), 'kettle');
+    await tap(tester, find.text('Connect'));
+    await tester.untilShown('Could not save your password. Try again');
+    expect(values.of(Setting.servers).value, isEmpty);
+    expect(await keyStore.readAll(options: const {}), isEmpty);
+    await tester.leave();
+  });
 }

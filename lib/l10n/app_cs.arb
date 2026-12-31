@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Neodesláno, protože by to po cestě mohli číst ostatní. Nejprve zašifrujte připojení",
   "accountNotOffered": "Tento server to neumí. Požádejte o pomoc jeho operátory",
   "accountPasswordSignsOut": "Změna odhlásí vaše ostatní zařízení.",
+  "accountPasswordUnsaved": "Heslo se nepodařilo uložit. Příště ho budete znovu potřebovat",
   "accountPasswordsDiffer": "Hesla se neshodují.",
   "accountRefused": "Server odmítl: {reason}",
   "accountRegister": "Zaregistrovat",

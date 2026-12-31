@@ -45,13 +45,17 @@ enum _Step { account, serverPassword, code }
 
 class _LoginSheetState extends State<LoginSheet> {
   late final _account = TextEditingController(
-    text: _savedAccount.isEmpty ? _of(Setting.nick).value : _savedAccount,
+    text: _session.account.isEmpty ? _of(Setting.nick).value : _session.account,
   );
   final _password = TextEditingController();
   final _code = TextEditingController();
   late final StreamSubscription<void> _events;
   late _Step _step;
   bool _isWaiting = false;
+  bool _isSaving = false;
+
+  /// The reader chose how to go on.
+  bool _isDone = false;
   String? _failure;
 
   Session get _session => widget.session;
@@ -81,6 +85,17 @@ class _LoginSheetState extends State<LoginSheet> {
 
   @override
   void dispose() {
+    if (!_isDone) {
+      switch (_session.problem.value) {
+        case LoginFailed() || LoginStepNeeded():
+          _session.giveUpLogin();
+        case Unreachable() ||
+            BadAddress() ||
+            UntrustedCertificate() ||
+            PasswordMissing() ||
+            null:
+      }
+    }
     _session.problem.removeListener(_onProblem);
     unawaited(_events.cancel());
     _account.dispose();
@@ -89,27 +104,36 @@ class _LoginSheetState extends State<LoginSheet> {
     super.dispose();
   }
 
-  void _connect({bool takesHistory = false}) {
+  void _connect() {
     _isWaiting = true;
-    _session.connect(takesHistory: takesHistory);
+    _session.connect();
   }
 
   /// A guest always takes the chats along.
   Future<bool?> _askForHistory() {
-    if (_step != .account || _savedAccount.isEmpty) {
-      return Future.syncValue(false);
-    }
     final (:address, login: _, :bouncerNetwork) = networkOf(
       widget.values,
       _session.server,
     );
-    return askToMoveHistory(
-      context,
-      _session.server,
-      (address: address, login: _account.text, bouncerNetwork: bouncerNetwork),
-      values: widget.values,
-      history: widget.history,
+    final to = (
+      address: address,
+      login: _account.text,
+      bouncerNetwork: bouncerNetwork,
     );
+    return _savedAccount.isEmpty
+        ? canTakeHistory(
+            _session.server,
+            to,
+            values: widget.values,
+            history: widget.history,
+          )
+        : askToMoveHistory(
+            context,
+            _session.server,
+            to,
+            values: widget.values,
+            history: widget.history,
+          );
   }
 
   void _onProblem() {
@@ -164,43 +188,50 @@ class _LoginSheetState extends State<LoginSheet> {
     }
     if (!widget.isSecure && !await askToSendPlain(context)) return;
     if (!mounted) return;
+    if (_step == .serverPassword) return await _saveServerPassword();
     final takesHistory = await _askForHistory();
     if (takesHistory == null || !mounted) return;
+    if (!widget.isSecure) _of(Setting.allowsPlainText).value = true;
     setState(() {
       _isWaiting = true;
       _failure = null;
     });
+    _session.logIn(
+      account: _account.text,
+      password: _password.text,
+      takesHistory: takesHistory,
+    );
+  }
+
+  Future<void> _saveServerPassword() async {
+    setState(() {
+      _isSaving = true;
+      _failure = null;
+    });
+    var isSaved = true;
     try {
-      await switch (_step) {
-        .account || .code => saveLogin(
-          _session.server,
-          account: _account.text,
-          password: _password.text,
-          values: widget.values,
-          secrets: widget.secrets,
-        ),
-        .serverPassword => widget.secrets.save(
-          SecretId(_session.server, .serverPassword),
-          Secret(_password.text),
-          replaceLost: true,
-        ),
-      };
+      await widget.secrets.save(
+        SecretId(_session.server, .serverPassword),
+        Secret(_password.text),
+        replaceLost: true,
+      );
     } on SecretException {
-      if (!mounted) return;
-      return setState(() {
-        _isWaiting = false;
-        _failure = L10n.of(context).serverNotSaved;
-      });
+      isSaved = false;
     }
     if (!mounted) return;
+    setState(() {
+      _isSaving = false;
+      if (!isSaved) _failure = L10n.of(context).serverNotSaved;
+    });
+    if (!isSaved) return;
     if (!widget.isSecure) _of(Setting.allowsPlainText).value = true;
-    _connect(takesHistory: takesHistory);
+    setState(_connect);
   }
 
   Future<void> _goOnAsGuest() async {
+    _isDone = true;
     Navigator.pop(context);
-    _of(Setting.account).value = '';
-    _session.connect();
+    _session.goOnAsGuest();
     try {
       await widget.secrets.delete(SecretId(_session.server, .accountPassword));
     } on SecretException {
@@ -220,7 +251,7 @@ class _LoginSheetState extends State<LoginSheet> {
     return AccountForm(
       key: ValueKey(_step),
       action: _step == .code ? l10n.accountVerify : l10n.loginLogIn,
-      isWaiting: _isWaiting,
+      isWaiting: _isWaiting || _isSaving,
       failure: _failure,
       onSubmit: () => unawaited(_submit()),
       others: [
@@ -229,12 +260,13 @@ class _LoginSheetState extends State<LoginSheet> {
         if (_step == .account)
           TextButton(
             onPressed: () {
+              _isDone = true;
               Navigator.pop(context);
               widget.onForgotPassword(_account.text);
             },
             child: Text(l10n.accountForgot),
           ),
-        if (_step == .account && _savedAccount.isNotEmpty)
+        if (_step == .account && _session.account.isNotEmpty)
           TextButton(
             onPressed: () => unawaited(_goOnAsGuest()),
             child: Text(l10n.loginAsGuest),

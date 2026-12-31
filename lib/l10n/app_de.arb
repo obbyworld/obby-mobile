@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Nicht gesendet, da andere es unterwegs lesen könnten. Verschlüssele zuerst die Verbindung",
   "accountNotOffered": "Dieser Server kann das nicht. Bitte seine Operatoren um Hilfe",
   "accountPasswordSignsOut": "Deine anderen Geräte werden dabei abgemeldet.",
+  "accountPasswordUnsaved": "Dein Passwort konnte nicht gespeichert werden. Du brauchst es beim nächsten Mal wieder",
   "accountPasswordsDiffer": "Die Passwörter stimmen nicht überein.",
   "accountRefused": "Der Server hat abgelehnt: {reason}",
   "accountRegister": "Registrieren",

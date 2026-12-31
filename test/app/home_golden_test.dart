@@ -59,7 +59,7 @@ void main() {
   /// The list comes over a real socket, so it is there before Home opens.
   Future<void> openHome(WidgetTester tester) async {
     final app = tester.state<ObbyAppState>(find.byType(ObbyApp));
-    await tester.runAsync(app.startup!.publicServers.load);
+    await tester.runAsync(app.startup!.publicServers.refresh);
     await tester.tap(find.byTooltip('Home'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -132,12 +132,24 @@ void main() {
     });
   }
 
-  testWidgets('a list that did not come', (tester) async {
+  testWidgets('a newer list that did not come', (tester) async {
     await compare(
       tester,
       await phone(tester),
       'home_offline',
-      before: () => openHome(tester),
+      network: canary.network,
+      before: () async {
+        await openHome(tester);
+        canary.answer = (request) => request.response.statusCode = 500;
+        await tester.runAsync(
+          tester
+              .state<ObbyAppState>(find.byType(ObbyApp))
+              .startup!
+              .publicServers
+              .refresh,
+        );
+        await tester.pump();
+      },
     );
   });
 }

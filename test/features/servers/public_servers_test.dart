@@ -8,6 +8,7 @@ import 'package:obby_mobile/features/servers/public_servers.dart';
 import '../../../tool/leak_chat/canary.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Canary canary;
   late Directory folder;
   late Gate gate;
@@ -44,7 +45,7 @@ void main() {
         'icon': 'server-icons/fernwood.png',
       },
     ]);
-    await list.load();
+    await list.refresh();
     expect(canary.requests.map((request) => request.path), [
       '/main/servers.json',
     ]);
@@ -72,7 +73,7 @@ void main() {
       null,
       {'name': 'Good', 'ircs': 'ircs://irc.example.org', 'users': 'many'},
     ]);
-    await list.load();
+    await list.refresh();
     expect(list.servers!.map((server) => server.name), ['Good']);
     expect(list.servers!.single.users, isNull);
   });
@@ -97,14 +98,25 @@ void main() {
     });
   }
 
-  test('a list that did not come can be asked for again', () async {
-    await list.load();
-    expect((list.hasFailed, list.servers), (true, null));
+  test('the shipped list asks no host and has no old numbers', () async {
+    await list.open();
+    expect(canary.requests, isEmpty);
+    expect(list.servers, isNotEmpty);
+    for (final server in list.servers!) {
+      expect((server.users, server.channels, server.icon), (null, null, null));
+    }
+  });
+
+  test('a list that did not come leaves the one we have', () async {
+    await list.open();
+    final shipped = list.servers;
+    await list.refresh();
+    expect((list.hasFailed, list.servers), (true, shipped));
     canary.answer = (request) => request.response.write('no list');
-    await list.load();
-    expect((list.hasFailed, list.servers), (true, null));
+    await list.refresh();
+    expect((list.hasFailed, list.servers), (true, shipped));
     answerWith([]);
-    await list.load();
+    await list.refresh();
     expect(list.hasFailed, isFalse);
     expect(list.servers, isEmpty);
   });

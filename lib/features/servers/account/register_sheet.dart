@@ -42,6 +42,9 @@ class _RegisterSheetState extends State<RegisterSheet> with AccountRequests {
     super.dispose();
   }
 
+  /// The reader went back to the form while a code is on its way.
+  bool _isChanging = false;
+
   bool get _needsEmail =>
       capabilityOf(
         session,
@@ -70,8 +73,15 @@ class _RegisterSheetState extends State<RegisterSheet> with AccountRequests {
     if (!mounted) return;
     if (answer case ObbyEventAccount(update: AccountUpdateRegistered())) {
       Navigator.pop(context);
+    } else if (answer != null) {
+      setState(() => _isChanging = false);
     }
   }
+
+  void _change() => setState(() {
+    _isChanging = !_isChanging;
+    failure = null;
+  });
 
   Future<void> _verify() async {
     final answer = await ask(
@@ -87,13 +97,20 @@ class _RegisterSheetState extends State<RegisterSheet> with AccountRequests {
     final l10n = L10n.of(context);
     return ValueListenableBuilder(
       valueListenable: _unverified,
-      builder: (context, unverified, _) => unverified.isEmpty
+      builder: (context, unverified, _) => unverified.isEmpty || _isChanging
           ? AccountForm(
               key: const ValueKey(false),
               action: l10n.accountRegister,
               isWaiting: isWaiting,
               failure: failure,
               onSubmit: () => unawaited(_register()),
+              others: [
+                if (_isChanging)
+                  TextButton(
+                    onPressed: isWaiting ? null : _change,
+                    child: Text(l10n.accountEnterCode),
+                  ),
+              ],
               children: [
                 Text(
                   l10n.accountRegisterNick(
@@ -124,7 +141,7 @@ class _RegisterSheetState extends State<RegisterSheet> with AccountRequests {
               onSubmit: () => unawaited(_verify()),
               others: [
                 TextButton(
-                  onPressed: isWaiting ? null : () => _unverified.value = '',
+                  onPressed: isWaiting ? null : _change,
                   child: Text(l10n.accountBack),
                 ),
               ],

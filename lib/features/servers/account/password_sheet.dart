@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/engine/link_problem.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/features/servers/form_fields.dart';
@@ -29,13 +30,41 @@ class _PasswordSheetState extends State<PasswordSheet> with AccountRequests {
   final _code = TextEditingController();
   final _password = TextEditingController();
   final _again = TextEditingController();
+
+  /// Somebody else goes on with the connection.
+  bool _isDone = false;
   late _Step _step = widget.account == null ? .password : .account;
 
   @override
   Session get session => widget.session;
 
+  /// Nobody but a guest may ask for the password of another account.
+  @override
+  bool get isConnected =>
+      super.isConnected &&
+      (widget.account == null || session.state.value.me.account == null);
+
+  @override
+  void connect() =>
+      widget.account == null ? session.connect() : session.recover();
+
+  @override
+  void initState() {
+    super.initState();
+    session.problem.addListener(_onProblem);
+  }
+
+  /// The strip below this sheet asks about the certificate.
+  void _onProblem() {
+    if (!isWaiting || session.problem.value is! UntrustedCertificate) return;
+    _isDone = true;
+    Navigator.pop(context);
+  }
+
   @override
   void dispose() {
+    session.problem.removeListener(_onProblem);
+    if (!_isDone) session.giveUpLogin();
     _account.dispose();
     _code.dispose();
     _password.dispose();
@@ -65,6 +94,7 @@ class _PasswordSheetState extends State<PasswordSheet> with AccountRequests {
       case .code:
         setState(() => _step = .password);
       case .password:
+        _isDone = true;
         Navigator.pop(context);
         if (widget.account != null) {
           widget.onReset?.call(_account.text, _password.text);

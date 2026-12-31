@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Netrimis, pentru că alții ar putea citi pe drum. Criptează mai întâi conexiunea",
   "accountNotOffered": "Acest server nu poate face asta. Cere ajutor operatorilor lui",
   "accountPasswordSignsOut": "Celelalte dispozitive ale tale sunt deconectate când o schimbi.",
+  "accountPasswordUnsaved": "Parola nu a putut fi salvată. Vei avea nevoie de ea din nou data viitoare",
   "accountPasswordsDiffer": "Parolele nu se potrivesc.",
   "accountRefused": "Serverul a refuzat: {reason}",
   "accountRegister": "Înregistrează",

@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Nie wysłano, bo inni mogliby to przeczytać po drodze. Najpierw zaszyfruj połączenie",
   "accountNotOffered": "Ten serwer tego nie potrafi. Poproś o pomoc jego operatorów",
   "accountPasswordSignsOut": "Zmiana wyloguje twoje inne urządzenia.",
+  "accountPasswordUnsaved": "Nie udało się zapisać hasła. Następnym razem będzie znowu potrzebne",
   "accountPasswordsDiffer": "Hasła nie są zgodne.",
   "accountRefused": "Serwer odmówił: {reason}",
   "accountRegister": "Zarejestruj",

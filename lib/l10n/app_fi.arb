@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Ei lähetetty, koska muut voisivat lukea sen matkalla. Salaa yhteys ensin",
   "accountNotOffered": "Tämä palvelin ei osaa tätä. Pyydä apua sen operaattoreilta",
   "accountPasswordSignsOut": "Muut laitteesi kirjataan ulos, kun vaihdat sen.",
+  "accountPasswordUnsaved": "Salasanaasi ei voitu tallentaa. Tarvitset sitä taas ensi kerralla",
   "accountPasswordsDiffer": "Salasanat eivät täsmää.",
   "accountRefused": "Palvelin kieltäytyi: {reason}",
   "accountRegister": "Rekisteröidy",

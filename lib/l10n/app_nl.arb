@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Niet verzonden, omdat anderen het onderweg kunnen lezen. Versleutel eerst de verbinding",
   "accountNotOffered": "Deze server kan dit niet. Vraag de operators om hulp",
   "accountPasswordSignsOut": "Je andere apparaten worden uitgelogd als je het wijzigt.",
+  "accountPasswordUnsaved": "Je wachtwoord kon niet worden opgeslagen. Je hebt het de volgende keer weer nodig",
   "accountPasswordsDiffer": "Wachtwoorden komen niet overeen.",
   "accountRefused": "De server weigerde: {reason}",
   "accountRegister": "Registreren",

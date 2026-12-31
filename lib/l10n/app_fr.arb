@@ -24,6 +24,7 @@
   "accountNotEncrypted": "Non envoyé, car d’autres pourraient le lire en chemin. Chiffrez d’abord la connexion",
   "accountNotOffered": "Ce serveur ne sait pas le faire. Demandez de l’aide à ses opérateurs",
   "accountPasswordSignsOut": "Vos autres appareils sont déconnectés quand vous le changez.",
+  "accountPasswordUnsaved": "Impossible d’enregistrer votre mot de passe. Vous en aurez encore besoin la prochaine fois",
   "accountPasswordsDiffer": "Les mots de passe ne correspondent pas.",
   "accountRefused": "Le serveur a refusé : {reason}",
   "accountRegister": "Enregistrer",

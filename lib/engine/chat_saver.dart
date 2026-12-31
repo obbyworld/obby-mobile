@@ -208,6 +208,20 @@ final class ChatSaver {
     }
   }
 
+  /// The chats of another network are ours from now on.
+  void takeHistory(NetworkKey from) => _change(() async {
+    await _memory.write.moveHistory(from, _network);
+    _missedOwner = from;
+    await _tellMissed();
+    return [
+      for (final history in [_disk, _memory])
+        for (final ChatSummary(:target)
+            in await ifReadable(history.read.summaries(_network)) ??
+                const <ChatSummary>[])
+          _touched((network: _network, target: target)),
+    ];
+  });
+
   ChatKey _keyOf(String name) => (
     network: _network,
     target: ObbyClient.fold(name, casemapping: casemapping),
