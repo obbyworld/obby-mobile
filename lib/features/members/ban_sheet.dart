@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
@@ -28,8 +29,6 @@ Future<void> showBanSheet(
   // What opened the sheet can go away while it is open.
   final app = Navigator.of(context, rootNavigator: true).context;
   final (who, where) = (shownName(nick), shownName(channel));
-  final members = await session.readMembers(channel);
-  if (!app.mounted) return;
   String? banned;
   await showObbySheet<void>(
     app,
@@ -40,7 +39,6 @@ Future<void> showBanSheet(
       session,
       channel,
       nick,
-      members: members,
       isSilence: isSilence,
       onBanned: (mask) => banned = mask,
     ),
@@ -73,7 +71,6 @@ class _BanForm extends StatefulWidget {
     this.session,
     this.channel,
     this.nick, {
-    required this.members,
     required this.isSilence,
     required this.onBanned,
   });
@@ -82,8 +79,6 @@ class _BanForm extends StatefulWidget {
   final String channel;
   final String nick;
 
-  /// Everyone in the channel.
-  final List<Member> members;
   final bool isSilence;
   final ValueChanged<String> onBanned;
 
@@ -93,22 +88,30 @@ class _BanForm extends StatefulWidget {
 
 class _BanFormState extends State<_BanForm> with SheetForm, Asks {
   final _reason = TextEditingController();
-  late final Person? _person = widget.members
-      .where((it) => _isThem(it.person))
-      .firstOrNull
-      ?.person;
-  late String? _account = _person?.account;
-  late String? _host = _person?.host;
+  late final ValueListenable<List<Member>> _here = widget.session.membersOf(
+    widget.channel,
+  );
+
+  /// As they were when they were last here.
+  Person? _person;
+  Whois? _whois;
+  String? get _account => _person?.account ?? _whois?.account;
+  String? get _host => _person?.host ?? _whois?.host;
   late final ExtendedBans _bans = widget.session.state.value.extendedBans;
 
-  /// The first that follows them best and hits nobody else here.
-  late Reach _reach = const [Reach.account, Reach.address].firstWhere(
-    (reach) =>
-        _masks.containsKey(reach) &&
-        _othersHit(reach).isEmpty &&
-        !_mayHitMore(reach),
-    orElse: () => .nick,
-  );
+  Reach? _chosen;
+
+  /// The first that follows them best and hits nobody else here, until the
+  /// reader chooses.
+  Reach get _reach =>
+      _chosen ??
+      const [Reach.account, Reach.address].firstWhere(
+        (reach) =>
+            _masks.containsKey(reach) &&
+            _othersHit(reach).isEmpty &&
+            !_mayHitMore(reach),
+        orElse: () => .nick,
+      );
   int? _minutes;
   late bool _kicks = !widget.isSilence;
 
@@ -118,18 +121,29 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
   @override
   void initState() {
     super.initState();
-    if (_host == null) unawaited(_askWho());
+    _here.addListener(_follow);
+    _person = _find(_here.value);
+    unawaited(_askWho());
   }
+
+  void _follow() => setState(() => _person = _find(_here.value) ?? _person);
+
+  Person? _find(List<Member> members) =>
+      members.where((it) => _isThem(it.person)).firstOrNull?.person;
 
   @override
   void dispose() {
+    _here.removeListener(_follow);
     _reason.dispose();
     super.dispose();
   }
 
   /// The server does not tell the address of everybody unasked.
   Future<void> _askWho() async {
-    final _BanForm(:session, :nick) = widget;
+    final _BanForm(:session, :channel, :nick) = widget;
+    if (_host != null) return;
+    final person = _find(await session.readMembers(channel));
+    if (!mounted || person?.host != null) return;
     final event = await session.firstEvent(
       (event) => switch (event) {
         ObbyEventModelChanged(
@@ -144,10 +158,7 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
     if (event case ObbyEventModelChanged(
       change: ModelChangeWhoisReceived(:final whois),
     )) {
-      setState(() {
-        _host ??= whois?.host;
-        _account ??= whois?.account;
-      });
+      setState(() => _whois = whois);
     }
   }
 
@@ -157,7 +168,7 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
   /// Whether an address of somebody here is not known.
   bool _mayHitMore(Reach reach) =>
       reach == .address &&
-      widget.members.any((it) => it.person.host == null && !_isThem(it.person));
+      _here.value.any((it) => it.person.host == null && !_isThem(it.person));
 
   /// Who else in the channel a ban hits.
   List<String> _othersHit(Reach reach) {
@@ -165,7 +176,7 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
     bool isSame(String? one, String? other) =>
         one != null && other != null && fold(one) == fold(other);
     return [
-      for (final Member(:person) in widget.members)
+      for (final Member(:person) in _here.value)
         if (!_isThem(person) &&
             switch (reach) {
               .address => isSame(person.host, _host),
@@ -217,7 +228,7 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
       children: [
         RadioGroup<Reach>(
           groupValue: _reach,
-          onChanged: (reach) => setState(() => _reach = reach ?? _reach),
+          onChanged: (reach) => setState(() => _chosen = reach),
           child: Column(
             children: [
               for (final reach in _masks.keys)

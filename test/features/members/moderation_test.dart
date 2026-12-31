@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
@@ -205,6 +207,28 @@ void main() {
           .groupValue,
       Reach.nick,
     );
+  });
+
+  testWidgets('two quick taps open one sheet, which follows who is here', (
+    tester,
+  ) async {
+    final people = [...teaRoom];
+    final server = await Moderated.start(tester, people: people);
+    Future<void> open(BuildContext context) =>
+        showBanSheet(context, server.session, '#tea', 'ada', isSilence: false);
+    await openSheet(tester, (context) {
+      unawaited(open(context));
+      expect(ModalRoute.of(context)!.isCurrent, isFalse);
+    });
+    expect(find.text('Ban ada from #tea'), findsOneWidget);
+    expect(find.text('Also hits bob'), findsOneWidget);
+    people.removeWhere((it) => it.person.nick == 'bob');
+    server.answers = (_) => [
+      changed(const ModelChangeMemberLeft(channel: '#tea', nick: 'bob')),
+    ];
+    server.session.send(const CommandRequestModes(channel: '#tea'));
+    await settle(tester);
+    expect(find.text('Also hits bob'), findsNothing);
   });
 
   testWidgets('mutes without a kick, also when what opened it is gone', (
