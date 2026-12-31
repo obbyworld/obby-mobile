@@ -35,7 +35,9 @@ void openServerLink(BuildContext context, ShellState shell, ServerLink link) {
       (route) =>
           route.isFirst ||
           route.popDisposition == RoutePopDisposition.doNotPop ||
-          route is! PageRoute && route.settings.name != linkRoute,
+          route is PopupRoute &&
+              route.settings.name != linkRoute &&
+              _holdsText(route),
     );
   }
   if (session == null) return addServer(context, shell, link: link);
@@ -47,6 +49,22 @@ void openServerLink(BuildContext context, ShellState shell, ServerLink link) {
   } else {
     openOrAskToJoin(context, shell, session, link.channels);
   }
+}
+
+bool _holdsText(PopupRoute<Object?> route) {
+  var holdsText = false;
+  void look(Element element) {
+    holdsText =
+        holdsText ||
+        switch (element.widget) {
+          EditableText(:final controller) => controller.text.isNotEmpty,
+          _ => false,
+        };
+    if (!holdsText) element.visitChildren(look);
+  }
+
+  route.subtreeContext?.visitChildElements(look);
+  return holdsText;
 }
 
 /// Opens the first of [channels], after the reader agreed to join those that we
