@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/isolate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/app/bouncer_networks.dart';
+import 'package:obby_mobile/app/chat_notifier.dart';
 import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/data/db/history_database.dart'
     show HistoryTooNewException;
@@ -36,12 +37,15 @@ final class Startup extends ChangeNotifier {
     this._folders, {
     this._networkChanges = const Stream.empty(),
     this._gateNetwork = const GateNetwork(),
+    this._isLookingAt = _never,
   }) : _isFreshInstall = _folders.isFreshInstall,
        values = ValueStore.open(_folders.values);
 
   final AppFolders _folders;
   final Stream<void> _networkChanges;
   final GateNetwork _gateNetwork;
+  final IsLookingAt _isLookingAt;
+  static bool _never(Session session, String chat) => false;
   final bool _isFreshInstall;
 
   final ValueStore values;
@@ -86,6 +90,9 @@ final class Startup extends ChangeNotifier {
   /// What waits on each server, by its session.
   Map<Session, ServerNews> get news => _news;
   final Map<Session, ServerNews> _news = {};
+  final Map<Session, ChatNotifier> _notifiers = {};
+
+  ChatNotifier? notifierOf(String server) => _notifiers[connections?[server]];
 
   StartProblem? get problem => _problem;
   late StartProblem? _problem = values.file.damaged == null
@@ -154,7 +161,18 @@ final class Startup extends ChangeNotifier {
       }
       return isGone;
     });
+    _notifiers.removeWhere((session, notifier) {
+      final isGone = !sessions.contains(session);
+      if (isGone) notifier.dispose(isGone: true);
+      return isGone;
+    });
     for (final session in sessions) {
+      _notifiers[session] ??= ChatNotifier(
+        session,
+        values,
+        histories,
+        isLookingAt: _isLookingAt,
+      );
       _news[session] ??= ServerNews(
         session,
         values,
@@ -178,6 +196,10 @@ final class Startup extends ChangeNotifier {
       news.dispose();
     }
     _news.clear();
+    for (final notifier in _notifiers.values) {
+      notifier.dispose(isGone: false);
+    }
+    _notifiers.clear();
     await _connections?.close();
     await _disk?.closeForAll();
     await _memory?.closeForAll();

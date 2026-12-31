@@ -2707,6 +2707,24 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     ).asyncMap(this.messages.mapFromRow);
   }
 
+  Selectable<SavedMessage> unreadMessages(
+    int chat,
+    int timeMs,
+    int weight,
+    int limit,
+  ) {
+    return customSelect(
+      'SELECT * FROM messages WHERE chat = ?1 AND time_ms > ?2 AND unread_weight > 0 AND unread_weight >= ?3 ORDER BY time_ms DESC, id DESC LIMIT ?4',
+      variables: [
+        Variable<int>(chat),
+        Variable<int>(timeMs),
+        Variable<int>(weight),
+        Variable<int>(limit),
+      ],
+      readsFrom: {this.messages},
+    ).asyncMap(this.messages.mapFromRow);
+  }
+
   Selectable<MessagesPerDayResult> messagesPerDay(int chat) {
     return customSelect(
       'SELECT date(quarter * 900, \'unixepoch\', \'localtime\') AS day, sum(messages) AS messages, min(first_ms) AS first_ms, max(last_ms) AS last_ms FROM (SELECT time_ms / 900000 AS quarter, count(*) AS messages, min(time_ms) AS first_ms, max(time_ms) AS last_ms FROM messages WHERE chat = ?1 GROUP BY quarter) GROUP BY day ORDER BY day',

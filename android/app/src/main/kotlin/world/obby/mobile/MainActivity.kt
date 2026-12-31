@@ -25,17 +25,21 @@ class MainActivity : FlutterActivity() {
     // running app in the next window. A second one would connect to every server again.
     private companion object {
         var engine: FlutterEngine? = null
-        val links = LinkStream()
+        val links = LinkStream { if (it.action == Intent.ACTION_VIEW) it.dataString else null }
+        val pressedChats = LinkStream(::chatIn)
         var isHidden = false
         lateinit var smallWindow: SmallWindow
         lateinit var received: ReceivedFiles
         lateinit var ongoingCall: OngoingCall
+        lateinit var chatNotifications: ChatNotifications
     }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
         engine ?: FlutterEngine(applicationContext, flutterEngineFlags.toTypedArray()).also {
             EventChannel(it.dartExecutor.binaryMessenger, "world.obby.mobile/links")
                 .setStreamHandler(links)
+            EventChannel(it.dartExecutor.binaryMessenger, "world.obby.mobile/pressed_chats")
+                .setStreamHandler(pressedChats)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 Downloads(applicationContext, it.dartExecutor.binaryMessenger)
             }
@@ -43,6 +47,8 @@ class MainActivity : FlutterActivity() {
             received = ReceivedFiles(applicationContext, it.dartExecutor.binaryMessenger)
             PlayingNow(applicationContext, it.dartExecutor.binaryMessenger)
             ongoingCall = OngoingCall(applicationContext, it.dartExecutor.binaryMessenger)
+            chatNotifications =
+                ChatNotifications(applicationContext, it.dartExecutor.binaryMessenger)
             smallWindow = SmallWindow(it.dartExecutor.binaryMessenger)
             engine = it
         }
@@ -53,6 +59,7 @@ class MainActivity : FlutterActivity() {
         applyHiding()
         smallWindow.attach(this)
         ongoingCall.attach(this)
+        chatNotifications.attach(this)
         if (savedInstanceState == null) open(intent)
     }
 
@@ -63,12 +70,14 @@ class MainActivity : FlutterActivity() {
 
     private fun open(intent: Intent) {
         links.take(intent)
+        pressedChats.take(intent)
         received.take(intent)
     }
 
     override fun onDestroy() {
         smallWindow.detach(this)
         ongoingCall.detach(this)
+        chatNotifications.detach(this)
         super.onDestroy()
     }
 
@@ -79,6 +88,7 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         ongoingCall.onPermission()
+        if (requestCode == MAY_NOTIFY) chatNotifications.onAnswer()
     }
 
     override fun onUserLeaveHint() {

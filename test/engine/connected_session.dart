@@ -23,6 +23,7 @@ Future<(Phone, Session)> connectedSession(
   Object? Function(Read<Object> call)? onRead,
   List<ObbyEvent> Function(Command command)? onSend,
   VoiceRoom? Function()? onCall,
+  void Function(int engine)? onSetUp,
 }) async {
   final phone = await Phone.start()
     ..addServer('one', port: 1, isSecure: isSecure, nick: 'maya');
@@ -70,6 +71,7 @@ Future<(Phone, Session)> connectedSession(
           if (hasLink) {
             session.handle(LinkChanged(engine, isSecure: isSecure));
           }
+          onSetUp?.call(engine);
         case Read<ClientState>(:final answer):
           answer.send(state());
         case Read(:final answer):

@@ -17,6 +17,7 @@ enum Setting<T extends Object> {
   theme<ThemeMode>(.system, options: ThemeMode.values),
   awayMessage<String>(''),
   quitMessage<String>(''),
+  showNotifications<bool>(false),
   highlightMentions<bool>(true),
   mentionWords<List<String>>([]),
   sendTyping<bool>(true),

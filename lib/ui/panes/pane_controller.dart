@@ -99,8 +99,10 @@ class PaneController extends ChangeNotifier {
 
   void show(Pane pane) => _settle(pane, 0);
 
-  bool get showsSide =>
-      _layout?.isReachable(.side, front: _layout!.frontFor(_pane)) ?? false;
+  bool shows(Pane pane) =>
+      _layout?.isReachable(pane, front: _layout!.frontFor(_pane)) ?? false;
+
+  bool get showsSide => shows(.side);
 
   VoidCallback? get _wayBack {
     if (showsSide) {

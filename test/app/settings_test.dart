@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/obby_app.dart';
+import 'package:obby_mobile/app/phone_language.dart';
 import 'package:obby_mobile/data/net/gate.dart' show MediaLevel;
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
@@ -13,6 +14,7 @@ import 'package:obby_mobile/features/settings/setting_row.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 
 import 'golden_app.dart';
+import 'notification_shade.dart';
 import 'saved_app.dart';
 
 void main() {
@@ -157,7 +159,7 @@ void main() {
 
     await turn(tester, const Size(800, 360));
     await type('eve');
-    await tap(tester, 'Mentions');
+    await tap(tester, 'Notifications');
     await type('tea');
     await tap(tester, 'Privacy');
     expect(find.text('eve'), findsOne);
@@ -240,6 +242,24 @@ void main() {
     expect(find.textContaining('unknown server'), findsOne);
     await tap(tester, 'Off');
     expect(values.of(Setting.mediaLevel).value, MediaLevel.off);
+  });
+
+  testWidgets('notifications turn on when the system allows them', (
+    tester,
+  ) async {
+    final shade = NotificationShade(tester, allows: false);
+    final values = await openSettings(tester);
+    final isOn = values.of(Setting.showNotifications);
+    expect(isOn.value, isFalse);
+    await tap(tester, 'Notifications');
+    await tap(tester, 'Show Notifications');
+    expect(isOn.value, isFalse);
+    expect(find.textContaining('in your system settings'), findsOne);
+    shade.allows = true;
+    await tap(tester, 'Show Notifications');
+    expect(isOn.value, isTrue);
+    await tap(tester, 'Show Notifications');
+    expect(isOn.value, isFalse);
   });
 
   testWidgets('the system chooses the language', (tester) async {

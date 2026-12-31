@@ -122,7 +122,7 @@ void main() {
         ),
       ),
     );
-    await tap(tester, find.byIcon(Icons.alternate_email_rounded));
+    await tap(tester, find.byIcon(Icons.notifications_outlined));
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/settings_right_to_left.png'),

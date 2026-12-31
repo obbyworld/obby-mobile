@@ -71,6 +71,21 @@ final class HistoryReader {
     },
   );
 
+  /// The newest messages after the read position that weigh at least [weight],
+  /// the newest first. All of them count while we do not know that position.
+  Future<({int? readMs, List<SavedMessage> messages})> unread(
+    ChatKey chat, {
+    required int weight,
+    required int limit,
+  }) async {
+    final row = await _db.findChat(chat);
+    if (row == null) return (readMs: null, messages: const <SavedMessage>[]);
+    final messages = await _db
+        .unreadMessages(row.id, row.readMs ?? 0, weight, limit)
+        .get();
+    return (readMs: row.readMs, messages: messages);
+  }
+
   /// The read position and the gaps of a chat, or null when it is not here.
   Future<({int? readMs, List<HistoryGap> gaps})?> about(ChatKey chat) async {
     final row = await _db.findChat(chat);

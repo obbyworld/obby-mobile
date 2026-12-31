@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/chat_notifier.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
+import 'package:obby_mobile/app/phone_language.dart';
 import 'package:obby_mobile/app/router.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/app_shell.dart';
@@ -23,7 +25,8 @@ import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
-import 'package:obby_mobile/engine/session.dart' show foldName;
+import 'package:obby_mobile/data/system_notifications.dart';
+import 'package:obby_mobile/engine/session.dart' show Session, foldName;
 import 'package:obby_mobile/features/calls/call_bar.dart';
 import 'package:obby_mobile/features/calls/call_page.dart';
 import 'package:obby_mobile/features/calls/small_call.dart';
@@ -42,6 +45,7 @@ class ObbyApp extends StatefulWidget {
     this.networkChanges = const Stream.empty(),
     this.links = const Stream.empty(),
     this.shared = const Stream.empty(),
+    this.pressedChats = const Stream.empty(),
     this.gateNetwork = const GateNetwork(),
     super.key,
   });
@@ -54,6 +58,9 @@ class ObbyApp extends StatefulWidget {
 
   /// What other apps share with us.
   final Stream<Shared> shared;
+
+  /// The chats whose notification the reader presses.
+  final Stream<NotifiedChat> pressedChats;
   final GateNetwork gateNetwork;
 
   @override
@@ -134,6 +141,8 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   ServerLink? _link;
   late final StreamSubscription<Shared> _shares;
   Shared? _shared;
+  late final StreamSubscription<NotifiedChat> _presses;
+  NotifiedChat? _pressed;
 
   @override
   void initState() {
@@ -148,6 +157,10 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     _shares = widget.shared.listen((shared) {
       if (_shared case final replaced?) unawaited(deleteShared(replaced));
       _shared = shared;
+      _openWaiting();
+    });
+    _presses = widget.pressedChats.listen((chat) {
+      _pressed = chat;
       _openWaiting();
     });
   }
@@ -165,10 +178,27 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       _shared = null;
       unawaited(takeShared(context, _shell, shared));
     }
+    if (_pressed case NotifiedChat(:final server, :final chat)) {
+      _pressed = null;
+      if (_startup!.notifierOf(server) case final notifier?) {
+        closeWhatHidesChat(context);
+        unawaited(_openNotified(notifier, server, chat));
+      }
+    }
+  }
+
+  Future<void> _openNotified(
+    ChatNotifier notifier,
+    String server,
+    String chat,
+  ) async {
+    final (:name, :goal) = await notifier.placeIn(chat);
+    if (mounted) _shell.openChat(server: server, chat: name, goal: goal);
   }
 
   @override
   void dispose() {
+    unawaited(_presses.cancel());
     unawaited(_links.cancel());
     unawaited(_shares.cancel());
     unawaited(_startup?.close());
@@ -183,6 +213,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
         widget.folders,
         networkChanges: widget.networkChanges,
         gateNetwork: widget.gateNetwork,
+        isLookingAt: _isLookingAt,
       );
     } on FileSystemException {
       return;
@@ -192,6 +223,13 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     _startup!.addListener(_openWaiting);
     unawaited(_startup!.run());
   }
+
+  bool _isLookingAt(Session session, String chat) =>
+      WidgetsBinding.instance.lifecycleState == .resumed &&
+      _router.state.path == '/' &&
+      _shell.panes.shows(.chat) &&
+      _shell.server == session.server &&
+      session.fold(_shell.chat ?? '') == chat;
 
   void _restoreShell() {
     final values = _startup!.values;
@@ -265,23 +303,6 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
           );
   }
 }
-
-/// Flutter only compares the region, and Hong Kong or a phone set to
-/// traditional characters elsewhere would get the simplified ones.
-@visibleForTesting
-Locale resolveLocale(List<Locale>? wanted, Iterable<Locale> known) =>
-    basicLocaleListResolution([
-      for (final locale in wanted ?? const <Locale>[])
-        switch (locale) {
-          Locale(languageCode: 'zh', scriptCode: 'Hant') ||
-          Locale(
-            languageCode: 'zh',
-            scriptCode: null,
-            countryCode: 'HK' || 'MO',
-          ) => const Locale('zh', 'TW'),
-          _ => locale,
-        },
-    ], known);
 
 class _Unreadable extends StatelessWidget {
   const new(this.onTryAgain);

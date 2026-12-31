@@ -68,6 +68,35 @@ void main() {
     });
   });
 
+  test('unread are the newest that weigh enough', () async {
+    final store = await openHistory();
+    expect(
+      (await store.read.unread(general, weight: 1, limit: 9)).messages,
+      isEmpty,
+    );
+    await store.save([
+      said('mention', at: 1, mentionsMe: true),
+      said('own', at: 2, own: true),
+      said('ignored', at: 3, ignored: true),
+      said('chatter', at: 4),
+      said('another mention', at: 5, mentionsMe: true),
+      said('more', at: 6),
+    ]);
+    Future<List<String>> unread({int weight = 1, int limit = 9}) async => [
+      for (final saved in (await store.read.unread(
+        general,
+        weight: weight,
+        limit: limit,
+      )).messages)
+        saved.message.text,
+    ];
+    expect(await unread(limit: 2), ['more', 'another mention']);
+    expect(await unread(weight: 2), ['another mention', 'mention']);
+    await store.write.markRead(general, 4);
+    expect(await unread(), ['more', 'another mention']);
+    expect((await store.read.unread(general, weight: 1, limit: 9)).readMs, 4);
+  });
+
   test('pages neither skip nor repeat messages of one moment', () async {
     final store = await openHistory();
     await store.save([for (var i = 0; i < 20; i++) said('m$i', at: 5)]);
