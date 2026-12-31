@@ -130,6 +130,24 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('the line stays in its place and ends while people talk', (
+    tester,
+  ) async {
+    final tea = HistoryServer()..add(100);
+    final server = await serverWith(tea, read: 98);
+    await tester.open(await phoneOn(server.port, change: openTea));
+    await tester.until(() => lineIn(tester) != null);
+    final lines = <Object?>{};
+    for (var i = 0; i < 40; i++) {
+      tea.saySomething(server.clients.last);
+      await tester.pump(const Duration(milliseconds: 250));
+      lines.add(lineIn(tester));
+    }
+    expect(lines, hasLength(2), reason: 'the first line, then none');
+    expect(lines.last, isNull);
+    await tester.leave();
+  });
+
   testWidgets('a channel we never read starts at its end', (tester) async {
     final server = await serverWith(HistoryServer()..add(100), read: null);
     await tester.open(await phoneOn(server.port, change: openTea));

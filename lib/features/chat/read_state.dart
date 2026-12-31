@@ -76,6 +76,10 @@ final class ReadState extends ChangeNotifier {
     final place = await _timeline.firstUnread();
     if (_isDisposed || asked != _asked) return;
     if (place == null) _hasMissed = false;
+    _moveLine(place);
+  }
+
+  void _moveLine(MessagePlace? place) {
     if (place == _firstUnread) return;
     _firstUnread = place;
     notifyListeners();
@@ -91,7 +95,9 @@ final class ReadState extends ChangeNotifier {
 
   void _endLine() {
     _lineEnds = null;
-    unawaited(refresh());
+    if (!_isWatched) return unawaited(refresh());
+    _asked++;
+    _moveLine(null);
   }
 
   TargetSummary? get _target => _session.targetOf(_chat).value;
