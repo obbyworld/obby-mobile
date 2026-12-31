@@ -274,6 +274,19 @@ void main() {
     },
   );
 
+  test('a host that refuses encrypted files still gets open ones', () async {
+    canary.answer = (request) => request.response.statusCode = 415;
+    ada.outbox.send(
+      'bob',
+      Draft(attachments: [await attach('a.png')]),
+      isKept: false,
+    );
+    await settled();
+    expect(ada.outbox.problemIn('bob'), isA<UploadFailed>());
+    expect(ada.outbox.mayTake('bob', 'aac'), isFalse);
+    expect(ada.outbox.mayTake('carol', 'png'), isTrue);
+  });
+
   test('a file that waits goes out when they encrypt again', () async {
     final answer = canary.answer;
     final isFree = Completer<void>();

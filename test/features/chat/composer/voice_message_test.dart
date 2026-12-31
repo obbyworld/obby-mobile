@@ -269,6 +269,7 @@ void main() {
   for (final encryption in const [
     EncryptionStateKeyChanged(),
     EncryptionStateNegotiating(),
+    EncryptionStateEstablished(verified: false, peerClosed: false),
   ]) {
     testWidgets('it is a draft when the chat gets ${encryption.runtimeType}', (
       tester,
@@ -376,14 +377,24 @@ void main() {
     expect(record, findsOne);
     await it.show(chat: 'bob');
     expect(record, findsOne);
-    await it.know(
-      fileHosts: _host,
-      targets: [
-        targetOf('bob', encryption: const EncryptionStateNegotiating()),
-      ],
-    );
-    await tester.pump();
-    expect(record, findsNothing);
+    for (final (encryption, isOffered) in const [
+      (EncryptionStateNegotiating(), findsNothing),
+      (
+        EncryptionStateEstablished(verified: false, peerClosed: false),
+        findsOne,
+      ),
+      (
+        EncryptionStateEstablished(verified: false, peerClosed: true),
+        findsNothing,
+      ),
+    ]) {
+      await it.know(
+        fileHosts: _host,
+        targets: [targetOf('bob', encryption: encryption)],
+      );
+      await tester.pump();
+      expect(record, isOffered);
+    }
   });
 
   testWidgets('a call keeps its microphone and its camera', (tester) async {
