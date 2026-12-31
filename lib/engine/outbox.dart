@@ -164,6 +164,7 @@ final class Outbox extends ChangeNotifier {
   new(this._session, this._values, this._drafts, this._gate) {
     _events = _session.events.expand((events) => events).listen(_onEvent);
     _session.encryptionRequests.addListener(_onEncryptionRequest);
+    _lock.addListener(_onLock);
   }
 
   /// How long a message waits for the connection and for its chat.
@@ -175,6 +176,10 @@ final class Outbox extends ChangeNotifier {
   final Drafts _drafts;
   final Gate _gate;
   late final StreamSubscription<ObbyEvent> _events;
+  late final Listenable _lock = Listenable.merge([
+    _session.targets,
+    _session.keys,
+  ]);
 
   final List<Outgoing> _outgoing = [];
   final List<_Preparing> _preparing = [];
@@ -465,6 +470,16 @@ final class Outbox extends ChangeNotifier {
     );
     _outgoing.add(message);
     notifyListeners();
+    switch (sendingTo(message._readers)) {
+      case final sending && (.notEncrypted || .keysBlocked):
+        message._stop(NoFilesHere(sending));
+      case .offered || .needsLogin || .notHere || .notOffered:
+        if (_session.encryptionRequests.value.containsKey(
+          _session.fold(message._readers),
+        )) {
+          message._stop(OtherFileProblem.encryptionChanged);
+        }
+    }
     unawaited(_run(message, earlier));
   }
 
@@ -777,6 +792,20 @@ final class Outbox extends ChangeNotifier {
     }
   }
 
+  /// The reader can have sent it before we knew the keys or heard of a change.
+  void _onLock() {
+    if (_session.keys.value == .loading) return;
+    for (final message in _outgoing) {
+      if (_session.isChannel(message._readers)) continue;
+      if (_session.keys.value.isBlocking) {
+        message._stop(const NoFilesHere(.keysBlocked));
+      } else if (_session.showsEncrypted(message._readers) !=
+          message._isEncrypted) {
+        message._stop(OtherFileProblem.encryptionChanged);
+      }
+    }
+  }
+
   /// Stops what is on its way, and deletes every file that waits to be sent on
   /// this server.
   Future<void> deleteFiles() async {
@@ -804,6 +833,7 @@ final class Outbox extends ChangeNotifier {
     _isClosed = true;
     unawaited(_events.cancel());
     _session.encryptionRequests.removeListener(_onEncryptionRequest);
+    _lock.removeListener(_onLock);
     _preparing.clear();
     await _stopAll();
     dispose();

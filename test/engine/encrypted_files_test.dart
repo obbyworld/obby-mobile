@@ -236,6 +236,44 @@ void main() {
     expect(canary.requests, isEmpty);
   });
 
+  test(
+    'a file that was sent to a broken lock never leaves in the open',
+    () async {
+      final answer = canary.answer;
+      final isFree = Completer<void>();
+      canary.answer = (request) => isFree.future.then((_) => answer(request));
+      ada.outbox.send(
+        'carol',
+        Draft(attachments: [await attach('open.png')]),
+        isKept: false,
+      );
+      await soon(() => canary.requests.isNotEmpty);
+      bob.send(
+        const CommandEncryption(nick: 'ada', action: EncryptionActionEnd()),
+      );
+      await soon(() => ada.outbox.sendingTo('bob') == FileSending.notEncrypted);
+      ada.outbox.send(
+        'bob',
+        Draft(text: 'our secret', attachments: [await attach('my cat.png')]),
+        isKept: false,
+      );
+      ada.send(
+        const CommandEncryption(nick: 'bob', action: EncryptionActionEnd()),
+      );
+      await untilOpen(ada, 'bob');
+      isFree.complete();
+      await soon(() => ada.outbox.to('carol').isEmpty);
+      await settled();
+      expect(uploaded, hasLength(1));
+      expect(ada.outbox.problemIn('bob'), isA<NoFilesHere>());
+      expect(forBob().text, 'our secret');
+      expect(
+        server.clients.expand((it) => it.heard),
+        isNot(contains(contains('our secret'))),
+      );
+    },
+  );
+
   test('an encrypted file goes on after the connection was lost', () async {
     final answer = canary.answer;
     final isBack = Completer<void>();
