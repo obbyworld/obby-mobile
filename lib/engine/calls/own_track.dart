@@ -250,9 +250,12 @@ final class OwnTrack {
   }
 
   Future<MediaStream> _captureScreen() async {
-    final isAllowed = await Helper.requestCapturePermission();
+    // The helper of the plugin throws on Linux, where our tests run too.
+    final isAllowed = await WebRTC.invokeMethod<bool, void>(
+      'requestCapturePermission',
+    );
     // The call may be over by the time the reader answers.
-    if (!isAllowed || !_isDone) {
+    if (isAllowed != true || !_isDone) {
       throw PlatformException(code: 'NotAllowedError');
     }
     await CallPhone.announceScreen();

@@ -616,8 +616,10 @@ void main() {
     expect(foldName(phone.values, 'one', '#Tea[]'), '#tea{}');
     final session = (await phone.connect())['one']!;
     await session.untilRegistered();
+    String folded() => foldName(phone.values, 'one', '#Tea[]');
+    await soon(() => folded() == '#tea[]');
     await phone.disconnect();
-    expect(foldName(phone.values, 'one', '#Tea[]'), '#tea[]');
+    expect(folded(), '#tea[]');
   });
 
   test('says at once that the worker cannot start', () async {
