@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
@@ -51,6 +52,7 @@ final class ChatScope {
     required this.fold,
     required this.personOf,
     required this.targetOf,
+    required this.keys,
     required this.parser,
     required this.avatars,
     required this.onReplyTo,
@@ -81,7 +83,7 @@ final class ChatScope {
   final ValueChanged<Command> send;
 
   /// Sends a message that failed once more.
-  final ValueChanged<PendingSend> sendAgain;
+  final void Function(PendingSend send, {required bool mayBePlain}) sendAgain;
   final ValueChanged<PendingSend> forgetSend;
 
   /// Starts a reply to a message.
@@ -91,6 +93,9 @@ final class ChatScope {
   final CaseFolded Function(String nick) fold;
   final ValueListenable<Person?> Function(String nick) personOf;
   final ValueListenable<TargetSummary?> Function(String name) targetOf;
+
+  /// Whether private messages can be sent at all.
+  final ValueListenable<KeysStatus> keys;
   final MessageParser parser;
 
   /// Whose reactions nobody wants to see.

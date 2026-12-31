@@ -128,6 +128,7 @@ class LeakChat extends StatelessWidget {
     timeMs: 0,
     command: CommandSend(id: 0, target: '#general', text: text),
     failure: jsonEncode(SendFailureRefused(code: '404', text: text).toJson()),
+    isPrivate: false,
   );
 
   ChatScope _scopeOf(LeakMessage message) {
@@ -142,13 +143,14 @@ class LeakChat extends StatelessWidget {
         delete: true,
       ),
       send: (_) {},
-      sendAgain: (_) {},
+      sendAgain: (_, {required mayBePlain}) {},
       forgetSend: (_) {},
       onReply: (_) {},
       recentEmoji: ValueNotifier(const []),
       emojiTone: ValueNotifier(0),
       fold: (name) => name,
       targetOf: (_) => ValueNotifier(null),
+      keys: ValueNotifier(.ready),
       personOf: (nick) => ValueNotifier(
         Person(
           nick: nick,

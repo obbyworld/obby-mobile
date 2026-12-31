@@ -465,8 +465,23 @@ class Sends extends Table with TableInfo {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  late final GeneratedColumn<int> isPrivate = GeneratedColumn<int>(
+    'is_private',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, chat, timeMs, command, failure];
+  List<GeneratedColumn> get $columns => [
+    id,
+    chat,
+    timeMs,
+    command,
+    failure,
+    isPrivate,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override

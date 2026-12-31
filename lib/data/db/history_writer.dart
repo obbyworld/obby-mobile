@@ -47,6 +47,7 @@ final class HistoryWriter {
     ChatKey chat, {
     required int timeMs,
     required CommandSend command,
+    required bool isPrivate,
   }) => _db.transaction(() async {
     final row = await _addChat(chat);
     await _db
@@ -57,6 +58,7 @@ final class HistoryWriter {
             chat: row.id,
             timeMs: timeMs,
             command: command,
+            isPrivate: isPrivate,
           ),
         );
   });

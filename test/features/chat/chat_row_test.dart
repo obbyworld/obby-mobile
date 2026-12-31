@@ -121,6 +121,7 @@ void main() {
         fold: base.fold,
         personOf: (_) => person,
         targetOf: base.targetOf,
+        keys: base.keys,
         parser: base.parser,
         ignores: (_) => false,
         hostsOf: (_) => ValueNotifier(null),

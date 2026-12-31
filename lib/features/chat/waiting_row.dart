@@ -7,6 +7,7 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/message_actions.dart';
+import 'package:obby_mobile/features/encryption/encryption_actions.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
@@ -74,26 +75,12 @@ class WaitingRow extends StatelessWidget {
               ),
               Wrap(
                 children: [
-                  for (final (label, onPressed) in [
-                    (
-                      _buildSendAgain(failure, l10n),
-                      () => scope.sendAgain(send),
-                    ),
-                    (
-                      Text(l10n.messageCopy),
-                      () => copyMessage(context, message),
-                    ),
-                    (Text(l10n.chatDelete), () => scope.forgetSend(send)),
-                  ])
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsetsDirectional.only(end: 16),
-                        minimumSize: const Size.square(48),
-                        alignment: AlignmentDirectional.centerStart,
-                      ),
-                      onPressed: onPressed,
-                      child: label,
-                    ),
+                  _buildSendAgain(l10n),
+                  _buildButton(
+                    l10n.messageCopy,
+                    () => copyMessage(context, message),
+                  ),
+                  _buildButton(l10n.chatDelete, () => scope.forgetSend(send)),
                 ],
               ),
             ],
@@ -103,29 +90,41 @@ class WaitingRow extends StatelessWidget {
     );
   }
 
-  Widget _buildSendAgain(SendFailure failure, L10n l10n) {
-    final CommandSend(:target) = send.command as CommandSend;
-    return ValueListenableBuilder(
-      valueListenable: scope.targetOf(target),
-      builder: (context, summary, _) => Text(
-        _wouldLosePrivacy(failure, summary)
-            ? l10n.serverSendPlain
-            : l10n.chatTryAgain,
-      ),
+  Widget _buildSendAgain(L10n l10n) {
+    final target = scope.targetOf(scope.target);
+    return ListenableBuilder(
+      listenable: Listenable.merge([target, scope.keys]),
+      builder: (context, _) {
+        final isPlain = send.isPrivate && _sendsPlain(target.value);
+        return _buildButton(
+          isPlain ? l10n.serverSendPlain : l10n.chatTryAgain,
+          () => scope.sendAgain(send, mayBePlain: isPlain),
+        );
+      },
     );
   }
 
-  /// Whether the message was meant to be encrypted, or may have been, and would
-  /// now leave as plain text.
-  bool _wouldLosePrivacy(SendFailure failure, TargetSummary? summary) =>
-      switch (summary?.encryption ?? const EncryptionStateNone()) {
-        EncryptionStateNone() || EncryptionStateOfferReceived() =>
-          failure is SendFailureWithheld || summary?.safetyNumber != null,
+  bool _sendsPlain(TargetSummary? target) =>
+      !isBlockedBy(scope.keys.value) &&
+      switch (target?.encryption ?? const EncryptionStateNone()) {
+        EncryptionStateNone() || EncryptionStateOfferReceived() => true,
         EncryptionStateNegotiating() ||
         EncryptionStateEstablished() ||
         EncryptionStateKeyChanged() ||
         EncryptionStateStopped() => false,
       };
+
+  // The key ends a press when the button changes under the finger.
+  Widget _buildButton(String label, VoidCallback onPressed) => TextButton(
+    key: ValueKey(label),
+    style: TextButton.styleFrom(
+      padding: const EdgeInsetsDirectional.only(end: 16),
+      minimumSize: const Size.square(48),
+      alignment: AlignmentDirectional.centerStart,
+    ),
+    onPressed: onPressed,
+    child: Text(label),
+  );
 
   String _reasonOf(SendFailure failure, L10n l10n) => switch (failure) {
     SendFailureRefused(:final text) => l10n.chatNotSentBecause(

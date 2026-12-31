@@ -351,6 +351,23 @@ void main() {
     expect(await memory.read.sends(bob), hasLength(1));
   });
 
+  test('a message notes whether it was private when it was sent', () async {
+    final secrets = {'bob'};
+    final saver = newSaver(secrets: secrets)
+      ..addSend(const CommandSend(id: 1, target: 'bob', text: 'secret'));
+    secrets.clear();
+    saver.addSend(const CommandSend(id: 2, target: 'bob', text: 'open'));
+    await saver.close();
+    expect(
+      [for (final send in await memory.read.sends(bob)) send.isPrivate],
+      [true, false],
+    );
+    expect(
+      [for (final send in await disk.read.sends(bob)) send.isPrivate],
+      [false],
+    );
+  });
+
   test('a message is confirmed wherever it waits', () async {
     final saver = newSaver()
       ..addSend(const CommandSend(id: 1, target: '#general', text: 'one'))

@@ -24,8 +24,8 @@ enum HistoryStart {
 /// The loaded part of a chat. It is read from the disk first, and the server is
 /// asked for what is missing there.
 final class ChatHistory extends ChangeNotifier {
-  new(this._session, String chat, this.reader)
-    : timeline = _session.timelineOf(chat) {
+  new(this._session, this._chat, this.reader)
+    : timeline = _session.timelineOf(_chat) {
     _changes = timeline.changes.listen((change) {
       _waiting.add(change);
       unawaited(_inOrder(_takeChanges));
@@ -34,6 +34,9 @@ final class ChatHistory extends ChangeNotifier {
   }
 
   final Session _session;
+
+  /// The channel or the person, as they are called now.
+  final String _chat;
   final ChatTimeline timeline;
 
   /// What is near the reader has to stay loaded.
@@ -151,15 +154,20 @@ final class ChatHistory extends ChangeNotifier {
     return true;
   }
 
-  /// Sends a message that failed once more, at the end of the chat.
-  Future<void> sendAgain(PendingSend failed) async {
-    final CommandSend(:target, :text, :kind, :replyTo, :context, :tags, :file) =
+  /// Sends a message that failed once more, at the end of the chat. A private
+  /// one stays where it is when it would leave as plain text, unless the reader
+  /// agreed to that with [mayBePlain].
+  Future<void> sendAgain(PendingSend failed, {required bool mayBePlain}) async {
+    if (failed.isPrivate && !mayBePlain && await _session.sendsPlain(_chat)) {
+      return;
+    }
+    final CommandSend(:text, :kind, :replyTo, :context, :tags, :file) =
         failed.command as CommandSend;
     await forgetSend(failed);
     _session.send(
       CommandSend(
         id: Session.newId(),
-        target: target,
+        target: _chat,
         text: text,
         kind: kind,
         replyTo: replyTo,

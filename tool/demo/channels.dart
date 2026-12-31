@@ -207,6 +207,7 @@ TargetSummary sampleTarget(
   bool? online,
   int memberCount = 0,
   List<String> typing = const [],
+  EncryptionState encryption = const EncryptionStateNone(),
 }) => TargetSummary(
   name: name,
   mayWrite: true,
@@ -235,7 +236,7 @@ TargetSummary sampleTarget(
   mentions: mentions,
   readMarker: const ReadMarkerNeverRead(),
   typing: typing,
-  encryption: const EncryptionStateNone(),
+  encryption: encryption,
 );
 
 final List<TargetSummary> _smallChannels = [

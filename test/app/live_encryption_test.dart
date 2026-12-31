@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/features/encryption/encryption_lock.dart';
 
 import '../engine/engine_fixture.dart';
@@ -16,15 +17,23 @@ void main() {
   late Phone other;
 
   /// Opens our chat with iris, who sits at another device.
-  Future<(ScriptedServer, Session)> open(WidgetTester tester) async {
-    final server = await startRelay();
+  Future<(ScriptedServer, Session)> open(
+    WidgetTester tester, {
+    bool hasLostKeys = false,
+    bool Function(String line)? loses,
+  }) async {
+    final server = await startRelay(loses: loses);
     other = await Phone.start()
       ..addServer('other', port: server.port, nick: 'iris');
     await tester.open(
       await phoneOn(
         server.port,
-        change: (values) =>
-            values.of(Setting.openChat, server: 'one').value = 'iris',
+        change: (values) {
+          values.of(Setting.openChat, server: 'one').value = 'iris';
+          if (hasLostKeys) {
+            values.of(Setting.keysMark, server: 'one').value = 'changing';
+          }
+        },
       ),
     );
     await tester.until(() => find.byType(EncryptionLock).evaluate().isNotEmpty);
@@ -37,6 +46,10 @@ void main() {
     await tester.draw(other.disconnect());
     await tester.leave();
   }
+
+  bool wasPlain(ScriptedServer server, String text) => server.clients
+      .expand((client) => client.heard)
+      .any((line) => line.contains(text));
 
   Finder lock(String name) => find.descendant(
     of: find.byType(EncryptionLock),
@@ -52,9 +65,50 @@ void main() {
     await tester.tap(find.byTooltip('Send message'));
   }
 
-  bool wasPlain(ScriptedServer server, String text) => server.clients
-      .expand((client) => client.heard)
-      .any((line) => line.contains(text));
+  Future<void> beTall(WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+  }
+
+  Future<void> closeSheet(WidgetTester tester) async {
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  /// Tries a message again while there is no connection.
+  Future<ScriptedServer> failOffline(
+    WidgetTester tester,
+    ScriptedServer server,
+  ) async {
+    await server.stop();
+    await tester.untilShown('Not connected');
+    await tester.tapText('Try again');
+    await tester.untilShown('Not sent, because there was no connection');
+    final next = await startRelay(port: server.port);
+    await tester.until(() => find.text('Not connected').evaluate().isEmpty);
+    return next;
+  }
+
+  Future<void> end(WidgetTester tester, String action) async {
+    await tester.tapText(action);
+    await tester.untilShown('End encryption?');
+    await tester.tapText('End encryption');
+    await untilLock(tester, 'Not encrypted');
+  }
+
+  /// One tap must not send a private message as plain text unless its button
+  /// says so.
+  Future<void> expectPlainOnlyWhenTold(
+    WidgetTester tester,
+    ScriptedServer server,
+  ) async {
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Try again'), findsNothing);
+    expect(wasPlain(server, 'secret'), isFalse);
+    await tester.tapText('Send unencrypted');
+    await tester.until(() => wasPlain(server, 'secret'));
+    await leave(tester);
+  }
 
   testWidgets('we encrypt a chat from its lock and end it there', (
     tester,
@@ -74,8 +128,7 @@ void main() {
       ),
     );
     await untilLock(tester, 'Encrypted, not verified');
-    await tester.tapAt(const Offset(20, 40));
-    await tester.pump(const Duration(milliseconds: 500));
+    await closeSheet(tester);
     await say(tester, 'only for iris');
     await tester.draw(
       iris.untilSaved('maya', (texts) => texts.contains('only for iris')),
@@ -126,8 +179,7 @@ void main() {
   testWidgets('what encryption held back goes out plain only when we say so', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(800, 1600));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await beTall(tester);
     final (server, iris) = await open(tester);
     await tester.tap(lock('Not encrypted'));
     await tester.tapText('Encrypt this chat');
@@ -138,8 +190,7 @@ void main() {
       const CommandEncryption(nick: 'maya', action: EncryptionActionReject()),
     );
     await tester.untilShown('\u2068iris\u2069 declined encryption.');
-    await tester.tapAt(const Offset(20, 40));
-    await tester.pump(const Duration(milliseconds: 500));
+    await closeSheet(tester);
 
     final texts = [
       'secret one',
@@ -182,10 +233,69 @@ void main() {
     await leave(tester);
   });
 
+  testWidgets('a message held back without our keys stays private once we have '
+      'new ones', (tester) async {
+    await beTall(tester);
+    var (server, _) = await open(tester, hasLostKeys: true);
+    await tester.untilShown('Make new keys');
+    await say(tester, 'my secret');
+    await tester.untilShown('Try again');
+    server = await failOffline(tester, server);
+    await tester.tapText('Make new keys');
+    await tester.untilShown('Make new encryption keys?');
+    await tester.tapText('Make new keys');
+    await untilLock(tester, 'Not encrypted');
+    await expectPlainOnlyWhenTold(tester, server);
+  });
+
+  testWidgets('a message stays private after an offer that nobody answered', (
+    tester,
+  ) async {
+    await beTall(tester);
+    var (server, _) = await open(tester);
+    await tester.tap(lock('Not encrypted'));
+    await tester.tapText('Encrypt this chat');
+    await closeSheet(tester);
+    await say(tester, 'my secret');
+    await tester.untilShown('Try again');
+    server = await failOffline(tester, server);
+    await end(tester, 'Cancel encryption');
+    expect(
+      tester.widget<WaitingRow>(find.byType(WaitingRow)).message.encryption,
+      isNotNull,
+      reason: 'a link in it must stay a link',
+    );
+    await expectPlainOnlyWhenTold(tester, server);
+  });
+
+  testWidgets('a message that was lost on its way stays private', (
+    tester,
+  ) async {
+    await beTall(tester);
+    var losesAll = false;
+    var (server, iris) = await open(tester, loses: (_) => losesAll);
+    iris.send(
+      const CommandEncryption(nick: 'maya', action: EncryptionActionStart()),
+    );
+    await tester.tapText('Accept');
+    await untilLock(tester, 'Encrypted, not verified');
+    losesAll = true;
+    await say(tester, 'my secret');
+    await tester.pump(const Duration(milliseconds: 500));
+    await server.stop();
+    await tester.untilShown('Try again');
+    server = await startRelay(port: server.port);
+    await tester.until(() => find.text('Not connected').evaluate().isEmpty);
+    await untilLock(tester, 'Encrypted, not verified');
+    await tester.tap(lock('Encrypted, not verified'));
+    await end(tester, 'End encryption');
+    await closeSheet(tester);
+    await expectPlainOnlyWhenTold(tester, server);
+  });
+
   testWidgets('a verified person with another key stops the chat until we '
       'decide', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(800, 1600));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await beTall(tester);
     final (server, iris) = await open(tester);
     String inRows(String number) =>
         '${number.substring(0, 19)}\n${number.substring(20)}';
@@ -201,8 +311,7 @@ void main() {
     expect(find.text('Your fingerprint'), findsOneWidget);
     await tester.tapText('Mark as verified');
     await untilLock(tester, 'Encrypted & verified');
-    await tester.tapAt(const Offset(20, 40));
-    await tester.pump(const Duration(milliseconds: 500));
+    await closeSheet(tester);
 
     iris.send(const CommandResetEncryptionIdentity());
     offer();

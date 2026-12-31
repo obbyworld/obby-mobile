@@ -657,6 +657,16 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "is_private",
+            "getter_name": "isPrivate",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -870,7 +880,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sends\" (\"id\" INTEGER NOT NULL PRIMARY KEY, \"chat\" INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, \"time_ms\" INTEGER NOT NULL, \"command\" TEXT NOT NULL, \"failure\" TEXT);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sends\" (\"id\" INTEGER NOT NULL PRIMARY KEY, \"chat\" INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, \"time_ms\" INTEGER NOT NULL, \"command\" TEXT NOT NULL, \"failure\" TEXT, \"is_private\" INTEGER NOT NULL);"
         }
       ]
     },

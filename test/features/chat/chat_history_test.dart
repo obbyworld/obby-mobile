@@ -29,9 +29,9 @@ void main() {
     await session.targets.until((targets) => targets.length == 1);
   }
 
-  Future<ChatHistory> open([MessagePlace? at]) async {
+  Future<ChatHistory> open([MessagePlace? at, String chat = '#tea']) async {
     final reader = TimelineController();
-    final history = ChatHistory(session, '#tea', reader);
+    final history = ChatHistory(session, chat, reader);
     addTearDown(() async {
       history.dispose();
       reader.dispose();
@@ -211,10 +211,56 @@ void main() {
     );
     await history.forgetSend(history.sends.first);
     final failed = history.sends.single;
-    await history.sendAgain(failed);
+    await history.sendAgain(failed, mayBePlain: false);
     await soon(() => history.sends.singleOrNull?.failure != null);
     expect(history.sends.single.id, isNot(failed.id));
     expect((history.sends.single.command as CommandSend).text, '/raw QUIT');
+  });
+
+  test('a private message is sent again only as it was meant', () async {
+    await connect();
+    await session.keys.until((keys) => keys == .ready);
+    void act(EncryptionAction action) =>
+        session.send(CommandEncryption(nick: 'bob', action: action));
+    act(const EncryptionActionStart());
+    expect(await session.say('bob', 'secret'), isA<SendFailureWithheld>());
+    final history = await open(null, 'bob');
+    await history.sendAgain(history.sends.single, mayBePlain: false);
+    await soon(() => history.sends.singleOrNull?.failure != null);
+    final failed = history.sends.single;
+    expect(failed.isPrivate, isTrue);
+
+    act(const EncryptionActionEnd());
+    await history.sendAgain(failed, mayBePlain: false);
+    expect(history.sends.single.id, failed.id);
+    bool isOut() => server.clients.single.heard.any(
+      (line) => line.contains('PRIVMSG bob secret'),
+    );
+    expect(isOut(), isFalse);
+    await history.sendAgain(failed, mayBePlain: true);
+    await soon(isOut);
+  });
+
+  test('a message that failed goes to the new nick of the person', () async {
+    await connect();
+    await session.keys.until((keys) => keys == .ready);
+    session.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+    );
+    expect(await session.say('bob', 'secret'), isA<SendFailureWithheld>());
+    server.clients.single.say(':bob!u@h NICK rob');
+    await session.untilEncryption<EncryptionStateNegotiating>('rob');
+    final history = await open(null, 'rob');
+    await soon(() => history.sends.isNotEmpty);
+    session.send(
+      const CommandEncryption(nick: 'rob', action: EncryptionActionEnd()),
+    );
+    await history.sendAgain(history.sends.single, mayBePlain: true);
+    await soon(
+      () => server.clients.single.heard.any(
+        (line) => line.contains('PRIVMSG rob secret'),
+      ),
+    );
   });
 
   test('finds a message that only the server has', () async {

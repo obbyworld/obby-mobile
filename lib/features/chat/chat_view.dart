@@ -439,6 +439,8 @@ class _ChatViewState extends State<ChatView> {
       own: true,
       replyTo: replyTo,
       reactions: const {},
+      // Its links then stay as private as those of a message that arrived.
+      encryption: send.isPrivate ? const MessageEncryptionEncrypted() : null,
     );
   }
 
@@ -450,7 +452,8 @@ class _ChatViewState extends State<ChatView> {
       me: me.nick,
       can: can,
       send: _session.send,
-      sendAgain: (send) => unawaited(_history!.sendAgain(send)),
+      sendAgain: (send, {required mayBePlain}) =>
+          unawaited(_history!.sendAgain(send, mayBePlain: mayBePlain)),
       forgetSend: (send) => unawaited(_history!.forgetSend(send)),
       onReply: (message) => _answering.value = message,
       recentEmoji: _values.of(Setting.recentEmojis),
@@ -458,6 +461,7 @@ class _ChatViewState extends State<ChatView> {
       fold: _session.fold,
       personOf: _session.personOf,
       targetOf: _session.targetOf,
+      keys: _session.keys,
       parser: MessageParser(
         linkLabel: ChatLink.labelOf,
         readsMarkdown: _values.of(Setting.renderMarkdown).value,

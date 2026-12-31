@@ -154,9 +154,15 @@ final class ChatSaver {
     _sends[id] = target;
     final chat = _keyOf(target);
     final timeMs = DateTime.now().millisecondsSinceEpoch;
+    final isPrivate = !_mayKeep(target);
     _changeBoth(
       chat,
-      (write) => write.addSend(chat, timeMs: timeMs, command: command),
+      (write) => write.addSend(
+        chat,
+        timeMs: timeMs,
+        command: command,
+        isPrivate: isPrivate,
+      ),
       // A file comes with the key it is encrypted with.
       isKept: file == null && _isKept(target),
     );
@@ -481,12 +487,13 @@ final class ChatSaver {
         readMs: about?.readMs,
       ),
     ], applyEdit: _applyEdit);
-    for (final PendingSend(:id, :timeMs, :command, :failure)
+    for (final PendingSend(:id, :timeMs, :command, :failure, :isPrivate)
         in await ifReadable(_disk.read.sends(chat)) ?? const <PendingSend>[]) {
       await _memory.write.addSend(
         chat,
         timeMs: timeMs,
         command: command as CommandSend,
+        isPrivate: isPrivate,
       );
       if (failure != null) await _memory.write.failSend(id, failure);
     }
