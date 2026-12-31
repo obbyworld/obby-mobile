@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Créer un dossier",
   "channelsDeleteFolder": "Supprimer le dossier",
   "channelsDisconnect": "Déconnecter",
+  "channelsDraft": "Brouillon",
   "channelsFolderName": "Nom du dossier",
   "channelsHeading": "Canaux",
   "channelsInCall": "{userCount} en appel",

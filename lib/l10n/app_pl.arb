@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Utwórz folder",
   "channelsDeleteFolder": "Usuń folder",
   "channelsDisconnect": "Rozłącz",
+  "channelsDraft": "Szkic",
   "channelsFolderName": "Nazwa folderu",
   "channelsHeading": "Kanały",
   "channelsInCall": "{userCount} w rozmowie",

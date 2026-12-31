@@ -34,6 +34,7 @@ class _Pane extends StatefulWidget {
   const new({
     this.order = const OrderTree(),
     this.muted = const {},
+    this.drafts = const {},
     this.selected,
     this.phase = ConnectionPhase.registered,
     this.direction = TextDirection.ltr,
@@ -44,6 +45,7 @@ class _Pane extends StatefulWidget {
 
   final OrderTree order;
   final Set<CaseFolded> muted;
+  final Set<CaseFolded> drafts;
   final String? selected;
   final ConnectionPhase phase;
   final TextDirection direction;
@@ -96,6 +98,7 @@ class _PaneState extends State<_Pane> {
           fold: (name) => name.toLowerCase(),
           order: order,
           muted: widget.muted,
+          drafts: widget.drafts,
           showsDirects: showsDirects,
           selectedId: selected,
         ),
@@ -166,6 +169,32 @@ void main() {
     await tester.pump();
     expect(find.text('three'), findsOneWidget);
     expect(_marksIn(FolderRow), findsNothing);
+  });
+
+  testWidgets('a pencil stands before the unread mark of a chat with a draft, '
+      'unless it is open', (tester) async {
+    _phone(tester);
+    final handle = tester.ensureSemantics();
+    const pencil = Icons.edit_outlined;
+    await tester.pumpWidget(
+      const _Pane(drafts: {'#one', '#three', 'theo'}, selected: '#one'),
+    );
+    expect(find.byIcon(pencil), findsExactly(2));
+    expect(find.semantics.byLabel('three, Draft, 2 mentions'), findsOne);
+    expect(find.semantics.byLabel(RegExp('^theo, .*Draft')), findsOne);
+    expect(find.semantics.byLabel(RegExp('^One.*Draft')), findsNothing);
+    final mark = find.descendant(
+      of: _marksIn(ChatRow),
+      matching: find.text('2'),
+    );
+    final row = find.ancestor(of: mark, matching: find.byType(ChatRow));
+    expect(
+      tester
+          .getRect(find.descendant(of: row, matching: find.byIcon(pencil)))
+          .right,
+      lessThan(tester.getRect(mark).left),
+    );
+    handle.dispose();
   });
 
   testWidgets('the open channel stays in view when its folder closes', (

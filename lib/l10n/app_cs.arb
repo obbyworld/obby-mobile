@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Vytvořit složku",
   "channelsDeleteFolder": "Smazat složku",
   "channelsDisconnect": "Odpojit",
+  "channelsDraft": "Koncept",
   "channelsFolderName": "Název složky",
   "channelsHeading": "Kanály",
   "channelsInCall": "{userCount} v hovoru",

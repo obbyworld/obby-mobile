@@ -158,6 +158,60 @@ void main() {
     });
   });
 
+  test(
+    'a chat tells when a draft begins and ends, not for every key',
+    () async {
+      final isWaiting = drafts.isWaiting('home', '#general');
+      final told = <bool>[];
+      isWaiting.addListener(() => told.add(isWaiting.value));
+      void type(String text) =>
+          drafts.hold('home', '#general', Draft(text: text));
+      void pause(String text, {bool isKept = true}) =>
+          drafts.write('home', '#general', Draft(text: text), isKept: isKept);
+
+      type(' ');
+      pause(' ');
+      expect(told, isEmpty);
+      type('h');
+      type('he');
+      pause('he');
+      type('hel');
+      pause('hel', isKept: false);
+      expect(told, [true]);
+      type('');
+      pause('');
+      expect(told, [true, false]);
+
+      final memo = await drafts.attach(picked('voice-message.aac'));
+      drafts.add('home', '#general', Draft(attachments: [memo]), isKept: true);
+      expect(told, [true, false, true]);
+      drafts.forgetChat('home', '#general');
+      expect(told, [true, false, true, false]);
+    },
+  );
+
+  test(
+    'a draft waits after a restart, and under the new name of its chat',
+    () async {
+      drafts
+        ..write('home', 'theo', const Draft(text: 'hello'), isKept: true)
+        ..write(
+          'home',
+          '#general',
+          const Draft(answered: (msgid: 'm1', readers: null, isWhisper: false)),
+          isKept: true,
+        );
+      await values.file.save();
+      reopen();
+      final before = drafts.isWaiting('home', 'theo');
+      final after = drafts.isWaiting('home', 'theodor');
+      expect((before.value, after.value), (true, false));
+      drafts.renameChat('home', 'theo', 'theodor', fold: (name) => name);
+      expect((before.value, after.value), (false, true));
+      expect(drafts.isWaiting('home', '#general').value, isFalse);
+    },
+  );
+
   test('deleting the files leaves the texts', () async {
     Future<void> write(String chat, {required bool isKept}) async =>
         drafts.write(

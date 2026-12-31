@@ -9,6 +9,7 @@ import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
+import 'package:obby_mobile/features/chat/composer/composer.dart';
 import 'package:obby_mobile/features/servers/server_tile.dart';
 
 import '../engine/engine_fixture.dart';
@@ -42,6 +43,58 @@ void main() {
       await tester.leave();
     },
   );
+
+  testWidgets('a draft marks its chat once the reader leaves, and the list '
+      'stands still while they type', (tester) async {
+    final server = await ScriptedServer.start();
+    await tester.open(
+      await phoneOn(
+        server.port,
+        channels: ['#tea', '#work'],
+        change: (values) =>
+            values.of(Setting.openChat, server: 'one').value = '#tea',
+      ),
+    );
+    await tester.until(() => hasJoined(server, '#work'));
+    final field = find.descendant(
+      of: find.byType(Composer),
+      matching: find.byType(TextField),
+    );
+    final pencil = find.descendant(
+      of: find.byType(ChatRow),
+      matching: find.byIcon(Icons.edit_outlined),
+    );
+    await tester.until(() => field.evaluate().isNotEmpty);
+    await tester.enterText(field, 'h');
+    await tester.pump(const Duration(seconds: 1));
+
+    var builds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is ChannelListPane) builds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    for (final text in ['he', 'hel', 'hell', 'hello']) {
+      await tester.enterText(field, text);
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    debugOnRebuildDirtyWidget = null;
+    expect(builds, 0);
+    expect(pencil, findsNothing);
+
+    await tester.tap(find.text('work'));
+    await tester.until(() => pencil.evaluate().isNotEmpty);
+    expect(
+      find.ancestor(of: pencil, matching: find.byType(ChatRow)),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('tea').first);
+    await tester.until(() => find.text('hello').evaluate().isNotEmpty);
+    await tester.enterText(field, '');
+    await tester.tap(find.text('work').first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(pencil, findsNothing);
+    await tester.leave();
+  });
 
   testWidgets('a muted chat counts for itself and not for its server', (
     tester,

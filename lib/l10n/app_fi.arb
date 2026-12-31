@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Luo kansio",
   "channelsDeleteFolder": "Poista kansio",
   "channelsDisconnect": "Katkaise yhteys",
+  "channelsDraft": "Luonnos",
   "channelsFolderName": "Kansion nimi",
   "channelsHeading": "Kanavat",
   "channelsInCall": "{userCount} puhelussa",

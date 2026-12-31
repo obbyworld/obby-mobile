@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Map maken",
   "channelsDeleteFolder": "Map verwijderen",
   "channelsDisconnect": "Verbreken",
+  "channelsDraft": "Concept",
   "channelsFolderName": "Mapnaam",
   "channelsHeading": "Kanalen",
   "channelsInCall": "{userCount} in gesprek",

@@ -255,6 +255,7 @@
   "channelsCreateFolder": "フォルダを作成",
   "channelsDeleteFolder": "フォルダを削除",
   "channelsDisconnect": "切断",
+  "channelsDraft": "下書き",
   "channelsFolderName": "フォルダ名",
   "channelsHeading": "チャンネル",
   "channelsInCall": "{userCount} 人が通話中",

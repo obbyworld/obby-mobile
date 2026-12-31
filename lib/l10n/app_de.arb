@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Ordner erstellen",
   "channelsDeleteFolder": "Ordner löschen",
   "channelsDisconnect": "Trennen",
+  "channelsDraft": "Entwurf",
   "channelsFolderName": "Ordnername",
   "channelsHeading": "Kanäle",
   "channelsInCall": "{userCount} im Anruf",

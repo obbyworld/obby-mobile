@@ -22,6 +22,7 @@ final class ChannelListModel {
     this.unread = const {},
     this.order = const OrderTree(),
     this.muted = const {},
+    this.drafts = const {},
     this.pinned = const {},
     this.showsDirects = true,
     this.hasNewNotices = false,
@@ -53,6 +54,9 @@ final class ChannelListModel {
   /// The channels and their folders, and the private chats.
   final OrderTree order;
   final Set<CaseFolded> muted;
+
+  /// The chats where something waits to be sent.
+  final Set<CaseFolded> drafts;
   final Set<CaseFolded> pinned;
   final bool showsDirects;
   final bool hasNewNotices;

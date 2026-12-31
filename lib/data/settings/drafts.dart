@@ -40,6 +40,16 @@ final class Drafts {
   /// The chat that the reader wrote in last.
   (String, CaseFolded)? _last;
 
+  final Map<(String, CaseFolded), ValueNotifier<bool>> _waiting = {};
+
+  /// Whether there is something to send in the draft of a chat. It tells when
+  /// that begins or ends, not for every key.
+  ValueListenable<bool> isWaiting(String server, CaseFolded chat) =>
+      _waiting[(server, chat)] ??= ValueNotifier(read(server, chat).hasContent);
+
+  void _updateWaiting(String server, CaseFolded chat) =>
+      _waiting[(server, chat)]?.value = read(server, chat).hasContent;
+
   Draft read(String server, CaseFolded chat) {
     final draft = _unsaved[(server, chat)] ?? _saved(server, chat);
     return Draft(
@@ -58,6 +68,7 @@ final class Drafts {
     // The last draft of a chat can come after its server was forgotten.
     if (!_values.of(Setting.servers).value.contains(server)) return;
     _unsaved[_last = (server, chat)] = draft;
+    _updateWaiting(server, chat);
   }
 
   /// Call this when the reader pauses or leaves, not for every key, and at once
@@ -84,8 +95,10 @@ final class Drafts {
       _unsaved[(server, chat)] = draft;
     }
     final toSave = isKept ? draft : const Draft();
-    if (_saved(server, chat).isEmpty && toSave.isEmpty) return;
-    _values.of(Setting.draft, server: server, chat: chat).value = toSave;
+    if (!_saved(server, chat).isEmpty || !toSave.isEmpty) {
+      _values.of(Setting.draft, server: server, chat: chat).value = toSave;
+    }
+    _updateWaiting(server, chat);
   }
 
   /// Moves the values of a chat and its draft to a new name, and the answers
@@ -319,8 +332,9 @@ final class Drafts {
 
   /// The same as [forgetServer], for one chat.
   void forgetChat(String server, CaseFolded chat) {
-    _unsaved.remove((server, chat))?.attachments.forEach(delete);
+    _unsaved[(server, chat)]?.attachments.forEach(delete);
     _saved(server, chat).attachments.forEach(delete);
+    _put(server, chat, const Draft(), isKept: true);
   }
 
   /// Deletes the attachments of a server. The store deletes the drafts

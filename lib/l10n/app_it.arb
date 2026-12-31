@@ -255,6 +255,7 @@
   "channelsCreateFolder": "Crea cartella",
   "channelsDeleteFolder": "Elimina cartella",
   "channelsDisconnect": "Disconnetti",
+  "channelsDraft": "Bozza",
   "channelsFolderName": "Nome cartella",
   "channelsHeading": "Canali",
   "channelsInCall": "{userCount} in chiamata",

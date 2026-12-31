@@ -436,6 +436,7 @@
   "channelsCreateFolder": "Create folder",
   "channelsDeleteFolder": "Delete folder",
   "channelsDisconnect": "Disconnect",
+  "channelsDraft": "Draft",
   "channelsFolderName": "Folder name",
   "channelsHeading": "Channels",
   "channelsInCall": "{userCount} in call",
