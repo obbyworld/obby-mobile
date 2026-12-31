@@ -392,6 +392,20 @@ final class Session {
       _values.of(Setting.keepHistory).value &&
       (await _read(_mayKeep(target)) ?? false);
 
+  /// Leaves nothing on the disk of a private chat that the reader closed,
+  /// unless something of it is saved. Returns whether that worked.
+  Future<bool> forgetClosedChat(CaseFolded chat) async =>
+      await ifReadable(
+        forgetChat(
+          server,
+          keyOf(chat),
+          disk: _disk,
+          drafts: _drafts,
+          values: _values,
+        ),
+      ) ??
+      false;
+
   /// What was said in a chat. It costs nothing until something is read.
   ChatTimeline timelineOf(String chat) => ChatTimeline(
     disk: _disk,

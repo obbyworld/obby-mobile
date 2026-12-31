@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:obby_client/types.dart' show CaseFolded;
+import 'package:obby_client/types.dart' show CaseFolded, CommandSend;
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
@@ -137,6 +137,65 @@ void main() {
     ]);
     await forget('again');
     expect(await disk.texts(), isEmpty);
+  });
+
+  test('a closed chat is forgotten once nothing of it is saved', () async {
+    await addServer('home', account: 'ada');
+    final chat = (network: networkOf(values, 'home'), target: 'bob');
+    ValueNotifier<T> of<T extends Object>(Setting<T> setting) =>
+        values.of(setting, server: 'home');
+    Future<bool> forgetBob() =>
+        forgetChat('home', chat, disk: disk, drafts: drafts, values: values);
+    final closedAt = values.of(Setting.closedAtMs, server: 'home', chat: 'bob')
+      ..value = 7;
+    final picked = File('${folder.path}/cat.png')..writeAsStringSync('cat');
+    drafts.write(
+      'home',
+      'bob',
+      Draft(
+        text: 'psst',
+        attachments: [await drafts.attach(picked, isKept: true)],
+      ),
+      isKept: true,
+    );
+    of(Setting.pinnedChats).value = ['bob', '#tea'];
+    of(Setting.channelTree).value = [
+      {
+        'id': 'x',
+        'items': ['#tea', 'bob'],
+      },
+      'bob',
+    ];
+    await disk.save([said('hello', at: 5)], chat: chat);
+    expect(await forgetBob(), isFalse);
+    expect(values.chatsOf('home'), contains('bob'));
+
+    await disk.write.clearEverything();
+    await disk.write.addSend(
+      chat,
+      timeMs: 6,
+      command: const CommandSend(id: 1, target: 'bob', text: 'not sent yet'),
+    );
+    expect(await forgetBob(), isFalse);
+    await disk.write.removeSend(1);
+
+    await addServer('again', account: 'ada');
+    expect(await forgetBob(), isFalse);
+    values.of(Setting.account, server: 'again').value = 'eve';
+
+    expect(await forgetBob(), isTrue);
+    expect(await disk.read.about(chat), isNull);
+    expect(values.chatsOf('home'), ['#general']);
+    expect(drafts.read('home', 'bob').isEmpty, isTrue);
+    expect(copies(), 2);
+    expect(of(Setting.pinnedChats).value, ['#tea']);
+    expect(of(Setting.channelTree).value, [
+      {
+        'id': 'x',
+        'items': ['#tea'],
+      },
+    ]);
+    expect(closedAt.value, 7);
   });
 
   test('a new name moves along in every list, and only there', () {

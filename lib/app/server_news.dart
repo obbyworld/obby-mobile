@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/bouncer_networks.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -25,6 +26,8 @@ final class ServerNews {
   new(
     this._session,
     this._values,
+
+    /// The one on the disk comes first.
     this._histories,
     Gate gate, {
     required this._player,
@@ -51,13 +54,28 @@ final class ServerNews {
   late final ValueNotifier<bool> _highlights = _values.of(
     Setting.highlightMentions,
   );
-  late final LiveValue<List<ChatSummary>> _saved = LiveValue(const [], () {
-    _network = _session.keyOf('').network;
-    return _summariesIn(_histories, _network!);
-  });
+  late final LiveValue<List<ChatSummary>> _saved = LiveValue(
+    const [],
+    () async {
+      final network = _network = _session.keyOf('').network;
+      final all = [
+        for (final history in _histories)
+          await ifReadable(history.summaries(network)) ?? const <ChatSummary>[],
+      ];
+      _newestOnDisk = {
+        for (final ChatSummary(:target, :newestMs) in all.first)
+          target: newestMs,
+      };
+      return _merged(all);
+    },
+  );
 
   /// Whose chats we count. Another address or account has others.
   NetworkKey? _network;
+
+  /// Null for a chat of which the disk has the name alone.
+  Map<CaseFolded, int?> _newestOnDisk = const {};
+  final Set<CaseFolded> _forgetting = {};
   late final StreamSubscription<void> _saves;
   late final StreamSubscription<void> _events;
 
@@ -201,8 +219,9 @@ final class ServerNews {
     final closed = <CaseFolded>{};
     for (final target in _session.targets.value) {
       final id = _session.fold(target.name);
-      final isIgnored = !target.isChannel && _session.ignores(target.name);
-      if (isIgnored || _isClosed(target, id, saved[id])) {
+      final isClosed = _isClosed(target, id, saved[id]);
+      if (isClosed) unawaited(_forgetIfEmpty(id));
+      if (isClosed || !target.isChannel && _session.ignores(target.name)) {
         closed.add(id);
         continue;
       }
@@ -224,6 +243,20 @@ final class ServerNews {
     if (_newestMs(target, saved) <= closing.value) return true;
     closing.value = 0;
     return false;
+  }
+
+  /// The engine knows a closed chat until the app ends, and its name can come
+  /// to the disk again with what it tells us.
+  Future<void> _forgetIfEmpty(CaseFolded id) async {
+    if (_newestOnDisk[id] != null) return;
+    final isNamed =
+        _newestOnDisk.containsKey(id) ||
+        _values.chatsOf(_session.server).contains(id);
+    if (!isNamed || !_forgetting.add(id)) return;
+    // The view of the chat saves the draft when it goes.
+    await WidgetsBinding.instance.endOfFrame;
+    if (await _session.forgetClosedChat(id)) _saved.markStale();
+    _forgetting.remove(id);
   }
 
   ValueNotifier<int> _closingOf(CaseFolded id) {
@@ -411,15 +444,10 @@ final class ServerNews {
 
 /// A chat that may not reach the disk is in the memory, and what is in both has
 /// its newest messages there.
-Future<List<ChatSummary>?> _summariesIn(
-  List<HistoryReader> histories,
-  NetworkKey network,
-) async {
+List<ChatSummary> _merged(List<List<ChatSummary>> histories) {
   final all = <String, ChatSummary>{};
-  for (final history in histories) {
-    for (final chat
-        in await ifReadable(history.summaries(network)) ??
-            const <ChatSummary>[]) {
+  for (final chats in histories) {
+    for (final chat in chats) {
       final ChatSummary(
         :target,
         :readMs,

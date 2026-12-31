@@ -103,6 +103,26 @@ final class HistoryWriter {
     await _giveSpaceBack();
   }
 
+  /// Forgets a chat, unless something of it is saved. Returns whether nothing
+  /// is.
+  Future<bool> dropEmptyChat(ChatKey chat) async {
+    final isEmpty = await _db.transaction(() async {
+      final row = await _db.findChat(chat);
+      if (row == null) return true;
+      final KnownRangeResult(:newestMs) = await _db
+          .knownRange(row.id)
+          .getSingle();
+      if (newestMs != null) return false;
+      if ((await _db.sendsOf(row.id).get()).isNotEmpty) return false;
+      await (_db.delete(
+        _db.chats,
+      )..where((table) => table.id.equals(row.id))).go();
+      return true;
+    });
+    if (isEmpty) await _giveSpaceBack();
+    return isEmpty;
+  }
+
   /// Forgets a server. Remove the server itself only after this is done, so an
   /// interrupted call can be repeated.
   Future<void> clearServer(NetworkKey network) async {

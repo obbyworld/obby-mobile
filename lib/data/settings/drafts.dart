@@ -159,6 +159,12 @@ final class Drafts {
 
   File fileOf(String attachment) => File(p.join(_attachments.path, attachment));
 
+  /// The same as [forgetServer], for one chat.
+  void forgetChat(String server, CaseFolded chat) {
+    _unsaved.remove((server, chat));
+    _saved(server, chat).attachments.forEach(_deleteCopy);
+  }
+
   /// Deletes the attachments of a server. The store deletes the drafts
   /// themselves with the other values, so this can be repeated until then.
   void forgetServer(String server) {

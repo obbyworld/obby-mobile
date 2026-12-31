@@ -25,7 +25,7 @@ void main() {
       find.textContaining(text, findRichText: true).evaluate().isNotEmpty;
 
   /// Looks through every file, with the pages that SQLite no longer uses.
-  bool isOnDisk(AppFolders folders, String text) => folders.noBackup
+  bool isOnDisk(AppFolders folders, String text) => folders.settings
       .listSync(recursive: true)
       .whereType<File>()
       .any((file) => latin1.decode(file.readAsBytesSync()).contains(text));
@@ -33,8 +33,9 @@ void main() {
   Future<(ScriptedServer, ValueStore, AppFolders)> openTea(
     WidgetTester tester, {
     Future<void> Function(AppFolders folders)? before,
+    String? offers,
   }) async {
-    final server = await ScriptedServer.start();
+    final server = await ScriptedServer.start(offers: offers);
     final folders = await phoneOn(
       server.port,
       channels: ['#tea', '#milk'],
@@ -109,6 +110,69 @@ void main() {
     await tester.until(() => !isOnDisk(folders, 'zanzibar'));
     await tester.leave();
   });
+
+  for (final closesFirst in [true, false]) {
+    testWidgets('a private chat that is cleared and closed leaves nothing, '
+        'closed first: $closesFirst', (tester) async {
+      tester.view
+        ..physicalSize = const Size(1280, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (server, _, folders) = await openTea(
+        tester,
+        offers: 'server-time message-tags draft/read-marker',
+      );
+      final row = find.widgetWithText(ChatRow, 'quentin');
+      Future<void> close() async {
+        await tester.longPress(row);
+        await tester.tapText('Close conversation');
+        await tester.until(() => row.evaluate().isEmpty);
+      }
+
+      Future<void> clear() async {
+        await openHistoryGroup(tester);
+        await tester.tapText('Clear history');
+        await tester.tapText('Clear history', of: FilledButton);
+        await tester.until(() => !isOnDisk(folders, 'zanzibar'));
+        await tester.binding.handlePopRoute();
+        await tester.until(() => !shows('Search settings'));
+      }
+
+      server.clients.last.say(':quentin!u@h PRIVMSG maya :zanzibar');
+      await tester.until(() => row.evaluate().isNotEmpty);
+      await tester.tap(row);
+      await tester.until(() => shows('zanzibar'));
+      await tester.enterText(find.byType(TextField).last, 'casablanca');
+      await tester.until(() => isOnDisk(folders, 'casablanca'));
+      await tester.until(() => isOnDisk(folders, 'zanzibar'));
+      for (final act in closesFirst ? [close, clear] : [clear, close]) {
+        await act();
+      }
+      await tester.until(() => !isOnDisk(folders, 'quentin'));
+      expect(isOnDisk(folders, 'casablanca'), isFalse);
+
+      // Another device reads the chat, which the engine still knows.
+      server.clients.last
+        ..say(
+          ':irc.test MARKREAD quentin '
+          'timestamp=${DateTime.now().toUtc().toIso8601String()}',
+        )
+        ..say(':ada!u@h PRIVMSG #tea :marrakesh');
+      await tester.until(() => isOnDisk(folders, 'marrakesh'));
+      await tester.until(() => !isOnDisk(folders, 'quentin'));
+      await tester.leave();
+      expect(isOnDisk(folders, 'quentin'), isFalse);
+
+      await tester.open(folders);
+      await tester.until(
+        () => server.clients.length > 1 && hasJoined(server, '#milk'),
+      );
+      expect(row, findsNothing);
+      server.clients.last.say(':quentin!u@h PRIVMSG maya :tangier');
+      await tester.until(() => row.evaluate().isNotEmpty);
+      await tester.leave();
+    });
+  }
 
   testWidgets('without the setting nothing new is saved', (tester) async {
     final (server, values, folders) = await openTea(tester);
