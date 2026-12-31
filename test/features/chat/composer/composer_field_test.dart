@@ -325,6 +325,7 @@ void main() {
       await it.show();
       await it.focus();
       await it.keyboardSays('hello');
+      it.drafts.forgetServer(server);
       unawaited(it.values.forgetServer(server));
       await tester.pumpWidget(const SizedBox());
       expect(await onDisk(it, '#garden'), isEmpty);
@@ -336,11 +337,7 @@ void main() {
       await it.show(chat: 'bob');
       await it.focus();
       await it.keyboardSays('hi');
-      await it.tell(
-        const ObbyEventModelChanged(
-          change: ModelChangeNickChanged(from: 'Bob', to: 'robert'),
-        ),
-      );
+      await it.rename('Bob', 'robert');
       await it.show(chat: 'robert');
       expect(it.text, 'hi');
       expect(it.drafts.read(server, 'bob').isEmpty, isTrue);

@@ -511,7 +511,9 @@ class _ChatViewState extends State<ChatView> {
   Widget _buildAnswered(ChatMessage message) => ReplyQuote(
     message,
     _scope,
-    onTap: () => unawaited(_goTo(message.msgid!)),
+    onTap: () {
+      if (message.msgid case final msgid?) unawaited(_goTo(msgid));
+    },
   );
 
   Widget _buildMessages(BuildContext context) {

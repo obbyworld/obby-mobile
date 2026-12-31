@@ -423,6 +423,7 @@ void main() {
         (call) => call is SetUp ? calls.add(call) : null,
         values: phone.values,
         secrets: phone.secrets,
+        drafts: phone.openDrafts(),
         disk: phone.disk,
         memory: phone.memory,
       );

@@ -141,7 +141,7 @@ final class Completion extends ChangeNotifier {
     _word = word;
 
     final isNick = word.isNotEmpty && (word[0] == '@' || start == _nickAt);
-    _followMembers(isNeeded: isNick && _isChannel(chat));
+    _followMembers(isNeeded: isNick && _session.isChannel(chat));
     var found = switch (word) {
       '' => const <Suggestion>[],
       _ when isNick => _nicks(
@@ -150,7 +150,7 @@ final class Completion extends ChangeNotifier {
       ),
       _ when _emojiName.hasMatch(word) => _emoji(word.substring(1)),
       _ when start == 0 && word[0] == '/' => _commands(word.substring(1)),
-      _ when _isChannel(word) => _channels(word),
+      _ when _session.isChannel(word) => _channels(word),
       _ => const <Suggestion>[],
     };
     // Enter has to run or send a name that is complete.
@@ -167,11 +167,6 @@ final class Completion extends ChangeNotifier {
     _members = isNeeded ? _session.membersOf(chat) : null;
     _members?.addListener(_find);
   }
-
-  bool _isChannel(String name) => _values
-      .of(Setting.channelPrefixes, server: _session.server)
-      .value
-      .contains(name[0]);
 
   List<Suggestion> _nicks(String query, {required bool isAddressed}) {
     final me = _session.state.value.me.nick;
@@ -233,7 +228,7 @@ final class Completion extends ChangeNotifier {
       'me': texts.composerCommandMe,
       'msg': texts.composerCommandMsg,
       // A whisper names its channel in a tag, as a reply names its message.
-      if (_isChannel(chat) && can.reply)
+      if (_session.isChannel(chat) && can.reply)
         'whisper': texts.composerCommandWhisper,
       'join': texts.composerCommandJoin,
       'part': texts.composerCommandPart,

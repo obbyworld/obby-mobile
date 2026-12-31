@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_client/types.dart' show CaseFolded;
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -135,6 +136,7 @@ void main() {
   });
 
   test('a new name moves along in every list, and only there', () {
+    CaseFolded fold(String name) => name.toLowerCase();
     ValueNotifier<T> of<T extends Object>(Setting<T> setting) =>
         values.of(setting, server: 'home');
     of(Setting.joinedChannels).value = ['#Tea', '#coffee'];
@@ -150,17 +152,11 @@ void main() {
     for (final setting in [Setting.pinnedChats, Setting.channelTree]) {
       of<Object>(setting).addListener(() => changes++);
     }
-    renameChat(values, 'home', 'carol', 'dave');
+    renameChat(values, drafts, 'home', 'carol', 'dave', fold: fold);
     expect(changes, 0);
 
-    renameChat(values, 'home', 'bob', 'robert');
-    renameChannel(
-      values,
-      'home',
-      '#TEA',
-      '#Cocoa',
-      fold: (name) => name.toLowerCase(),
-    );
+    renameChat(values, drafts, 'home', 'bob', 'robert', fold: fold);
+    renameChannel(values, drafts, 'home', '#TEA', '#Cocoa', fold: fold);
     expect(of(Setting.joinedChannels).value, ['#Cocoa', '#coffee']);
     expect(of(Setting.pinnedChats).value, ['#cocoa', 'robert']);
     expect(of(Setting.channelTree).value, [

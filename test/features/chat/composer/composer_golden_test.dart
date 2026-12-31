@@ -185,6 +185,21 @@ void main() {
     await compare(tester, 'rtl_refused');
   });
 
+  testWidgets('a whisper to a message that is gone', (tester) async {
+    final it = await start(tester);
+    it.drafts.write(
+      server,
+      '#garden',
+      const Draft(
+        text: 'Only for you',
+        answered: (msgid: null, readers: 'bob', isWhisper: true),
+      ),
+      isKept: false,
+    );
+    await it.show(size: _small, messages: _messages);
+    await compare(tester, 'phone_whisper_lost');
+  });
+
   testWidgets('disconnected', (tester) async {
     final it = await start(tester);
     await it.know(phase: .disconnected);

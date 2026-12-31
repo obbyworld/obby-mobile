@@ -27,10 +27,11 @@ ChatMessage messageOf(
   String text, {
   String? context,
   String? recipient,
+  String? msgid = 'm1',
   bool own = false,
 }) => ChatMessage(
   key: const MessageKey(timeMs: 1, seq: 1),
-  msgid: 'm1',
+  msgid: msgid,
   sender: sender,
   kind: const MessageKindPrivmsg(),
   text: text,
@@ -88,6 +89,7 @@ final class ComposerFixture {
     ))!;
     final values = ValueStore.open(File('${folder.path}/values.json'));
     values.of(Setting.servers).value = [server];
+    final drafts = Drafts.open(values, Directory('${folder.path}/attachments'));
     final calls = <WorkerCall>[];
     late final ComposerFixture fixture;
     final session = Session(
@@ -98,16 +100,11 @@ final class ComposerFixture {
       },
       values: values,
       secrets: secrets,
+      drafts: drafts,
       disk: history,
       memory: history,
     );
-    fixture = ComposerFixture._(
-      tester,
-      values,
-      Drafts.open(values, Directory('${folder.path}/attachments')),
-      session,
-      calls,
-    );
+    fixture = ComposerFixture._(tester, values, drafts, session, calls);
     addTearDown(
       () => tester.runAsync(() async {
         await history.closeForAll();
@@ -219,6 +216,12 @@ final class ComposerFixture {
     session.handle(Happened(_engine!, [event]));
     await hearFromEngine();
   }
+
+  Future<void> rename(String from, String to) => tell(
+    ObbyEventModelChanged(
+      change: ModelChangeNickChanged(from: from, to: to),
+    ),
+  );
 
   Future<void> show({
     String chat = '#garden',

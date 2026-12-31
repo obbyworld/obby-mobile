@@ -18,16 +18,26 @@ final class Drafts {
   final Directory _attachments;
   final Map<(String, CaseFolded), Draft> _unsaved = {};
 
+  /// The chat that the reader wrote in last.
+  (String, CaseFolded)? _last;
+
   Draft read(String server, CaseFolded chat) {
     final draft = _unsaved[(server, chat)] ?? _saved(server, chat);
     return Draft(
       text: draft.text,
-      replyTo: draft.replyTo,
+      answered: draft.answered,
       attachments: [
         for (final attachment in draft.attachments)
           if (fileOf(attachment).existsSync()) attachment,
       ],
     );
+  }
+
+  /// Call this for every change, which reaches the disk only with [write].
+  void hold(String server, CaseFolded chat, Draft draft) {
+    // The last draft of a chat can come after its server was forgotten.
+    if (!_values.of(Setting.servers).value.contains(server)) return;
+    _unsaved[_last = (server, chat)] = draft;
   }
 
   /// Call this when the reader pauses or leaves, not for every key, and at once
@@ -39,18 +49,89 @@ final class Drafts {
     Draft draft, {
     required bool isKept,
   }) {
-    // The last draft of a chat can come after its server was forgotten.
     if (!_values.of(Setting.servers).value.contains(server)) return;
-    final saved = _saved(server, chat);
+    if (!isKept) {
+      [
+        ..._saved(server, chat).attachments,
+        ...draft.attachments,
+      ].forEach(_deleteCopy);
+    }
+    _put(server, chat, draft, isKept: isKept);
+  }
+
+  void _put(
+    String server,
+    CaseFolded chat,
+    Draft draft, {
+    required bool isKept,
+  }) {
     if (isKept) {
       _unsaved.remove((server, chat));
     } else {
-      [...saved.attachments, ...draft.attachments].forEach(_deleteCopy);
       _unsaved[(server, chat)] = draft;
     }
     final toSave = isKept ? draft : const Draft();
-    if (saved.isEmpty && toSave.isEmpty) return;
+    if (_saved(server, chat).isEmpty && toSave.isEmpty) return;
     _values.of(Setting.draft, server: server, chat: chat).value = toSave;
+  }
+
+  /// Moves the values of a chat and its draft to a new name, and the answers
+  /// that only this person reads. When both names have a draft, both stay, and
+  /// nothing comes before the text that the reader writes now. If one of them
+  /// is for a few people only, both are.
+  void renameChat(
+    String server,
+    String from,
+    String to, {
+    required CaseFolded Function(String name) fold,
+  }) {
+    final (before, after) = (fold(from), fold(to));
+    for (final chat in {
+      ..._values.chatsOf(server),
+      for (final (owner, chat) in _unsaved.keys)
+        if (owner == server) chat,
+    }) {
+      final draft = read(server, chat);
+      if (draft.answered case (:final msgid, :final readers?, :final isWhisper)
+          when fold(readers) == before) {
+        _put(
+          server,
+          chat,
+          Draft(
+            text: draft.text,
+            answered: (msgid: msgid, readers: to, isWhisper: isWhisper),
+            attachments: draft.attachments,
+          ),
+          isKept: !_unsaved.containsKey((server, chat)),
+        );
+      }
+    }
+    if (before == after) return;
+    final (moved, there) = (read(server, before), read(server, after));
+    final isKept = [
+      before,
+      after,
+    ].every((chat) => _unsaved[(server, chat)]?.isEmpty ?? true);
+    _put(server, before, const Draft(), isKept: true);
+    _values.renameChat(server, before, after);
+    if (moved.isEmpty) return;
+    final isWritten = _last == (server, before);
+    if (isWritten) _last = (server, after);
+    final (first, second) = isWritten ? (moved, there) : (there, moved);
+    final isFirstForAll = first.answered?.readers == null;
+    final isSecondForAll = second.answered?.readers == null;
+    _put(
+      server,
+      after,
+      Draft(
+        text: [first.text, second.text].where((it) => it.isNotEmpty).join('\n'),
+        answered: isFirstForAll && !isSecondForAll
+            ? second.answered
+            : first.answered ?? second.answered,
+        attachments: [...first.attachments, ...second.attachments],
+      ),
+      isKept: isKept,
+    );
   }
 
   /// Copies a picked file, which the system may delete at any time, and returns
