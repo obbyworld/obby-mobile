@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
+import 'package:obby_mobile/data/media/voice_recording.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -408,7 +409,7 @@ class _ComposerState extends State<Composer> {
     _sendHeld();
   }
 
-  void _onVoice() => setState(() {});
+  void _onVoice() => setState(() => _notice = null);
 
   void _onVoiceProblem(VoiceProblem problem) {
     if (!mounted) return;
@@ -419,6 +420,7 @@ class _ComposerState extends State<Composer> {
         .failed => texts.voiceFailed,
         .tooLong => texts.voiceTooLong,
         .encrypted => texts.voiceEncrypted,
+        .noRoom => texts.voiceNoRoom,
       },
     );
   }
@@ -1497,7 +1499,8 @@ class _ComposerState extends State<Composer> {
         final canRecord =
             isEmpty &&
             _calls.running == null &&
-            _outbox.sendingTo(_readers) == .offered;
+            _outbox.sendingTo(_readers) == .offered &&
+            _outbox.mayTake(VoiceRecording.ending);
         final hasSent = SentTexts.of(_session, _chat).isNotEmpty;
         return SizedBox(
           height: _lineHeightOf(context),

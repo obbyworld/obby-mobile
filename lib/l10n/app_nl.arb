@@ -833,6 +833,7 @@
   "voiceDiscard": "Verwerpen",
   "voiceEncrypted": "Opname verwijderd. Beëindig de versleuteling om spraakberichten op te nemen",
   "voiceFailed": "Probeer opnieuw op te nemen",
+  "voiceNoRoom": "Maak ruimte vrij op dit apparaat en probeer het opnieuw",
   "voiceNotAllowed": "Sta microfoontoegang toe om geluid op te nemen",
   "voiceRecord": "Spraakbericht opnemen",
   "voiceStop": "Opname stoppen",

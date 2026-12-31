@@ -833,6 +833,7 @@
   "voiceDiscard": "Förkasta",
   "voiceEncrypted": "Inspelningen togs bort. Avsluta krypteringen för att spela in röstmeddelanden",
   "voiceFailed": "Försök spela in igen",
+  "voiceNoRoom": "Frigör utrymme på enheten och försök sedan igen",
   "voiceNotAllowed": "Tillåt mikrofonåtkomst för att spela in ljud",
   "voiceRecord": "Spela in röstmeddelande",
   "voiceStop": "Stoppa inspelning",

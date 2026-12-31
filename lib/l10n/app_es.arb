@@ -833,6 +833,7 @@
   "voiceDiscard": "Descartar",
   "voiceEncrypted": "Grabación eliminada. Termina el cifrado para grabar mensajes de voz",
   "voiceFailed": "Intenta grabar de nuevo",
+  "voiceNoRoom": "Libera espacio en este dispositivo y vuelve a intentarlo",
   "voiceNotAllowed": "Permite el acceso al micrófono para grabar sonido",
   "voiceRecord": "Grabar mensaje de voz",
   "voiceStop": "Detener grabación",

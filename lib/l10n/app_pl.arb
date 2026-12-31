@@ -833,6 +833,7 @@
   "voiceDiscard": "Odrzuć",
   "voiceEncrypted": "Nagranie usunięto. Zakończ szyfrowanie, aby nagrywać wiadomości głosowe",
   "voiceFailed": "Spróbuj nagrać ponownie",
+  "voiceNoRoom": "Zwolnij miejsce na tym urządzeniu, a potem spróbuj ponownie",
   "voiceNotAllowed": "Zezwól na dostęp do mikrofonu, aby nagrywać dźwięk",
   "voiceRecord": "Nagraj wiadomość głosową",
   "voiceStop": "Zatrzymaj nagrywanie",

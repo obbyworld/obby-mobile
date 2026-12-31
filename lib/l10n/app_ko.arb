@@ -833,6 +833,7 @@
   "voiceDiscard": "삭제",
   "voiceEncrypted": "녹음이 삭제되었습니다. 음성 메시지를 녹음하려면 암호화를 종료하세요",
   "voiceFailed": "다시 녹음하세요",
+  "voiceNoRoom": "이 기기의 저장 공간을 확보한 다음 다시 시도하세요",
   "voiceNotAllowed": "소리를 녹음하려면 마이크 접근을 허용하세요",
   "voiceRecord": "음성 메시지 녹음",
   "voiceStop": "녹음 중지",

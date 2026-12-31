@@ -20,6 +20,7 @@ class VoiceButton extends StatelessWidget {
     final texts = L10n.of(context);
     final colors = ObbyColors.of(context);
     final isRecording = voice.recording != null;
+    final isOver = voice.recording?.isOver ?? false;
     return Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.center,
@@ -41,7 +42,11 @@ class VoiceButton extends StatelessWidget {
             data: TooltipTheme.of(context)
                 .copyWith(triggerMode: TooltipTriggerMode.manual),
             child: IconButton(
-              tooltip: isRecording ? texts.voiceStop : texts.voiceRecord,
+              tooltip: isOver
+                  ? texts.chatTryAgain
+                  : isRecording
+                  ? texts.voiceStop
+                  : texts.voiceRecord,
               style: isRecording
                   ? IconButton.styleFrom(
                       backgroundColor: colors.accent,
@@ -49,7 +54,9 @@ class VoiceButton extends StatelessWidget {
                     )
                   : IconButton.styleFrom(foregroundColor: colors.muted),
               icon: Icon(
-                voice.isHeld || !isRecording
+                isOver
+                    ? Icons.refresh_rounded
+                    : voice.isHeld || !isRecording
                     ? Icons.mic_none_rounded
                     : Icons.stop_rounded,
               ),

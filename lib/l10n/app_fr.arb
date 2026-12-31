@@ -833,6 +833,7 @@
   "voiceDiscard": "Supprimer",
   "voiceEncrypted": "Enregistrement supprimé. Mettez fin au chiffrement pour enregistrer des messages vocaux",
   "voiceFailed": "Réessayez l'enregistrement",
+  "voiceNoRoom": "Libérez de l'espace sur cet appareil, puis réessayez",
   "voiceNotAllowed": "Autorisez l'accès au microphone pour enregistrer du son",
   "voiceRecord": "Enregistrer un message vocal",
   "voiceStop": "Arrêter l'enregistrement",

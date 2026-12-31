@@ -10,7 +10,7 @@ import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:record/record.dart';
 
-/// What the microphone hears, until [finish] or [discard].
+/// What the microphone hears, until [stop].
 ///
 /// It is AAC in ADTS, which both systems write and every client we know plays.
 /// It needs no index at its end, so what is there is always whole.
@@ -34,6 +34,9 @@ final class VoiceRecording extends ChangeNotifier {
     ];
   }
 
+  /// How its files end, without the dot.
+  static const ending = 'aac';
+
   static const _step = Duration(milliseconds: 100);
   static const _quietest = -50.0;
 
@@ -50,6 +53,7 @@ final class VoiceRecording extends ChangeNotifier {
 
   /// Completes when the system ends it. What it heard until then is there.
   Future<void> get ended => _ended.future;
+  bool get isOver => _ended.isCompleted;
 
   /// Null when the reader does not allow it. The system asks them once.
   ///
@@ -82,19 +86,27 @@ final class VoiceRecording extends ChangeNotifier {
     if (!_ended.isCompleted) _ended.complete();
   }
 
-  /// Null when nothing was heard.
-  Future<ReceivedFile?> finish() async {
-    await _close();
+  /// Null when nothing was heard. What it heard stays in the memory.
+  ///
+  /// Throws a [FileSystemException] without enough room.
+  Future<ReceivedFile?> save() async {
+    await stop();
     if (_sound.isEmpty) return null;
     final folder = await Directory.systemTemp.createTemp(copyFolder);
-    final name = '$voiceMessage-${timeForName()}.aac';
+    final name = '$voiceMessage-${timeForName()}.$ending';
     final file = File('${folder.path}/$name');
-    return (file: await file.writeAsBytes(_sound.takeBytes()), name: null);
+    try {
+      return (file: await file.writeAsBytes(_sound.toBytes()), name: null);
+    } on FileSystemException {
+      await folder.delete(recursive: true);
+      rethrow;
+    }
   }
 
-  Future<void> discard() => _close();
+  Future<void> stop() => _stopped;
+  late final Future<void> _stopped = _stop();
 
-  Future<void> _close() async {
+  Future<void> _stop() async {
     _end();
     try {
       await _recorder.stop();

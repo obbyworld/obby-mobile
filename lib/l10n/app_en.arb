@@ -1427,6 +1427,7 @@
   "voiceDiscard": "Discard",
   "voiceEncrypted": "Recording deleted. End encryption to record voice messages",
   "voiceFailed": "Try recording again",
+  "voiceNoRoom": "Free up space on this device, then try again",
   "voiceNotAllowed": "Allow microphone access to record sound",
   "voiceRecord": "Record voice message",
   "voiceStop": "Stop recording",

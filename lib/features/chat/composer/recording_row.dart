@@ -22,7 +22,7 @@ class RecordingRow extends StatelessWidget {
           Icon(
             Icons.fiber_manual_record_rounded,
             size: 12,
-            color: colors.danger,
+            color: recording.isOver ? colors.muted : colors.danger,
           ),
           Text(
             clockText(recording.length),

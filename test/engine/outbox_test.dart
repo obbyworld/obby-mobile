@@ -249,6 +249,28 @@ void main() {
     expect(heard().single, contains('/uploads/0 $_files/uploads/1'));
   });
 
+  test('what the host refused is not offered again', () async {
+    await start();
+    final answer = canary.answer;
+    canary.answer = (request) async {
+      if (request.uri.path != '/upload') return await answer(request);
+      request.response.statusCode = 415;
+    };
+    final draft = Draft(attachments: [await attach('a.png')]);
+    session.outbox.send('#tea', draft, isKept: true);
+    await settled();
+    expect(
+      session.outbox.problemIn('#tea'),
+      isA<UploadFailed>().having(
+        (it) => it.failure,
+        'failure',
+        UploadFailure.wrongType,
+      ),
+    );
+    expect(session.outbox.mayTake('png'), isFalse);
+    expect(session.outbox.mayTake('aac'), isTrue);
+  });
+
   test('the reader takes it back while it uploads', () async {
     await start();
     canary.answer = (request) => Completer<void>().future;
@@ -320,8 +342,11 @@ void main() {
       await session.outbox.check([film]),
       isA<FileFormatRefused>().having((it) => it.ending, 'ending', 'mov'),
     );
+    expect(session.outbox.mayTake('aac'), isTrue);
     expect(await session.outbox.checkEnding('aac'), isA<FileTypeRefused>());
+    expect(session.outbox.mayTake('aac'), isFalse);
     expect(await session.outbox.checkEnding('png'), isNull);
+    expect(session.outbox.mayTake('png'), isTrue);
   });
 
   test('an address on another host waits for the reader', () async {

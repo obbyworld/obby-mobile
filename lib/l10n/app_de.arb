@@ -833,6 +833,7 @@
   "voiceDiscard": "Verwerfen",
   "voiceEncrypted": "Aufnahme gelöscht. Beende die Verschlüsselung, um Sprachnachrichten aufzunehmen",
   "voiceFailed": "Versuche die Aufnahme erneut",
+  "voiceNoRoom": "Gib Speicherplatz auf diesem Gerät frei und versuche es dann erneut",
   "voiceNotAllowed": "Erlaube den Mikrofonzugriff, um Ton aufzunehmen",
   "voiceRecord": "Sprachnachricht aufnehmen",
   "voiceStop": "Aufnahme beenden",

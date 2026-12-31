@@ -833,6 +833,7 @@
   "voiceDiscard": "Sil",
   "voiceEncrypted": "Kayıt silindi. Sesli mesaj kaydetmek için şifrelemeyi sonlandırın",
   "voiceFailed": "Yeniden kaydetmeyi deneyin",
+  "voiceNoRoom": "Bu cihazda yer açın, ardından yeniden deneyin",
   "voiceNotAllowed": "Ses kaydetmek için mikrofon erişimine izin verin",
   "voiceRecord": "Sesli mesaj kaydet",
   "voiceStop": "Kaydı durdur",

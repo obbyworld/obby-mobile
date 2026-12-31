@@ -833,6 +833,7 @@
   "voiceDiscard": "捨棄",
   "voiceEncrypted": "錄音已刪除。請結束加密以錄製語音訊息",
   "voiceFailed": "請重新錄音",
+  "voiceNoRoom": "請釋出此裝置的空間，然後重試",
   "voiceNotAllowed": "允許存取麥克風以錄製聲音",
   "voiceRecord": "錄製語音訊息",
   "voiceStop": "停止錄音",

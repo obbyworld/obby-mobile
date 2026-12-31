@@ -833,6 +833,7 @@
   "voiceDiscard": "Renunță",
   "voiceEncrypted": "Înregistrarea a fost ștearsă. Oprește criptarea pentru a înregistra mesaje vocale",
   "voiceFailed": "Încearcă să înregistrezi din nou",
+  "voiceNoRoom": "Eliberează spațiu pe acest dispozitiv, apoi încearcă din nou",
   "voiceNotAllowed": "Permite accesul la microfon pentru a înregistra sunet",
   "voiceRecord": "Înregistrează mesaj vocal",
   "voiceStop": "Oprește înregistrarea",

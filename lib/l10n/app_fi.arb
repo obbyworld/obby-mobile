@@ -833,6 +833,7 @@
   "voiceDiscard": "Hylkää",
   "voiceEncrypted": "Nauhoitus poistettiin. Lopeta salaus, jos haluat nauhoittaa ääniviestejä",
   "voiceFailed": "Yritä nauhoittaa uudelleen",
+  "voiceNoRoom": "Vapauta tilaa laitteelta ja yritä uudelleen",
   "voiceNotAllowed": "Salli mikrofonin käyttö äänen nauhoittamiseen",
   "voiceRecord": "Nauhoita ääniviesti",
   "voiceStop": "Lopeta nauhoitus",

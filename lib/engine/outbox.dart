@@ -266,8 +266,24 @@ final class Outbox extends ChangeNotifier {
   };
 
   /// What the host has against a file with this [ending], without its dot.
-  Future<FileProblem?> checkEnding(String ending) async =>
-      _againstEnding(await _limits, ending);
+  Future<FileProblem?> checkEnding(String ending) async {
+    final problem = _againstEnding(await _limits, ending);
+    if (problem != null) _refuse(ending);
+    return problem;
+  }
+
+  /// The endings that the host refused since the app started.
+  final Set<String> _refused = {};
+
+  void _refuse(String ending) {
+    if (_refused.add(ending) && !_isClosed) notifyListeners();
+  }
+
+  /// Whether the host may take files with this [ending], as far as we heard.
+  bool mayTake(String ending) => !_refused.contains(ending);
+
+  static String _endingOf(String attachment) =>
+      p.extension(attachment).toLowerCase().replaceFirst('.', '');
 
   static FileProblem? _againstEnding(HostLimits limits, String ending) {
     final (mostBytes: _, :endings) = limits;
@@ -282,11 +298,7 @@ final class Outbox extends ChangeNotifier {
     final (:mostBytes, endings: _) = limits;
     for (final attachment in attachments) {
       if (!_drafts.isClean(attachment)) return OtherFileProblem.unclean;
-      final ending = p
-          .extension(attachment)
-          .toLowerCase()
-          .replaceFirst('.', '');
-      final problem = _againstEnding(limits, ending);
+      final problem = _againstEnding(limits, _endingOf(attachment));
       if (problem != null) return problem;
       final file = _drafts.fileOf(attachment);
       if (mostBytes != null &&
@@ -473,7 +485,14 @@ final class Outbox extends ChangeNotifier {
       onProgress: (sent, total) => message._progress.value =
           (index + sent / total!) / attachments.length,
     );
-    final (:address, :isOnHost) = await upload.run();
+    final UploadedFile uploaded;
+    try {
+      uploaded = await upload.run();
+    } on UploadException catch (error) {
+      if (error.failure == .wrongType) _refuse(_endingOf(attachment));
+      rethrow;
+    }
+    final (:address, :isOnHost) = uploaded;
     if (message._stopped.isCompleted) return await message._stopped.future;
     if (isOnHost) return address;
     _drafts.delete(attachment);

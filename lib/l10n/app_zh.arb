@@ -833,6 +833,7 @@
   "voiceDiscard": "丢弃",
   "voiceEncrypted": "录音已删除。请结束加密以录制语音消息",
   "voiceFailed": "请重新录音",
+  "voiceNoRoom": "请释放此设备的空间，然后重试",
   "voiceNotAllowed": "允许访问麦克风以录制声音",
   "voiceRecord": "录制语音消息",
   "voiceStop": "停止录音",

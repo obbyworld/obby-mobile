@@ -434,7 +434,15 @@ void main() {
       await finger.up();
       await tester.pump(const Duration(seconds: 1));
       await compare(tester, 'voice_locked_$name');
+      IOOverrides.global = FullDisk();
+      addTearDown(() => IOOverrides.global = null);
       await tester.tap(find.byTooltip('Stop recording'));
+      while (find.byTooltip('Try again').evaluate().isEmpty) {
+        await it.hearFromEngine();
+      }
+      IOOverrides.global = null;
+      await compare(tester, 'voice_unsaved_$name');
+      await tester.tap(find.byTooltip('Try again'));
       while (it.drafts.read(server, '#garden').attachments.isEmpty) {
         await it.hearFromEngine();
       }

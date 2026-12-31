@@ -83,6 +83,12 @@ TargetSummary targetOf(
   encryption: encryption,
 );
 
+/// Has no room for a folder with our copies.
+final class FullDisk extends IOOverrides {
+  @override
+  Directory getSystemTempDirectory() => Directory('/no/room');
+}
+
 /// A composer whose engine we play: we see its commands and say what the engine
 /// knows.
 final class ComposerFixture {

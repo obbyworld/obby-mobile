@@ -833,6 +833,7 @@
   "voiceDiscard": "Zahodit",
   "voiceEncrypted": "Nahrávka byla smazána. Chcete-li nahrávat hlasové zprávy, ukončete šifrování",
   "voiceFailed": "Zkuste nahrávat znovu",
+  "voiceNoRoom": "Uvolněte místo v zařízení a zkuste to znovu",
   "voiceNotAllowed": "Povolte přístup k mikrofonu pro nahrávání zvuku",
   "voiceRecord": "Nahrát hlasovou zprávu",
   "voiceStop": "Zastavit nahrávání",

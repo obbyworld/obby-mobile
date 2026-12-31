@@ -3,12 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/media/voice_recording.dart';
 import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 
-enum VoiceProblem { notAllowed, failed, tooLong, encrypted }
+enum VoiceProblem { notAllowed, failed, tooLong, encrypted, noRoom }
 
 /// Records the voice messages of one chat. Whatever ends a recording, it goes
 /// into the draft, unless the reader discards it.
@@ -38,6 +39,7 @@ final class VoiceMessage extends ChangeNotifier {
   final VoidCallback _onSound;
   final ValueChanged<VoiceProblem> _onProblem;
 
+  /// It is over when the disk had no room for it, and waits for [finish].
   VoiceRecording? get recording => _recording;
   VoiceRecording? _recording;
 
@@ -50,9 +52,10 @@ final class VoiceMessage extends ChangeNotifier {
 
   /// Whether one is about to start, which can take long.
   bool _isStarting = false;
+  bool _isSaving = false;
 
   Future<void> start({required bool isHeld}) async {
-    if (_isWanted || _calls.running != null) return;
+    if (_isWanted || _isSaving || _calls.running != null) return;
     _isWanted = true;
     _isHeld = isHeld;
     _onSound();
@@ -68,7 +71,7 @@ final class VoiceMessage extends ChangeNotifier {
       _isStarting = false;
     }
     if (recording == null) return _fail(.notAllowed);
-    if (!_isWanted) return await recording.discard();
+    if (!_isWanted) return await recording.stop();
     _recording = recording..addListener(_measure);
     // A recording ends when the screen turns off.
     CallPhone.keepScreenOn(isOn: true);
@@ -85,7 +88,8 @@ final class VoiceMessage extends ChangeNotifier {
 
   /// The reader learns that the host takes none before they have said it all.
   Future<void> _askHost(VoiceRecording recording) async {
-    if (await _outbox.checkEnding('aac') != null) await _finish(recording);
+    final problem = await _outbox.checkEnding(VoiceRecording.ending);
+    if (problem != null) await _finish(recording);
   }
 
   void _measure() {
@@ -111,7 +115,7 @@ final class VoiceMessage extends ChangeNotifier {
     (_recording?.length ?? .zero) < _tap ? lock() : unawaited(finish());
   }
 
-  Future<void> discard() async => await _take()?.discard();
+  Future<void> discard() async => await _take()?.stop();
 
   /// Deletes it, since the chat no longer takes files.
   void refuse() {
@@ -126,13 +130,21 @@ final class VoiceMessage extends ChangeNotifier {
     if (recording != _recording) return;
     final taken = _take();
     if (taken == null) return;
+    final ReceivedFile? sound;
+    _isSaving = true;
     try {
-      final sound = await taken.finish();
-      if (sound == null) return _onProblem(.failed);
-      await _outbox.attach(chat, [sound]);
+      sound = await taken.save();
     } on FileSystemException {
-      _onProblem(.failed);
+      if (!hasListeners) return;
+      _recording = taken;
+      _isWanted = true;
+      notifyListeners();
+      return _onProblem(.noRoom);
+    } finally {
+      _isSaving = false;
     }
+    if (sound == null) return _onProblem(.failed);
+    await _outbox.attach(chat, [sound]);
   }
 
   VoiceRecording? _take() {

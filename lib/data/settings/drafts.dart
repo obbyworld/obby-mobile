@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/media/cleaning/clean_file.dart';
+import 'package:obby_mobile/data/media/hand_over.dart';
 import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
@@ -270,6 +271,7 @@ final class Drafts {
         picked,
         pathOf(name ?? p.basename(picked.path), null),
       );
+      await _deleteEmptied(picked.parent);
       // iOS moves the folders of an app when it is updated.
       var attachment = p.relative(file.path, from: _attachments.path);
       try {
@@ -293,6 +295,15 @@ final class Drafts {
 
   /// Whether [attachment] may leave the phone.
   bool isClean(String attachment) => attachment.startsWith(_cleanFolder);
+
+  static Future<void> _deleteEmptied(Directory folder) async {
+    if (!p.basename(folder.path).startsWith(copyFolder)) return;
+    try {
+      await folder.delete();
+    } on FileSystemException {
+      // More files wait in it.
+    }
+  }
 
   static Future<File> _move(File picked, String path) async {
     try {

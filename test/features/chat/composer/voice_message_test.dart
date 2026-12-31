@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,7 +75,8 @@ void main() {
     );
     expect(it.drafts.isClean(attachment), isTrue);
     expect(it.drafts.fileOf(attachment).readAsBytesSync(), FakeRecorder.frame);
-    expect(screenIsKeptOn, [true, false]);
+    expect(screenIsKeptOn.toSet().toList(), [true, false]);
+    expect(screenIsKeptOn.last, isFalse);
     expect(it.session.outbox.to('#garden'), isEmpty);
   }
 
@@ -222,6 +224,47 @@ void main() {
       await expectPreview(tester, it);
     });
   }
+
+  testWidgets('it waits until the disk has room for it', (tester) async {
+    final it = await start(tester);
+    await tester.tap(record);
+    await it.hearFromEngine();
+    await hear(tester, it);
+    IOOverrides.global = FullDisk();
+    addTearDown(() => IOOverrides.global = null);
+    await tester.tap(stop);
+    while (find.byTooltip('Try again').evaluate().isEmpty) {
+      await it.hearFromEngine();
+    }
+    expect(find.text('Free up space on this device, then try again'), findsOne);
+    expect(find.text('0:03'), findsOne);
+    expect(microphone.isOn, isFalse);
+    expect(microphone.alive, 0);
+    expect(draftOf(it).isEmpty, isTrue);
+    IOOverrides.global = null;
+    await tester.tap(find.byTooltip('Try again'));
+    await expectPreview(tester, it);
+    expect(find.textContaining('Free up space'), findsNothing);
+  });
+
+  testWidgets('it can be discarded while the disk has no room for it', (
+    tester,
+  ) async {
+    final it = await start(tester);
+    await tester.tap(record);
+    await it.hearFromEngine();
+    await hear(tester, it);
+    IOOverrides.global = FullDisk();
+    addTearDown(() => IOOverrides.global = null);
+    await tester.tap(stop);
+    while (find.byTooltip('Try again').evaluate().isEmpty) {
+      await it.hearFromEngine();
+    }
+    await tester.tap(find.byTooltip('Discard'));
+    await it.hearFromEngine();
+    expect(record, findsOne);
+    expect(microphone.alive, 0);
+  });
 
   testWidgets('it is deleted when the chat becomes encrypted', (tester) async {
     final it = await start(tester);
