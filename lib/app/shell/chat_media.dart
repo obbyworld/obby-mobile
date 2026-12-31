@@ -54,6 +54,16 @@ final class ChatMedia {
     _ => null,
   };
 
+  /// The first picture of [message], small, for a quote of it.
+  Widget? thumbnailOf(ChatMessage message, ParsedMessage parsed) {
+    for (final it in mediaIn(message, parsed, media, chat)) {
+      if (it.kind == MediaKind.image) {
+        return SmallPicture(it.allowed.url, gate: _gate, side: 36);
+      }
+    }
+    return null;
+  }
+
   /// What the menu of [message] offers for its sound, which has no viewer.
   List<RowAction> actionsFor(
     BuildContext context,

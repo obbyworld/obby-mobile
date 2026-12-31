@@ -164,6 +164,8 @@ class LeakChat extends StatelessWidget {
       messages: ValueNotifier([for (final it in messages) _lineOf(it).message]),
       media: media.show,
       loaderOf: media.loaderAt,
+      fileActions: media.actionsFor,
+      thumbnail: media.thumbnailOf,
       previewImages: media.previewImage,
       emoji: media.emoji,
     );

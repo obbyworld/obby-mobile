@@ -53,6 +53,7 @@ class ChatView extends StatefulWidget {
     this.media,
     this.loaderOf,
     this.fileActions,
+    this.thumbnail,
     this.mediaChanges,
     this.onClosed,
     this.channelAction,
@@ -85,6 +86,7 @@ class ChatView extends StatefulWidget {
   final MediaBuilder? media;
   final VoidCallback? Function(String address)? loaderOf;
   final FileActions? fileActions;
+  final ThumbnailBuilder? thumbnail;
 
   /// Tells when any of these builders gives something else.
   final Listenable? mediaChanges;
@@ -449,6 +451,7 @@ class _ChatViewState extends State<ChatView> {
       media: widget.media,
       loaderOf: widget.loaderOf,
       fileActions: widget.fileActions,
+      thumbnail: widget.thumbnail,
       messages: _messages,
       channelAction: widget.channelAction,
       marksMentions: marksMentions,

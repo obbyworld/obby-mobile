@@ -27,6 +27,13 @@ typedef FileActions = List<RowAction> Function(
   ParsedMessage parsed,
 );
 
+/// Draws the first picture of [message], or returns null when it has none that
+/// may load.
+typedef ThumbnailBuilder = Widget? Function(
+  ChatMessage message,
+  ParsedMessage parsed,
+);
+
 /// What every row of a chat needs beside its message. A new one builds all rows
 /// again, so it changes only with the chat, our nick or a setting.
 @immutable
@@ -54,6 +61,7 @@ final class ChatScope {
     this.media,
     this.loaderOf,
     this.fileActions,
+    this.thumbnail,
     this.channelAction,
     this.marksMentions = true,
     this.swipesToReply = false,
@@ -98,6 +106,7 @@ final class ChatScope {
   /// nothing more to show.
   final VoidCallback? Function(String address)? loaderOf;
   final FileActions? fileActions;
+  final ThumbnailBuilder? thumbnail;
 
   /// The messages we have in memory, oldest first.
   final ValueListenable<List<ChatMessage>> messages;
