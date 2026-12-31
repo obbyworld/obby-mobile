@@ -84,7 +84,55 @@ NoticeText? noticeOf(ObbyEvent event, {required bool isGreeting}) {
               : (kind: .answer, text: params.skip(1).join(' ')),
         _ => null,
       };
-    default:
+    case ObbyEventCapabilitiesAcknowledged() ||
+        ObbyEventRegistered() ||
+        ObbyEventIsupportToken() ||
+        ObbyEventLoggedIn() ||
+        ObbyEventLoggedOut() ||
+        ObbyEventLoginStep() ||
+        ObbyEventSaslFailed() ||
+        ObbyEventAccount() ||
+        ObbyEventTwoFactor() ||
+        ObbyEventPersistenceChanged() ||
+        ObbyEventBouncerNetworkChanged() ||
+        ObbyEventBouncerNetworkRemoved() ||
+        ObbyEventStsPolicy() ||
+        ObbyEventNickInUse() ||
+        ObbyEventModelChanged() ||
+        ObbyEventLinkDead() ||
+        ObbyEventReconnectAfter() ||
+        ObbyEventAllowedCommandsChanged() ||
+        ObbyEventBotsChanged() ||
+        ObbyEventAuthToken() ||
+        ObbyEventServicesChanged() ||
+        ObbyEventPushRegistered() ||
+        ObbyEventPushUnregistered() ||
+        ObbyEventVoice() ||
+        ObbyEventCallOfferNeeded() ||
+        ObbyEventCallEnded() ||
+        ObbyEventEncryptionChanged() ||
+        ObbyEventKeysChanged() ||
+        ObbyEventKeysRejected() ||
+        ObbyEventMessageWithheld() ||
+        ObbyEventTypingChanged() ||
+        ObbyEventPresenceChanged() ||
+        ObbyEventSendConfirmed() ||
+        ObbyEventSendFailed() ||
+        ObbyEventHistoryPage() ||
+        ObbyEventHistoryFailed() ||
+        ObbyEventHistoryGap() ||
+        ObbyEventMasksListed() ||
+        ObbyEventChannelsListed() ||
+        ObbyEventChannelListFailed() ||
+        ObbyEventMessageOfTheDay() ||
+        ObbyEventInviteLinks() ||
+        ObbyEventNamedModesOffered() ||
+        ObbyEventInvited() ||
+        ObbyEventCommandRefused() ||
+        ObbyEventLineRefused() ||
+        ObbyEventRawLine() ||
+        ObbyEventTagMessage() ||
+        ObbyEventEventsLost():
       return null;
   }
 }

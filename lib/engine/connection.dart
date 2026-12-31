@@ -305,7 +305,44 @@ final class Connection {
         saver.confirmSend(id);
       case ObbyEventSendFailed(:final id, :final reason):
         saver.failSend(id, reason);
-      default:
+      case ObbyEventCapabilitiesAcknowledged() ||
+          ObbyEventIsupportToken() ||
+          ObbyEventLoggedIn() ||
+          ObbyEventLoggedOut() ||
+          ObbyEventLoginStep() ||
+          ObbyEventSaslFailed() ||
+          ObbyEventAccount() ||
+          ObbyEventTwoFactor() ||
+          ObbyEventPersistenceChanged() ||
+          ObbyEventBouncerNetworkChanged() ||
+          ObbyEventBouncerNetworkRemoved() ||
+          ObbyEventNickInUse() ||
+          ObbyEventLinkDead() ||
+          ObbyEventAllowedCommandsChanged() ||
+          ObbyEventBotsChanged() ||
+          ObbyEventAuthToken() ||
+          ObbyEventServicesChanged() ||
+          ObbyEventPushRegistered() ||
+          ObbyEventPushUnregistered() ||
+          ObbyEventVoice() ||
+          ObbyEventCallOfferNeeded() ||
+          ObbyEventCallEnded() ||
+          ObbyEventEncryptionChanged() ||
+          ObbyEventMessageWithheld() ||
+          ObbyEventTypingChanged() ||
+          ObbyEventPresenceChanged() ||
+          ObbyEventServerReply() ||
+          ObbyEventMasksListed() ||
+          ObbyEventChannelsListed() ||
+          ObbyEventChannelListFailed() ||
+          ObbyEventMessageOfTheDay() ||
+          ObbyEventInviteLinks() ||
+          ObbyEventNamedModesOffered() ||
+          ObbyEventInvited() ||
+          ObbyEventCommandRefused() ||
+          ObbyEventLineRefused() ||
+          ObbyEventRawLine() ||
+          ObbyEventTagMessage():
     }
   }
 
