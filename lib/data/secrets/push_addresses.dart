@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
@@ -51,19 +52,21 @@ final class PushAddresses {
   };
 
   /// Returns whether it is saved, which has to be before the server gets it.
-  Future<bool> add(PushAddress address) async =>
-      _all.contains(address) || await _save({..._all, address});
+  Future<bool> add(PushAddress address) =>
+      _save((saved) => {...saved, address});
 
   /// One that we cannot save stays, and the server forgets it once more.
-  Future<void> remove(PushAddress address) async {
-    if (_all.contains(address)) await _save(_all.difference({address}));
-  }
+  Future<void> remove(PushAddress address) =>
+      _save((saved) => saved.difference({address}));
 
-  Future<bool> _save(Set<PushAddress> all) async {
-    _all = all;
+  Future<bool> _save(
+    Set<PushAddress> Function(Set<PushAddress> saved) change,
+  ) async {
     var isSaved = false;
     await (_work = inOrder(_work, () async {
-      if (_isClosed) return;
+      final all = change(_all);
+      isSaved = setEquals(all, _all);
+      if (isSaved || _isClosed) return;
       try {
         all.isEmpty
             ? await _secrets.delete(_id)
@@ -77,6 +80,7 @@ final class PushAddresses {
                 ),
                 replaceLost: true,
               );
+        _all = all;
         isSaved = true;
       } on SecretException {
         // It answers again after the first unlock of the phone.
