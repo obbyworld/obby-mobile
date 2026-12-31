@@ -381,6 +381,117 @@ void main() {
     });
   });
 
+  group('a message that a push brought', () {
+    const whole = (fromMs: 0, toMs: 50);
+    late HistoryStore store;
+    late int id;
+
+    setUp(() async {
+      store = await openHistory();
+      final saved = await store.save([
+        said('cut', at: 20, msgid: 'a', pushed: true),
+        said('later', at: 25, msgid: 'b'),
+      ]);
+      id = saved!.added.first.id;
+    });
+
+    Future<List<String>> found(String word) async =>
+        (await store.read.search(HistorySearch(text: word))).texts;
+
+    test('gives its place to the copy of the server', () async {
+      final changes = await store.save(
+        const [],
+        replacements: [
+          (
+            key: const MessageKey(timeMs: 20, seq: 20),
+            message: said('not so short', at: 30, msgid: 'a', mentionsMe: true),
+          ),
+        ],
+      );
+      expect(changes!.added, isEmpty);
+      expect(changes.edited.single.id, id);
+      expect(await store.texts(), ['later', 'not so short']);
+      expect(await found('cut'), isEmpty);
+      expect(await found('short'), ['not so short']);
+      expect((await store.read.summaries(network)).single.mentions, 1);
+
+      await store.save(
+        const [],
+        edits: [edited('a', const MessageEditRedact(by: 'op'))],
+      );
+      expect(await store.texts(), ['later', '']);
+      expect(await found('short'), isEmpty);
+    });
+
+    test('is found by its key when the push named no id', () async {
+      await store.save([said('no id', at: 27, pushed: true)]);
+      await store.save(
+        const [],
+        replacements: [
+          (
+            key: const MessageKey(timeMs: 27, seq: 27),
+            message: said('no id, but whole', at: 27, msgid: 'c'),
+          ),
+        ],
+      );
+      expect(await store.texts(), ['cut', 'later', 'no id, but whole']);
+    });
+
+    test('is added as an old one when it is not here', () async {
+      final changes = await store.save(
+        const [],
+        replacements: [
+          (
+            key: const MessageKey(timeMs: 40, seq: 40),
+            message: said('gone', at: 41, msgid: 'c'),
+          ),
+        ],
+      );
+      expect(changes!.added.single.message.historical, isTrue);
+      expect(await store.texts(), ['cut', 'later', 'gone']);
+    });
+
+    test('gives its place to the copy in a page', () async {
+      await store.save(
+        [
+          said('not so short', at: 20, msgid: 'a', historical: true),
+          said('another later', at: 25, msgid: 'b', historical: true),
+        ],
+        page: (covered: whole, isEmpty: false),
+      );
+      expect(await store.texts(), ['not so short', 'later']);
+    });
+
+    test('stays when it was encrypted and the copy is not', () async {
+      await store.save([
+        said(
+          '',
+          at: 30,
+          msgid: 'c',
+          pushed: true,
+          encryption: const MessageEncryptionUnreadable(),
+        ),
+      ]);
+      await store.save(
+        [said('in the open', at: 30, msgid: 'c', historical: true)],
+        page: (covered: whole, isEmpty: false),
+      );
+      expect(await store.texts(), ['cut', 'later', '']);
+    });
+
+    test('stays deleted', () async {
+      await store.save(
+        const [],
+        edits: [edited('a', const MessageEditRedact(by: 'op'))],
+      );
+      await store.save(
+        [said('not so short', at: 20, msgid: 'a', historical: true)],
+        page: (covered: whole, isEmpty: false),
+      );
+      expect(await store.texts(), ['', 'later']);
+    });
+  });
+
   group('unread', () {
     Future<ChatSummary> summary(HistoryStore store) async =>
         (await store.read.summaries(network)).single;
@@ -499,6 +610,18 @@ void main() {
     expect(await store.texts(chatOf('')), ['guest']);
   });
 
+  test('how far we caught up goes with the history', () async {
+    final store = await openHistory();
+    const other = (address: 'other', login: 'ada', bouncerNetwork: '');
+    await store.write.saveCaughtUp(other, 5);
+    await store.save([said('hello', at: 10)]);
+    await store.write.saveCaughtUp(network, 20);
+    await store.write.moveHistory(network, other);
+    expect(await store.read.caughtUpMs(network), isNull);
+    expect(await store.read.caughtUpMs(other), 20);
+    expect(await store.texts((network: other, target: '#general')), ['hello']);
+  });
+
   test('a server at another address takes its history along', () async {
     const moved = (
       network: (address: 'b', login: 'ada', bouncerNetwork: ''),
@@ -584,7 +707,9 @@ void main() {
           command: const CommandSend(id: 1, target: '#general', text: 'plum'),
           isPrivate: false,
         );
+        await store.write.saveCaughtUp(network, 20);
         await store.write.clearEverything();
+        expect(await store.read.caughtUpMs(network), isNull);
         expect(await store.count(), 0);
         expect(await store.read.sends(general), isEmpty);
         final summaries = await store.read.summaries(network);

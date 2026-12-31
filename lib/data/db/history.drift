@@ -2,11 +2,14 @@ import 'package:obby_mobile/data/db/engine_json.dart';
 import 'package:obby_mobile/data/db/history_gaps.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 
+-- caught_up_ms says since when somebody can have written to us whom we never heard of. It is NULL
+-- until we were told, and again when the history goes, since the server then has to name everybody.
 CREATE TABLE IF NOT EXISTS networks (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   address TEXT NOT NULL,
   login TEXT NOT NULL,
   bouncer_network TEXT NOT NULL,
+  caught_up_ms INTEGER,
   UNIQUE (address, login, bouncer_network)
 ) AS NetworkRow;
 
@@ -112,6 +115,18 @@ addNetworkRow: INSERT OR IGNORE INTO networks (address, login, bouncer_network)
 
 networkId: SELECT id FROM networks
   WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
+
+caughtUpMs: SELECT caught_up_ms FROM networks
+  WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
+
+saveCaughtUp: UPDATE networks SET caught_up_ms = :caught_up_ms
+  WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network;
+
+forgetCaughtUp: UPDATE networks SET caught_up_ms = NULL;
+
+dropNetworkWithoutChats: DELETE FROM networks
+  WHERE address = :address AND login = :login AND bouncer_network = :bouncer_network
+    AND NOT EXISTS (SELECT 1 FROM chats WHERE network = networks.id);
 
 -- Leaves both alone when the new one already has a history.
 moveHistory: UPDATE OR IGNORE networks

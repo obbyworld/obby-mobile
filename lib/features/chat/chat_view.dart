@@ -446,6 +446,7 @@ class _ChatViewState extends State<ChatView> {
       tags: const {},
       historical: false,
       own: true,
+      pushed: false,
       replyTo: replyTo,
       reactions: const {},
       // Its links then stay as private as those of a message that arrived.

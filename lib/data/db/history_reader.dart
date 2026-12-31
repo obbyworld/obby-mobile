@@ -140,6 +140,11 @@ final class HistoryReader {
     return id == null ? const [] : await _db.chatSummaries(id).get();
   }
 
+  /// Until when we know everybody who wrote to us, or null.
+  Future<int?> caughtUpMs(NetworkKey network) async => await _db
+      .caughtUpMs(network.address, network.login, network.bouncerNetwork)
+      .getSingleOrNull();
+
   /// Our own messages the server has not confirmed, in the order we sent them.
   Future<List<PendingSend>> sends(ChatKey chat) async {
     final row = await _db.findChat(chat);

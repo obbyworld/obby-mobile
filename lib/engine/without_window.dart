@@ -1,5 +1,6 @@
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/answers.dart';
+import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
 
 /// For a run without a window, where no frames come and so the live values of a
@@ -62,8 +63,7 @@ extension WithoutWindow on Session {
     }
     final now = (await readPerson(chat))?.account;
     if (account != null && now != null && account != now) return false;
-    final isPlain = await sendsPlain(chat);
-    return isPlain != null && !(isPlain && wasEncrypted);
+    return !wasEncrypted || !await sendsPlain(chat);
   }
 
   /// Sends [command], and tells whether it left, or null when nobody knows.
@@ -92,9 +92,16 @@ extension WithoutWindow on Session {
     };
   }
 
-  /// Gives what we did a moment to reach the server and the disk.
-  Future<void> settle() async {
-    await Future<void>.delayed(const Duration(seconds: 2));
+  /// Ends when all that we missed is here and saved, or some of it after
+  /// [patience].
+  Future<void> settle({Duration patience = const Duration(seconds: 10)}) async {
+    if (!isCaughtUp) {
+      await firstEvent(
+        (event) => event is ObbyEventCaughtUp,
+        after: () {},
+        patience: patience,
+      );
+    }
     await finishSaving();
   }
 }

@@ -136,10 +136,16 @@ final class _Worker {
     final missedOwner = setUp.isLoginKnown
         ? await _takeHistoryAlong(setUp)
         : null;
+    final (:chats, :caughtUpMs) = await savedChatsOf(
+      setUp,
+      disk: _disk,
+      memory: _memory,
+    );
     return Connection(
       setUp,
       _report,
-      chats: await savedChatsOf(setUp, disk: _disk, memory: _memory),
+      chats: chats,
+      caughtUpMs: caughtUpMs,
       disk: _disk,
       memory: _memory,
       inMemory: {

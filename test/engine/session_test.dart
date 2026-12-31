@@ -108,6 +108,61 @@ void main() {
     expect(later.state.value.phase, isNot(ConnectionPhase.registered));
   });
 
+  test('asks who wrote since it last heard of everybody', () async {
+    var endsAnswers = true;
+    final asked = <String>[];
+    final server = await ScriptedServer.start(
+      offers: 'draft/chathistory batch server-time message-tags',
+      answer: (client, line) {
+        if (line.startsWith('CHATHISTORY')) {
+          final [_, how, name, ...] = line.split(' ');
+          final kind = how == 'TARGETS' ? 'draft/chathistory-targets' : null;
+          if (kind != null) asked.add(name);
+          client
+            ..say(':irc.test BATCH +b ${kind ?? 'chathistory $name'}')
+            ..say(':irc.test BATCH -b');
+          return true;
+        }
+        return !endsAnswers && line.startsWith('PING obby-caught-up');
+      },
+    );
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port);
+    var session = (await phone.connect())['one']!;
+    void hear(int second, String nick) => server.clients.last.say(
+      '@time=2026-03-02T09:00:$second.000Z :$nick!u@h PRIVMSG ada :hi',
+    );
+    Future<void> start() async {
+      session = (await phone.restart())['one']!;
+      await session.untilRegistered();
+    }
+
+    await session.events
+        .expand((events) => events)
+        .firstWhere((event) => event is ObbyEventCaughtUp);
+    hear(10, 'bob');
+    await session.untilSaved('bob', (texts) => texts.isNotEmpty);
+    await start();
+    await soon(() => session.isCaughtUp);
+    await session.finishSaving();
+
+    endsAnswers = false;
+    await start();
+    await session.reopenChat('dave');
+    hear(50, 'carol');
+    await session.untilSaved('carol', (texts) => texts.isNotEmpty);
+    expect(session.isCaughtUp, isFalse);
+    await server.clients.last.hangUp();
+    await soon(() => asked.length == 4);
+    await start();
+    await soon(() => asked.length == 5);
+    final bobWrote = DateTime.utc(2026, 3, 2, 9, 0, 10);
+    for (final since in asked.skip(2)) {
+      final moment = DateTime.parse(since.split('=').last);
+      expect(bobWrote.difference(moment).inSeconds, 0);
+    }
+  });
+
   test('counts at the start by the rules it has now', () async {
     final server = await ScriptedServer.start();
     final phone = await Phone.start()

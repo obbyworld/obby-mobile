@@ -39,6 +39,7 @@ final class ChatMerge {
 
   final List<_Entry> _added = [];
   final Set<_Entry> _edited = {};
+  final Set<int> _renewed = {};
   final List<ModelChangeMessageEdited> _stillWaiting = [];
 
   /// A copy has to get the id it comes with.
@@ -50,6 +51,9 @@ final class ChatMerge {
     for (final entry in _edited)
       SavedMessage(id: entry.id!, message: entry.message),
   ];
+
+  /// The ids of the [edited] ones that are the server's own copy now.
+  Set<int> get renewed => _renewed;
 
   List<ModelChangeMessageEdited> get stillWaiting =>
       List.unmodifiable(_stillWaiting);
@@ -66,11 +70,33 @@ final class ChatMerge {
 
   bool isOwn(String? msgid) => _byMsgid[msgid]?.message.own ?? false;
 
-  void add(ChatMessage message, {int? id}) {
+  void add(ChatMessage message, {int? id}) =>
+      _add(message, _byId[id] ?? _copyOf(message), id: id);
+
+  /// Puts the server's own copy in the place of what a push brought. It was
+  /// announced then, so one that we do not have counts as an old one.
+  void replace(Replacement replacement) {
+    final (:key, :message) = replacement;
+    final pushed = [
+      ..._byId.values,
+      ..._added,
+    ].where((it) => it.message.pushed && it.message.key == key).firstOrNull;
+    _add(
+      pushed == null
+          ? ChatMessage.fromJson({...message.toJson(), 'historical': true})
+          : message,
+      pushed,
+    );
+  }
+
+  void _add(ChatMessage message, _Entry? copied, {int? id}) {
     final msgid = message.msgid;
-    final known = _byMsgid[msgid] ?? _byId[id] ?? _copyOf(message);
+    final known = _byMsgid[msgid] ?? copied;
     _unmatched.remove(known);
-    if (known != null && (msgid == null || known.message.msgid != null)) {
+    final isRenewed = known != null && _renews(known.message, message);
+    if (known != null &&
+        !isRenewed &&
+        (msgid == null || known.message.msgid != null)) {
       if (message.redacted case final redacted?) {
         _replace(known, _withoutText(known.message, redacted));
       }
@@ -78,6 +104,7 @@ final class ChatMerge {
     }
     final entry = known ?? _Entry(message, null, copiedId: id);
     if (known == null) _added.add(entry);
+    if (isRenewed && entry.id != null) _renewed.add(entry.id!);
     _replace(entry, _withoutText(message, message.redacted));
     if (msgid == null) return;
     _byMsgid[msgid] = entry;
@@ -94,6 +121,13 @@ final class ChatMerge {
       _apply(entry, change.edit);
     }
   }
+
+  /// Whether [message] is what the server has of a [known] one from a push. One
+  /// that arrived encrypted never becomes one that did not.
+  static bool _renews(ChatMessage known, ChatMessage message) =>
+      known.pushed &&
+      !message.pushed &&
+      (known.encryption == null || message.encryption != null);
 
   /// Without a msgid on both sides, only what they say can tell a replayed
   /// message from a new one. Two live messages can be the same on purpose.
@@ -155,6 +189,7 @@ ChatMessage _withoutText(ChatMessage message, Redaction? redacted) =>
         tags: const {},
         historical: message.historical,
         own: message.own,
+        pushed: message.pushed,
         replyTo: message.replyTo,
         reactions: const {},
         redacted: redacted,

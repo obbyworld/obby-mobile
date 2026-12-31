@@ -5,28 +5,36 @@ import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
 
+typedef SavedChats = ({List<SavedTarget> chats, int? caughtUpMs});
+
 /// The chats to give a new engine: our channels, and everyone we talked to.
 ///
 /// A history we cannot read must not keep us offline, so then these are the
 /// channels alone.
-Future<List<SavedTarget>> savedChatsOf(
+Future<SavedChats> savedChatsOf(
   SetUp server, {
   required HistoryStore disk,
   required HistoryStore memory,
 }) async {
   try {
-    return await _readChats(server, disk, memory);
+    return (
+      chats: await _readChats(server, disk, memory),
+      caughtUpMs: await disk.read.caughtUpMs(server.savedAt),
+    );
   } on DriftRemoteException {
-    return [
-      for (final MapEntry(key: name, value: key) in server.channels.entries)
-        SavedTarget(
-          name: name,
-          isChannel: true,
-          key: key,
-          readMarker: const ReadMarkerNotTold(),
-          messages: const [],
-        ),
-    ];
+    return (
+      chats: [
+        for (final MapEntry(key: name, value: key) in server.channels.entries)
+          SavedTarget(
+            name: name,
+            isChannel: true,
+            key: key,
+            readMarker: const ReadMarkerNotTold(),
+            messages: const [],
+          ),
+      ],
+      caughtUpMs: null,
+    );
   }
 }
 

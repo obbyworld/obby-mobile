@@ -51,6 +51,7 @@ final class SavedMessage {
              tags: const {},
              historical: true,
              own: false,
+             pushed: false,
              reactions: const {},
            );
 
@@ -68,6 +69,7 @@ final class ChatWrites {
     this.chat, {
     this.isKept = true,
     this.messages = const [],
+    this.replacements = const [],
     this.ids = const [],
     this.edits = const [],
     this.page,
@@ -84,6 +86,9 @@ final class ChatWrites {
 
   /// In the order they arrived.
   final List<ChatMessage> messages;
+
+  /// The server's own copies of messages that a push brought.
+  final List<Replacement> replacements;
 
   /// The ids of [messages] in the history they are copied from, or empty.
   final List<int> ids;
@@ -104,13 +109,17 @@ final class ChatWrites {
   final int? readMs;
 }
 
+/// A message, and the key of the one whose place it takes.
+typedef Replacement = ({MessageKey key, ChatMessage message});
+
 /// The stretch a request for history covered. A page of older messages covers
 /// everything from its oldest message up to where the request started. It is
 /// empty when the server had nothing, as opposed to nothing we show. Both ends
 /// belong to the stretch.
 typedef ServerPage = ({TimeSpan covered, bool isEmpty});
 
-/// What a write changed, for whoever shows the chat.
+/// What a write changed, for whoever shows the chat. An edited message can have
+/// another time than before.
 typedef ChatChanges = ({
   ChatKey chat,
   List<SavedMessage> added,

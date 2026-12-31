@@ -101,6 +101,7 @@ NoticeText? noticeOf(ObbyEvent event, {required bool isGreeting}) {
         ObbyEventStsPolicy() ||
         ObbyEventNickInUse() ||
         ObbyEventModelChanged() ||
+        ObbyEventCaughtUp() ||
         ObbyEventLinkDead() ||
         ObbyEventReconnectAfter() ||
         ObbyEventAllowedCommandsChanged() ||

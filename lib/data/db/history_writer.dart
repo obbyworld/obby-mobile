@@ -84,14 +84,30 @@ final class HistoryWriter {
 
   /// Keeps the history of one network under another key, unless that one has a
   /// history.
-  Future<void> moveHistory(NetworkKey from, NetworkKey to) => _db.moveHistory(
-    to.address,
-    to.login,
-    to.bouncerNetwork,
-    from.address,
-    from.login,
-    from.bouncerNetwork,
-  );
+  Future<void> moveHistory(NetworkKey from, NetworkKey to) =>
+      _db.transaction(() async {
+        await _db.dropNetworkWithoutChats(
+          to.address,
+          to.login,
+          to.bouncerNetwork,
+        );
+        await _db.moveHistory(
+          to.address,
+          to.login,
+          to.bouncerNetwork,
+          from.address,
+          from.login,
+          from.bouncerNetwork,
+        );
+      });
+
+  /// Keeps until when we know everybody who wrote to us.
+  Future<void> saveCaughtUp(NetworkKey network, int atMs) =>
+      _db.transaction(() async {
+        final (:address, :login, :bouncerNetwork) = network;
+        await _db.addNetworkRow(address, login, bouncerNetwork);
+        await _db.saveCaughtUp(atMs, address, login, bouncerNetwork);
+      });
 
   /// Deletes what was said in a chat and keeps its read position.
   Future<void> clearChat(ChatKey chat) async {
@@ -138,6 +154,7 @@ final class HistoryWriter {
   /// what the servers send again would count as unread.
   Future<void> clearEverything() async {
     await _db.deleteMessages((_) => const Constant(true));
+    await _db.forgetCaughtUp();
     await _db.batch((batch) {
       batch
         ..deleteAll(_db.gaps)
@@ -275,7 +292,8 @@ final class HistoryWriter {
       writes.confirmed.isNotEmpty ||
       writes.gap != null ||
       writes.readMs != null ||
-      writes.messages.isNotEmpty;
+      writes.messages.isNotEmpty ||
+      writes.replacements.isNotEmpty;
 
   static List<ModelChangeMessageEdited> _redactionsIn(ChatWrites writes) => [
     for (final change in writes.edits)
@@ -297,8 +315,9 @@ final class HistoryWriter {
         _changeGaps(chat.id, (gaps) => gapsAfter(writes, range, gaps));
 
     final messages = keeps ? writes.messages : const <ChatMessage>[];
+    final replacements = keeps ? writes.replacements : const <Replacement>[];
     final edits = keeps ? writes.edits : _redactionsIn(writes);
-    if (messages.isEmpty && edits.isEmpty) {
+    if (messages.isEmpty && replacements.isEmpty && edits.isEmpty) {
       const none = <SavedMessage>[];
       return await changeGaps() || readMs != null
           ? (chat: writes.chat, added: none, edited: none)
@@ -311,6 +330,7 @@ final class HistoryWriter {
       chat.id,
       messages,
       writes.ids,
+      replacements,
       edits,
       applyEdit,
       isPage: writes.page != null,
@@ -321,14 +341,14 @@ final class HistoryWriter {
 
     return (
       chat: writes.chat,
-      added: switch (messages) {
-        [] => const <SavedMessage>[],
-        _ when writes.ids.isNotEmpty => [
-          for (final (:message, :id) in merge.added)
-            SavedMessage(id: id!, message: message),
-        ],
-        _ => await _db.messagesAddedAfter(newestId, chat.id).get(),
-      },
+      added: merge.added.isEmpty
+          ? const <SavedMessage>[]
+          : writes.ids.isNotEmpty
+          ? [
+              for (final (:message, :id) in merge.added)
+                SavedMessage(id: id!, message: message),
+            ]
+          : await _db.messagesAddedAfter(newestId, chat.id).get(),
       edited: merge.edited,
     );
   }
@@ -338,19 +358,20 @@ final class HistoryWriter {
     int chat,
     List<ChatMessage> messages,
     List<int> ids,
+    List<Replacement> replacements,
     List<ModelChangeMessageEdited> edits,
     ApplyEdit applyEdit, {
     required bool isPage,
   }) async {
-    final arriving = jsonEncode([
-      for (final message in messages) ?message.msgid,
-    ]);
+    final all = [...messages, for (final it in replacements) it.message];
+    final arriving = jsonEncode([for (final message in all) ?message.msgid]);
     final mentioned = jsonEncode([
-      for (final message in messages) ...[?message.msgid, ?message.replyTo],
+      for (final message in all) ...[?message.msgid, ?message.replyTo],
       for (final edit in edits) edit.msgid,
     ]);
     final times = jsonEncode([
       for (final message in messages) message.key.timeMs,
+      for (final it in replacements) it.key.timeMs,
     ]);
     final waiting = await _db.waitingEditsFor(chat, arriving).get();
     if (waiting.isNotEmpty) await _db.dropWaitingEdits(chat, arriving);
@@ -374,6 +395,7 @@ final class HistoryWriter {
     for (final (i, message) in messages.indexed) {
       merge.add(message, id: ids.elementAtOrNull(i));
     }
+    replacements.forEach(merge.replace);
     edits.forEach(merge.edit);
     return merge;
   }
@@ -393,6 +415,13 @@ final class HistoryWriter {
           _rowOf(message, chat, merge, id: id),
       ]);
       for (final SavedMessage(:id, :message) in merge.edited) {
+        if (merge.renewed.contains(id)) {
+          // The search index only follows a row that comes and goes.
+          batch
+            ..deleteWhere(_db.messages, (table) => table.id.equals(id))
+            ..insert(_db.messages, _rowOf(message, chat, merge, id: id));
+          continue;
+        }
         batch.update(
           _db.messages,
           message.redacted == null

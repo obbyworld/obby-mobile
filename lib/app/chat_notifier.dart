@@ -399,7 +399,7 @@ final class ChatNotifier {
   Future<NotifiedMessage?> _openAnswer(Press press, String text) async =>
       press.wasEncrypted ||
           canHoldSecret(text) ||
-          await _session.sendsPlain(press.about.chat) == false
+          !await _session.sendsPlain(press.about.chat)
       ? null
       : (
           sender: null,

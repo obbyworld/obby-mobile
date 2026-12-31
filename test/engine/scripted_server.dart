@@ -135,12 +135,25 @@ final class ScriptedServer {
   ) {
     final client = ScriptedClient._(say, hangUp, _offers);
     clients.add(client);
-    lines.listen((line) {
+    lines.expand(_oneByOne).listen((line) {
       client.heard.add(line);
       if (!(_answer?.call(client, line) ?? false)) client.answer(line);
     }, onError: (Object _) => client.hangUp());
   }
 }
+
+/// Takes a line that joins several channels as one line for each of them.
+List<String> _oneByOne(String line) => switch (line.split(' ')) {
+  ['JOIN', final channels, ...final keys] when channels.contains(',') => [
+    for (final (i, channel) in channels.split(',').indexed)
+      [
+        'JOIN',
+        channel,
+        ?keys.firstOrNull?.split(',').elementAtOrNull(i),
+      ].join(' '),
+  ],
+  _ => [line],
+};
 
 final class ScriptedClient {
   new _(this.say, this.hangUp, this._offers);

@@ -300,6 +300,10 @@ final class Session {
   /// asked, so it would also count for the next request.
   bool awaitsAnswer = false;
 
+  /// Whether the server told us all that we missed before this connection.
+  bool get isCaughtUp => _isCaughtUp;
+  bool _isCaughtUp = false;
+
   /// Turns the server on and connects now, with the settings as they are now.
   void connect() => _connect();
 
@@ -667,6 +671,7 @@ final class Session {
       case LinkChanged(:final problem, :final address, :final isSecure):
         _address = address;
         _isEncrypted = isSecure;
+        _isCaughtUp = false;
         _problem.value =
             problem ??
             switch (_problem.value) {
@@ -852,8 +857,10 @@ final class Session {
         _targets.markStale();
       case ObbyEventEventsLost():
         _markAllStale();
+      case ObbyEventCaughtUp():
+        _isCaughtUp = true;
       case ObbyEventRegistered():
-        awaitsAnswer = false;
+        awaitsAnswer = _isCaughtUp = false;
         _onLetIn();
         _state.markStale();
       case ObbyEventCapabilitiesAcknowledged() ||
@@ -908,7 +915,8 @@ final class Session {
 
   void _onChange(ModelChange change) {
     switch (change) {
-      case ModelChangeMessageAdded(:final message):
+      case ModelChangeMessageAdded(:final message) ||
+          ModelChangeMessageReplaced(:final message):
         _learnAddressOf(message);
         _targets.markStale();
       case ModelChangeChannelTopicChanged() ||

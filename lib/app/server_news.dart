@@ -100,8 +100,8 @@ final class ServerNews {
   /// What a bouncer brings us to. Other servers have none.
   final BouncerNetworks networks;
 
-  /// The private chats the reader closed, with nothing new since, and those
-  /// with ignored people.
+  /// The private chats the reader closed, with nothing new since, those with
+  /// ignored people, and the old names of people who are here under a new one.
   ValueListenable<Set<CaseFolded>> get closed => _closed;
   final _closed = ValueNotifier<Set<CaseFolded>>(const {});
   final Set<ValueNotifier<int>> _closings = {};
@@ -218,7 +218,10 @@ final class ServerNews {
       final id = _session.fold(target.name);
       final isClosed = _isClosed(target, id, saved[id]);
       if (isClosed) unawaited(_forget(target.name));
-      if (isClosed || !target.isChannel && _session.ignores(target.name)) {
+      final isOldName = target.renamedTo != null && target.newest == null;
+      if (isClosed ||
+          isOldName ||
+          !target.isChannel && _session.ignores(target.name)) {
         closed.add(id);
         continue;
       }
@@ -238,7 +241,7 @@ final class ServerNews {
     if (target == null) return;
     final id = _session.fold(nick);
     if (!_isClosed(target, id, _savedOf(id))) return;
-    _session.send(CommandForgetConversation(nick: nick));
+    _session.send(CommandForgetConversation(nick: nick, newest: target.newest));
   }
 
   /// A closed chat that is encrypted, or about to be, opens again.
