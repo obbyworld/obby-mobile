@@ -597,9 +597,9 @@ void main() {
     store.isLocked = true;
     await logIn(tester, 'hunter2');
     await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
-    await tester.untilShown(
-      'Your password could not be saved. You will need it again next time',
-    );
+    const unsaved =
+        'Your password could not be saved. You will need it again next time';
+    await tester.untilShown(unsaved);
     expect(accountOf(values), 'maya');
 
     // It is the only copy, so another form leaves it alone.
@@ -610,7 +610,7 @@ void main() {
     expect(isLoggedIn(tester), isTrue);
     store.isLocked = false;
     await tester.tapText('Try again');
-    await tester.until(() => find.text('Try again').evaluate().isEmpty);
+    await tester.until(() => find.text(unsaved).evaluate().isEmpty);
     await tester.leave();
   });
 
