@@ -12,13 +12,9 @@ Map<String, String> metadataOf(TargetSummary target) => target.isChannel
     ? target.channelMetadata
     : target.person?.metadata ?? const {};
 
-String titleOf(TargetSummary target) =>
-    displayNameIn(metadataOf(target)) ??
-    shownName(
-      target.isChannel
-          ? target.name.replaceFirst(RegExp(r'^[#^$](?=.)'), '')
-          : target.name,
-    );
+String titleOf(TargetSummary target) => target.isChannel
+    ? channelTitle(target.name, target.channelMetadata)
+    : displayNameIn(metadataOf(target)) ?? shownName(target.name);
 
 /// The real name of a chat that calls itself something else. We always show
 /// it, so nobody can pose as another channel or person.

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/features/calls/call_controls.dart';
@@ -80,7 +79,7 @@ class _CallBar extends StatelessWidget {
     ]),
     builder: (context, _) {
       final l10n = L10n.of(context);
-      final channel = shownName(call.channel);
+      final channel = titleOf(call);
       if (call.phase.value case CallOver(:final reason)) {
         return Padding(
           padding: const EdgeInsets.only(top: 8),

@@ -31,6 +31,7 @@ import com.twilio.audioswitch.AudioDevice
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val CHANNEL = "call"
 const val LEAVE = "world.obby.mobile.LEAVE"
@@ -51,6 +52,7 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     private var activity: Activity? = null
     private var keepsScreenOn = false
     private var isShown = false
+    private var hasAsked = false
     private var isHeld = false
     private var isThroughEarpiece = false
     private var isSilenced = false
@@ -70,6 +72,7 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
                     applyScreen()
                 }
                 "awaitCamera" -> return@setMethodCallHandler awaitCamera(result)
+                "prepareMicrophone" -> prepareMicrophone()
                 "announceScreen" -> announceScreen()
                 "watchScreen" -> watchScreen(call.arguments as String)
                 else -> return@setMethodCallHandler result.notImplemented()
@@ -217,7 +220,6 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         sharesScreen = sharesScreen && call.argument("sharesScreen")!!
         if (!isShown) {
             isShown = true
-            askForNotifications()
             awake.acquire()
             applyDarkness()
             ContextCompat.registerReceiver(
@@ -228,6 +230,10 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
             )
             audio.registerAudioRecordingCallback(recordings, handler)
             sound.start()
+        }
+        if (!hasAsked && call.argument("mayAsk")!!) {
+            hasAsked = true
+            askForNotifications()
         }
         update()
     }
@@ -254,6 +260,7 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
     private fun hide() {
         if (!isShown) return
         isShown = false
+        hasAsked = false
         CallService.hide()
         sound.stop()
         audio.unregisterAudioRecordingCallback(recordings)
@@ -306,9 +313,21 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
 
     private fun onMicrophone() = channel.invokeMethod("microphoneTaken", isHeld || isSilenced)
 
-    private fun recorder(): AudioRecord? {
-        val module = FlutterWebRTCPlugin.sharedSingleton.audioDeviceModule
-        return HiddenField.RECORDER.of(HiddenField.SOUND_INPUT.of(module)) as? AudioRecord
+    private fun soundInput() =
+        HiddenField.SOUND_INPUT.of(FlutterWebRTCPlugin.sharedSingleton.audioDeviceModule)
+
+    private fun recorder() = HiddenField.RECORDER.of(soundInput()) as? AudioRecord
+
+    /**
+     * WebRTC notes that it made and started a recorder before it does so, and keeps that note when
+     * it fails. It then refuses the next try, or ends the app. Nothing records at this point.
+     */
+    private fun prepareMicrophone() {
+        val input = soundInput()
+        val isMade = HiddenField.IS_RECORDER_MADE.of(input) as? AtomicBoolean
+        val isStarted = HiddenField.IS_RECORDER_STARTED.of(input) as? AtomicBoolean
+        isMade?.set(recorder() != null)
+        isStarted?.set(false)
     }
 
     private fun onDevices(devices: List<AudioDevice>, used: AudioDevice?) {

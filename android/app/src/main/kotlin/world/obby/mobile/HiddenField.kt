@@ -11,7 +11,9 @@ enum class HiddenField(private val owner: String, private val field: String) {
     CAPTURES("com.cloudwebrtc.webrtc.MethodCallHandlerImpl", "getUserMediaImpl"),
     PROJECTION("com.cloudwebrtc.webrtc.OrientationAwareScreenCapturer", "mediaProjection"),
     SOUND_INPUT("org.webrtc.audio.JavaAudioDeviceModule", "audioInput"),
-    RECORDER("org.webrtc.audio.WebRtcAudioRecord", "audioRecord");
+    RECORDER("org.webrtc.audio.WebRtcAudioRecord", "audioRecord"),
+    IS_RECORDER_MADE("org.webrtc.audio.WebRtcAudioRecord", "nativeCalledInitRecording"),
+    IS_RECORDER_STARTED("org.webrtc.audio.WebRtcAudioRecord", "nativeCalledStartRecording");
 
     /** Null also when an update took the field away. */
     fun of(holder: Any?): Any? =

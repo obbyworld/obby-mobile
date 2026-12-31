@@ -65,6 +65,13 @@ final class OwnTrack {
     _change();
   }
 
+  /// Whether the system may still have to ask the reader.
+  bool get isUndecided => switch (_now.value.state) {
+    .off => _wish != null,
+    .starting => true,
+    .on || .taken || .away || .denied || .failed => false,
+  };
+
   /// Without a tap, so only while it is not too late.
   void captureAgain() => isTooLate ? giveUp() : _change();
 
@@ -198,6 +205,13 @@ final class OwnTrack {
     _wish = _deadline = null;
     _now.value = (source: source, state: state, stream: null);
     if (_told case final told?) _tell(told, .off);
+    if (_link case final link?) {
+      _steps = inOrder(
+        _steps,
+        // The connection may be over by then.
+        () => link.send(_kind, null).onError((_, _) {}, test: isMediaFailure),
+      );
+    }
   }
 
   static void _drop(MediaStream stream) {
@@ -208,13 +222,7 @@ final class OwnTrack {
   }
 
   Future<MediaStream> _capture(CaptureSource source) => switch (source) {
-    .microphone => navigator.mediaDevices.getUserMedia({
-      'audio': {
-        'echoCancellation': _values.of(Setting.echoCancellation).value,
-        'noiseSuppression': _values.of(Setting.noiseSuppression).value,
-        'autoGainControl': _values.of(Setting.autoGain).value,
-      },
-    }),
+    .microphone => _captureMicrophone(),
     .camera => navigator.mediaDevices.getUserMedia({
       'video': {
         'facingMode': switch (_values.of(Setting.cameraFacing).value) {
@@ -228,6 +236,18 @@ final class OwnTrack {
     }),
     .screen => _captureScreen(),
   };
+
+  Future<MediaStream> _captureMicrophone() async {
+    final stream = await navigator.mediaDevices.getUserMedia({
+      'audio': {
+        'echoCancellation': _values.of(Setting.echoCancellation).value,
+        'noiseSuppression': _values.of(Setting.noiseSuppression).value,
+        'autoGainControl': _values.of(Setting.autoGain).value,
+      },
+    });
+    await CallPhone.prepareMicrophone();
+    return stream;
+  }
 
   Future<MediaStream> _captureScreen() async {
     final isAllowed = await Helper.requestCapturePermission();

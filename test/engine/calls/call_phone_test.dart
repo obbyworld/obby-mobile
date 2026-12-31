@@ -31,6 +31,7 @@ void main() {
       'isMicrophoneOn',
       'isCameraOn',
       'sharesScreen',
+      'mayAsk',
     });
     expect('${stage.toldPhone}', isNot(contains('talk')));
   });
@@ -45,6 +46,32 @@ void main() {
     expect(stage.toldPhone.last.method, 'show');
   });
 
+  testWidgets('the phone asks for its notifications once the reader joined and '
+      'answered about the microphone', (tester) async {
+    final stage = await CallStage.start(tester, hasRelay: false);
+    final question = stage.webRtc.question = Completer();
+    await stage.join();
+    await stage.consent();
+    await stage.connect();
+    expect(
+      stage.toldPhone
+          .where((it) => it.method == 'show')
+          .map((it) => (it.arguments as Map<Object?, Object?>)['mayAsk']),
+      everyElement(isFalse),
+    );
+    question.complete();
+    await stage.settle();
+    expect(stage.shownByPhone, containsPair('mayAsk', true));
+  });
+
+  testWidgets('the phone asks a reader without a microphone too', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester, role: .viewer);
+    await stage.joinAndConnect();
+    expect(stage.shownByPhone, containsPair('mayAsk', true));
+  });
+
   testWidgets('the phone keeps the call while it comes back', (tester) async {
     final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
@@ -56,6 +83,7 @@ void main() {
     await stage.connect();
     expect(stage.toldPhone.map((it) => it.method).toSet(), {
       'show',
+      'prepareMicrophone',
       'playReturn',
     });
     for (final MethodCall(:arguments) in stage.toldPhone.where(

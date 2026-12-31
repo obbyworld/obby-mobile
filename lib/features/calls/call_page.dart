@@ -139,10 +139,7 @@ class _Header extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: OneLine(
-                  shownName(call.channel),
-                  style: text.titleMedium!.mono,
-                ),
+                child: OneLine(titleOf(call), style: text.titleMedium!.mono),
               ),
               if (call.phase.value
                   case CallJoining() || CallRunning() || CallReturning())

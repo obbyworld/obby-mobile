@@ -45,6 +45,7 @@ final class CallStage {
     String relay = callRelay,
     bool hasRelay = true,
     VoiceRole role = .publisher,
+    Map<String, String> metadata = const {},
   }) async {
     final stage = CallStage._(tester, PlayedWebRtc());
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -72,7 +73,8 @@ final class CallStage {
         onCall: () => stage._room,
         onRead: (call) => switch (call) {
           Read<List<TargetSummary>>() => [
-            for (final channel in stage.channels) sampleTarget(channel),
+            for (final channel in stage.channels)
+              sampleTarget(channel, metadata: metadata),
           ],
           _ => null,
         },
@@ -172,10 +174,12 @@ final class CallStage {
     await settle();
   }
 
-  Future<void> sendToBackground() => _go(const [.inactive, .hidden, .paused]);
-  Future<void> bringBack() => _go(const [.hidden, .inactive, .resumed]);
+  Future<void> sendToBackground() =>
+      hearLifecycle(const [.inactive, .hidden, .paused]);
+  Future<void> bringBack() =>
+      hearLifecycle(const [.hidden, .inactive, .resumed]);
 
-  Future<void> _go(List<AppLifecycleState> states) async {
+  Future<void> hearLifecycle(List<AppLifecycleState> states) async {
     states.forEach(_tester.binding.handleAppLifecycleStateChanged);
     await settle();
   }

@@ -225,6 +225,19 @@ void main() {
     expect(find.byType(CallTile), findsNWidgets(3));
   });
 
+  testWidgets('a channel that calls itself something else shows both names', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(
+      tester,
+      metadata: const {'display-name': 'Tea time'},
+    );
+    await stage.joinAndConnect();
+    await openCall(tester, stage, isPageOpen: false);
+    expect(find.text('Tea time'), findsOne);
+    expect(find.textContaining('^talk · '), findsOne);
+  });
+
   testWidgets('leaving the page keeps the call, and the bar leaves it', (
     tester,
   ) async {
@@ -237,7 +250,7 @@ void main() {
     await tester.tap(find.byTooltip('Microphone'));
     await stage.settle();
     expect(stage.webRtc.sent, isEmpty);
-    await tester.tap(find.text(callChannel));
+    await tester.tap(find.text('talk'));
     await tester.pumpAndSettle();
     expect(find.text('Another chat'), findsNothing);
     await tester.tap(find.byTooltip('Back'));
@@ -245,7 +258,7 @@ void main() {
     await tester.tap(find.byTooltip('Leave call'));
     await tester.pumpAndSettle();
     expect(stage.calls.current.value, isNull);
-    expect(find.text(callChannel), findsNothing);
+    expect(find.text('talk'), findsNothing);
   });
 
   testWidgets('leaving on the bar while the page closes keeps the chat', (
@@ -316,7 +329,7 @@ void main() {
     expect(note, findsNothing);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(callChannel));
+    await tester.tap(find.text('talk'));
     await tester.pumpAndSettle();
     await stage.hearEnd(const CallEndDisconnected());
     await stage.hearThatWeAreInTheChannel();
@@ -428,13 +441,10 @@ void main() {
     await stage.joinAndConnect();
     await openCall(tester, stage, isPageOpen: false);
     await stage.hearEnd(const CallEndKicked(by: 'ada'));
-    expect(
-      find.text('$callChannel: You were removed from the channel'),
-      findsOne,
-    );
+    expect(find.text('talk: You were removed from the channel'), findsOne);
     await tester.tap(find.byTooltip('Close'));
     await tester.pump();
-    expect(find.textContaining(callChannel), findsNothing);
+    expect(find.textContaining('talk'), findsNothing);
   });
 
   testWidgets('who only watches has no microphone and can raise a hand', (

@@ -27,6 +27,9 @@ final class CameraWatch {
   bool _hasPicture = false;
   num? _lastCount;
 
+  /// Whether we wait for a camera that another app uses.
+  bool _isAsking = false;
+
   void _onPicture() {
     final (:source, :state, stream: _) = _picture.now.value;
     final isRunning = source == .camera && (state == .on || state == .taken);
@@ -50,9 +53,9 @@ final class CameraWatch {
     switch (state) {
       case .resumed:
         unawaited(_comeBack());
-      // A small window over other apps.
+      // A small window over other apps, which can be all that comes back.
       case .inactive:
-        break;
+        if (_picture.isOutOfSight) unawaited(_comeBack());
       case .hidden || .paused || .detached:
         _picture.isOutOfSight = true;
     }
@@ -61,12 +64,15 @@ final class CameraWatch {
   Future<void> _comeBack() async {
     // Android closes a camera that another app takes, and iOS starts it again.
     final isClosed = _picture.isTaken && defaultTargetPlatform == .android;
-    if (!_picture.isOutOfSight && !isClosed) return;
+    if (_isAsking || !_picture.isOutOfSight && !isClosed) return;
+    _isAsking = true;
     final isFree =
         _picture.wish != .camera ||
         _picture.isTooLate ||
         await CallPhone.awaitCamera();
-    if (WidgetsBinding.instance.lifecycleState != .resumed) return;
+    _isAsking = false;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != .resumed && state != .inactive) return;
     if (!isFree && _picture.wish == .camera) _picture.giveUp();
     _picture.isOutOfSight = false;
     if (_picture.isTaken) _picture.captureAgain();

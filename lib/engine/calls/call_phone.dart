@@ -55,6 +55,11 @@ final class CallPhone {
   static Future<bool> awaitCamera() async =>
       await _channel.invokeMethod<bool>('awaitCamera') ?? true;
 
+  /// Lets WebRTC open the microphone. On Android it tries that once by itself,
+  /// maybe before the reader allowed it, and then never again.
+  static Future<void> prepareMicrophone() =>
+      _channel.invokeMethod('prepareMicrophone');
+
   final Calls _calls;
   Call? _call;
   bool _isMicrophoneTaken = false;
@@ -107,6 +112,11 @@ final class CallPhone {
               'isMicrophoneOn': call.sound.wish != null,
               'isCameraOn': call.picture.wish == .camera,
               'sharesScreen': call.picture.wish == .screen,
+              // The reader answers one question after the other.
+              'mayAsk':
+                  call.phase.value is CallRunning &&
+                  !call.sound.isUndecided &&
+                  !call.picture.isUndecided,
             })
           : _channel.invokeMethod('hide'),
     );
