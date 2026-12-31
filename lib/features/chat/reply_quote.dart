@@ -55,7 +55,12 @@ class ReplyQuote extends StatelessWidget {
                               style: text.labelMedium!.mono,
                             ),
                             OneLine(
-                              quotedText(message, l10n, scope),
+                              quotedText(
+                                message,
+                                l10n,
+                                scope,
+                                hasPicture: thumbnail != null,
+                              ),
                               style: text.bodySmall,
                             ),
                           ],
@@ -75,13 +80,19 @@ class ReplyQuote extends StatelessWidget {
   }
 }
 
-String quotedText(ChatMessage message, L10n l10n, ChatScope scope) {
+String quotedText(
+  ChatMessage message,
+  L10n l10n,
+  ChatScope scope, {
+  required bool hasPicture,
+}) {
   if (message.redacted != null) return l10n.chatDeleted;
+  final parsed = scope.parser.parse(message.text);
+  final said = hasPicture ? parsed.withoutLastLinks((_) => true) : parsed;
   return switch (message.encryption) {
     MessageEncryptionUnreadable() => l10n.chatEncryptedMessage,
     MessageEncryptionFile(:final file) => shownName(file.name),
-    null ||
-    MessageEncryptionEncrypted() ||
-    MessageEncryptionUnprotected() => scope.parser.parse(message.text).oneLine,
+    null || MessageEncryptionEncrypted() || MessageEncryptionUnprotected() =>
+      hasPicture && said.blocks.isEmpty ? l10n.mediaImage : said.oneLine,
   };
 }

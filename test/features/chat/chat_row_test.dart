@@ -157,6 +157,29 @@ void main() {
     expect(went, ['a', 'gone']);
   });
 
+  testWidgets('a reply to a picture says so instead of its address', (
+    tester,
+  ) async {
+    const address = 'https://example.org/sky.jpg';
+    await _show(
+      tester,
+      [
+        demoMessage('ada', address, msgid: 'a'),
+        demoMessage('iris', 'wow', replyTo: 'a'),
+        demoMessage('ada', 'last night $address', msgid: 'b'),
+        demoMessage('iris', 'where?', replyTo: 'b'),
+      ],
+      scope: demoScope(
+        people: demoPeople,
+        thumbnail: (_, _) => const SizedBox.shrink(),
+      ),
+    );
+    Finder quoted(String text) =>
+        find.descendant(of: find.byType(ReplyQuote), matching: find.text(text));
+    expect(quoted('Image'), findsOne);
+    expect(quoted('last night'), findsOne);
+  });
+
   testWidgets('an action starts with the name, before code as well', (
     tester,
   ) async {
