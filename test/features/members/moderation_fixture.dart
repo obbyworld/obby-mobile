@@ -37,7 +37,7 @@ ObbyEvent changed(ModelChange change) => ObbyEventModelChanged(change: change);
 
 /// A server that notes what we send. [answers] can change while it runs.
 final class Moderated {
-  new _();
+  new _(this._people);
 
   static Future<Moderated> start(
     WidgetTester tester, {
@@ -48,10 +48,10 @@ final class Moderated {
     String? account,
     List<NamedMode> offeredModes = const [],
   }) async {
-    final all = Moderated._();
+    final all = Moderated._(people ?? [...teaRoom]);
     all.session = (await serverWith(
       tester,
-      people ?? teaRoom,
+      all._people,
       isupport: isupport,
       targets: targets,
       caps: caps,
@@ -69,6 +69,8 @@ final class Moderated {
     all.sent.clear();
     return all;
   }
+
+  final List<Member> _people;
 
   /// Its bans, as long as [answers] says nothing of them.
   final List<String> bans = [];
@@ -97,6 +99,7 @@ final class Moderated {
     }
     return [
       ...answers.where((it) => it is! ObbyEventRawLine),
+      if (refusal == null) ..._happened(command),
       if (refusal == null)
         ObbyEventSendConfirmed(id: id)
       else
@@ -108,6 +111,31 @@ final class Moderated {
           ),
         ),
     ];
+  }
+
+  List<ObbyEvent> _happened(Command command) {
+    switch (command) {
+      case CommandKick(:final channel, :final nick):
+        _people.removeWhere((it) => it.person.nick == nick);
+        return [changed(ModelChangeMemberLeft(channel: channel, nick: nick))];
+      case CommandSetMode(:final target, :final modes, args: [final nick]):
+        final prefix = const {'o': '@', 'h': '%', 'v': '+'}[modes.substring(1)];
+        final place = _people.indexWhere((it) => it.person.nick == nick);
+        if (prefix == null || place < 0) return const [];
+        final Member(:person, :prefixes) = _people[place];
+        final others = prefixes.replaceAll(prefix, '');
+        _people[place] = member(
+          person,
+          modes[0] == '+' ? '$prefix$others' : others,
+        );
+        return [
+          changed(
+            ModelChangeMemberChanged(channel: target, member: _people[place]),
+          ),
+        ];
+      default:
+        return const [];
+    }
   }
 
   late final Session session;

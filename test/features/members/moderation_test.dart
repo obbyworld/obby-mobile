@@ -10,6 +10,7 @@ import 'package:obby_mobile/features/members/invite_links.dart';
 import 'package:obby_mobile/features/members/invite_sheet.dart';
 import 'package:obby_mobile/features/members/kick_sheet.dart';
 import 'package:obby_mobile/features/members/rank_sheet.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 
 import 'members_fixture.dart';
 import 'moderation_fixture.dart';
@@ -269,7 +270,7 @@ void main() {
     expect(find.text('The server refused: Not an operator'), findsOneWidget);
     server.answers = (_) => const [];
     await press(tester, find.text('Op'));
-    expect(find.textContaining('refused'), findsNothing);
+    expect(find.byType(FailureText), findsNothing);
     expect(
       [for (final it in server.sent.cast<CommandSetMode>()) it.modes],
       ['-v', '+o'],

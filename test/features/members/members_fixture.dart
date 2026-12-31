@@ -129,10 +129,11 @@ Future<void> openPane(
 /// Waits for what the session reads. The answers come in real time, and what
 /// waits for them goes on with the next frame.
 Future<void> settle(WidgetTester tester) async {
-  for (var turn = 0; turn < 5; turn++) {
+  for (var turn = 0; turn < 10; turn++) {
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
   }
+  await tester.pumpAndSettle();
 }

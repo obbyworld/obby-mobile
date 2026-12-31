@@ -124,17 +124,16 @@ extension Answers on Session {
           );
   }
 
-  /// Sends the command that [make] gives an id. A server that does not say how
-  /// it ended may refuse it in words alone, so there [hasHappened] decides.
+  /// Sends the command that [make] gives an id. A server may refuse it in words
+  /// alone, or without any, so [hasHappened] decides unless it said no.
   Future<Answer> _confirm(
     Command Function(int? id) make, {
     required List<String> about,
     required Future<bool> Function() hasHappened,
   }) async {
     final answer = await _ending(make, about);
-    return state.value.confirmsCommands
-        ? answer
-        : (worked: await hasHappened(), event: answer.event);
+    if (!answer.worked && answer.event != null) return answer;
+    return (worked: await hasHappened(), event: answer.event);
   }
 
   /// Sends a command, and waits until the server is done with it. It worked as

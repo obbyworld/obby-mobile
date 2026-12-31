@@ -87,6 +87,23 @@ void main() {
       ]);
     });
 
+    test('has not done what it refused, whatever others did', () async {
+      final (_, session) = await _opOfTea({
+        'KICK': (_) => [
+          ':bob!u@h NICK bobby',
+          ':irc.test 401 ada bob :No such nick',
+        ],
+        'TOPIC': (_) => [
+          ':eve!u@h TOPIC #tea :theirs',
+          ':irc.test 482 ada #tea :Not an operator',
+        ],
+      });
+      final kicked = await session.kick('#tea', 'bob');
+      expect((kicked.worked, _codeOf(kicked)), (false, '401'));
+      final topic = await session.setTopic('#tea', 'ours');
+      expect((topic.worked, _codeOf(topic)), (false, '482'));
+    });
+
     test('has given and taken a rank when they have it or not', () async {
       final (_, session) = await _opOfTea({
         'MODE #tea +v': (line) => [
@@ -159,6 +176,16 @@ void main() {
       expect(refused.values.single, isA<ObbyEventRawLine>());
     });
   });
+
+  test(
+    'a server that is done without a word has not kicked who is still here',
+    () async {
+      final (_, session) = await _opOfTea({
+        'KICK': (_) => [':irc.test ACK'],
+      }, offers: 'labeled-response batch');
+      expect((await session.kick('#tea', 'bob')).worked, isFalse);
+    },
+  );
 
   group('a list of bans', () {
     late List<String> list;
