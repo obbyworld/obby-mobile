@@ -106,6 +106,7 @@ void removeChannel(
 
 void renameChannel(
   ValueStore values,
+  Drafts drafts,
   String server,
   String from,
   String to, {
@@ -117,18 +118,21 @@ void renameChannel(
     for (final name in joined.value)
       if (fold(name) == before) to else name,
   ];
-  renameChat(values, server, before, fold(to));
+  renameChat(values, drafts, server, from, to, fold: fold);
 }
 
-/// Lets a chat keep its settings and its place in the lists. People change
-/// their nicks all the time, and most of them are on none of these.
+/// Lets a chat keep its settings, its draft and its place in the lists. People
+/// change their nicks all the time, and most of them are on none of these.
 void renameChat(
   ValueStore values,
+  Drafts drafts,
   String server,
-  CaseFolded from,
-  CaseFolded to,
-) {
-  values.renameChat(server, from, to);
+  String oldName,
+  String newName, {
+  required FoldName fold,
+}) {
+  drafts.renameChat(server, oldName, newName, fold: fold);
+  final (from, to) = (fold(oldName), fold(newName));
   final pinned = values.of(Setting.pinnedChats, server: server);
   if (pinned.value.contains(from)) {
     pinned.value = _replaced(pinned.value, from, to);

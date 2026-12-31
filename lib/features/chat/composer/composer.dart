@@ -61,14 +61,11 @@ class Composer extends StatefulWidget {
   State<Composer> createState() => _ComposerState();
 }
 
-/// What was said here is in the timeline, also when it failed. A command can
-/// say something in another chat, which then opens.
-typedef _Sent = ({
-  String text,
-  ChatMessage? answering,
-  bool isHere,
-  String? opens,
-});
+/// A command that says something to somebody else, whose chat then opens.
+typedef _Sent = ({String line, String? opens});
+
+/// Why the chat takes no messages.
+enum _Problem { notConnected, notInChannel, notWritable }
 
 class _ComposerState extends State<Composer> {
   static const _writingPause = Duration(seconds: 1);
@@ -93,7 +90,14 @@ class _ComposerState extends State<Composer> {
     texts: () => L10n.of(context),
   );
 
-  /// What we sent, until the engine says how that ended.
+  /// The part of the width that a reply takes next to the field.
+  static const double _widthOfReply = 0.4;
+
+  /// With less height than this, a reply above the field would leave no room
+  /// for the messages.
+  static const double _heightForReply = 200;
+
+  /// What we sent with a command, until the engine says how that ended.
   final Map<int, _Sent> _sent = {};
 
   /// Which of the sent texts is in the field.
@@ -119,12 +123,13 @@ class _ComposerState extends State<Composer> {
   late String _chat = widget.chat;
   Timer? _draftSoon;
 
-  /// The message that the draft replies to, until we have read it.
-  String? _repliesTo;
+  /// What we answer, also when we cannot show that message.
+  Answered? _answered;
 
   /// The last answer to whether a text of this chat may reach the disk.
   bool _isKept = false;
   TextDirection? _direction;
+  bool _isCommand = false;
 
   /// Why the last text came back, until the reader goes on.
   String? _notice;
@@ -134,10 +139,7 @@ class _ComposerState extends State<Composer> {
 
   Session get _session => widget.session;
 
-  late final Listenable _whatWeMaySend = Listenable.merge([
-    _session.state,
-    _session.targets,
-  ]);
+  late final ValueNotifier<_Problem?> _problem = ValueNotifier(_findProblem());
 
   @override
   void initState() {
@@ -145,9 +147,15 @@ class _ComposerState extends State<Composer> {
     final draft = _drafts.read(_session.server, _session.fold(_chat));
     _text.readRaw(draft.text);
     _direction = directionOfText(_text.text);
-    _text.addListener(_followDirection);
+    _isCommand = TypedCommand.read(_text.text) != null;
+    _answered = draft.answered;
+    _text.addListener(_onText);
     widget.answering.addListener(_onAnswering);
-    if (draft.replyTo case final msgid?) unawaited(_readAnswered(msgid));
+    _session.state.addListener(_onState);
+    _session.targets.addListener(_onState);
+    if (draft.answered?.msgid case final msgid?) {
+      unawaited(_findAnswered(msgid));
+    }
     _events = _session.events.expand((events) => events).listen(_onEvent);
     _lifecycle = AppLifecycleListener(onInactive: _keepDraft);
     _values.of(Setting.keepHistory).addListener(_onKeepingChanged);
@@ -166,6 +174,9 @@ class _ComposerState extends State<Composer> {
     _values.of(Setting.keepHistory).removeListener(_onKeepingChanged);
     unawaited(_events.cancel());
     widget.answering.removeListener(_onAnswering);
+    _session.state.removeListener(_onState);
+    _session.targets.removeListener(_onState);
+    _problem.dispose();
     _completion.dispose();
     _text.dispose();
     _focus.dispose();
@@ -175,18 +186,16 @@ class _ComposerState extends State<Composer> {
   void _onEvent(ObbyEvent event) {
     if (event case ObbyEventSendConfirmed(:final id)) {
       final sent = _sent.remove(id);
-      if (sent == null || sent.isHere) return;
+      if (sent == null) return;
       _forgetCommand();
       if (sent.opens case final chat?) _open(chat);
     } else if (event case ObbyEventSendFailed(:final id, :final reason)) {
-      if (_sent.remove(id) case final sent?) _onFailed(sent, reason);
-    } else if (event
-        case ObbyEventModelChanged(
-          change: ModelChangeNickChanged(:final from, :final to) ||
-              ModelChangeChannelRenamed(:final from, :final to),
-        )
-        when _session.fold(from) == _session.fold(_chat)) {
-      _follow(to);
+      if (_sent.remove(id) case final sent?) _onFailed(sent.line, reason);
+    } else if (event case ObbyEventModelChanged(
+      change: ModelChangeNickChanged(:final from, :final to) ||
+          ModelChangeChannelRenamed(:final from, :final to),
+    )) {
+      _onRenamed(from, to);
     } else if (event case ObbyEventEncryptionChanged(:final nick)
         when _session.fold(nick) == _session.fold(_chat)) {
       _onKeepingChanged();
@@ -202,13 +211,13 @@ class _ComposerState extends State<Composer> {
         when _ranCall != null) {
       _onCallRefused(reason);
     } else if (_ran case final line?) {
-      final notice = refusalOf(event, line, L10n.of(context));
-      if (notice == null) return;
-      _forgetCommand();
-      // A password does not come back on the screen, and a command does not mix
-      // with what was typed since.
-      final isDropped = canHoldSecret(line) || _text.text.isNotEmpty;
-      _takeBack(isDropped ? '' : line, null, notice);
+      switch (refusalOf(event, line, L10n.of(context))) {
+        case (:final reason, namesCommand: true):
+          _onRefused(line, reason);
+        case (:final reason, namesCommand: false):
+          setState(() => _notice = reason);
+        case null:
+      }
     }
   }
 
@@ -229,19 +238,26 @@ class _ComposerState extends State<Composer> {
     _keepDraft();
   }
 
-  void _onFailed(_Sent sent, SendFailure reason) {
-    if (!sent.isHere) _forgetCommand();
+  void _onFailed(String line, SendFailure reason) {
     final texts = L10n.of(context);
-    final notice = switch (reason) {
-      SendFailureWithheld(:final reason) => _noticeOf(reason),
-      _ when sent.isHere => null,
+    _onRefused(line, switch (reason) {
+      SendFailureWithheld(:final reason) => withheldReason(reason, texts),
       SendFailureRefused(:final text) => shownName(text),
       SendFailureMissingCapability() => texts.composerNotOffered,
       SendFailureInvalid() => texts.composerInvalid,
       SendFailureUnanswered() => texts.composerUnanswered,
       SendFailureDisconnected() => texts.composerNotConnected,
-    };
-    if (notice != null) _takeBack(sent.text, sent.answering, notice);
+    });
+  }
+
+  void _onRefused(String line, String reason) {
+    _forgetCommand();
+    setState(() => _notice = reason);
+    // A password does not come back on the screen, and a command does not mix
+    // with what was typed since.
+    if (_text.text.isNotEmpty || canHoldSecret(line)) return;
+    _text.readRaw(line);
+    _keepDraft();
   }
 
   /// Whoever writes already stays here.
@@ -257,61 +273,112 @@ class _ComposerState extends State<Composer> {
     _joining = null;
   }
 
-  /// Null when the message may have arrived, so the reader has to decide on it
-  /// in the chat.
-  String? _noticeOf(WithheldReason reason) {
-    final texts = L10n.of(context);
-    return switch (reason) {
-      .notReady => texts.composerWithheldNotReady,
-      .keyChanged => texts.composerWithheldKeyChanged,
-      .keysUnavailable => texts.composerWithheldKeysUnavailable,
-      .tooLong || .notEncryptable => texts.composerWithheldNotEncryptable,
-      .unconfirmed => null,
-    };
-  }
-
-  void _takeBack(String text, ChatMessage? answering, String notice) {
-    if (text.isNotEmpty) {
-      _text.readRaw([text, if (_text.text.isNotEmpty) _raw].join('\n'));
+  /// The drafts have moved by now. Another chat can have had one under our new
+  /// name, which then comes before our text.
+  void _onRenamed(String from, String to) {
+    if (_session.fold(from) == _session.fold(_chat)) {
+      _chat = _completion.chat = to;
+      _onState();
     }
-    widget.answering.value ??= answering;
-    setState(() => _notice = notice);
-    _keepDraft();
-  }
-
-  void _follow(String newName) {
-    _saveDraft(const Draft());
-    setState(() => _chat = _completion.chat = newName);
-    _keepDraft();
+    final chat = _session.fold(_chat);
+    final draft = _drafts.read(_session.server, chat);
+    if (draft.text != _draft.text) {
+      if (_call != null) _cancelCall();
+      final TextEditingValue(text: typed, selection: caret) = _text.value;
+      _text.readRaw(draft.text);
+      final added = _text.text.length - typed.length;
+      final start = _text.text.endsWith(typed) ? added : 0;
+      if (caret.isValid) {
+        _text.selection = TextSelection(
+          baseOffset: caret.baseOffset + start,
+          extentOffset: caret.extentOffset + start,
+        );
+      }
+    }
+    setState(() => _answered = draft.answered);
+    if (_session.fold(to) == chat) _keepDraft();
   }
 
   /// The text with the codes of its styles, as it is sent, kept and recalled.
   String get _raw => _text.raw(plainUntil: TypedCommand.endOfName(_text.text));
 
-  void _followDirection() {
+  void _onText() {
+    _holdDraft();
     final direction = directionOfText(_text.text);
-    if (direction != _direction) setState(() => _direction = direction);
+    final isCommand = TypedCommand.read(_text.text) != null;
+    if (direction == _direction && isCommand == _isCommand) return;
+    if (isCommand != _isCommand) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reconnect());
+    }
+    setState(() {
+      _direction = direction;
+      _isCommand = isCommand;
+    });
+  }
+
+  /// An open keyboard goes on as it was opened, so we open it again when the
+  /// words it may correct and learn change.
+  void _reconnect() {
+    if (!mounted || !_focus.hasFocus) return;
+    final field = _focus.context!.findAncestorStateOfType<EditableTextState>()!
+      // This also takes the focus, which we ask back before it is gone.
+      ..connectionClosed();
+    _focus.requestFocus();
+    field.requestKeyboard();
   }
 
   void _onAnswering() {
-    final msgid = widget.answering.value?.msgid;
-    // A chat that opens with a draft leaves the keyboard closed.
-    if (msgid != null && msgid != _repliesTo) _focus.requestFocus();
-    _repliesTo = null;
+    final message = widget.answering.value;
+    final msgid = message?.msgid;
+    // The draft says who reads the answer, by the nick they have now.
+    if (msgid != null && msgid == _answered?.msgid) return;
+    setState(
+      () => _answered = message == null
+          ? null
+          : (
+              msgid: msgid,
+              readers: message.context != null && !message.own
+                  ? message.sender
+                  : message.recipient,
+              isWhisper: message.context != null,
+            ),
+    );
+    _holdDraft();
+    if (message != null) _focus.requestFocus();
   }
 
-  Future<void> _readAnswered(String msgid) async {
-    _repliesTo = msgid;
+  Future<void> _findAnswered(String msgid) async {
     final timeline = _session.timelineOf(_chat);
     final place = await timeline.placeOf(msgid);
     final window = place == null
         ? null
         : await timeline.around(place, limit: 2);
-    if (!mounted || _repliesTo != msgid) return;
-    widget.answering.value = window?.messages
+    final answered = _answered;
+    if (!mounted ||
+        answered?.msgid != msgid ||
+        widget.answering.value != null) {
+      return;
+    }
+    final found = window?.messages
         .map((it) => it.message)
         .firstWhereOrNull((it) => it.msgid == msgid);
-    _repliesTo = null;
+    if (found != null) {
+      setState(() => widget.answering.value = found);
+      return;
+    }
+    final (msgid: _, :readers, :isWhisper) = answered!;
+    setState(
+      () => _answered = readers == null
+          ? null
+          : (msgid: null, readers: readers, isWhisper: isWhisper),
+    );
+    _holdDraft();
+  }
+
+  void _cancelAnswer() {
+    setState(() => _answered = null);
+    widget.answering.value = null;
+    _holdDraft();
   }
 
   void _onChanged(String text) {
@@ -348,40 +415,38 @@ class _ComposerState extends State<Composer> {
       _isMessage(text) || (TypedCommand.read(text)?.name.isNotEmpty ?? false);
 
   void _sayTyping(TypingState state) {
-    if (_problem == null && _values.of(Setting.sendTyping).value) {
+    if (_problem.value == null && _values.of(Setting.sendTyping).value) {
       _session.send(CommandSetTyping(target: _chat, state: state));
     }
   }
 
   bool get _isConnected => _session.state.value.phase == .registered;
 
-  /// Why the chat takes no messages now, or null when it does.
-  String? get _problem {
-    final texts = L10n.of(context);
-    if (!_isConnected) return texts.composerNotConnected;
+  void _onState() => _problem.value = _findProblem();
+
+  /// Null when the chat takes messages.
+  _Problem? _findProblem() {
+    if (!_isConnected) return .notConnected;
+    if (!_session.isChannel(_chat)) return null;
     final key = _session.fold(_chat);
-    final isIn =
-        !_isChannel(_chat) ||
-        _session.targets.value.any(
-          (it) => it.memberCount > 0 && _session.fold(it.name) == key,
-        );
-    if (!isIn) return texts.composerNotInChannel;
-    final mayWrite = _session.targets.value.every(
-      (it) => it.mayWrite || _session.fold(it.name) != key,
+    final channel = _session.targets.value.firstWhereOrNull(
+      (it) => _session.fold(it.name) == key,
     );
-    return mayWrite ? null : texts.composerNotWritable;
+    if (channel == null || channel.memberCount == 0) return .notInChannel;
+    return channel.mayWrite ? null : .notWritable;
   }
 
-  bool _isChannel(String name) => _values
-      .of(Setting.channelPrefixes, server: _session.server)
-      .value
-      .split('')
-      .any(name.startsWith);
+  String? _sayProblem(BuildContext context) => switch (_problem.value) {
+    .notConnected => L10n.of(context).composerNotConnected,
+    .notInChannel => L10n.of(context).composerNotInChannel,
+    .notWritable => L10n.of(context).composerNotWritable,
+    null => null,
+  };
 
-  Draft get _draft => Draft(
-    text: _call?.line ?? _raw,
-    replyTo: widget.answering.value?.msgid ?? _repliesTo,
-  );
+  Draft get _draft => Draft(text: _call?.line ?? _raw, answered: _answered);
+
+  void _holdDraft() =>
+      _drafts.hold(_session.server, _session.fold(_chat), _draft);
 
   void _keepDraft() {
     _draftSoon?.cancel();
@@ -424,7 +489,11 @@ class _ComposerState extends State<Composer> {
     if (call.takesPassword) _forgetTyped();
     _completion.close();
     _typing.end();
+    for (final field in call.fields.values) {
+      field.text.addListener(_holdDraft);
+    }
     setState(() => _call = call);
+    _holdDraft();
     _dropNotice();
   }
 
@@ -462,9 +531,9 @@ class _ComposerState extends State<Composer> {
     final before = _text;
     final text = StyledText()
       ..value = before.value
-      ..addListener(_followDirection);
+      ..addListener(_onText);
     before
-      ..removeListener(_followDirection)
+      ..removeListener(_onText)
       ..addListener(() => text.value = before.value);
     _completion.follow(text);
     setState(() => _text = text);
@@ -481,38 +550,38 @@ class _ComposerState extends State<Composer> {
     }
     final (:commands, :missing) = offered != null
         ? (commands: [BotCall(offered).toCommand(_chat)], missing: null)
-        : command?.resolve(chat: _chat, isChannel: _isChannel, say: _say) ??
+        : command?.resolve(
+                chat: _chat,
+                isChannel: _session.isChannel,
+                say: _say,
+              ) ??
               (commands: [_say(text, .message)], missing: null);
     if (missing != null) {
       setState(() => _notice = _noticeOfMissing(missing, '/${command!.name}'));
       return;
     }
     final saysHere = command == null || command.name == 'me';
-    if (_problem != null && (saysHere || !_isConnected)) {
+    final problem = _problem.value;
+    if (problem == .notConnected || saysHere && problem != null) {
       setState(() => _isHeld = true);
       return;
     }
     if (!saysHere) _awaitAnswer(text, commands);
     for (final command in commands) {
-      if (command is CommandSend) {
-        _sent[command.id] = (
-          text: text,
-          answering: saysHere ? widget.answering.value : null,
-          isHere: saysHere,
-          opens: saysHere || command.context != null ? null : command.target,
-        );
+      if (command case CommandSend(:final id, :final target, :final context)
+          when !saysHere) {
+        _sent[id] = (line: text, opens: context == null ? target : null);
       }
       _session.send(command);
     }
     if (saysHere) {
-      widget.answering.value = null;
+      _cancelAnswer();
       if (_session.state.value.me.away != null) {
         _session.send(const CommandSetAway());
       }
     }
-    SentTexts.add(_session, _chat, text);
     _text.clear();
-    if (canHoldSecret(text)) _forgetTyped();
+    canHoldSecret(text) ? _forgetTyped() : SentTexts.add(_session, _chat, text);
     _typing.end();
     _dropNotice();
     _keepDraft();
@@ -520,21 +589,16 @@ class _ComposerState extends State<Composer> {
 
   /// Who reads what we say. An answer to a message that only some people read
   /// goes to the same people.
-  String get _readers => switch (widget.answering.value) {
-    ChatMessage(context: != null, own: false, :final sender) => sender,
-    final message => message?.recipient ?? _chat,
-  };
+  String get _readers => _answered?.readers ?? _chat;
 
   CommandSend _say(String text, SendKind kind) => CommandSend(
     id: Session.newId(),
     target: _readers,
     text: text,
     kind: kind,
-    context: widget.answering.value?.context,
+    context: _answered?.isWhisper ?? false ? _chat : null,
     // The engine refuses a reply that the server cannot carry.
-    replyTo: _session.state.value.can.reply
-        ? widget.answering.value?.msgid
-        : null,
+    replyTo: _session.state.value.can.reply ? _answered?.msgid : null,
   );
 
   void _awaitAnswer(String text, List<Command> commands) {
@@ -565,8 +629,8 @@ class _ComposerState extends State<Composer> {
       if (event is KeyDownEvent) _send();
       return .handled;
     }
-    if (event.logicalKey == .escape && widget.answering.value != null) {
-      widget.answering.value = null;
+    if (event.logicalKey == .escape && _answered != null) {
+      _cancelAnswer();
       return .handled;
     }
     return .ignored;
@@ -714,104 +778,146 @@ class _ComposerState extends State<Composer> {
           color: ObbyColors.of(context).raised,
           borderRadius: BorderRadius.circular(ObbyRadius.panel),
           child: LayoutBuilder(
-            builder: (context, constraints) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    reverse: true,
-                    child: ListenableBuilder(
-                      listenable: _whatWeMaySend,
-                      builder: (context, _) => _buildAbove(context),
-                    ),
-                  ),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: max(
-                      kMinInteractiveDimension,
-                      constraints.maxHeight * _mostForText,
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: switch (_call) {
-                          null => _buildField(context),
-                          final call when call.canBePrivate => _buildPrivacy(
-                            call,
-                          ),
-                          _ => const SizedBox.shrink(),
-                        },
+            builder: (context, constraints) {
+              final hasRoom = constraints.maxHeight >= _heightForReply;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      reverse: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildNotice(),
+                          if (hasRoom && _answered != null)
+                            _buildAnswered(
+                              const EdgeInsets.fromLTRB(4, 4, 0, 0),
+                            ),
+                          if (_call case final call?)
+                            BotForm(
+                              call,
+                              session: _session,
+                              chat: _chat,
+                              onRun: _runCall,
+                              onCancel: _cancelCall,
+                            ),
+                        ],
                       ),
-                      if (_call == null) _buildEmojiButton(context),
-                      _buildSendButton(context),
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: max(
+                        kMinInteractiveDimension,
+                        constraints.maxHeight * _mostForText,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (!hasRoom && _answered != null)
+                          SizedBox(
+                            width: constraints.maxWidth * _widthOfReply,
+                            child: SingleChildScrollView(
+                              child: _buildAnswered(
+                                const EdgeInsets.fromLTRB(4, 2, 0, 2),
+                              ),
+                            ),
+                          ),
+                        // It stays the same field when a reply comes before it.
+                        Expanded(
+                          key: const ValueKey('field'),
+                          child: switch (_call) {
+                            null => _buildField(context),
+                            final call when call.canBePrivate => _buildPrivacy(
+                              call,
+                            ),
+                            _ => const SizedBox.shrink(),
+                          },
+                        ),
+                        if (_call == null) _buildEmojiButton(context),
+                        _buildSendButton(context),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
     ),
   );
 
-  Widget _buildAbove(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (_notice ?? (_isHeld ? _problem : null) case final notice?)
-        _buildNotice(context, notice),
-      ValueListenableBuilder(
-        valueListenable: widget.answering,
-        builder: (context, message, _) => message == null
-            ? const SizedBox.shrink()
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
-                child: Row(
-                  children: [
-                    Expanded(child: widget.quote(message)),
-                    IconButton(
-                      tooltip: L10n.of(context).composerCancelReply,
-                      color: ObbyColors.of(context).muted,
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => widget.answering.value = null,
-                    ),
-                  ],
+  Widget _buildAnswered(EdgeInsets padding) {
+    final texts = L10n.of(context);
+    final name = shownName(_readers);
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          Expanded(
+            child: switch (widget.answering.value) {
+              final message? => widget.quote(message),
+              null => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  _answered!.isWhisper
+                      ? texts.chatWhisperTo(name)
+                      : texts.composerMessage(name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
+            },
+          ),
+          IconButton(
+            tooltip: texts.composerCancelReply,
+            color: ObbyColors.of(context).muted,
+            icon: const Icon(Icons.close_rounded),
+            onPressed: _cancelAnswer,
+          ),
+        ],
       ),
-      if (_call case final call?)
-        BotForm(
-          call,
-          session: _session,
-          chat: _chat,
-          onRun: _runCall,
-          onCancel: _cancelCall,
-        ),
-    ],
+    );
+  }
+
+  Widget _buildNotice() => ValueListenableBuilder(
+    valueListenable: _problem,
+    builder: (context, _, _) =>
+        switch (_notice ?? (_isHeld ? _sayProblem(context) : null)) {
+          null => const SizedBox.shrink(),
+          final notice => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                notice,
+                style: Theme.of(context).textTheme.bodySmall!
+                    .copyWith(color: ObbyColors.of(context).danger),
+              ),
+            ),
+          ),
+        },
   );
 
-  Widget _buildNotice(BuildContext context, String notice) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-    child: Semantics(
-      liveRegion: true,
-      child: Text(
-        notice,
-        style: Theme.of(context).textTheme.bodySmall!
-            .copyWith(color: ObbyColors.of(context).danger),
-      ),
-    ),
-  );
+  /// Whether the keyboard may correct and learn the words. A command can hold a
+  /// password.
+  bool get _helps => !_isCommand && !isService(_chat);
 
   Widget _buildField(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      _whatWeMaySend,
+      _problem,
       _values.of(Setting.multilineInput),
-      widget.answering,
     ]),
     builder: (context, _) => TextField(
+      autocorrect: _helps,
+      enableSuggestions: _helps,
+      enableIMEPersonalizedLearning: _helps,
+      smartDashesType: _helps ? .enabled : .disabled,
+      smartQuotesType: _helps ? .enabled : .disabled,
       controller: _text,
       focusNode: _focus,
       minLines: 1,
@@ -834,7 +940,8 @@ class _ComposerState extends State<Composer> {
           bottom: _textPadding,
         ),
         hintText:
-            _problem ?? L10n.of(context).composerMessage(shownName(_readers)),
+            _sayProblem(context) ??
+            L10n.of(context).composerMessage(shownName(_readers)),
         hintMaxLines: 1,
         hintStyle: TextStyle(color: ObbyColors.of(context).muted),
       ),

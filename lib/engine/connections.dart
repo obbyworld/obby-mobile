@@ -77,6 +77,7 @@ final class Connections {
       _worker.send,
       values: _values,
       secrets: _secrets,
+      drafts: _drafts,
       disk: _disk,
       memory: _memory,
     );

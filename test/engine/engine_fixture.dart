@@ -121,6 +121,9 @@ final class Phone {
   bool get keysAreChanging =>
       values.of(Setting.keysMark, server: 'one').value.isNotEmpty;
 
+  Drafts openDrafts() =>
+      Drafts.open(values, Directory('${folder.path}/attachments'));
+
   /// From now on no change of the settings can be written.
   void fillDisk() => _blocker.createSync();
   void emptyDisk() => _blocker.deleteSync();
@@ -132,7 +135,7 @@ final class Phone {
   Future<Connections> connect() async => _connections = await Connections.start(
     values: values,
     secrets: secrets,
-    drafts: Drafts.open(values, Directory('${folder.path}/attachments')),
+    drafts: openDrafts(),
     disk: disk,
     memory: memory,
     networkChanges: networkChanges.stream,

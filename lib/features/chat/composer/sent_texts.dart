@@ -6,7 +6,6 @@ import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 /// never reaches the disk.
 final class SentTexts {
   static const _most = 100;
-  static final _services = RegExp(r'serv(?:@|$)', caseSensitive: false);
 
   /// It goes when the server is forgotten.
   static final Expando<Map<CaseFolded, List<String>>> _all = Expando();
@@ -14,13 +13,10 @@ final class SentTexts {
   static List<String> of(Session session, String chat) =>
       (_all[session] ??= {})[session.fold(chat)] ??= [];
 
+  /// Give it no text that can hold a secret.
   static void add(Session session, String chat, String text) {
     final sent = of(session, chat);
-    if (sent.firstOrNull == text ||
-        canHoldSecret(text) ||
-        _services.hasMatch(chat)) {
-      return;
-    }
+    if (sent.firstOrNull == text || isService(chat)) return;
     sent.insert(0, text);
     if (sent.length > _most) sent.removeLast();
   }

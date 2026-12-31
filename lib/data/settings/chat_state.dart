@@ -31,38 +31,59 @@ final class ScrollPosition {
   };
 }
 
+/// Which message a text answers, and who alone reads that answer. The message
+/// has no msgid on some servers, and `readers` is null when everybody in the
+/// chat reads it.
+typedef Answered = ({String? msgid, String? readers, bool isWhisper});
+
 /// What the reader wrote in a chat and has not sent.
 @immutable
 final class Draft {
-  const new({this.text = '', this.replyTo, this.attachments = const []});
+  const new({this.text = '', this.answered, this.attachments = const []});
 
   final String text;
-
-  /// The msgid of the message it answers.
-  final String? replyTo;
+  final Answered? answered;
 
   /// What `Drafts.attach` returned for each file.
   final List<String> attachments;
 
-  bool get isEmpty => text.isEmpty && replyTo == null && attachments.isEmpty;
+  bool get isEmpty => text.isEmpty && answered == null && attachments.isEmpty;
 
   static Draft? fromJson(Object? json) => switch (json) {
     {
       'text': final String text,
-      'reply_to': final String? replyTo,
+      'answered': final Object? answered,
       'attachments': final List<Object?> attachments,
-    } =>
+    }
+        when answered == null || _answeredOf(answered) != null =>
       Draft(
         text: text,
-        replyTo: replyTo,
+        answered: _answeredOf(answered),
         attachments: List.unmodifiable(attachments.whereType<String>()),
       ),
     _ => null,
   };
 
+  static Answered? _answeredOf(Object? json) => switch (json) {
+    {
+      'msgid': final String? msgid,
+      'readers': final String? readers,
+      'is_whisper': final bool isWhisper,
+    } =>
+      (msgid: msgid, readers: readers, isWhisper: isWhisper),
+    _ => null,
+  };
+
   Map<String, Object?> toJson() => {
     'text': text,
-    'reply_to': replyTo,
+    'answered': switch (answered) {
+      (:final msgid, :final readers, :final isWhisper) => {
+        'msgid': msgid,
+        'readers': readers,
+        'is_whisper': isWhisper,
+      },
+      null => null,
+    },
     'attachments': attachments,
   };
 }

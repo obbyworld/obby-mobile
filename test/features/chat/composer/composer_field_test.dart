@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/chat/composer/composer.dart';
 
 import 'composer_fixture.dart';
 
@@ -212,6 +213,27 @@ void main() {
     expect(tester.getRect(it.field).bottom, lessThanOrEqualTo(104));
   });
 
+  testWidgets('a reply leaves room for a message in landscape', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    // A phone of 360 without its header and with a keyboard of 180.
+    const size = Size(800, 304);
+    await it.show(size: size);
+    it.answering.value = messageOf('bob', 'a question');
+    await tester.pump();
+    await it.keyboardSays('hel');
+    final before = tester.getRect(it.field);
+    await it.show(size: size, keyboard: 180);
+    expect(find.text('a question'), findsOne);
+    expect(tester.getRect(find.byType(Composer)).top, greaterThan(50));
+    expect(tester.getRect(it.field).left, greaterThan(before.left));
+    expect(tester.testTextInput.isVisible, isTrue);
+    await it.keyboardSays('hello');
+    expect(it.text, 'hello');
+    await tester.tap(find.byTooltip('Cancel reply'));
+    await tester.pump();
+    expect(find.text('a question'), findsNothing);
+  });
+
   group('the draft', () {
     testWidgets('stays with its own chat', (tester) async {
       final it = await ComposerFixture.start(tester);
@@ -325,6 +347,7 @@ void main() {
       await it.show();
       await it.focus();
       await it.keyboardSays('hello');
+      it.drafts.forgetServer(server);
       unawaited(it.values.forgetServer(server));
       await tester.pumpWidget(const SizedBox());
       expect(await onDisk(it, '#garden'), isEmpty);
@@ -336,69 +359,55 @@ void main() {
       await it.show(chat: 'bob');
       await it.focus();
       await it.keyboardSays('hi');
-      await it.tell(
-        const ObbyEventModelChanged(
-          change: ModelChangeNickChanged(from: 'Bob', to: 'robert'),
-        ),
-      );
+      await it.rename('Bob', 'robert');
       await it.show(chat: 'robert');
       expect(it.text, 'hi');
       expect(it.drafts.read(server, 'bob').isEmpty, isTrue);
     });
   });
 
-  group('a message the engine withheld', () {
-    Future<int> send(ComposerFixture it, WidgetTester tester) async {
-      await it.show(chat: 'bob');
-      await it.focus();
+  testWidgets('a message that failed stays in the chat', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show(chat: 'bob');
+    await it.focus();
+    for (final reason in const [
+      SendFailureWithheld(reason: .notReady),
+      SendFailureWithheld(reason: .unconfirmed),
+      SendFailureDisconnected(),
+    ]) {
       await it.keyboardSays('a secret');
       await tester.tap(it.sendButton);
-      await tester.pump();
-      return it.sent.single.id;
-    }
-
-    ObbyEventSendFailed withheld(int id, WithheldReason reason) =>
-        ObbyEventSendFailed(
-          id: id,
-          reason: SendFailureWithheld(reason: reason),
-        );
-
-    testWidgets('comes back with the reason', (tester) async {
-      final it = await ComposerFixture.start(tester);
-      final id = await send(it, tester);
-      await it.tell(withheld(id, .notReady));
-      expect(it.text, 'a secret');
-      expect(find.textContaining("encryption isn't active yet"), findsOne);
-      await it.keyboardSays('a secret!');
-      expect(find.textContaining("encryption isn't active yet"), findsNothing);
-      expect(it.sent, hasLength(1));
-    });
-
-    testWidgets('comes back before what was typed since', (tester) async {
-      final it = await ComposerFixture.start(tester);
-      final id = await send(it, tester);
       await it.keyboardSays('and more');
-      await it.tell(withheld(id, .keyChanged));
-      expect(it.text, 'a secret\nand more');
-    });
+      await it.tell(ObbyEventSendFailed(id: it.sent.last.id, reason: reason));
+      expect(it.text, 'and more');
+    }
+  });
 
-    testWidgets('stays in the chat when it may have arrived', (tester) async {
-      final it = await ComposerFixture.start(tester);
-      final id = await send(it, tester);
-      await it.tell(withheld(id, .unconfirmed));
-      expect(it.text, isEmpty);
-    });
-
-    testWidgets('stays in the chat when it failed for another reason', (
-      tester,
-    ) async {
-      final it = await ComposerFixture.start(tester);
-      final id = await send(it, tester);
-      await it.tell(
-        ObbyEventSendFailed(id: id, reason: const SendFailureDisconnected()),
-      );
-      expect(it.text, isEmpty);
-    });
+  testWidgets('the keyboard learns and corrects no command', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show();
+    await it.focus();
+    List<Object?> help() => [
+      for (final key in [
+        'autocorrect',
+        'enableSuggestions',
+        'enableIMEPersonalizedLearning',
+      ])
+        tester.testTextInput.setClientArgs![key],
+    ];
+    expect(help(), [true, true, true]);
+    await it.keyboardSays('/');
+    await tester.pump();
+    expect(help(), [false, false, false]);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await it.keyboardSays('/oper ada hunter2');
+    expect(it.text, '/oper ada hunter2');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(help(), [true, true, true]);
+    await it.show(chat: 'NickServ');
+    await it.focus();
+    expect(help(), [false, false, false]);
   });
 
   group('a reply', () {

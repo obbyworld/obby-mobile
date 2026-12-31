@@ -41,7 +41,11 @@ void main() {
     drafts.write(
       'home',
       '#general',
-      Draft(text: 'look', replyTo: 'a', attachments: [attachment]),
+      Draft(
+        text: 'look',
+        answered: (msgid: 'a', readers: 'bob', isWhisper: true),
+        attachments: [attachment],
+      ),
       isKept: true,
     );
     await values.file.save();
@@ -49,7 +53,7 @@ void main() {
     reopen();
     final draft = drafts.read('home', '#general');
     expect(draft.text, 'look');
-    expect(draft.replyTo, 'a');
+    expect(draft.answered, (msgid: 'a', readers: 'bob', isWhisper: true));
     final file = drafts.fileOf(draft.attachments.single);
     expect(file.path, endsWith('/cat.png'));
     expect(file.readAsStringSync(), 'content of cat.png');
@@ -79,6 +83,70 @@ void main() {
     expect(isOnDisk('words'), isFalse);
     expect(isOnDisk('content of'), isFalse);
     expect(source.existsSync(), isTrue);
+  });
+
+  group('a new name', () {
+    const Answered toAll = (msgid: 'a', readers: null, isWhisper: false);
+    const Answered toCarol = (msgid: 'b', readers: 'carol', isWhisper: true);
+
+    void rename(String from, String to) =>
+        drafts.renameChat('home', from, to, fold: (name) => name.toLowerCase());
+
+    for (final (first, second) in [(toAll, toCarol), (toCarol, toAll)]) {
+      test('keeps two drafts as private as one, first: $first', () {
+        for (final (chat, answered) in [('#new', first), ('#old', second)]) {
+          drafts.write(
+            'home',
+            chat,
+            Draft(text: chat, answered: answered),
+            isKept: true,
+          );
+        }
+        rename('#old', '#new');
+        final draft = drafts.read('home', '#new');
+        expect(draft.text, '#new\n#old');
+        expect(draft.answered, toCarol);
+      });
+    }
+
+    for (final (written, there, both) in [
+      ('new', 'old', 'old\nnew'),
+      ('/oper ada x', 'old', '/oper ada x\nold'),
+      ('new', '/msg carol x', 'new'),
+      ('/msg carol x', '/oper ada x', '/msg carol x'),
+      ('', '/oper ada x', '/oper ada x'),
+    ]) {
+      for (final (now, before) in [('#new', '#old'), ('#old', '#new')]) {
+        test('joins $written in $now with $there', () {
+          drafts
+            ..hold('home', before, Draft(text: there))
+            ..hold('home', now, Draft(text: written));
+          rename('#old', '#new');
+          expect(drafts.read('home', '#new').text, both);
+          expect(drafts.read('home', '#old').isEmpty, isTrue);
+        });
+      }
+    }
+
+    test('reaches the answers in the other chats of the server', () {
+      for (final (server, chat) in [('home', '#tea'), ('work', '#tea')]) {
+        drafts.write(
+          server,
+          chat,
+          const Draft(text: 'psst', answered: toCarol),
+          isKept: true,
+        );
+      }
+      rename('Carol', 'Dave');
+      expect(drafts.read('home', '#tea').answered?.readers, 'Dave');
+      expect(drafts.read('work', '#tea').answered?.readers, 'carol');
+    });
+
+    test('in other letters only keeps the draft', () {
+      drafts.write('home', '#tea', const Draft(text: 'hi'), isKept: true);
+      rename('#tea', '#Tea');
+      expect(drafts.read('home', '#tea').text, 'hi');
+    });
   });
 
   test('copies that no draft uses are deleted at the next start', () async {

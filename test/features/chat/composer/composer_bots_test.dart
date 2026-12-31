@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/features/chat/composer/bot_form.dart';
 
 import 'composer_fixture.dart';
@@ -377,6 +378,33 @@ void main() {
       await it.show(chat: 'bob');
       await it.show();
       expect(it.text, '/roll 20 luck');
+    });
+
+    testWidgets('stays open when its chat gets a new name', (tester) async {
+      final it = await _start(tester);
+      await it.says('/roll 20');
+      await tester.enterText(_fields.at(1), 'luck');
+      await it.renameChannel('#garden', '#park');
+      expect(_fields, findsNWidgets(3));
+      expect(it.drafts.read(server, '#park').text, '/roll 20 luck');
+      await tester.tap(it.sendButton);
+      expect(it.runs.single['target'], '#park');
+      expect(it.runs.single['options'], {'sides': '20', 'note': 'luck'});
+      await tester.pumpAndSettle();
+      expect(it.text, isEmpty);
+    });
+
+    testWidgets('gives way to a text that waits under the new name', (
+      tester,
+    ) async {
+      final it = await _start(tester);
+      it.drafts.hold(server, '#park', const Draft(text: 'before'));
+      await it.says('/roll 20 luck');
+      await it.renameChannel('#garden', '#park');
+      await tester.pumpAndSettle();
+      expect(_fields, findsNothing);
+      expect(it.text, '/roll 20 luck\nbefore');
+      expect(it.drafts.read(server, '#park').text, it.text);
     });
 
     testWidgets('waits for the connection', (tester) async {

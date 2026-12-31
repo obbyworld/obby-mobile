@@ -237,6 +237,52 @@ void main() {
       expect(it.text, isEmpty);
     });
 
+    testWidgets('of another name leaves the command gone', (tester) async {
+      final it = await _start(tester);
+      await it.run(tester, '/topic #garden Welcome');
+      await it.tell(
+        ObbyEventRawLine(message: _line('401', ['ada', 'zed', 'No such nick'])),
+      );
+      expect(it.text, isEmpty);
+      expect(find.text('zed: No such nick'), findsOne);
+      await it.tell(
+        ObbyEventRawLine(
+          message: _line('482', ['ada', '#Garden', 'Not an operator']),
+        ),
+      );
+      expect(it.text, '/topic #garden Welcome');
+    });
+
+    testWidgets('of a private message leaves what we typed since', (
+      tester,
+    ) async {
+      final it = await _start(tester);
+      await it.run(tester, '/msg bob hi');
+      await it.keyboardSays('hello channel');
+      await it.tell(
+        ObbyEventSendFailed(
+          id: it.sent.single.id,
+          reason: const SendFailureUnanswered(),
+        ),
+      );
+      expect(it.text, 'hello channel');
+    });
+
+    testWidgets('of a message with a password never brings it back', (
+      tester,
+    ) async {
+      final it = await _start(tester);
+      await it.run(tester, '/msg NickServ identify hunter2');
+      await it.tell(
+        ObbyEventSendFailed(
+          id: it.sent.single.id,
+          reason: const SendFailureRefused(code: '401', text: 'No such nick'),
+        ),
+      );
+      expect(find.text('No such nick'), findsOne);
+      expect(it.text, isEmpty);
+    });
+
     testWidgets('of something else is not ours', (tester) async {
       final it = await _start(tester);
       await it.run(tester, '/nick bob');
@@ -325,9 +371,20 @@ void main() {
       '/authserv auth ada x',
       '/quote OPER ada x',
       '/join #garden key',
+      '/j #garden key',
+      '/mode #garden +k key',
+      '/samode #garden +k key',
+      '/vhost me x',
+      '/verify ada 123456',
+      '/2fa disable totp 123456',
+      '/msg q newpass a b',
+      '/msg *sasl set me x',
+      '/nick ada x',
+      '/whisper NickServ x',
       'identify x',
       'nickserv identify x',
       'hello\n/oper ada x',
+      'hello\n/2fa disable x',
     ]) {
       expect(canHoldSecret(line), isTrue, reason: line);
     }
@@ -335,6 +392,11 @@ void main() {
       '/join #garden',
       '/msg bob hello',
       '/me passes the salt',
+      '/topic #garden new beans',
+      '/part #garden see you',
+      '/nick ada',
+      '/away at lunch',
+      '/back',
       'we observe birds',
       'hello',
     ]) {

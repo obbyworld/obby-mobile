@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/styled_text.dart';
@@ -109,20 +111,42 @@ final class TypedCommand {
     missing: null,
   );
 
+  bool get _isHarmless => switch ((name, rest.split(_space))) {
+    ('me' || 'topic' || 'part' || 'away' || 'back', _) => true,
+    ('join' || 'nick', final words) => words.length == 1,
+    ('msg' || 'whisper', [final targets, ...]) =>
+      !targets.split(',').any(isService),
+    _ => false,
+  };
+
   static String? _oneLine(String text) =>
       text.isEmpty ? null : text.replaceAll(_breaks, ' ').trim();
 }
 
+final _service = RegExp(
+  r'^(?:\*.*|q|x|global|.*serv)(?:@.*)?$',
+  caseSensitive: false,
+);
+
+/// Whether it takes logins, as the engine counts it, so that we never offer
+/// again what it was told.
+bool isService(String nick) => _service.hasMatch(nick);
+
 final _login = RegExp(
-  r'^\s*(?:/?(?:msg\s+\S+\s+)?'
+  r'^\s*/?(?:msg\s+\S*serv(?:@\S*)?\s|(?:msg\s+\S+\s+)?'
   '(?:oper|pass|password|identify|register|ghost|recover|regain|release|'
-  r'setpass|sendpass|resetpass|login|auth|sasl|nickserv)\b'
-  r'|/(?:raw|quote|ns|cs|\S*serv)\b|/?msg\s+\S*serv(?:@\S*)?\s'
-  r'|/join\s+\S+\s+\S)',
+  r'setpass|sendpass|resetpass|login|auth|sasl|nickserv)\b)',
   caseSensitive: false,
   multiLine: true,
 );
 
 /// Whether a text can hold a password or the key of a channel, so that we never
-/// save it or offer it again.
-bool canHoldSecret(String raw) => _login.hasMatch(withoutCodes(raw));
+/// save it or offer it again. Only few commands cannot.
+bool canHoldSecret(String raw) {
+  final text = withoutCodes(raw);
+  return _login.hasMatch(text) ||
+      LineSplitter.split(text)
+          .map(TypedCommand.read)
+          .nonNulls
+          .any((command) => !command._isHarmless);
+}

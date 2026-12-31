@@ -12,6 +12,7 @@ import 'package:obby_mobile/data/secrets/encryption_keys.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
+import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
@@ -36,6 +37,7 @@ final class Session {
     this._call, {
     required this._values,
     required this._secrets,
+    required this._drafts,
     required this._disk,
     required this._memory,
   });
@@ -44,6 +46,7 @@ final class Session {
   final void Function(WorkerCall call) _call;
   final ValueStore _values;
   final SecretStore _secrets;
+  final Drafts _drafts;
   final HistoryStore _disk;
   final HistoryStore _memory;
 
@@ -205,6 +208,9 @@ final class Session {
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
 
   CaseFolded fold(String name) => foldName(_values, server, name);
+
+  bool isChannel(String name) =>
+      name.isNotEmpty && _of(Setting.channelPrefixes).value.contains(name[0]);
 
   /// The number others compare to be sure they encrypt with us, or null before
   /// the first encrypted chat.
@@ -478,11 +484,11 @@ final class Session {
           ModelChangeMetadataChanged(target: final nick):
         _onPersonChanged(fold(nick));
       case ModelChangeNickChanged(:final from, :final to):
-        renameChat(_values, server, fold(from), fold(to));
+        renameChat(_values, _drafts, server, from, to, fold: fold);
         _onPersonChanged(fold(from));
         _onPersonChanged(fold(to));
       case ModelChangeChannelRenamed(:final from, :final to):
-        renameChannel(_values, server, from, to, fold: fold);
+        renameChannel(_values, _drafts, server, from, to, fold: fold);
         _moveChannelKey(fold(from), fold(to));
         _targets.markStale();
       case ModelChangeMessageEdited() || ModelChangeWhoisReceived():

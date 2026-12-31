@@ -226,7 +226,7 @@ void main() {
     await compare(tester, 'large_text_nicks');
   });
 
-  testWidgets('right to left, with a message that came back', (tester) async {
+  testWidgets('right to left, with a command that came back', (tester) async {
     final it = await start(tester);
     await it.show(
       chat: 'bob',
@@ -235,7 +235,7 @@ void main() {
       messages: _messages,
     );
     await it.focus();
-    await it.keyboardSays('hello');
+    await it.keyboardSays('/msg carol hello');
     await tester.tap(it.sendButton);
     await tester.pump();
     await it.tell(
@@ -244,7 +244,37 @@ void main() {
         reason: const SendFailureWithheld(reason: .notReady),
       ),
     );
-    await compare(tester, 'rtl_withheld');
+    await compare(tester, 'rtl_refused');
+  });
+
+  for (final keyboard in <double>[0, 180]) {
+    testWidgets('a reply on its side, keyboard: $keyboard', (tester) async {
+      final it = await start(tester);
+      await it.show(
+        size: const Size(800, 304),
+        keyboard: keyboard,
+        messages: _messages,
+      );
+      it.answering.value = messageOf('bob', 'Did you water the tomatoes?');
+      await tester.pump();
+      await it.keyboardSays('Yes, at eight.');
+      await compare(tester, 'side_reply_${keyboard.toInt()}');
+    });
+  }
+
+  testWidgets('a whisper to a message that is gone', (tester) async {
+    final it = await start(tester);
+    it.drafts.write(
+      server,
+      '#garden',
+      const Draft(
+        text: 'Only for you',
+        answered: (msgid: null, readers: 'bob', isWhisper: true),
+      ),
+      isKept: false,
+    );
+    await it.show(size: _small, messages: _messages);
+    await compare(tester, 'phone_whisper_lost');
   });
 
   testWidgets('disconnected', (tester) async {
