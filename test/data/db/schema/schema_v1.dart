@@ -488,6 +488,59 @@ class Sends extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
+class MarkedBy extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  MarkedBy(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> network = GeneratedColumn<int>(
+    'network',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'NOT NULL PRIMARY KEY REFERENCES networks(id) ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<String> ignored = GeneratedColumn<String>(
+    'ignored',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  late final GeneratedColumn<String> words = GeneratedColumn<String>(
+    'words',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [network, ignored, words];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'marked_by';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {network};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  MarkedBy createAlias(String alias) {
+    return MarkedBy(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
 class DatabaseAtV1 extends GeneratedDatabase {
   DatabaseAtV1(QueryExecutor e) : super(e);
   late final Networks networks = Networks(this);
@@ -533,6 +586,7 @@ class DatabaseAtV1 extends GeneratedDatabase {
     'sends_by_chat',
     'CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat)',
   );
+  late final MarkedBy markedBy = MarkedBy(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -554,6 +608,7 @@ class DatabaseAtV1 extends GeneratedDatabase {
     gaps,
     sends,
     sendsByChat,
+    markedBy,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -612,6 +667,13 @@ class DatabaseAtV1 extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('sends', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'networks',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('marked_by', kind: UpdateKind.delete)],
     ),
   ]);
   @override
