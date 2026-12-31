@@ -252,6 +252,7 @@ SettingRow? _rowOf(
     },
   ),
   .cameraFacing ||
+  .pushCarrier ||
   .sentAnswers ||
   .muted ||
   .recentEmojis ||

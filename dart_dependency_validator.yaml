@@ -1,3 +1,5 @@
-# Only the generated texts import it, and git does not track them.
 ignore:
+  # Only the generated texts import it, and git does not track them.
   - flutter_localizations
+  # Flutter puts it behind the platform interface, which is all that we import.
+  - unifiedpush_android

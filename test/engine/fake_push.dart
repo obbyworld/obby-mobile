@@ -1,0 +1,79 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unifiedpush_platform_interface/data/failed_reason.dart';
+import 'package:unifiedpush_platform_interface/data/public_key_set.dart';
+import 'package:unifiedpush_platform_interface/data/push_endpoint.dart';
+import 'package:unifiedpush_platform_interface/data/push_message.dart';
+import 'package:unifiedpush_platform_interface/unifiedpush_platform_interface.dart';
+
+/// The apps of a phone that bring a push.
+final class FakePush extends UnifiedPushPlatform {
+  /// Until the test ends.
+  new install({this.carriers = const []}) {
+    final before = UnifiedPushPlatform.instance;
+    UnifiedPushPlatform.instance = this;
+    addTearDown(() => UnifiedPushPlatform.instance = before);
+  }
+
+  final List<String> carriers;
+  String? carrier;
+
+  /// The key of each server that has an address.
+  final Map<String, String?> registered = {};
+  final List<String> ended = [];
+
+  late void Function(PushEndpoint endpoint, String instance) _onAddress;
+  late void Function(FailedReason reason, String instance) _onFailure;
+
+  void give(String address, String server) => _onAddress(
+    PushEndpoint(address, PublicKeySet('public', 'secret')),
+    server,
+  );
+
+  void fail(FailedReason reason, String server) => _onFailure(reason, server);
+
+  @override
+  Future<List<String>> getDistributors(List<String> features) async => carriers;
+
+  @override
+  Future<String?> getDistributor() async => carrier;
+
+  @override
+  Future<void> saveDistributor(String distributor) async =>
+      carrier = distributor;
+
+  @override
+  Future<bool> tryUseCurrentOrDefaultDistributor() async => carrier != null;
+
+  @override
+  Future<void> register(
+    String instance,
+    List<String> features,
+    String? messageForDistributor,
+    String? vapid,
+  ) async => registered[instance] = vapid;
+
+  @override
+  Future<void> unregister(String instance) async {
+    registered.remove(instance);
+    ended.add(instance);
+  }
+
+  @override
+  Future<void> initializeCallback({
+    void Function(PushEndpoint endpoint, String instance)? onNewEndpoint,
+    void Function(FailedReason reason, String instance)? onRegistrationFailed,
+    void Function(String instance)? onUnregistered,
+    void Function(PushMessage message, String instance)? onMessage,
+  }) async {
+    _onAddress = onNewEndpoint!;
+    _onFailure = onRegistrationFailed!;
+  }
+
+  @override
+  Future<void> initializeOnTempUnavailable(
+    void Function(String instance)? onTempUnavailable,
+  ) async {}
+
+  @override
+  void setLinuxOptions(LinuxOptions options) {}
+}

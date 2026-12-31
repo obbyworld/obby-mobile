@@ -113,6 +113,7 @@ final class Startup extends ChangeNotifier {
   Future<void> run() async {
     await _run(connects: true);
     connections?.connect();
+    await connections?.push.start();
   }
 
   Future<void> _run({required bool connects}) =>

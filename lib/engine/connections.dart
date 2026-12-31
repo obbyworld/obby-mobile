@@ -19,6 +19,7 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart' show ifOpen, ifReadable;
 import 'package:obby_mobile/engine/link_problem.dart';
+import 'package:obby_mobile/engine/push_registrations.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -90,6 +91,12 @@ final class Connections {
   ValueListenable<int?> get savingFailure => _savingFailure;
 
   ValueListenable<List<Session>> get sessions => _sessions;
+
+  late final PushRegistrations push = PushRegistrations(
+    _sessions,
+    _values,
+    _gate,
+  );
 
   Session? operator [](String server) =>
       _sessions.value.firstWhereOrNull((session) => session.server == server);
@@ -165,6 +172,7 @@ final class Connections {
 
   /// Leaves every server and stops the worker. The history stays open.
   Future<void> close() async {
+    push.dispose();
     _ruleSettings.removeListener(_sendRules);
     _values.of(Setting.historyLimitMb).removeListener(_trim);
     _lifecycle.dispose();

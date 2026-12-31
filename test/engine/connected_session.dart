@@ -19,6 +19,7 @@ Future<(Phone, Session)> connectedSession(
   List<Capability> caps = const [],
   List<Bot> bots = const [],
   bool confirmsCommands = true,
+  Services services = const Services(openFileHosts: [], tokenServices: {}),
   ExtendedBans extendedBans = const ExtendedBans(),
   Object? Function(Read<Object> call)? onRead,
   List<ObbyEvent> Function(Command command)? onSend,
@@ -57,7 +58,7 @@ Future<(Phone, Session)> connectedSession(
     commands: const [],
     bots: bots,
     watched: const [],
-    services: const Services(openFileHosts: [], tokenServices: {}),
+    services: services,
     call: onCall?.call(),
   );
   late final Session session;

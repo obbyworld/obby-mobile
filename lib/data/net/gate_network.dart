@@ -25,6 +25,16 @@ final class GateNetwork {
   static Future<Socket> _dial(InternetAddress address, int port) =>
       Socket.connect(address, port, timeout: const Duration(seconds: 3));
 
+  /// Whether every address of [host] is on the internet, for one that somebody
+  /// else will send to. Not while we cannot look it up.
+  Future<bool> isPublic(String host) async {
+    try {
+      return (await lookup(host)).every(isPublicAddress);
+    } on SocketException {
+      return false;
+    }
+  }
+
   /// A client that sends nothing about the app, the reader or their language.
   HttpClient newClient({
     required bool allowsPrivate,
