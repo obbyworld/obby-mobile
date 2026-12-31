@@ -11,10 +11,10 @@ enum SidePane { members, profile, bot, search }
 /// The selected chat and the visible pane are separate: a chat stays selected
 /// while the list is on screen. [panes] knows which pane that is.
 class ShellState extends ChangeNotifier {
-  new({required TickerProvider vsync, required this._hasMembers})
-    : panes = PaneController(vsync: vsync);
+  new({required this._vsync, required this._hasMembers});
 
-  final PaneController panes;
+  final TickerProvider _vsync;
+  late final panes = PaneController(vsync: _vsync, goBackInSide: _leavePerson);
 
   /// Whether a chat has a member list, which is then at its side.
   final bool Function(String server, String chat) _hasMembers;
@@ -41,6 +41,7 @@ class ShellState extends ChangeNotifier {
   int _visit = 0;
 
   /// What the profile took the place of, to go back to.
+  SidePane? get behind => _side == .profile ? _behindPerson : null;
   SidePane? _behindPerson;
 
   /// Whether the reader wants the members beside a channel.
@@ -101,19 +102,26 @@ class ShellState extends ChangeNotifier {
   }
 
   void openPerson(String nick) {
-    if (_side != .profile) {
-      _behindPerson = panes.pane == Pane.side ? _side : null;
+    if (!panes.showsSide) {
+      _behindPerson = null;
+    } else if (_side != .profile) {
+      _behindPerson = _side;
     }
     _person = nick;
     _visit++;
     openSide(.profile);
   }
 
+  bool _leavePerson() {
+    final behind = this.behind;
+    if (behind == null) return false;
+    _side = behind;
+    notifyListeners();
+    return true;
+  }
+
   void closeSide() {
-    if ((_side, _behindPerson) case (.profile, final behind?)) {
-      _side = behind;
-      return notifyListeners();
-    }
+    if (_leavePerson()) return;
     if (_side == .members) _showsMembers = false;
     _side = _usualSide;
     notifyListeners();

@@ -133,11 +133,7 @@ class PersonPane extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SideBar(
-            onClose: shell.closeSide,
-            onBack: shell.closeSide,
-            child: const SizedBox.shrink(),
-          ),
+          SideBar(onClose: shell.closeSide, child: const SizedBox.shrink()),
           Expanded(
             child: ListenableBuilder(
               listenable: Listenable.merge([

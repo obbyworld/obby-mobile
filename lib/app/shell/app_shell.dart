@@ -35,7 +35,23 @@ class AppShell extends StatelessWidget {
               list: list,
               chat: chat,
               side: switch (state.side) {
-                final open? => side(open),
+                final open? => Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (final pane in [?state.behind, open])
+                      Offstage(
+                        key: ValueKey(pane),
+                        offstage: pane != open,
+                        child: TickerMode(
+                          enabled: pane == open,
+                          child: ExcludeFocus(
+                            excluding: pane != open,
+                            child: side(pane),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 null => null,
               },
             ),

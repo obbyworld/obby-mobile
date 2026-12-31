@@ -14,6 +14,7 @@ import 'package:provider/provider.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
+import '../ui/panes/pane_harness.dart';
 import 'live_app.dart';
 
 void main() {
@@ -258,20 +259,44 @@ void main() {
     await tester.leave();
   });
 
-  testWidgets('a profile beside the chat leads back to the members', (
-    tester,
-  ) async {
-    await open(tester, const Size(1000, 800));
-    await tester.until(() => isShown(find.byTooltip('Members').hitTestable()));
-    await tester.tap(find.byTooltip('Members'));
-    await tester.until(() => isShown(bob));
-    await tester.tap(bob);
-    await tester.until(() => isShown(find.byType(PersonProfile)));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byType(BackButton).hitTestable());
-    await tester.until(() => isShown(bob));
-    await tester.leave();
-  });
+  for (final (name, goBack) in [
+    (
+      'the arrow',
+      (WidgetTester tester) =>
+          tester.tap(find.byType(BackButton).hitTestable()),
+    ),
+    ('the system', (WidgetTester tester) => tester.binding.handlePopRoute()),
+    (
+      'a gesture of the system',
+      (WidgetTester tester) async {
+        await tester.systemBackTo(0.1, start: true);
+        await tester.systemBackTo(0.4);
+        await tester.pump();
+        await tester.systemBack('commitBackGesture');
+      },
+    ),
+  ]) {
+    testWidgets('$name leads from a profile back to the members', (
+      tester,
+    ) async {
+      await open(tester, const Size(1000, 800));
+      final members = find.byTooltip('Members').hitTestable();
+      await tester.until(() => isShown(members));
+      await tester.tap(members);
+      await tester.until(() => isShown(bob));
+      await tester.tap(bob);
+      final profile = find.byType(PersonProfile).hitTestable();
+      await tester.until(() => isShown(profile));
+      await tester.pump(const Duration(milliseconds: 500));
+      await goBack(tester);
+      await tester.until(() => isShown(bob));
+      expect(isShown(profile), isFalse);
+      await tester.pump(const Duration(milliseconds: 500));
+      await goBack(tester);
+      await tester.until(() => !isShown(list));
+      await tester.leave();
+    });
+  }
 
   testWidgets('offers to kick somebody as soon as we may', (tester) async {
     final server = await open(tester, const Size(1280, 800));

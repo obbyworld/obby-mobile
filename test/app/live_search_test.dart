@@ -1,11 +1,13 @@
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/chat/search/search_pane.dart';
 import 'package:obby_mobile/features/chat/search/search_result.dart';
+import 'package:obby_mobile/features/members/person_profile.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -122,9 +124,7 @@ void main() {
     await tester.leave();
   });
 
-  testWidgets('a wide window shows the results beside the chat', (
-    tester,
-  ) async {
+  Future<ScriptedServer> openWide(WidgetTester tester) async {
     const size = Size(1280, 800);
     tester.view
       ..physicalSize = size
@@ -132,10 +132,39 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await open(tester);
+    final (server, _) = await open(tester);
     await tester.until(() => said('line 400').evaluate().isNotEmpty);
     await search(tester, 'line 34');
     await tester.until(() => found('line 349').evaluate().isNotEmpty);
+    return server;
+  }
+
+  bool isShown(Finder finder) => finder.hitTestable().evaluate().isNotEmpty;
+
+  testWidgets('a wide window finds nothing that was deleted', (tester) async {
+    await openWide(tester);
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    await tester.runAsync(startup.connections!.clearHistory);
+    await tester.until(() => !isShown(find.byType(SearchResult)));
+    expect(find.text('line 34'), findsOneWidget);
+    await tester.leave();
+  });
+
+  testWidgets('a wide window shows the results beside the chat', (
+    tester,
+  ) async {
+    final server = await openWide(tester);
+    server.clients.last.say(':ada!u@h PRIVMSG #tea :who is it?');
+    final author = find.descendant(
+      of: find.byType(ChatView),
+      matching: find.text('ada'),
+    );
+    await tester.until(() => isShown(author));
+    await tester.tap(author);
+    await tester.until(() => isShown(find.byType(PersonProfile)));
+    await tester.tap(find.byType(CloseButton).hitTestable());
+    await tester.until(() => isShown(found('line 349')));
+
     await tester.tap(found('line 346'));
     await tester.until(() => said('line 346').evaluate().isNotEmpty);
     expect(found('line 349').hitTestable(), findsOneWidget);
