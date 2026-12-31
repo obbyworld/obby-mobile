@@ -304,7 +304,7 @@ class _PictureViewerState extends State<PictureViewer>
   Widget _buildBottom(BuildContext context) {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    final LinkedMedia(:link, :message) = _picture;
+    final LinkedMedia(:file, :fileName, :message) = _picture;
     final ChatMessage(:sender, :key) = message;
     final time = DateTime.fromMillisecondsSinceEpoch(key.timeMs);
     final day = MaterialLocalizations.of(context).formatMediumDate(time);
@@ -333,16 +333,18 @@ class _PictureViewerState extends State<PictureViewer>
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        IconButton(
-          tooltip: l10n.linkOpen,
-          icon: const Icon(Icons.open_in_new_rounded),
-          onPressed: () => widget.onLink(context, _picture),
-        ),
+        // Nobody else can open what is at the address of an encrypted file.
+        if (file == null)
+          IconButton(
+            tooltip: l10n.linkOpen,
+            icon: const Icon(Icons.open_in_new_rounded),
+            onPressed: () => widget.onLink(context, _picture),
+          ),
         if (widget.allowed(_picture) case (:final url, :final tries))
           MediaActions(
             url,
             key: ValueKey((_index, url, tries)),
-            name: link.fileName,
+            name: fileName,
             gate: widget.gate,
             isPicture: true,
           ),

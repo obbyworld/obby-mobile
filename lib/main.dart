@@ -11,6 +11,7 @@ import 'package:obby_mobile/data/media/received_files.dart';
 import 'package:obby_mobile/data/net/network_guard.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/system_log.dart';
+import 'package:obby_mobile/features/media/viewer/copy_picture.dart';
 
 Future<void> main() async {
   installNetworkGuard();
@@ -32,4 +33,5 @@ Future<void> main() async {
   );
   unawaited(findDownloads());
   unawaited(deleteHandedOver());
+  watchCopiedPicture();
 }

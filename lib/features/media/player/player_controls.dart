@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/media/safe_file_name.dart';
+import 'package:obby_mobile/features/media/message_media.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/clock_text.dart';
@@ -12,7 +13,7 @@ import 'package:video_player/video_player.dart';
 /// What we call [playable] where the reader sees it.
 String playableTitle(Playable playable, L10n l10n) {
   final Playable(:media, :isVideo, :fileName) = playable;
-  if (!isVideo && media.link.isVoiceMessage) return l10n.mediaVoiceMessage;
+  if (!isVideo && media.isVoiceMessage) return l10n.mediaVoiceMessage;
   if (!isNameOfHost(fileName)) return shownName(fileName);
   return isVideo ? l10n.mediaVideo : l10n.mediaSound;
 }

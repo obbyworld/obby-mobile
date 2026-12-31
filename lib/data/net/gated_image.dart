@@ -45,30 +45,33 @@ Future<ui.Codec> openPicture(
       size,
       () => ui.ImageDescriptor.encoded(buffer),
     );
-    final ui.ImageDescriptor(:width, :height) = source;
-    final pixels = width * height;
-    if (pixels > mostPixelsOf(format)) {
-      source.dispose();
-      throw const GateException(GateFailure.tooLarge);
+    _RoomyCodec? opened;
+    try {
+      final ui.ImageDescriptor(:width, :height) = source;
+      final pixels = width * height;
+      if (pixels > mostPixelsOf(format)) {
+        throw const GateException(GateFailure.tooLarge);
+      }
+      final scale = [
+        1.0,
+        longestSide / max(width, height),
+        sqrt(_mostDecodedPixels / pixels),
+        if (covering != null)
+          max(covering.width / width, covering.height / height),
+      ].reduce(min);
+      final codec = await source.instantiateCodec(
+        targetWidth: max(1, (width * scale).round()),
+        targetHeight: max(1, (height * scale).round()),
+      );
+      if (codec.frameCount > _mostFrames ||
+          (codec.frameCount > 1 && pixels > _mostMovingPixels)) {
+        codec.dispose();
+        throw const GateException(GateFailure.tooLarge);
+      }
+      return opened = _RoomyCodec(codec, source, room, format, size);
+    } finally {
+      if (opened == null) source.dispose();
     }
-    final scale = [
-      1.0,
-      longestSide / max(width, height),
-      sqrt(_mostDecodedPixels / pixels),
-      if (covering != null)
-        max(covering.width / width, covering.height / height),
-    ].reduce(min);
-    final codec = await source.instantiateCodec(
-      targetWidth: max(1, (width * scale).round()),
-      targetHeight: max(1, (height * scale).round()),
-    );
-    if (codec.frameCount > _mostFrames ||
-        (codec.frameCount > 1 && pixels > _mostMovingPixels)) {
-      codec.dispose();
-      source.dispose();
-      throw const GateException(GateFailure.tooLarge);
-    }
-    return _RoomyCodec(codec, source, room, format, size);
   } finally {
     buffer.dispose();
   }
@@ -83,7 +86,8 @@ class _RoomyCodec implements ui.Codec {
   final DecodingRoom _room;
   final MediaFormat _format;
   final Size? _size;
-  bool _isDisposed = false;
+  bool _isDecoding = false;
+  final _disposed = Completer<Null>();
 
   @override
   int get frameCount => _codec.frameCount;
@@ -99,21 +103,39 @@ class _RoomyCodec implements ui.Codec {
 
   /// Null when nobody waits for the picture any more.
   Future<ui.FrameInfo?> _decode() async {
-    if (_isDisposed) return null;
+    if (_disposed.isCompleted) return null;
+    _isDecoding = true;
     try {
-      return await _codec.getNextFrame();
+      return await Future.any([
+        _nextFrame(),
+        // The engine can forget to answer for a moving picture that we dispose.
+        if (frameCount > 1) _disposed.future,
+      ]);
     } finally {
-      // It holds what the decoder needed until it is disposed, which can be as
-      // much as the whole picture.
-      _source?.dispose();
-      _source = null;
+      _isDecoding = false;
+      _disposeSource();
     }
+  }
+
+  Future<ui.FrameInfo?> _nextFrame() async {
+    final frame = await _codec.getNextFrame();
+    if (!_disposed.isCompleted) return frame;
+    frame.image.dispose();
+    return null;
+  }
+
+  /// It holds what the decoder needed until it is disposed, which can be as
+  /// much as the whole picture.
+  void _disposeSource() {
+    _source?.dispose();
+    _source = null;
   }
 
   @override
   void dispose() {
-    _isDisposed = true;
+    _disposed.complete();
     _codec.dispose();
+    if (!_isDecoding) _disposeSource();
   }
 }
 
@@ -139,8 +161,10 @@ final class GatedImage extends ImageProvider<GatedImage> {
       SynchronousFuture(this);
 
   @override
-  ImageStreamCompleter loadImage(GatedImage key, ImageDecoderCallback decode) =>
-      _GatedCompleter(_Load(key));
+  ImageStreamCompleter loadImage(GatedImage key, ImageDecoderCallback decode) {
+    gate.onDecode(url, key);
+    return _GatedCompleter(_Load(key));
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -162,6 +186,7 @@ class _Load {
   bool isOver = false;
   bool _isFetched = false;
   bool _isLeft = false;
+  _ShownCodec? _codec;
 
   void leave() {
     _isLeft = true;
@@ -174,12 +199,17 @@ class _Load {
           .fetch(image.url, onProgress: _tell)
           .whenComplete(() => _isFetched = true);
       if (_isLeft) return await _nothing;
-      return await openPicture(
-        file,
-        room: image.gate.room,
-        longestSide: image.longestSide,
-        covering: image.covering,
+      final codec = _codec = _ShownCodec(
+        await openPicture(
+          file,
+          room: image.gate.room,
+          longestSide: image.longestSide,
+          covering: image.covering,
+        ),
       );
+      if (!_isLeft) return codec;
+      codec.dispose();
+      return await _nothing;
     } on Exception {
       if (_isLeft) return await _nothing;
       // The image cache would keep the failure for as long as the app runs.
@@ -204,6 +234,40 @@ class _Load {
   static Future<ui.Codec> get _nothing => Completer<ui.Codec>().future;
 }
 
+/// The framework keeps the frame that it shows next, and drops it without
+/// giving it back when the picture leaves the screen. So we do that.
+class _ShownCodec implements ui.Codec {
+  new(this._codec);
+
+  final ui.Codec _codec;
+  ui.FrameInfo? _next;
+
+  @override
+  int get frameCount => _codec.frameCount;
+
+  @override
+  int get repetitionCount => _codec.repetitionCount;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() async {
+    onNextTaken();
+    final frame = await _codec.getNextFrame();
+    // A picture that pauses and goes on asks again before the first is here.
+    _next?.image.dispose();
+    return _next = frame;
+  }
+
+  /// The framework gives this frame back itself.
+  void onNextTaken() => _next = null;
+
+  @override
+  void dispose() {
+    _codec.dispose();
+    _next?.image.dispose();
+    _next = null;
+  }
+}
+
 /// Stops the load once nothing on the screen waits for the picture.
 class _GatedCompleter extends MultiFrameImageStreamCompleter {
   new(this._load)
@@ -211,6 +275,12 @@ class _GatedCompleter extends MultiFrameImageStreamCompleter {
 
   final _Load _load;
   int _listeners = 0;
+
+  @override
+  void setImage(ImageInfo image) {
+    _load._codec?.onNextTaken();
+    super.setImage(image);
+  }
 
   @override
   void addListener(ImageStreamListener listener) {

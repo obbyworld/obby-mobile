@@ -237,20 +237,22 @@ void main() {
         (it) => it.encryption is EncryptionStateNegotiating,
       ),
     );
-    await tester.enterText(find.byType(TextField), 'only for bob');
+    await tester.enterText(find.byType(TextField), '/me trusts only bob');
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.byTooltip('Send message'));
     for (var i = 0; i < 2; i++) {
       await tester.until(
         () => said('this chat is not encrypted yet').evaluate().isNotEmpty,
       );
-      expect(said('only for bob'), findsOne);
+      expect(said('trusts only bob'), findsOne);
       await tester.tap(find.text('Try again'));
       await tester.pump(const Duration(seconds: 1));
     }
-    await tester.until(() => said('only for bob').evaluate().length == 1);
+    await tester.until(() => said('trusts only bob').evaluate().length == 1);
     expect(
-      server.clients.last.heard.where((line) => line.contains('only for bob')),
+      server.clients.last.heard.where(
+        (line) => line.contains('trusts only bob'),
+      ),
       isEmpty,
     );
     await tester.leave();

@@ -65,6 +65,7 @@ class ChatPicture extends StatelessWidget {
     required this.name,
     required this.onOpen,
     required this.onFailed,
+    this.asFile,
     super.key,
   });
 
@@ -82,6 +83,9 @@ class ChatPicture extends StatelessWidget {
   /// A tap on a picture that did not load, with where its address leads when
   /// that is why.
   final ValueChanged<ChatLink?> onFailed;
+
+  /// Stands here when the file is no picture that we know.
+  final Widget? asFile;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +108,12 @@ class ChatPicture extends StatelessWidget {
         child: isHere ? picture : LoadingPicture(progress),
       ),
       errorBuilder: (context, error, _) {
+        if ((error, asFile) case (
+          GateException(failure: .wrongType),
+          final file?,
+        )) {
+          return file;
+        }
         // We have the file, and another app may show it.
         final isTooLarge = gate.sizeOf(url) != null;
         final reason = whyNoPicture(error, L10n.of(context));
@@ -134,6 +144,7 @@ class ChatPicture extends StatelessWidget {
 String whyNoPicture(Object error, L10n l10n) => switch (error) {
   GateException(failure: GateFailure.noFile) => l10n.mediaExpired,
   GateException(failure: GateFailure.tooLarge) => l10n.mediaTooLarge,
+  GateException(failure: GateFailure.altered) => l10n.mediaAltered,
   _ => l10n.mediaNotLoaded,
 };
 

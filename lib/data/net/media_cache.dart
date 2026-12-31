@@ -35,11 +35,13 @@ final class MediaCache {
 
   // Insertion order is the order of use, oldest first.
   final _kept = <String, ({GatedFile media, int bytes})>{};
-  late final Future<void> _ready = _readFolder();
+
+  /// Completes once nothing is left that had to go with its chat.
+  late final Future<void> isReady = _readFolder();
   var _nextPart = 0;
 
   Future<GatedFile?> find(MediaKey key) async {
-    await _ready;
+    await isReady;
     final name = _nameOf(key);
     final kept = _kept.remove(name);
     // The system clears cache folders on its own when space runs out.
@@ -54,7 +56,7 @@ final class MediaCache {
 
   /// A new file for a download that is not complete yet.
   Future<File> newPart() async {
-    await _ready;
+    await isReady;
     return await File('${directory.path}/${_nextPart++}.part')
         .create(recursive: true);
   }
@@ -82,7 +84,7 @@ final class MediaCache {
 
   /// Deletes what [server] made us load, or only what its [chat] did.
   Future<void> forget(String server, {String? chat}) async {
-    await _ready;
+    await isReady;
     final folder = _folderOf(server, chat);
     _kept.removeWhere((name, _) => name.startsWith('$folder/'));
     final files = Directory('${directory.path}/$folder');
@@ -109,9 +111,11 @@ final class MediaCache {
   Future<void> _readFolder() async {
     if (!directory.existsSync()) return;
     final found = <({String name, GatedFile media, FileStat stat})>[];
-    final servers = directory.listSync().whereType<Directory>();
-    for (final chat in servers.expand((it) => it.listSync())) {
-      if (chat is Directory) await chat.delete(recursive: true);
+    await for (final server in directory.list()) {
+      if (server is! Directory) continue;
+      await for (final chat in server.list()) {
+        if (chat is Directory) await chat.delete(recursive: true);
+      }
     }
     await for (final entry in directory.list(recursive: true)) {
       if (entry is! File) continue;

@@ -426,7 +426,7 @@ class _ChatViewState extends State<ChatView> {
   /// Looks like what the server will send back.
   ChatMessage _messageOf(PendingSend send) {
     final LocalUser(:nick, :account) = _session.state.value.me;
-    final CommandSend(:target, :text, :kind, :replyTo, :context) =
+    final CommandSend(:target, :text, :kind, :replyTo, :context, :file) =
         send.command as CommandSend;
     return ChatMessage(
       key: MessageKey(timeMs: send.timeMs, seq: 0),
@@ -448,7 +448,11 @@ class _ChatViewState extends State<ChatView> {
       replyTo: replyTo,
       reactions: const {},
       // Its links then stay as private as those of a message that arrived.
-      encryption: send.isPrivate ? const MessageEncryptionEncrypted() : null,
+      encryption: file != null
+          ? MessageEncryptionFile(file: file)
+          : send.isPrivate
+          ? const MessageEncryptionEncrypted()
+          : null,
     );
   }
 

@@ -703,7 +703,8 @@
   "fileBadAnswer": "Try the upload again. The file host sent back an answer we could not read",
   "fileCancelUpload": "Cancel upload",
   "fileElsewhere": "Check the address before you send it. It leads to a host that this server does not name",
-  "fileEncryptedChat": "End encryption to send files. Anyone with the link can open them",
+  "fileEncryptedRefused": "Ask the server admin to allow .obb files. The file host refuses encrypted files",
+  "fileEncryptionChanged": "Check the lock, then send again. The encryption of this chat changed",
   "fileFormatRefused": "Choose a different file type. The file host does not accept {ext} files",
   "@fileFormatRefused": {
     "placeholders": {
@@ -716,6 +717,7 @@
   "fileNeedsLogin": "Log in to send files",
   "fileNoCamera": "Allow camera access to take a photo or video",
   "fileNoRoom": "Free up space on this device, then add the file again",
+  "fileNotEncrypted": "Encrypt this chat to send files",
   "fileNotHere": "You cannot send files here",
   "filePickFiles": "Choose file",
   "filePickPhotos": "Choose photos or videos",
@@ -728,6 +730,14 @@
   "fileTooLarge": "Choose a smaller file. This one is too large for the file host",
   "fileTooLargeFor": "Choose a file under {limit}, the most the file host accepts",
   "@fileTooLargeFor": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fileTooLargeToEncrypt": "Choose a file under {limit}, the most we can encrypt",
+  "@fileTooLargeToEncrypt": {
     "placeholders": {
       "limit": {
         "type": "String"
@@ -874,6 +884,7 @@
   "loginRequired": "This server needs an account. Log in to connect",
   "loginServerNotVerified": "Sign-in stopped, since the server could not prove who it is",
   "loginServerPasswordWrong": "Check the server password and enter it again",
+  "mediaAltered": "This file was changed",
   "mediaCannotPlay": "This device cannot play this file",
   "mediaClose": "Close viewer",
   "mediaExitFullScreen": "Exit full screen",
@@ -884,6 +895,14 @@
   "mediaFileTooLarge": "This file is too large",
   "mediaFullScreen": "Watch full screen",
   "mediaImage": "Image",
+  "mediaLoadFrom": "Load from {host}",
+  "@mediaLoadFrom": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "mediaLoadLarge": "Load {size} MB",
   "@mediaLoadLarge": {
     "placeholders": {

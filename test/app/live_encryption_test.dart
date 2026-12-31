@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +12,9 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/features/encryption/encryption_lock.dart';
 import 'package:obby_mobile/features/encryption/encryption_sheet.dart';
+import 'package:record_platform_interface/record_platform_interface.dart';
 
+import '../../tool/demo/fake_recorder.dart';
 import '../engine/engine_fixture.dart';
 import '../engine/relay_server.dart';
 import '../engine/scripted_server.dart';
@@ -273,6 +276,107 @@ void main() {
     });
   }
 
+  testWidgets('the first text after a restart waits until the lock closes', (
+    tester,
+  ) async {
+    final (server, iris) = await open(tester);
+    iris.send(
+      const CommandEncryption(nick: 'maya', action: EncryptionActionStart()),
+    );
+    await tester.tapText('Accept');
+    await untilLock(tester, 'Encrypted, not verified');
+    Future<void> restart() async {
+      await tester.leave();
+      await tester.open(folders);
+      await untilLock(tester, 'Encryption stopped');
+    }
+
+    await restart();
+    await say(tester, 'only for iris');
+    await tester.draw(
+      iris.untilSaved('maya', (texts) => texts.contains('only for iris')),
+    );
+    await untilLock(tester, 'Encrypted, not verified');
+    expect(find.text('Try again'), findsNothing);
+
+    await tester.draw(other.disconnect());
+    await restart();
+    await say(tester, 'still a secret');
+    await tester.untilShown('Sends when the chat is ready');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Sends when the chat is ready'), findsOne);
+    expect(find.widgetWithText(TextField, 'still a secret'), findsOne);
+    expect(find.byType(WaitingRow), findsNothing);
+    expect(wasPlain(server, 'only for iris'), isFalse);
+    expect(wasPlain(server, 'still a secret'), isFalse);
+    await tester.leave();
+  });
+
+  testWidgets('a voice message goes out as one encrypted file', (tester) async {
+    final microphone = RecordPlatform.instance = FakeRecorder();
+    final uploaded = <List<int>>[];
+    final host = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => host.close(force: true));
+    host.listen((request) async {
+      uploaded.add([await for (final part in request) ...part]);
+      request.response
+        ..statusCode = HttpStatus.created
+        ..headers.set('location', '/${uploaded.length}');
+      await request.response.close();
+    });
+    final (server, iris) = await open(tester);
+    iris.send(
+      const CommandEncryption(nick: 'maya', action: EncryptionActionStart()),
+    );
+    await tester.tapText('Accept');
+    await untilLock(tester, 'Encrypted, not verified');
+    for (final client in server.clients) {
+      client.say(
+        ':irc.test 005 ${client.nick} '
+        'draft/FILEHOST=http://127.0.0.1:${host.port} :are supported',
+      );
+    }
+    final record = find.byTooltip('Record voice message');
+    await tester.until(() => record.evaluate().isNotEmpty);
+    await tester.tap(record);
+    await tester.until(() => microphone.isOn);
+    microphone.hear();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Stop recording'));
+    await tester.untilShown('Voice message');
+    expect(uploaded, isEmpty);
+    await tester.tap(find.byTooltip('Send message'));
+    final received = <String>[];
+    await tester.draw(
+      soon(() {
+        unawaited(
+          iris
+              .timelineOf('maya')
+              .newest()
+              .then(
+                (page) => received
+                  ..clear()
+                  ..addAll([
+                    for (final row in page.messages)
+                      if (row.message.encryption case MessageEncryptionFile(
+                        :final file,
+                      ))
+                        file.name,
+                  ]),
+              ),
+        );
+        return received.isNotEmpty;
+      }),
+    );
+    expect(received.single, matches(r'^voice-message-.*\.aac$'));
+    expect(uploaded, hasLength(1));
+    expect(
+      String.fromCharCodes(uploaded.single),
+      isNot(contains(String.fromCharCodes(FakeRecorder.frame))),
+    );
+    await leave(tester);
+  });
+
   testWidgets('what encryption held back goes out plain only when we say so', (
     tester,
   ) async {
@@ -359,7 +463,7 @@ void main() {
     await tester.tap(lock('Not encrypted'));
     await tester.tapText('Encrypt this chat');
     await closeSheet(tester);
-    await say(tester, 'my secret');
+    await say(tester, '/me has a secret');
     await tester.untilShown('Try again');
     server = await failOffline(tester, server);
     await end(tester, 'Cancel encryption');

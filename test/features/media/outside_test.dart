@@ -139,6 +139,24 @@ void main() {
       expect(told.last.method, 'hide');
     });
 
+    testMedia('never learns the name of an encrypted file', (
+      tester,
+      rig,
+    ) async {
+      final told = tester.listen(_playing);
+      await rig.show(tester, [
+        rig.encrypted(
+          'secret plan.mp3',
+          bytesOf(['ID3', List.filled(600, 0)]),
+          mime: 'audio/mpeg',
+        ),
+      ]);
+      await tester.tap(find.byTooltip('Play'));
+      await rig.until(tester, () => rig.players.isPlaying);
+      await tester.pump();
+      expect((told.last.arguments as Map)['title'], 'Audio');
+    });
+
     testMedia('nothing plays during a call, nor by itself after it', (
       tester,
       rig,

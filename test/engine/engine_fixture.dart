@@ -41,6 +41,9 @@ final class LockableKeyStore extends TestFlutterSecureStoragePlatform {
 
   bool isLocked = false;
 
+  /// Holds back every answer.
+  Completer<void>? opening;
+
   /// It then fails in a way that nobody expects.
   bool isBroken = false;
 
@@ -51,6 +54,7 @@ final class LockableKeyStore extends TestFlutterSecureStoragePlatform {
   final List<String> asked = [];
 
   Future<T> _ifOpen<T>(Future<T> Function() act) async {
+    if (opening case final opening?) await opening.future;
     if (isBroken) throw StateError('broken');
     return isLocked ? throw PlatformException(code: 'locked') : await act();
   }

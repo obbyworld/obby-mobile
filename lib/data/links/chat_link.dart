@@ -216,8 +216,11 @@ final class WebLink extends ExternalLink {
   }
 
   /// Whether the file has the name that our recorders give to a voice message.
-  bool get isVoiceMessage => fileName.toLowerCase().startsWith(voiceMessage);
+  bool get isVoiceMessage => isVoiceMessageName(fileName);
 }
+
+bool isVoiceMessageName(String name) =>
+    name.toLowerCase().startsWith(voiceMessage);
 
 final class MailLink extends ExternalLink {
   const new _({

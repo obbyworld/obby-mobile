@@ -80,7 +80,9 @@ final class ChatMedia {
 
   void close() {
     // The files of such a chat go with it.
-    if (!media.keepsHistory) player.leave(media.server, chat: chat);
+    if (!media.keepsHistory || player.playable?.media.file != null) {
+      player.leave(media.server, chat: chat);
+    }
     media.close(chat);
   }
 
@@ -131,12 +133,17 @@ final class ChatMedia {
           changes: Listenable.merge([media, scope.messages]),
           allowed: (picture) => _isDeleted(picture.message, scope)
               ? null
-              : media.mediaAt(chat, picture.link),
+              : media.mediaAt(chat, picture.link, file: picture.file),
           onLink: (context, picture) =>
               _ask(context, scope, picture.link, picture.text),
           onRetry: (context, picture, movedTo) {
-            final LinkedMedia(:link, :text) = picture;
-            final load = media.loaderOf(chat, link, movedTo: movedTo);
+            final LinkedMedia(:link, :file, :text) = picture;
+            final load = media.loaderOf(
+              chat,
+              link,
+              file: file,
+              movedTo: movedTo,
+            );
             movedTo == null
                 ? load?.call()
                 : _ask(context, scope, movedTo, text, onLoad: load);

@@ -9,7 +9,7 @@ import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 
-enum VoiceProblem { notAllowed, failed, tooLong, noRoom }
+enum VoiceProblem { notAllowed, blocked, failed, tooLong, noRoom }
 
 /// Records the voice messages of one chat. Whatever ends a recording, it goes
 /// into the draft, unless the reader discards it.
@@ -70,7 +70,10 @@ final class VoiceMessage extends ChangeNotifier {
     } finally {
       _isStarting = false;
     }
-    if (recording == null) return _fail(.notAllowed);
+    if (recording == null) {
+      final asksAgain = await CallPhone.asksForMicrophone();
+      return _fail(asksAgain ? .notAllowed : .blocked);
+    }
     if (!_isWanted) return await recording.stop();
     _recording = recording..addListener(_measure);
     // A recording ends when the screen turns off.
@@ -88,7 +91,7 @@ final class VoiceMessage extends ChangeNotifier {
 
   /// The reader learns that the host takes none before they have said it all.
   Future<void> _askHost(VoiceRecording recording) async {
-    final problem = await _outbox.checkEnding(VoiceRecording.ending);
+    final problem = await _outbox.checkEnding(chat, VoiceRecording.ending);
     if (problem != null) await _finish(recording);
   }
 

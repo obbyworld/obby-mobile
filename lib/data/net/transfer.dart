@@ -33,6 +33,11 @@ class _Transfer {
 
   bool get isStopped => _stopped.isCompleted;
 
+  /// Fails when it was stopped during work that has to come to its end.
+  Future<void> get goesOn async {
+    if (isStopped) await _stopped.future;
+  }
+
   /// Completes when the transfer is over, whatever came out of it.
   Future<void> get settled =>
       _result.future.then<void>((_) {}, onError: (Object _) {});

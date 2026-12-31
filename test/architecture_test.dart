@@ -136,7 +136,7 @@ final _guarded = <_Guard>[
   ),
   (
     name: RegExp('package:obby_client/obby_client'),
-    homes: ['lib/engine/'],
+    homes: ['lib/engine/', 'lib/data/net/gate.dart'],
     example: "import 'package:obby_client/obby_client.dart';",
   ),
 ];

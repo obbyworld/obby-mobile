@@ -17,6 +17,8 @@ void main() {
     (r'a\b:c.png', MediaFormat.png, 'a_b_c.png'),
     ('notes.tar.gz', null, 'notes.tar.gz'),
     ('README', null, 'README'),
+    ('../plan.docx', MediaFormat.other, '_plan.docx'),
+    ('plan', MediaFormat.other, 'plan'),
     ('a.${'x' * 300}', null, 'a.${'x' * 11}'),
     ('.', null, 'file.'),
     ('猫' * 200, MediaFormat.png, '${'猫' * 60}.png'),

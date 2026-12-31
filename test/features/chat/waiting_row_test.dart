@@ -57,4 +57,59 @@ void main() {
       }
     }
   });
+
+  testWidgets('a file goes again only while the chat is encrypted', (
+    tester,
+  ) async {
+    const file = EncryptedFile(
+      url: 'https://files.example.test/a.obb',
+      key: 'a',
+      nonce: 'b',
+      mime: 'image/png',
+      name: 'cat.png',
+      size: 1,
+    );
+    for (final state in encryptionStates.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: obbyTheme(Brightness.dark),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Material(
+            child: WaitingRow(
+              demoSend(
+                1,
+                '',
+                failure: const SendFailureDisconnected(),
+                isPrivate: true,
+              ),
+              demoMessage(
+                'Maya',
+                '',
+                encryption: const MessageEncryptionFile(file: file),
+              ),
+              scope: demoScope(
+                summary: sampleTarget('iris', encryption: state),
+              ),
+              child: const SizedBox(),
+            ),
+          ),
+        ),
+      );
+      final isOpen =
+          state is EncryptionStateNone || state is EncryptionStateOfferReceived;
+      expect(
+        find.text('Try again'),
+        isOpen ? findsNothing : findsOne,
+        reason: '$state',
+      );
+      expect(
+        find.text('Encrypt this chat to send files'),
+        isOpen ? findsOne : findsNothing,
+      );
+      expect(find.text('Send unencrypted'), findsNothing);
+      expect(find.text('Copy'), findsNothing);
+      expect(find.text('Delete'), findsOne);
+    }
+  });
 }

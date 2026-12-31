@@ -25,7 +25,10 @@ enum MediaFormat {
   flac(MediaKind.audio),
   wav(MediaKind.audio),
   pdf(MediaKind.document),
-  json(MediaKind.data);
+  json(MediaKind.data),
+
+  /// A file that we only hand on. We never find this one ourselves.
+  other(MediaKind.document);
 
   new(this.kind);
 
@@ -37,6 +40,7 @@ enum MediaFormat {
     caf => 'audio/x-caf',
     mov => 'video/quicktime',
     pdf || json => 'application/$name',
+    other => 'application/octet-stream',
     _ => '${kind.name}/$name',
   };
 

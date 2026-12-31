@@ -46,21 +46,23 @@ Uint8List png(int width, int height) => bytesOf([
   big32(0), 'IDAT', big32(0), //
 ]);
 
-Uint8List gif(int width, int height, {int frames = 1}) => bytesOf([
-  'GIF89a',
-  little16(width),
-  little16(height),
-  0x80,
-  0,
-  0,
-  List.filled(6, 0),
-  for (var i = 0; i < frames; i++) ...[
-    0x21, 0xf9, 4, 0, 0, 0, 0, 0, //
-    0x2c, little16(0), little16(0), little16(1), little16(1), 0,
-    2, 2, 0x4c, 1, 0, //
-  ],
-  0x3b,
-]);
+/// Each frame stays for [delay] hundredths of a second.
+Uint8List gif(int width, int height, {int frames = 1, int delay = 0}) =>
+    bytesOf([
+      'GIF89a',
+      little16(width),
+      little16(height),
+      0x80,
+      0,
+      0,
+      List.filled(6, 0),
+      for (var i = 0; i < frames; i++) ...[
+        0x21, 0xf9, 4, 0, little16(delay), 0, 0, //
+        0x2c, little16(0), little16(0), little16(1), little16(1), 0,
+        2, 2, 0x4c, 1, 0, //
+      ],
+      0x3b,
+    ]);
 
 Uint8List avif(int width, int height) => bytesOf([
   big32(16), 'ftypavif', big32(0),

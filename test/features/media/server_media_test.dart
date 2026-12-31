@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -128,6 +129,24 @@ void main() {
     expect(rig.media.loaderOf('ada', link), isNull);
     expect(rig.media.previewImageAt('ada', link.address), isNull);
     expect(rig.media.emojiAt('ada', 'a'), isNull);
+  });
+
+  test('what the reader loads of an encrypted file goes with the chat', () {
+    final file = switch (rig
+        .encrypted('a.png', onePixelPng, mime: 'image/png', host: stranger)
+        .encryption) {
+      MessageEncryptionFile(:final file) => file,
+      _ => fail('no file'),
+    };
+    final link = ChatLink.parse(file.url)!;
+    rig.media.encrypted = {'ada'};
+    expect(rig.media.mediaAt('ada', link, file: file), isNull);
+    rig.media.loaderOf('ada', link, file: file)!();
+    expect(rig.media.mediaAt('ada', link, file: file), isNotNull);
+    expect(rig.media.mediaAt('ada', link), isNull);
+    expect(rig.media.mediaAt('#tea', link, file: file), isNull);
+    rig.media.close('ada');
+    expect(rig.media.mediaAt('ada', link, file: file), isNull);
   });
 
   group('a chat without a history', () {

@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/net/encryption_limits.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_failure.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
@@ -67,10 +70,12 @@ void main() {
     String address, {
     MediaUse use = MediaUse.media,
     GateContext? context,
+    EncryptedFile? file,
   }) => (decide(
     ChatLink.parse(address)!,
     use,
     context ?? at(MediaLevel.safe),
+    file: file,
   ) as LoadIt).url;
 
   TrustedUrl tapped(String address) => (allowOnce(
@@ -910,6 +915,132 @@ void main() {
         isNull,
       );
       expect(folder.listSync(), isEmpty);
+    });
+  });
+
+  group('an encrypted file', () {
+    final sender = ObbyClient(const Config(nick: 'iris'))
+      ..seedRandom(Uint8List(32));
+    tearDownAll(sender.close);
+
+    /// The host has [content], and only who has the answer can open it.
+    EncryptedFile serve(List<int> content) {
+      final (:key, :nonce, :upload) = sender.encryptFile(
+        Uint8List.fromList(content),
+      );
+      canary.answer = (request) {
+        request.response.headers.contentType = ContentType.binary;
+        request.response.add(upload);
+      };
+      return EncryptedFile(
+        url: '$_files/a.obb',
+        key: key,
+        nonce: nonce,
+        mime: 'image/png',
+        name: 'a.png',
+        size: content.length,
+      );
+    }
+
+    TrustedUrl of(EncryptedFile file, {MediaUse use = MediaUse.picture}) =>
+        trusted(file.url, use: use, file: file);
+
+    test('is opened before anything looks at it', () async {
+      final fetched = await gate.fetch(of(serve(onePixelPng)));
+      expect(await fetched.readBytes(), onePixelPng);
+      expect(fetched.format, MediaFormat.png);
+      expect(fetched.size, const Size(1, 1));
+      final files = folder.listSync(recursive: true).whereType<File>();
+      expect(files.map((it) => it.path), [fetched.file.path]);
+    });
+
+    test('that does not open leaves nothing behind', () async {
+      final other = serve(onePixelPng);
+      serve(onePixelPng);
+      expect(await failureOf(of(other)), GateFailure.altered);
+      expect(folder.listSync(recursive: true).whereType<File>(), isEmpty);
+    });
+
+    test('is never taken for the one that another key opens', () async {
+      final other = serve(onePixelPng);
+      final file = serve(onePixelPng);
+      await gate.fetch(of(file));
+      expect(await failureOf(of(other)), GateFailure.altered);
+      expect(await failureOf(trusted(file.url)), GateFailure.wrongType);
+    });
+
+    for (final (what, content) in [
+      ('a drawing that can name addresses', '<svg xmlns="http://a.test"/>'),
+      ('a page', '<!DOCTYPE html><script>1</script>'),
+      ('a document', '%PDF-1.7'),
+      ('data', '{"a": 1}'),
+    ]) {
+      test('that says it is a picture and is $what is none', () async {
+        final file = serve(latin1.encode(content));
+        expect(await failureOf(of(file)), GateFailure.wrongType);
+        final fetched = await gate.fetch(of(file).asFile);
+        expect(canary.requests, hasLength(1));
+        expect(await fetched.readBytes(), latin1.encode(content));
+        expect(fetched.format.kind, MediaKind.document);
+      });
+    }
+
+    test('is kept as it is when nothing shows it', () async {
+      final fetched = await gate.fetch(
+        of(serve(webmSound()), use: MediaUse.file),
+      );
+      expect(await fetched.readBytes(), webmSound());
+      expect(fetched.format, MediaFormat.webm);
+    });
+
+    test('is measured when it becomes a picture after it was saved', () async {
+      final file = serve(onePixelPng);
+      await gate.fetch(of(file).asFile);
+      expect(gate.sizeOf(of(file)), isNull);
+      final shown = await gate.fetch(of(file));
+      expect(shown.size, const Size(1, 1));
+      expect(gate.sizeOf(of(file)), const Size(1, 1));
+      final large = serve(avif(16000, 16000));
+      await gate.fetch(of(large).asFile);
+      final tooLarge = await gate.fetch(of(large));
+      expect(tooLarge.size, const Size(16000, 16000));
+      expect(canary.requests, hasLength(2));
+    });
+
+    test('that the reader stops while it opens goes nowhere', () async {
+      final file = of(serve(Uint8List(mostEncryptedBytes))).asFile;
+      final failure = failureOf(file);
+      await Future.doWhile(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+        final part = File('${folder.path}/0.part');
+        return !part.existsSync() ||
+            part.lengthSync() < mostEncryptedBytes + encryptionLength;
+      });
+      gate.cancel(file);
+      expect(await failure, GateFailure.cancelled);
+    });
+
+    for (final tellsLength in [true, false]) {
+      test('that is too large is refused, '
+          '${tellsLength ? 'before' : 'while'} it loads', () async {
+        final file = serve(onePixelPng);
+        canary.answer = (request) {
+          final bytes = Uint8List(mostEncryptedBytes + encryptionLength + 1);
+          if (tellsLength) request.response.contentLength = bytes.length;
+          request.response.add(bytes);
+        };
+        expect(await failureOf(of(file)), GateFailure.tooLarge);
+      });
+    }
+
+    test('stays encrypted on its way through a redirect', () async {
+      final file = serve(onePixelPng);
+      final answer = canary.answer;
+      canary.answer = (request) => request.uri.path == '/a.obb'
+          ? redirect(request, '/b')
+          : answer(request);
+      final fetched = await gate.fetch(of(file));
+      expect(await fetched.readBytes(), onePixelPng);
     });
   });
 

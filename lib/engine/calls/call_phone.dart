@@ -60,6 +60,11 @@ final class CallPhone {
   static Future<void> prepareMicrophone() =>
       _channel.invokeMethod('prepareMicrophone');
 
+  /// Whether Android would ask for the microphone again after the reader said
+  /// no. iOS asks only once.
+  static Future<bool> asksForMicrophone() async =>
+      await _channel.invokeMethod<bool>('asksForMicrophone') ?? false;
+
   /// Opens what the system lets this app do.
   static void openSettings() =>
       unawaited(_channel.invokeMethod('openSettings'));

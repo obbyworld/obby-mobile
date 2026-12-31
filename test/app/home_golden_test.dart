@@ -1,6 +1,7 @@
 @Tags(['golden'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
@@ -56,10 +57,23 @@ void main() {
   });
   tearDown(() => canary.stop());
 
-  /// The list comes over a real socket, so it is there before Home opens.
-  Future<void> openHome(WidgetTester tester) async {
+  /// The list comes over a real socket, and the app that asks for it lives in
+  /// the time of the test, so we let both go on in turn.
+  Future<void> refresh(WidgetTester tester) async {
     final app = tester.state<ObbyAppState>(find.byType(ObbyApp));
-    await tester.runAsync(app.startup!.publicServers.refresh);
+    final servers = app.startup!.publicServers;
+    unawaited(servers.refresh());
+    for (var round = 0; servers.isLoading && round < 400; round++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 5));
+    }
+    expect(servers.isLoading, isFalse);
+  }
+
+  Future<void> openHome(WidgetTester tester) async {
+    await refresh(tester);
     await tester.tap(find.byTooltip('Home'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -141,13 +155,7 @@ void main() {
       before: () async {
         await openHome(tester);
         canary.answer = (request) => request.response.statusCode = 500;
-        await tester.runAsync(
-          tester
-              .state<ObbyAppState>(find.byType(ObbyApp))
-              .startup!
-              .publicServers
-              .refresh,
-        );
+        await refresh(tester);
         await tester.pump();
       },
     );

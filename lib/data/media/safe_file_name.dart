@@ -15,8 +15,10 @@ String safeFileName(String name, MediaFormat? format) {
       .trimRight();
   final short = String.fromCharCodes(stem.runes.take(_longestStem));
   final ending = switch (format) {
-    null when dot < 0 => '',
-    null => String.fromCharCodes(clean.runes.skip(dot).take(_longestEnding)),
+    null || MediaFormat.other when dot < 0 => '',
+    null || MediaFormat.other => String.fromCharCodes(
+      clean.runes.skip(dot).take(_longestEnding),
+    ),
     MediaFormat.jpeg => '.jpg',
     _ => '.${format.name}',
   };

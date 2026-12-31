@@ -17,6 +17,7 @@ import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/engine/saying.dart';
@@ -43,6 +44,7 @@ import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/emoji/emoji_picker.dart';
 import 'package:obby_mobile/ui/message_text/text_direction.dart';
 import 'package:obby_mobile/ui/panes/pane_layout.dart';
+import 'package:obby_mobile/ui/strips/action_strip.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:provider/provider.dart';
@@ -207,6 +209,9 @@ class _ComposerState extends State<Composer> {
   /// Why the last text came back, until the reader goes on.
   String? _notice;
 
+  /// Whether only the settings of the phone still allow the microphone.
+  bool _isMicrophoneBlocked = false;
+
   /// Whether the reader wanted to send while the chat takes no messages, and
   /// changed nothing since.
   bool _isHeld = false;
@@ -221,6 +226,9 @@ class _ComposerState extends State<Composer> {
 
   /// Whether the chat was encrypted, or about to be, when we last looked.
   bool _wasSecret = false;
+
+  /// Whether the reader saw an open chat when they sent what we hold.
+  bool _isHeldOpen = false;
 
   Session get _session => widget.session;
   Outbox get _outbox => _session.outbox;
@@ -425,14 +433,15 @@ class _ComposerState extends State<Composer> {
   void _onVoiceProblem(VoiceProblem problem) {
     if (!mounted) return;
     final texts = L10n.of(context);
-    setState(
-      () => _notice = switch (problem) {
-        .notAllowed => texts.voiceNotAllowed,
+    setState(() {
+      _isMicrophoneBlocked = problem == .blocked;
+      _notice = switch (problem) {
+        .notAllowed || .blocked => texts.voiceNotAllowed,
         .failed => texts.voiceFailed,
         .tooLong => texts.voiceTooLong,
         .noRoom => texts.voiceNoRoom,
-      },
-    );
+      };
+    });
   }
 
   /// Files joined it, or came back with their message.
@@ -665,17 +674,25 @@ class _ComposerState extends State<Composer> {
     _heldUntil = clock.now().add(_patience);
     _hasOffered = false;
     _wasSecret = _isSecret;
-    setState(() => _isHeld = true);
+    _isHeldOpen = !_isSecret && _session.keys.value != .loading;
+    setState(() {
+      _notice = null;
+      _isHeld = true;
+    });
   }
 
   void _sendHeld() {
     if (!_isHeld) return;
-    if (_wasSecret && !_isSecret) {
-      // Without encryption, the reader decides again.
+    if (_wasSecret && !_isSecret ||
+        _isHeldOpen && _isSecret && _attachments.isNotEmpty) {
+      // A text never leaves less private than it was written, and a file
+      // leaves only as the reader saw.
       return setState(() => _isHeld = false);
     }
     if (!_goesOutLater || _problem.value != null) return;
     if (!_awaitsLock) return _send();
+    // What we say about it depends on the lock.
+    setState(() {});
     if (!_hasOffered && _isLockGone) {
       _hasOffered = true;
       _session.send(
@@ -694,7 +711,7 @@ class _ComposerState extends State<Composer> {
       !_session.keys.value.isBlocking &&
       !_waitsForEncryption([_readers]) &&
       switch (_encryption) {
-        EncryptionStateStopped() => true,
+        EncryptionStateStopped() => _undecided == null,
         EncryptionStateEstablished(:final peerClosed) => peerClosed,
         EncryptionStateNone() ||
         EncryptionStateNegotiating() ||
@@ -702,14 +719,36 @@ class _ComposerState extends State<Composer> {
         EncryptionStateKeyChanged() => false,
       };
 
+  /// Why a private message cannot go before the reader decides something, or
+  /// null when the lock can close without them.
+  WithheldReason? get _undecided {
+    if (_session.keys.value.isBlocking) return .keysUnavailable;
+    final request = _session.encryptionRequests.value[_session.fold(_readers)];
+    if (request?.isRefused ?? false) return .notReady;
+    return switch (_encryption) {
+      EncryptionStateKeyChanged() => .keyChanged,
+      EncryptionStateOfferReceived() => .notReady,
+      EncryptionStateStopped(:final reason) => switch (reason) {
+        .sessionLost || .noResponse => null,
+        .rejected ||
+        .unsupportedVersion ||
+        .unsupportedServer ||
+        .notSeeded ||
+        .keysUnavailable => .notReady,
+      },
+      EncryptionStateNone() ||
+      EncryptionStateNegotiating() ||
+      EncryptionStateEstablished() => null,
+    };
+  }
+
   EncryptionState get _encryption =>
       _session.targetOf(_readers).value?.encryption ??
       const EncryptionStateNone();
 
   /// An offer of theirs changes nothing until the reader accepts it.
   bool get _isSecret =>
-      _waitsForEncryption([_readers]) ||
-      (_session.targetOf(_readers).value?.isMeantEncrypted ?? false);
+      _waitsForEncryption([_readers]) || _encryption.isMeantEncrypted;
 
   /// Whether the engine would give a private message back to us now.
   bool get _awaitsLock =>
@@ -728,8 +767,9 @@ class _ComposerState extends State<Composer> {
 
   /// Nobody expects a command later, or a password for whoever has the name of
   /// a service by then.
-  bool get _goesOutLater =>
-      clock.now().isBefore(_heldUntil) &&
+  bool get _goesOutLater => clock.now().isBefore(_heldUntil) && _mayWait;
+
+  bool get _mayWait =>
       _call == null &&
       TypedCommand.read(_text.text) == null &&
       !canHoldSecret(_raw) &&
@@ -753,13 +793,21 @@ class _ComposerState extends State<Composer> {
   };
 
   String? _sayHeld(BuildContext context) => switch (_problem.value) {
+    _ when _goesOutAlone => L10n.of(context).composerSendsLater,
     null when !_awaitsLock => null,
-    null ||
-    .notConnected ||
-    .notInChannel when _goesOutLater => L10n.of(context).composerSendsLater,
-    null => L10n.of(context).composerWithheldNotReady,
+    null => withheldReason(_undecided ?? .notReady, L10n.of(context)),
     _ => _sayProblem(context),
   };
+
+  /// Whether what we hold still goes out without the reader.
+  bool get _goesOutAlone =>
+      _isHeld &&
+      _goesOutLater &&
+      switch (_problem.value) {
+        null => _awaitsLock && _undecided == null,
+        .notConnected || .notInChannel => true,
+        .notWritable => false,
+      };
 
   String? _sayFileProblem(BuildContext context) =>
       switch (_outbox.problemIn(_chat)) {
@@ -1012,6 +1060,15 @@ class _ComposerState extends State<Composer> {
     if (_session.isEncrypted != true && commands.any(isOperatorLogin)) {
       setState(() => _notice = L10n.of(context).accountNotEncrypted);
       return;
+    }
+    // The engine would give it back, and ask for the lock that it waits for.
+    if (saysHere &&
+        _mayWait &&
+        _awaitsLock &&
+        _undecided == null &&
+        (_isHeld || !_waitsForEncryption([_readers]))) {
+      _hold();
+      return _sendHeld();
     }
     _isHeld = false;
     if (_againstEncryption(commands) case final reason?) {
@@ -1357,14 +1414,25 @@ class _ComposerState extends State<Composer> {
         (_isHeld ? _sayHeld(context) : null) ??
         _sayFileProblem(context)) {
       null => const SizedBox.shrink(),
+      final notice
+          when _isMicrophoneBlocked &&
+              notice == L10n.of(context).voiceNotAllowed =>
+        ActionStrip(
+          notice,
+          action: L10n.of(context).callsOpenSettings,
+          onAction: CallPhone.openSettings,
+        ),
       final notice => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Semantics(
           liveRegion: true,
           child: Text(
             notice,
-            style: Theme.of(context).textTheme.bodySmall!
-                .copyWith(color: ObbyColors.of(context).danger),
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(
+              color: _notice == null && _goesOutAlone
+                  ? ObbyColors.of(context).muted
+                  : ObbyColors.of(context).danger,
+            ),
           ),
         ),
       ),
@@ -1495,7 +1563,7 @@ class _ComposerState extends State<Composer> {
           onPressed: _offerFiles,
         ),
       ),
-      .encrypted ||
+      .notEncrypted ||
       .keysBlocked ||
       .notHere ||
       .notOffered => const SizedBox.shrink(),
@@ -1553,7 +1621,7 @@ class _ComposerState extends State<Composer> {
             isEmpty &&
             _calls.running == null &&
             _outbox.sendingTo(_readers) == .offered &&
-            _outbox.mayTake(VoiceRecording.ending);
+            _outbox.mayTake(_readers, VoiceRecording.ending);
         final hasSent = SentTexts.of(_session, _chat).isNotEmpty;
         return SizedBox(
           height: _lineHeightOf(context),

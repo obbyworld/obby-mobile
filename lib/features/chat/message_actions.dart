@@ -150,8 +150,9 @@ Future<void> showMessageSheet(
 bool _hasText(ChatMessage message) =>
     message.redacted == null &&
     switch (message.encryption) {
-      MessageEncryptionUnreadable() || MessageEncryptionFile() => false,
+      MessageEncryptionUnreadable() => false,
       null ||
+      MessageEncryptionFile() ||
       MessageEncryptionEncrypted() ||
       MessageEncryptionUnprotected() => message.text.isNotEmpty,
     };

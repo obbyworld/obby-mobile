@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
+import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
 import '../../encryption/encryption_states.dart';
 import 'composer_fixture.dart';
@@ -100,6 +102,9 @@ void main() {
         await it.keyboardSays(text);
         await tester.tap(it.sendButton);
         await tester.pump();
+        while (it.session.encryptionRequests.value.isNotEmpty) {
+          await it.hearFromEngine();
+        }
       }
       return [for (final sent in it.sent.skip(before)) sent.encryptedOnly];
     }
@@ -107,8 +112,10 @@ void main() {
     for (final MapEntry(key: name, value: state) in encryptionStates.entries) {
       final isOpen = const {'none', 'offered'}.contains(name);
       final toIris = isOpen ? null : true;
+      // The first text waits until the lock closes, and a command does not.
+      final waits = const {'negotiating', 'closed', 'stopped'}.contains(name);
       expect(await sendsTo(state), [
-        ...List.filled(6, toIris),
+        ...List.filled(waits ? 5 : 6, toIris),
         null,
         null,
       ], reason: name);
@@ -320,13 +327,167 @@ void main() {
         expect(it.text, isEmpty);
       });
 
+      Future<ComposerFixture> sendTo(
+        WidgetTester tester,
+        EncryptionState encryption,
+      ) async {
+        final it = await ComposerFixture.start(tester);
+        await it.show(chat: 'bob');
+        await become(it, encryption);
+        await it.focus();
+        await it.keyboardSays('secret');
+        await tester.tap(it.sendButton);
+        await tester.pump();
+        return it;
+      }
+
+      Future<void> untilAsked(ComposerFixture it) async {
+        while (it.session.encryptionRequests.value.isNotEmpty) {
+          await it.hearFromEngine();
+        }
+      }
+
+      for (final (name, state) in const [
+        ('lost', lost),
+        ('unanswered', EncryptionStateStopped(reason: .noResponse)),
+        ('on its way', EncryptionStateNegotiating()),
+        (
+          'closed by them',
+          EncryptionStateEstablished(verified: false, peerClosed: true),
+        ),
+      ]) {
+        testWidgets('waits with a text while the lock is $name', (
+          tester,
+        ) async {
+          final it = await sendTo(tester, state);
+          expect(it.sent, isEmpty);
+          expect(find.text(_later), findsOne);
+          await tester.tap(it.sendButton);
+          await tester.pump();
+          expect(find.text(_later), findsOne);
+          await untilAsked(it);
+          await become(it, const EncryptionStateNegotiating());
+          await become(
+            it,
+            const EncryptionStateEstablished(
+              verified: false,
+              peerClosed: false,
+            ),
+          );
+          expect(it.sent.single.text, 'secret');
+          expect(it.sent.single.encryptedOnly, isTrue);
+          expect(it.text, isEmpty);
+        });
+      }
+
+      for (final (state, reason) in const [
+        (
+          EncryptionStateStopped(reason: .rejected),
+          'this chat is not encrypted yet',
+        ),
+        (EncryptionStateKeyChanged(previousSafetyNumber: oldNumber), 'key'),
+      ]) {
+        testWidgets('waits for the reader when it is $state', (tester) async {
+          final direct = await sendTo(tester, state);
+          expect(direct.sent.single.text, 'secret');
+          expect(direct.commands.whereType<CommandEncryption>(), isEmpty);
+          await direct.focus();
+          await direct.keyboardSays('secret');
+          await become(direct, lost);
+          await tester.tap(direct.sendButton);
+          await tester.pump();
+          expect(find.text(_later), findsOne);
+          await untilAsked(direct);
+          await become(direct, state);
+          await tester.pump();
+          expect(find.text(_later), findsNothing);
+          expect(find.textContaining(reason), findsOne);
+          expect(direct.sent, hasLength(1));
+          expect(direct.text, 'secret');
+        });
+      }
+
+      testWidgets('waits with a file and an answer until the lock closes', (
+        tester,
+      ) async {
+        final it = await ComposerFixture.start(tester);
+        Future<void> lockIs(EncryptionState encryption) => it.know(
+          fileHosts: const ['https://files.example.test/put'],
+          targets: [targetOf('bob', encryption: encryption)],
+        );
+        await lockIs(lost);
+        await it.show(chat: 'bob');
+        it.answering.value = messageOf('bob', 'where?');
+        await tester.pump();
+        await it.attach({'a.txt': 'secret'.codeUnits}, to: 'bob');
+        await tester.tap(it.sendButton);
+        await tester.pump();
+        expect(find.text(_later), findsOne);
+        expect(it.session.outbox.to('bob'), isEmpty);
+        await untilAsked(it);
+        await lockIs(
+          const EncryptionStateEstablished(verified: false, peerClosed: false),
+        );
+        expect(it.session.outbox.to('bob'), hasLength(1));
+        expect(it.session.outbox.problemIn('bob'), isNull);
+        expect(it.answering.value, isNull);
+        await it.leave();
+      });
+
+      testWidgets('gets a file from the open chat only after another tap', (
+        tester,
+      ) async {
+        final it = await ComposerFixture.start(tester);
+        const hosts = ['https://files.example.test/put'];
+        await it.know(fileHosts: hosts, targets: [targetOf('bob')]);
+        await it.show(chat: 'bob');
+        await it.attach({'a.txt': 'secret'.codeUnits}, to: 'bob');
+        await it.know(
+          phase: .disconnected,
+          fileHosts: hosts,
+          targets: [targetOf('bob')],
+        );
+        await tester.tap(it.sendButton);
+        await tester.pump();
+        expect(find.text(_later), findsOne);
+        for (final phase in [
+          ConnectionPhase.disconnected,
+          ConnectionPhase.registered,
+        ]) {
+          await it.know(
+            phase: phase,
+            fileHosts: hosts,
+            targets: [
+              targetOf(
+                'bob',
+                encryption: const EncryptionStateEstablished(
+                  verified: false,
+                  peerClosed: false,
+                ),
+              ),
+            ],
+          );
+        }
+        expect(it.session.outbox.to('bob'), isEmpty);
+        expect(it.session.outbox.problemIn('bob'), isNull);
+        expect(find.text(_later), findsNothing);
+        expect(it.drafts.read(server, 'bob').attachments, hasLength(1));
+        await tester.tap(it.sendButton);
+        expect(it.session.outbox.to('bob'), hasLength(1));
+        await it.leave();
+      });
+
       testWidgets('says why the text is still here after a minute', (
         tester,
       ) async {
         final it = await hold(tester, lost);
         await become(it, lost);
+        final colors = ObbyColors.of(tester.element(find.text(_later)));
+        Color? colorOf(Finder line) => tester.widget<Text>(line).style!.color;
+        expect(colorOf(find.text(_later)), colors.muted);
         await tester.pump(const Duration(minutes: 1));
-        expect(find.textContaining('this chat is not encrypted yet'), findsOne);
+        final failed = find.textContaining('this chat is not encrypted yet');
+        expect(colorOf(failed), colors.danger);
         await become(
           it,
           const EncryptionStateEstablished(verified: false, peerClosed: false),

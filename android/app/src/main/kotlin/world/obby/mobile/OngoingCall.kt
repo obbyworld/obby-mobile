@@ -75,6 +75,8 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
                 }
                 "awaitCamera" -> return@setMethodCallHandler awaitCamera(result)
                 "prepareMicrophone" -> prepareMicrophone()
+                "asksForMicrophone" ->
+                    return@setMethodCallHandler result.success(asksForMicrophone())
                 "openSettings" -> openSettings()
                 "announceScreen" -> announceScreen()
                 "watchScreen" -> watchScreen(call.arguments as String)
@@ -202,6 +204,9 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
             }
         }
     }
+
+    private fun asksForMicrophone() =
+        activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) ?: false
 
     private fun openSettings() {
         val app = Uri.fromParts("package", context.packageName, null)

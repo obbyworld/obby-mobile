@@ -63,6 +63,9 @@ final class Gate {
   final _running = <MediaKey, _Transfer>{};
   final _failures = <TrustedUrl, _RememberedFailure>{};
 
+  /// The pictures in the memory that have to go with their chat.
+  final _decoded = <ImageProvider, TrustedUrl>{};
+
   // Connections are kept per permission, so one that was opened to a private
   // address is never reused for a chat that may not reach it.
   late final HttpClient _publicClient = _newClient(allowsPrivate: false);
@@ -87,7 +90,9 @@ final class Gate {
     transfer.run((transfer) async {
       try {
         await running?.settled;
-        return await _load(transfer);
+        final file = await _load(transfer);
+        await transfer.goesOn;
+        return file;
       } on GateException catch (failure) {
         _remember(url, failure);
         rethrow;
@@ -123,8 +128,31 @@ final class Gate {
   /// The reader tapped [url] again.
   void askAgain(TrustedUrl url) => _failures.remove(url);
 
+  /// Tells that the image cache gets [picture], which is what [url] shows.
+  void onDecode(TrustedUrl url, ImageProvider picture) {
+    if (url._context.chat != null) _decoded[picture] = url;
+  }
+
+  void _dropDecoded(bool Function(MediaKey key) isMeant) =>
+      _decoded.removeWhere((picture, url) {
+        if (!isMeant(url._key)) return false;
+        PaintingBinding.instance.imageCache.evict(picture);
+        return true;
+      });
+
+  /// Deletes what the last run could not. It would wait for the first load
+  /// otherwise.
+  Future<void> deleteLeftovers() async {
+    try {
+      await _cache.isReady;
+    } on FileSystemException {
+      // The first load says so.
+    }
+  }
+
   /// Deletes what [server] made us load.
   Future<void> forgetServer(String server) async {
+    _dropDecoded((key) => key.server == server);
     await _stopAll((key) => key.server == server);
     _failures.removeWhere((url, _) => url._context.server == server);
     await _cache.forget(server);
@@ -132,7 +160,9 @@ final class Gate {
 
   /// Deletes what a chat [GateContext.untilClosed] made us load.
   Future<void> forgetChat(String server, String chat) async {
-    await _stopAll((key) => key.server == server && key.chat == chat);
+    bool isMeant(MediaKey key) => key.server == server && key.chat == chat;
+    _dropDecoded(isMeant);
+    await _stopAll(isMeant);
     await _cache.forget(server, chat: chat);
   }
 
@@ -155,7 +185,9 @@ final class Gate {
     if (cached != null && !_use._accepts(cached.format)) {
       throw const GateException(GateFailure.wrongType);
     }
-    if (cached != null && _use != MediaUse.emojiPack) return cached;
+    if (cached != null && _use != MediaUse.emojiPack) {
+      return _use == MediaUse.file ? cached : await _measured(cached, _key);
+    }
     final loading = switch (transfer.url) {
       _InlineImage() => _unpack(_key),
       final _RemoteUrl url => _download(transfer, url),
@@ -164,6 +196,16 @@ final class Gate {
     return cached == null
         ? await loading
         : await loading.onError<Exception>((_, _) => cached);
+  }
+
+  /// A file that was only saved so far is a picture without a size.
+  Future<GatedFile> _measured(GatedFile cached, MediaKey key) async {
+    final GatedFile(:file, :format, size: known) = cached;
+    if (known != null || format.kind != MediaKind.image) return cached;
+    final size = await _sizeOf(file, format);
+    if (size == null) return cached;
+    final part = await file.rename((await _cache.newPart()).path);
+    return await _cache.keep(part, key, format, size: size);
   }
 
   Future<GatedFile> _unpack(MediaKey key) async {
@@ -234,10 +276,11 @@ final class Gate {
         link.contactUri,
         from._use,
         from._context,
+        file: from.file,
         isGranted: true,
       );
     }
-    return switch (decide(link, from._use, from._context)) {
+    return switch (decide(link, from._use, from._context, file: from.file)) {
       LoadIt(url: final _RemoteUrl next) => next,
       _ => throw GateException(
         GateFailure.refusedRedirect,
@@ -296,38 +339,37 @@ final class Gate {
     File? part;
     try {
       final head = await _readHead(transfer, content);
-      final format = _formatOf(url, response, head);
-      if (format.kind == MediaKind.audio || format.kind == MediaKind.video) {
+      final file = url.file;
+      final seen = file == null ? _formatOf(url, response, head) : null;
+      final mostBytes = seen == null
+          ? mostEncryptedBytes + encryptionLength
+          : _mostBytes(url, seen);
+      final total = response.contentLength;
+      if (total > mostBytes) {
+        throw GateException(GateFailure.tooLarge, bytes: total);
+      }
+      if (const {null, MediaKind.audio, MediaKind.video}.contains(seen?.kind)) {
         transfer.finishWithin(times.longMedia);
       }
       part = await _cache.newPart();
-      final total = response.contentLength;
       await _write(
         transfer,
         content,
         head,
         part,
-        mostBytes: _mostBytes(url, format),
+        mostBytes: mostBytes,
         total: total < 0 ? null : total,
       );
-      Size? size;
-      if (format.kind == MediaKind.image || format.kind == MediaKind.data) {
-        final bytes = await part.readAsBytes();
-        final isFine = isWithinLimits(bytes, format);
-        const refused = GateException(GateFailure.tooLarge);
-        size = switch (format) {
-          MediaFormat.json => isFine ? null : throw refused,
-          // One that is too large to show can still be saved.
-          _ when !isFine => claimedSizeOf(bytes) ?? (throw refused),
-          // Android decodes these before it tells us their size.
-          MediaFormat.avif || MediaFormat.heic => await room.run(
-            format,
-            null,
-            () => pictureSizeOf(bytes),
-          ),
-          _ => await pictureSizeOf(bytes),
-        };
+      final format = seen ?? await _open(part, file!);
+      final isAccepted = url._use._accepts(format);
+      if (url._use == MediaUse.file || !isAccepted) {
+        final kept = await _cache.keep(part, url._key, format);
+        // The reader can still hand on what is not what its sender says.
+        return isAccepted
+            ? kept
+            : throw const GateException(GateFailure.wrongType);
       }
+      final size = await _sizeOf(part, format);
       final isMoved = format == MediaFormat.webm && await _moveSound(part);
       return await _cache.keep(
         part,
@@ -339,6 +381,28 @@ final class Gate {
       unawaited(content.cancel());
       if (part != null && part.existsSync()) await part.delete();
     }
+  }
+
+  /// How large a picture is, for anything that shows it.
+  Future<Size?> _sizeOf(File file, MediaFormat format) async {
+    if (format.kind != MediaKind.image && format.kind != MediaKind.data) {
+      return null;
+    }
+    final bytes = await file.readAsBytes();
+    final isFine = isWithinLimits(bytes, format);
+    const refused = GateException(GateFailure.tooLarge);
+    return switch (format) {
+      MediaFormat.json => isFine ? null : throw refused,
+      // One that is too large to show can still be saved.
+      _ when !isFine => claimedSizeOf(bytes) ?? (throw refused),
+      // Android decodes these before it tells us their size.
+      MediaFormat.avif || MediaFormat.heic => await room.run(
+        format,
+        null,
+        () => pictureSizeOf(bytes),
+      ),
+      _ => await pictureSizeOf(bytes),
+    };
   }
 
   static final MediaFormat _soundFormat = Platform.isIOS || Platform.isMacOS
@@ -387,10 +451,34 @@ final class Gate {
         !url._use._accepts(format)) {
       throw const GateException(GateFailure.wrongType);
     }
-    if (response.contentLength > _mostBytes(url, format)) {
-      throw GateException(GateFailure.tooLarge, bytes: response.contentLength);
-    }
     return format;
+  }
+
+  /// Puts the file that [part] holds in its place, and tells what it is.
+  static Future<MediaFormat> _open(File part, EncryptedFile file) async {
+    final EncryptedFile(:key, :nonce) = file;
+    final format = await Isolate.run(() {
+      installNetworkGuard();
+      final Uint8List bytes;
+      try {
+        bytes = ObbyClient.decryptFile(part.readAsBytesSync(), key, nonce);
+        // The engine answers a file that somebody changed with an error.
+        // ignore: avoid_catching_errors
+      } on ArgumentError {
+        throw const GateException(GateFailure.altered);
+      }
+      part.writeAsBytesSync(bytes);
+      return MediaFormat.detect(
+        Uint8List.sublistView(
+          bytes,
+          0,
+          min(bytes.length, MediaFormat.headLength),
+        ),
+      );
+    });
+    return format == null || format.kind == MediaKind.data
+        ? MediaFormat.other
+        : format;
   }
 
   Future<void> _write(
