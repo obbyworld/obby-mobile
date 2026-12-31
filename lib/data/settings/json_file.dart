@@ -55,20 +55,25 @@ final class JsonFile {
   static File _asideOf(File file) => File('${file.path}.damaged');
 
   Future<void> _write() async {
+    try {
+      while (_isChanged) {
+        _isChanged = false;
+        _failure.value = await _writeOnce();
+      }
+    } finally {
+      _writing = null;
+    }
+  }
+
+  Future<FileSystemException?> _writeOnce() async {
     final draft = File('${_file.path}.new');
     try {
       await _file.parent.create(recursive: true);
-      while (_isChanged) {
-        _isChanged = false;
-        await draft.writeAsString(jsonEncode(content), flush: true);
-        await draft.rename(_file.path);
-      }
-      _failure.value = null;
+      await draft.writeAsString(jsonEncode(content), flush: true);
+      await draft.rename(_file.path);
+      return null;
     } on FileSystemException catch (error) {
-      _isChanged = true;
-      _failure.value = error;
-    } finally {
-      _writing = null;
+      return error;
     }
   }
 }

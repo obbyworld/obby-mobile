@@ -140,6 +140,23 @@ void main() {
     expect(reopened().of(Setting.showMotd).value, isFalse);
   });
 
+  test('a change made while a write fails gets a try of its own', () async {
+    for (var turns = 0; turns < 40; turns++) {
+      final store = reopened();
+      final obstacle = Directory('${file.path}.new')..createSync();
+      final failing = store.file.save();
+      for (var turn = 0; turn < turns; turn++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      obstacle.deleteSync();
+      store.of(Setting.nick, server: 'home').value = 'ada$turns';
+      await store.file.save();
+      await failing;
+      expect(store.file.failure.value, isNull, reason: 'after $turns turns');
+      expect(reopened().of(Setting.nick, server: 'home').value, 'ada$turns');
+    }
+  });
+
   test('changes made while a write is running are not lost', () async {
     final store = reopened();
     final name = store.of(Setting.nick, server: 'home');
