@@ -34,6 +34,25 @@ Future<HandOver> saveToPhotos(GatedFile media, String name) async {
   }
 }
 
+/// Only Android has a folder for them. The share sheet of iOS saves files.
+bool get hasDownloads => defaultTargetPlatform == TargetPlatform.android;
+
+/// Puts [media] into the downloads of the device.
+Future<HandOver> saveToDownloads(GatedFile media, String name) async {
+  try {
+    final isSaved = await _downloads.invokeMethod<bool>('save', {
+      'path': media.file.path,
+      'name': safeFileName(name, media.format),
+      'mimeType': media.format.mimeType,
+    });
+    return isSaved! ? HandOver.done : HandOver.failed;
+  } on PlatformException {
+    return HandOver.failed;
+  }
+}
+
+const _downloads = MethodChannel('world.obby.mobile/downloads');
+
 /// Lets the reader pick an app for [media]. A tablet points at [from].
 Future<HandOver> shareFile(
   GatedFile media,

@@ -15,6 +15,8 @@ import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/media/player/mini_player.dart';
+import 'package:obby_mobile/features/media/player/small_window.dart';
+import 'package:obby_mobile/features/media/player/system_controls.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
@@ -144,8 +146,13 @@ final class MediaRig {
         locale: Locale(language),
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        builder: (context, child) =>
-            Directionality(textDirection: direction, child: child!),
+        builder: (context, child) => Directionality(
+          textDirection: direction,
+          child: SmallWindow(
+            player,
+            child: SystemControls(player, child: child!),
+          ),
+        ),
         home: Scaffold(
           body: Column(
             children: [

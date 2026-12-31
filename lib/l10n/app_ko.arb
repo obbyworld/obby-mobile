@@ -312,6 +312,7 @@
   "mediaStop": "정지",
   "mediaTooLarge": "이미지가 너무 커서 표시할 수 없습니다",
   "mediaVideo": "동영상",
+  "mediaVoiceMessage": "음성 메시지",
   "membersAdmin": "관리자",
   "membersClearSearch": "검색 지우기",
   "membersHalfop": "Halfop",

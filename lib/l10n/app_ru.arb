@@ -312,6 +312,7 @@
   "mediaStop": "Стоп",
   "mediaTooLarge": "Изображение слишком большое для показа",
   "mediaVideo": "Видео",
+  "mediaVoiceMessage": "Голосовое сообщение",
   "membersAdmin": "Администратор",
   "membersClearSearch": "Очистить поиск",
   "membersHalfop": "Halfop",

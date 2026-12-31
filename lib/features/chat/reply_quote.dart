@@ -21,6 +21,9 @@ class ReplyQuote extends StatelessWidget {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
     final message = this.message;
+    final thumbnail = message == null
+        ? null
+        : scope.thumbnail?.call(message, scope.parser.parse(message.text));
     return Material(
       color: ObbyColors.of(context).pane,
       borderRadius: BorderRadius.circular(ObbyRadius.control),
@@ -58,6 +61,11 @@ class ReplyQuote extends StatelessWidget {
                           ],
                         ),
                 ),
+                if (thumbnail != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox.square(dimension: 36, child: thumbnail),
+                  ),
               ],
             ),
           ),

@@ -122,6 +122,7 @@ final class MediaPlayer extends ChangeNotifier {
     final video = VideoPlayerController.file(
       file.file,
       videoPlayerOptions: VideoPlayerOptions(
+        allowBackgroundPlayback: true,
         preventsDisplaySleepDuringVideoPlayback: isVideo,
       ),
     );
@@ -152,6 +153,12 @@ final class MediaPlayer extends ChangeNotifier {
 
   VideoPlayerController? _video;
 
+  /// The player of [playable], once it can play.
+  VideoPlayerController? get ready => switch (_state) {
+    PlayReady(:final video) when video == _video => video,
+    _ => null,
+  };
+
   /// Android's player gives a length below zero to a file that does not say it,
   /// which arrives here as this.
   static const _noLength = Duration(milliseconds: 1);
@@ -164,6 +171,8 @@ final class MediaPlayer extends ChangeNotifier {
 
   void resume() => unawaited(_video?.play());
 
+  void seek(Duration position) => unawaited(_video?.seekTo(position));
+
   void stop() {
     if (_playable case Playable(:final gate, :final media)
         when _state is PlayLoading) {
@@ -174,11 +183,13 @@ final class MediaPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Stops what [server] or only its [chat] plays.
-  void leave(String server, [CaseFolded? chat]) {
+  /// Stops what [server] plays, or only its [chat], or the message with this
+  /// [msgid] there.
+  void leave(String server, {CaseFolded? chat, String? msgid}) {
     if (_playable case final playable?
         when playable.server == server &&
-            (chat == null || playable.chat == chat)) {
+            (chat == null || playable.chat == chat) &&
+            (msgid == null || playable.media.message.msgid == msgid)) {
       stop();
     }
   }

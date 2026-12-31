@@ -11,8 +11,8 @@ import '../../../tool/demo/messages.dart';
 import 'media_rig.dart';
 
 final List<ChatMessage> _messages = [
-  demoMessage('iris', '$files/wide.png'),
-  demoMessage('theo', 'The other side :wave: $files/tall.png'),
+  demoMessage('iris', '$files/wide.png', msgid: 'wide'),
+  demoMessage('theo', 'The other side :wave: $files/tall.png', replyTo: 'wide'),
   demoMessage('iris', '$files/small.png'),
   demoMessage(
     'ada',

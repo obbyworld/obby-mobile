@@ -116,7 +116,6 @@ final class Startup extends ChangeNotifier {
     _news.removeWhere((session, news) {
       final isGone = !sessions.contains(session);
       if (isGone) {
-        player.leave(news.media.server);
         news.dispose();
       }
       return isGone;
@@ -127,6 +126,7 @@ final class Startup extends ChangeNotifier {
         values,
         histories,
         gate,
+        player: player,
         networks: BouncerNetworks(session, values, connections),
       );
     }

@@ -7,6 +7,7 @@ import 'package:obby_mobile/ui/avatar/avatar.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 import 'package:obby_mobile/ui/message_text/piece_spans.dart';
+import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 
 /// Shows [message] with what it links to. [text] is what it says, and [preview]
 /// what the server found at its first link.
@@ -18,6 +19,20 @@ typedef MediaBuilder = Widget Function(
   required Widget text,
   Widget? preview,
 });
+
+/// What the menu of [message] offers for a file in it.
+typedef FileActions = List<RowAction> Function(
+  BuildContext context,
+  ChatMessage message,
+  ParsedMessage parsed,
+);
+
+/// Draws the first picture of [message], or returns null when it has none that
+/// may load.
+typedef ThumbnailBuilder = Widget? Function(
+  ChatMessage message,
+  ParsedMessage parsed,
+);
 
 /// What every row of a chat needs beside its message. A new one builds all rows
 /// again, so it changes only with the chat, our nick or a setting.
@@ -45,6 +60,8 @@ final class ChatScope {
     this.emoji,
     this.media,
     this.loaderOf,
+    this.fileActions,
+    this.thumbnail,
     this.channelAction,
     this.marksMentions = true,
     this.swipesToReply = false,
@@ -88,6 +105,8 @@ final class ChatScope {
   /// Shows what is at an address in the chat from now on, or null when there is
   /// nothing more to show.
   final VoidCallback? Function(String address)? loaderOf;
+  final FileActions? fileActions;
+  final ThumbnailBuilder? thumbnail;
 
   /// The messages we have in memory, oldest first.
   final ValueListenable<List<ChatMessage>> messages;

@@ -11,9 +11,11 @@ import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
 import 'package:obby_mobile/features/media/message_media.dart';
 import 'package:obby_mobile/features/media/player/media_player.dart';
+import 'package:obby_mobile/features/media/player/sound_actions.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
+import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 
 /// What a chat needs of the media of its server.
 final class ChatMedia {
@@ -52,9 +54,33 @@ final class ChatMedia {
     _ => null,
   };
 
+  /// The first picture of [message], small, for a quote of it.
+  Widget? thumbnailOf(ChatMessage message, ParsedMessage parsed) {
+    for (final it in mediaIn(message, parsed, media, chat)) {
+      if (it.kind == MediaKind.image) {
+        return SmallPicture(it.allowed.url, gate: _gate, side: 36);
+      }
+    }
+    return null;
+  }
+
+  /// What the menu of [message] offers for its sound, which has no viewer.
+  List<RowAction> actionsFor(
+    BuildContext context,
+    ChatMessage message,
+    ParsedMessage parsed,
+  ) => switch ([
+    for (final it in mediaIn(message, parsed, media, chat))
+      if (it.kind == MediaKind.audio) it,
+  ]) {
+    [final sound] => soundActions(context, sound, _gate),
+    // Nothing would say which one of them it means.
+    _ => const [],
+  };
+
   void close() {
     // The files of such a chat go with it.
-    if (!media.keepsHistory) player.leave(media.server, chat);
+    if (!media.keepsHistory) player.leave(media.server, chat: chat);
     media.close(chat);
   }
 

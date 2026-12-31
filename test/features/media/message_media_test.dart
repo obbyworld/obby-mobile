@@ -7,6 +7,7 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/preview_card.dart';
+import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
 
@@ -22,6 +23,27 @@ void main() {
     await rig.show(tester, [demoMessage('iris', '$files/a.png')]);
     expect(find.byType(MessageText), findsNothing);
     await rig.pictures(tester, 1);
+  });
+
+  testMedia('a quote shows the picture of its message', (tester, rig) async {
+    await rig.paint(tester, '/a.png', const Size(400, 300));
+    await rig.show(tester, [
+      demoMessage('iris', '$files/a.png', msgid: 'a'),
+      demoMessage('theo', 'nice', replyTo: 'a'),
+      demoMessage('iris', 'just text', msgid: 'b'),
+      demoMessage('theo', 'yes', replyTo: 'b'),
+      demoMessage('mallory', 'https://evil.example.test/a.png', msgid: 'c'),
+      demoMessage('theo', 'no', replyTo: 'c'),
+    ]);
+    final quotes = find.byType(ReplyQuote);
+    expect(quotes, findsNWidgets(3));
+    expect(
+      find.descendant(of: quotes.first, matching: find.byType(SmallPicture)),
+      findsOne,
+    );
+    expect(find.byType(SmallPicture), findsOne);
+    expect(tester.getSize(quotes.first), tester.getSize(quotes.at(1)));
+    await rig.pictures(tester, 2);
   });
 
   for (final (what, text) in [

@@ -203,7 +203,7 @@ void main() {
       await tester.ensureVisible(said.first);
       await tester.pump();
 
-      for (final action in ['Copy link', 'Copy', 'Select text']) {
+      for (final action in ['Copy link', 'Copy', 'Share', 'Select text']) {
         await tester.longPressAt(
           tester.getTopLeft(said.first) + const Offset(8, 8),
         );

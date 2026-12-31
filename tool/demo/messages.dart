@@ -136,6 +136,8 @@ ChatScope demoScope({
   messages: ValueNotifier(messages),
   media: media?.show,
   loaderOf: media?.loaderAt,
+  fileActions: media?.actionsFor,
+  thumbnail: media?.thumbnailOf,
   previewImages: media?.previewImage,
   emoji: media?.emoji,
   channelAction: (channel) => () {},

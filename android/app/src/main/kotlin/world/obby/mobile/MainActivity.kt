@@ -5,6 +5,7 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,6 +13,7 @@ import android.os.PersistableBundle
 import android.provider.Settings
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -25,12 +27,16 @@ class MainActivity : FlutterActivity() {
         var engine: FlutterEngine? = null
         val links = LinkStream()
         var isHidden = false
+        lateinit var smallWindow: SmallWindow
     }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
         engine ?: FlutterEngine(applicationContext, flutterEngineFlags.toTypedArray()).also {
             EventChannel(it.dartExecutor.binaryMessenger, "world.obby.mobile/links")
                 .setStreamHandler(links)
+            Downloads(applicationContext, it.dartExecutor.binaryMessenger)
+            PlayingNow(applicationContext, it.dartExecutor.binaryMessenger)
+            smallWindow = SmallWindow(it.dartExecutor.binaryMessenger)
             engine = it
         }
 
@@ -38,12 +44,30 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyHiding()
+        smallWindow.attach(this)
         if (savedInstanceState == null) links.take(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         links.take(intent)
+    }
+
+    override fun onDestroy() {
+        smallWindow.detach(this)
+        super.onDestroy()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        smallWindow.leaveApp()
+    }
+
+    override fun onPictureInPictureModeChanged(isSmall: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isSmall, newConfig)
+        smallWindow.changed(isSmall)
+        // A window that gets large again is visible at this point, and a closed one is not.
+        if (!isSmall && lifecycle.currentState == Lifecycle.State.CREATED) smallWindow.closed()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
