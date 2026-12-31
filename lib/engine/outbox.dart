@@ -141,6 +141,7 @@ const _diskIsFull = 28;
 final class Outbox extends ChangeNotifier {
   new(this._session, this._values, this._drafts, this._gate) {
     _events = _session.events.expand((events) => events).listen(_onEvent);
+    _session.encryptionRequests.addListener(_onEncryptionRequest);
   }
 
   /// How long a message waits for the connection and for its chat.
@@ -517,10 +518,17 @@ final class Outbox extends ChangeNotifier {
       }
     } else if (event case ObbyEventEncryptionChanged(:final nick, :final state)
         when state is! EncryptionStateNone) {
-      for (final message in _outgoing) {
-        if (_session.fold(message._readers) == _session.fold(nick)) {
-          message._stop(const NoFilesHere(.encrypted));
-        }
+      _stopEncrypted({_session.fold(nick)});
+    }
+  }
+
+  void _onEncryptionRequest() =>
+      _stopEncrypted(_session.encryptionRequests.value.keys.toSet());
+
+  void _stopEncrypted(Set<CaseFolded> chats) {
+    for (final message in _outgoing) {
+      if (chats.contains(_session.fold(message._readers))) {
+        message._stop(const NoFilesHere(.encrypted));
       }
     }
   }
@@ -551,6 +559,7 @@ final class Outbox extends ChangeNotifier {
   Future<void> close() async {
     _isClosed = true;
     unawaited(_events.cancel());
+    _session.encryptionRequests.removeListener(_onEncryptionRequest);
     _preparing.clear();
     await _stopAll();
     dispose();

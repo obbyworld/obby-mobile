@@ -653,4 +653,28 @@ void main() {
     await soon(() => session.outbox.to('bob').isEmpty);
     expect(canary.heardNothing, isTrue);
   });
+
+  test('a file stops when the disk refuses to encrypt its chat', () async {
+    await start();
+    canary.answer = (request) => Completer<void>().future;
+    session.outbox.send(
+      'Bob',
+      Draft(text: 'our secret', attachments: [await attach('a.png')]),
+      isKept: false,
+    );
+    await soon(() => canary.requests.any((it) => it.path == '/upload'));
+    await phone.values.file.save();
+    phone.fillDisk();
+    session.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+    );
+    await soon(() => session.outbox.to('bob').isEmpty);
+    await session.encryptionRequests.until(
+      (all) => all['bob']?.isRefused ?? false,
+    );
+    expect(session.outbox.problemIn('bob'), isA<NoFilesHere>());
+    expect(drafts.read('one', session.fold('bob')).text, 'our secret');
+    expect(heard(), isEmpty);
+    phone.emptyDisk();
+  });
 }
