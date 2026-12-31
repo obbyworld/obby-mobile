@@ -8,6 +8,7 @@ import 'package:obby_mobile/app/shell/app_shell.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/servers/server_form.dart';
 import 'package:obby_mobile/features/settings/settings_page.dart';
+import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -22,6 +23,9 @@ void main() {
       .widget<TextFormField>(find.widgetWithText(TextFormField, label))
       .controller!
       .text;
+
+  WidgetPredicate isFieldOf(TextEditingController text) =>
+      (widget) => widget is TextField && widget.controller == text;
 
   testWidgets('a link that starts the app fills in the form', (tester) async {
     final values = await tester.open(
@@ -76,6 +80,37 @@ void main() {
     links.add('ircs://one.example.org');
     await tester.until(() => find.byType(ServerForm).evaluate().isNotEmpty);
     await tester.until(() => find.text('a picture').evaluate().isEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('a link closes a menu and leaves a form with text in it', (
+    tester,
+  ) async {
+    final links = StreamController<String>();
+    await tester.open(newFolders(), links: links.stream);
+    final text = TextEditingController(text: '');
+    void show() => unawaited(
+      showObbySheet<void>(
+        tester.element(find.byType(AppShell)),
+        child: TextField(controller: text),
+      ),
+    );
+    show();
+    await tester.until(() => find.byType(TextField).evaluate().isNotEmpty);
+    links.add('ircs://one.example.org');
+    await tester.until(() => find.byType(ServerForm).evaluate().isNotEmpty);
+    await tester.until(
+      () => find.byWidgetPredicate(isFieldOf(text)).evaluate().isEmpty,
+    );
+
+    text.text = 'half a reason';
+    show();
+    await tester.until(
+      () => find.byWidgetPredicate(isFieldOf(text)).evaluate().isNotEmpty,
+    );
+    links.add('ircs://two.example.org');
+    await tester.untilShown('two.example.org');
+    expect(find.byWidgetPredicate(isFieldOf(text)), findsOneWidget);
     await tester.leave();
   });
 
