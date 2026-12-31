@@ -247,6 +247,37 @@ void main() {
     });
   }
 
+  testWidgets('a picture that pauses while it is decoded gives all back', (
+    tester,
+  ) async {
+    final alive = watchPictures();
+    canary.answer = (request) =>
+        request.response.add(gif(4, 4, frames: 40, delay: 5));
+    var shown = 0;
+    final listener = ImageStreamListener((picture, _) {
+      picture.dispose();
+      shown++;
+    });
+    final stream = image().resolve(ImageConfiguration.empty)
+      ..addListener(listener);
+    final kept = stream.completer!.keepAlive();
+    await until(tester, () => shown > 0);
+    for (var round = 0; round < 10; round++) {
+      stream
+        ..removeListener(listener)
+        ..addListener(listener);
+      final before = shown;
+      await until(tester, () => shown > before);
+    }
+    stream.removeListener(listener);
+    kept.dispose();
+    PaintingBinding.instance.imageCache.clear();
+    tester.binding.scheduleFrame();
+    await until(tester, () => alive.isEmpty);
+    gate.close();
+    await tester.pump(const Duration(seconds: 20));
+  });
+
   test('a picture that failed can be asked for again', () async {
     await expectLater(
       load(image()),

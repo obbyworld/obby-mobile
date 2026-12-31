@@ -251,7 +251,10 @@ class _ShownCodec implements ui.Codec {
   @override
   Future<ui.FrameInfo> getNextFrame() async {
     onNextTaken();
-    return _next = await _codec.getNextFrame();
+    final frame = await _codec.getNextFrame();
+    // A picture that pauses and goes on asks again before the first is here.
+    _next?.image.dispose();
+    return _next = frame;
   }
 
   /// The framework gives this frame back itself.
