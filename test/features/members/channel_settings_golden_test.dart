@@ -30,7 +30,9 @@ void main() {
         by: 'maya!u@h',
         setMs: 1767000000000,
       ),
+      const ListedMask(mask: '~time:1440:~account:bob_1', by: 'ada'),
       const ListedMask(mask: 'bob!*@*'),
+      const ListedMask(mask: '~quiet:*!*@*.example.org', by: 'ada'),
     ];
     await openSheet(
       tester,

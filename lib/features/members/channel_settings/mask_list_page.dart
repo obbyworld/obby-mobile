@@ -73,8 +73,9 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
   late final ValueListenable<List<Member>> _members = widget.session.membersOf(
     widget.channel,
   );
-  late final String? _silence = BanKinds.of(widget.session.state.value.isupport)
-      .silence;
+  late final Map<String, String?> _isupport =
+      widget.session.state.value.isupport;
+  late final BanKinds _kinds = .of(_isupport);
 
   /// Null until the server told them.
   List<ListedMask>? _masks;
@@ -239,36 +240,58 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
     ),
   };
 
+  /// What an entry means, or null when only the mask can say it.
+  String? _meaningOf(String mask, L10n l10n, {required bool isSilence}) {
+    final who = switch (readMask(mask, _isupport)) {
+      (reach: .nick, :final who) => shownName(who),
+      (reach: .address, :final who) => l10n.channelMaskAddress(shownName(who)),
+      (reach: .account, :final who) => l10n.channelMaskAccount(shownName(who)),
+      null => null,
+    };
+    return who == null
+        ? null
+        : switch (widget.list.name) {
+            'ban' when isSilence => l10n.channelMaskMuted(who),
+            'ban' => l10n.channelMaskBanned(who),
+            'banex' => l10n.channelMaskExcepted(who),
+            'invex' => l10n.channelMaskInvited(who),
+            _ => null,
+          };
+  }
+
   Widget _row(ListedMask listed, L10n l10n) {
-    final ListedMask(:mask, :by, :setMs) = listed;
-    final isSilence =
-        _isOfBans &&
-        _silence != null &&
-        mask.contains(RegExp('(^|:)${RegExp.escape(_silence)}'));
-    final small = Theme.of(context).textTheme.bodySmall;
+    final ListedMask(mask: spelled, :by, :setMs) = listed;
+    final (:mask, :isSilence, :minutes) = _isOfBans
+        ? _kinds.read(spelled)
+        : (mask: spelled, isSilence: false, minutes: null);
+    final meaning = _meaningOf(mask, l10n, isSilence: isSilence);
+    final TextTheme(:bodyLarge, :bodySmall) = Theme.of(context).textTheme;
+    final rawMask = Text(
+      revealHidden(spelled),
+      textDirection: TextDirection.ltr,
+      textAlign: technicalAlign(context),
+      style: (meaning == null ? bodyLarge : bodySmall)!.mono,
+    );
+    final facts = [
+      if (minutes != null) _durationOf(minutes, l10n),
+      if (by != null)
+        l10n.channelSettingsSetBy(
+          '\u2068${shownName(by.split('!').first)}\u2069',
+        ),
+      if (setMs != null)
+        MaterialLocalizations.of(context)
+            .formatShortDate(DateTime.fromMillisecondsSinceEpoch(setMs)),
+    ];
     return ListTile(
-      title: Text(
-        revealHidden(mask),
-        textDirection: TextDirection.ltr,
-        textAlign: technicalAlign(context),
-        style: Theme.of(context).textTheme.bodyLarge!.mono,
-      ),
+      title: meaning == null ? rawMask : Text(meaning),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (isSilence) Text(l10n.channelSettingsMuted),
-          if ([
-                if (by != null)
-                  l10n.channelSettingsSetBy(
-                    '\u2068${shownName(by.split('!').first)}\u2069',
-                  ),
-                if (setMs != null)
-                  MaterialLocalizations.of(
-                    context,
-                  ).formatShortDate(DateTime.fromMillisecondsSinceEpoch(setMs)),
-              ].join(', ')
-              case final facts when facts.isNotEmpty)
-            Text(facts, style: small),
+          if (meaning != null)
+            rawMask
+          else if (isSilence)
+            Text(l10n.channelSettingsMuted),
+          if (facts.isNotEmpty) Text(facts.join(', '), style: bodySmall),
         ],
       ),
       trailing: widget.mayChange
@@ -278,13 +301,19 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
                   : _isOfBans
                   ? l10n.channelSettingsUnban
                   : l10n.channelSettingsRemove,
-              onPressed: isWaiting ? null : () => unawaited(_remove(mask)),
+              onPressed: isWaiting ? null : () => unawaited(_remove(spelled)),
               icon: const Icon(Icons.delete_outline_rounded),
             )
           : null,
     );
   }
 }
+
+String _durationOf(int minutes, L10n l10n) => switch (minutes) {
+  _ when minutes % (24 * 60) == 0 => l10n.moderationDays(minutes ~/ (24 * 60)),
+  _ when minutes % 60 == 0 => l10n.moderationHours(minutes ~/ 60),
+  _ => l10n.moderationMinutes(minutes),
+};
 
 /// Whom a ban would keep out of those who are here.
 class _Reach extends StatelessWidget {

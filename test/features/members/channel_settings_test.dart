@@ -54,7 +54,7 @@ void main() {
     await press(tester, find.text('Invite-only'));
     await press(tester, find.text('Protected topic'));
     await press(tester, find.text('10 seconds'));
-    await press(tester, find.text('Save'));
+    await press(tester, find.byTooltip('Save'));
     expect(room.server.takeSent(), [
       const CommandSetMode(
         target: '#tea',
@@ -74,7 +74,7 @@ void main() {
     await open(tester, room);
     await press(tester, find.text('Invite-only'));
     await press(tester, find.text('Moderated'));
-    await press(tester, find.text('Save'));
+    await press(tester, find.byTooltip('Save'));
     expect(
       [for (final it in room.server.sent.whereType<CommandSetMode>()) it.modes],
       ['+i', '+m'],
@@ -96,7 +96,7 @@ void main() {
     await tester.enterText(field('Client limit'), 'x');
     await press(tester, find.text('Moderated'));
     await tester.enterText(field('Channel name'), '#coffee');
-    await press(tester, find.text('Save'));
+    await press(tester, find.byTooltip('Save'));
     expect(find.text('The server refused: Not a number'), findsOneWidget);
     expect(
       room.server.sent.whereType<CommandRenameChannel>(),
@@ -105,7 +105,7 @@ void main() {
     );
 
     room.server.sent.clear();
-    await press(tester, find.text('Save'));
+    await press(tester, find.byTooltip('Save'));
     expect(
       room.server.sent.whereType<CommandSetMode>(),
       hasLength(1),
@@ -115,7 +115,7 @@ void main() {
     room.refuses.clear();
     room.server.sent.clear();
     await tester.enterText(field('Client limit'), '5');
-    await press(tester, find.text('Save'));
+    await press(tester, find.byTooltip('Save'));
     expect(room.server.sent.whereType<CommandSetMode>().single.modes, '+l');
     expect(
       room.server.sent.whereType<CommandRenameChannel>().single.newName,
@@ -137,7 +137,7 @@ void main() {
     ];
     await open(tester, room);
     await press(tester, find.text('5 seconds'));
-    await press(tester, find.text('Save'));
+    await press(tester, find.byTooltip('Save'));
     expect(page, findsNothing);
   });
 
@@ -148,7 +148,7 @@ void main() {
     expect(find.textContaining('issecure'), findsNothing);
     expect(find.text('Permanent channel'), findsNothing);
     await press(tester, find.text('Mode example.org/quiet-hours'));
-    await press(tester, find.text('Save'));
+    await press(tester, find.byTooltip('Save'));
     final CommandSetNamedMode(:name, set: isSet) = room.server.sent
         .whereType<CommandSetNamedMode>()
         .single;
@@ -180,7 +180,7 @@ void main() {
     expect(find.text('*!*@bad.example'), findsOneWidget);
     expect(find.byTooltip('Unban'), findsNothing);
     expect(
-      find.text('Ask a channel operator to change this list.'),
+      find.text('Ask a channel operator to change this list'),
       findsOneWidget,
     );
   });
@@ -192,7 +192,7 @@ void main() {
     await open(tester, room);
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(field('Topic'), 'Mine');
-    await press(tester, find.text('Save'));
+    await press(tester, find.byTooltip('Save'));
     expect(room.server.sent.whereType<CommandSetTopic>().single.topic, 'Mine');
   });
 
@@ -204,7 +204,8 @@ void main() {
     ];
     await open(tester, room);
     await press(tester, find.text('Bans'));
-    expect(find.text('Can read, but not write'), findsOneWidget);
+    expect(find.text('Muted: ada'), findsOneWidget);
+    expect(find.text('Banned: bob'), findsOneWidget);
     expect(find.byTooltip('Unban'), findsOneWidget);
     await press(tester, find.byTooltip('Unmute'));
     expect(room.lists['b']!.single.mask, 'bob!*@*');

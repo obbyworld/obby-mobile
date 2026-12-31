@@ -98,6 +98,32 @@ void main() {
     expect(masks(host: '2001:db8::1'), contains(Reach.address));
   });
 
+  test('reads a mask back, and claims nothing of what it does not know', () {
+    ({Reach reach, String who})? read(String mask) => readMask(mask, _unreal);
+    expect(read('ada!*@*'), (reach: Reach.nick, who: 'ada'));
+    expect(read('*!*@10.0.0.1'), (reach: Reach.address, who: '10.0.0.1'));
+    expect(read('*!*@2001:db8::1'), (reach: Reach.address, who: '2001:db8::1'));
+    expect(read('~account:ada'), (reach: Reach.account, who: 'ada'));
+    for (final mask in [
+      '~account:0',
+      '~account:*',
+      'a*!*@*',
+      '*!*@*',
+      '*!*@*.example.org',
+      '*!root@example.org',
+      '~country:DE',
+      '~quiet:ada!*@*',
+    ]) {
+      expect(read(mask), isNull, reason: mask);
+    }
+    expect(BanKinds.of(_unreal).read('~time:60:~quiet:ada!*@*'), (
+      mask: 'ada!*@*',
+      isSilence: true,
+      minutes: 60,
+    ));
+    expect(BanKinds.of(_ergo).read('m:ada!*@*').isSilence, isTrue);
+  });
+
   test('spells a ban as the server knows it', () {
     String? spell(Map<String, String?> isupport, {int? minutes}) =>
         switch (BanKinds.of(isupport)) {

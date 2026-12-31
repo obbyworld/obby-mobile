@@ -228,7 +228,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
         mayChange ||
         channel != null && _isConnected && !channel.modes.containsKey('t');
     return EditPage(
-      title: Text(l10n.channelSettings),
+      title: l10n.channelSettings,
       isEdited: mayChangeTopic && _fields.any((it) => it.isEdited),
       isSaving: _isSaving,
       onSave: () => unawaited(_save()),

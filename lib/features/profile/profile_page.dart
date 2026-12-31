@@ -155,7 +155,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return EditPage(
-      title: Text(l10n.profileEdit),
+      title: l10n.profileEdit,
       isEdited: _edited.isNotEmpty,
       isSaving: _isSaving,
       onSave: _isConnected ? () => unawaited(_save()) : null,
