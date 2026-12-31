@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/media/safe_file_name.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
 import 'package:obby_mobile/features/media/player/full_screen_video.dart';
@@ -29,6 +30,13 @@ typedef LinkedMedia = ({
   AllowedMedia allowed,
   ChatMessage message,
 });
+
+/// What the message calls [media], or null when that is a name that only its
+/// host made.
+String? calledIn(LinkedMedia media) {
+  final LinkedMedia(:text, link: WebLink(:fileName)) = media;
+  return isNameOfHost(fileName) && text.contains(fileName) ? null : text;
+}
 
 /// What [message] shows or plays in [chat], each address once.
 List<LinkedMedia> mediaIn(
@@ -108,7 +116,7 @@ class MessageMedia extends StatelessWidget {
         if (pictures case [final picture])
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: _build(picture, PictureShape.large),
+            child: _build(context, picture, PictureShape.large),
           )
         else if (pictures.isNotEmpty)
           _buildTiles(context, pictures),
@@ -118,7 +126,7 @@ class MessageMedia extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: Semantics(
                 container: true,
-                label: it.text,
+                label: calledIn(it),
                 child: _buildPlayer(context, it),
               ),
             ),
@@ -165,12 +173,12 @@ class MessageMedia extends StatelessWidget {
           if (index == _mostTiles - 1 && more > 0)
             Stack(
               children: [
-                _build(picture, PictureShape.tile),
+                _build(context, picture, PictureShape.tile),
                 Positioned.fill(child: _More(more)),
               ],
             )
           else
-            _build(picture, PictureShape.tile),
+            _build(context, picture, PictureShape.tile),
       ],
     );
   }
@@ -234,7 +242,7 @@ class MessageMedia extends StatelessWidget {
     );
   }
 
-  Widget _build(LinkedMedia picture, PictureShape shape) {
+  Widget _build(BuildContext context, LinkedMedia picture, PictureShape shape) {
     final LinkedMedia(:link, :allowed, :text) = picture;
     return ChatPicture(
       // One that failed starts over when the reader asks again.
@@ -242,7 +250,7 @@ class MessageMedia extends StatelessWidget {
       url: allowed.url,
       gate: media.gate,
       shape: shape,
-      text: text,
+      text: calledIn(picture) ?? L10n.of(context).mediaImage,
       name: link.fileName,
       onOpen: () => onOpen(picture),
       onFailed: (movedTo) => onLink(
