@@ -118,8 +118,8 @@ final class Session {
 
   /// By the channel and the nick, with a space between them.
   late final LiveValues<MemberDetails?> _details = LiveValues(null, (both) {
-    final [channel, nick] = both.split(' ');
-    return _read(_detailsOf(channel, nick));
+    final [channel, ...nick] = both.split(' ');
+    return _read(_detailsOf(channel, nick.join(' ')));
   });
   late final LiveValues<Person?> _people = LiveValues(null, (nick) async {
     final person = await _read(_personOf(nick));
