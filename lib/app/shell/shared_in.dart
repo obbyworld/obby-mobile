@@ -94,7 +94,11 @@ class _ChatsState extends State<_Chats> {
   Widget _buildRows(List<Session> sessions, SharedFiles? shared) =>
       ListenableBuilder(
         listenable: Listenable.merge([
-          for (final session in sessions) ...[session.targets, session.state],
+          for (final session in sessions) ...[
+            session.targets,
+            session.state,
+            session.keys,
+          ],
         ]),
         builder: (context, _) {
           final hasAny =

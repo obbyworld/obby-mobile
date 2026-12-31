@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "Käyttäjän {nick} salausavain muuttui. Vahvista uusi avain ennen kuin hyväksyt sen.",
   "encryptionKeysLost": "Salausavaimesi ovat kadonneet. Luo uudet avaimet, jotta voit lähettää yksityisviestejä",
   "encryptionKeysNotSaved": "Salausavaimiasi ei voitu vielä tallentaa. Pidä Obby auki",
-  "encryptionKeysRefused": "Laite ei voinut tallentaa avaimiasi. Vapauta tilaa ja yritä uudelleen",
+  "encryptionKeysRefused": "Ei salattu: laite ei voinut tallentaa avaimiasi. Vapauta tilaa ja yritä uudelleen",
   "encryptionKeysTooNew": "Päivitä Obby, jotta se voi lukea salausavaimesi",
   "encryptionKeysUnreadable": "Laite ei voi nyt lukea salausavaimiasi, joten yksityisviestit odottavat",
   "encryptionKeysUnusable": "Salausavaimia ei voi käyttää",

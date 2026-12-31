@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "La clé de chiffrement de {nick} a changé. Vérifiez la nouvelle clé avant de l'accepter.",
   "encryptionKeysLost": "Vos clés de chiffrement sont perdues. Créez de nouvelles clés pour envoyer des messages privés",
   "encryptionKeysNotSaved": "Vos clés de chiffrement n'ont pas encore pu être enregistrées. Gardez Obby ouvert",
-  "encryptionKeysRefused": "Cet appareil n'a pas pu enregistrer vos clés. Libérez de l'espace et réessayez",
+  "encryptionKeysRefused": "Non chiffré : cet appareil n'a pas pu enregistrer vos clés. Libérez de l'espace et réessayez",
   "encryptionKeysTooNew": "Mettez Obby à jour pour lire vos clés de chiffrement",
   "encryptionKeysUnreadable": "Cet appareil ne peut pas lire vos clés de chiffrement pour le moment, les messages privés attendent donc",
   "encryptionKeysUnusable": "Clés de chiffrement inutilisables",

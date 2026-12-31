@@ -241,7 +241,9 @@ final class ComposerFixture {
         await hearFromEngine();
       }
     }
-    session.handle(LinkChanged(_engine!));
+    session
+      ..handle(LinkChanged(_engine!))
+      ..handle(KeysLoaded(_engine!));
     await hearFromEngine();
   }
 

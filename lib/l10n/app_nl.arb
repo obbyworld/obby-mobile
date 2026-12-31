@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "De versleutelingssleutel van {nick} is gewijzigd. Verifieer de nieuwe sleutel voordat je hem accepteert.",
   "encryptionKeysLost": "Je versleutelingssleutels zijn verloren. Maak nieuwe sleutels om privéberichten te sturen",
   "encryptionKeysNotSaved": "Je versleutelingssleutels konden nog niet worden opgeslagen. Houd Obby open",
-  "encryptionKeysRefused": "Dit apparaat kon je sleutels niet opslaan. Maak ruimte vrij en probeer het opnieuw",
+  "encryptionKeysRefused": "Niet versleuteld: dit apparaat kon je sleutels niet opslaan. Maak ruimte vrij en probeer het opnieuw",
   "encryptionKeysTooNew": "Werk Obby bij om je versleutelingssleutels te lezen",
   "encryptionKeysUnreadable": "Dit apparaat kan je versleutelingssleutels nu niet lezen, dus privéberichten wachten",
   "encryptionKeysUnusable": "Versleutelingssleutels zijn niet bruikbaar",

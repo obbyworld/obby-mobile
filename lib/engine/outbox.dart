@@ -183,9 +183,13 @@ final class Outbox extends ChangeNotifier {
     if (_problems.remove(_session.fold(chat)) != null) notifyListeners();
   }
 
-  /// Listen to the state and the targets of the session for changes.
+  /// Listen to the state, the targets and the keys of the session for changes.
+  /// Before a file leaves, [_askSendingTo] has the last word.
   FileSending sendingTo(String chat) {
-    if (_isEncrypted(chat)) return .encrypted;
+    if (!_session.isChannel(chat) &&
+        (_session.keys.value.isBlocking || _isEncrypted(chat))) {
+      return .encrypted;
+    }
     return switch (_host) {
       OpenHost() => .offered,
       // The engine asks for a token only over an encrypted connection.
@@ -200,6 +204,18 @@ final class Outbox extends ChangeNotifier {
       _ => .notOffered,
     };
   }
+
+  /// The same as [sendingTo], after a question to the engine. Only that knows
+  /// each name of the people we encrypt with.
+  Future<FileSending> _askSendingTo(String chat) async {
+    final sending = sendingTo(chat);
+    if (sending != .offered || _session.isChannel(chat)) return sending;
+    return await _session.sendsPlain(chat) ?? false ? sending : .encrypted;
+  }
+
+  /// The engine answers for a private chat once it has the keys.
+  bool _mayAsk(String chat) =>
+      _session.isChannel(chat) || _session.keys.value != .loading;
 
   Endpoint get _endpoint => Endpoint.of(_values, _server, now: DateTime.now());
 
@@ -326,7 +342,9 @@ final class Outbox extends ChangeNotifier {
     try {
       attachment = await _drafts.attach(file, name: name);
       final named = await limits;
-      final sending = sendingTo(chat);
+      final sending = _mayAsk(chat)
+          ? await _askSendingTo(chat)
+          : sendingTo(chat);
       problem = sending == .offered
           ? _against(named, [attachment])
           : NoFilesHere(sending);
@@ -457,14 +475,20 @@ final class Outbox extends ChangeNotifier {
 
   /// Waits until the chat takes messages and files.
   Future<void> _ready(Outgoing message) async {
-    final changes = Listenable.merge([_session.state, _session.targets]);
+    final changes = Listenable.merge([
+      _session.state,
+      _session.targets,
+      _session.keys,
+    ]);
     final isReady = Completer<void>();
     void look() {
       final sending = sendingTo(message._readers);
       if (isReady.isCompleted) return;
       if (sending == .encrypted || _isConnected && sending == .needsLogin) {
         isReady.completeError(_Stopped(NoFilesHere(sending)));
-      } else if (sending == .offered && _takesMessages(message._chat)) {
+      } else if (sending == .offered &&
+          _mayAsk(message._readers) &&
+          _takesMessages(message._chat)) {
         isReady.complete();
       }
     }
@@ -474,15 +498,20 @@ final class Outbox extends ChangeNotifier {
     try {
       await isReady.future.timeout(
         patience,
-        onTimeout: () => throw _Stopped(
-          _takesMessages(message._chat)
-              ? NoFilesHere(sendingTo(message._readers))
-              : OtherFileProblem.notReady,
-        ),
+        onTimeout: () {
+          final sending = sendingTo(message._readers);
+          throw _Stopped(
+            _takesMessages(message._chat) && sending != .offered
+                ? NoFilesHere(sending)
+                : OtherFileProblem.notReady,
+          );
+        },
       );
     } finally {
       changes.removeListener(look);
     }
+    final sending = await _askSendingTo(message._readers);
+    if (sending != .offered) throw _Stopped(NoFilesHere(sending));
   }
 
   bool get _isConnected => _session.state.value.phase == .registered;

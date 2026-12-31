@@ -528,9 +528,8 @@ final class Session {
       (await _read(_mayKeep(target)) ?? false);
 
   /// Whether the engine would now send a message to [target] as plain text, or
-  /// nobody can tell.
-  Future<bool> sendsPlain(String target) async =>
-      await _read(_mayKeep(target)) ?? true;
+  /// null when nobody can tell.
+  Future<bool?> sendsPlain(String target) => _read(_mayKeep(target));
 
   /// Leaves nothing on the disk of a private chat that the reader closed,
   /// unless something of it is saved. Returns whether that worked.

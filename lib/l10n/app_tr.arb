@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "{nick} adlı kişinin şifreleme anahtarı değişti. Kabul etmeden önce yeni anahtarı doğrula.",
   "encryptionKeysLost": "Şifreleme anahtarların kayboldu. Özel mesaj göndermek için yeni anahtarlar oluştur",
   "encryptionKeysNotSaved": "Şifreleme anahtarların henüz kaydedilemedi. Obby'yi açık tut",
-  "encryptionKeysRefused": "Bu cihaz anahtarlarını kaydedemedi. Yer aç ve yeniden dene",
+  "encryptionKeysRefused": "Şifrelenmedi: bu cihaz anahtarlarını kaydedemedi. Yer aç ve yeniden dene",
   "encryptionKeysTooNew": "Şifreleme anahtarlarını okumak için Obby'yi güncelle",
   "encryptionKeysUnreadable": "Bu cihaz şifreleme anahtarlarını şu anda okuyamıyor, bu yüzden özel mesajlar bekliyor",
   "encryptionKeysUnusable": "Şifreleme anahtarları kullanılamıyor",

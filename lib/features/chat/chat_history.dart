@@ -158,8 +158,12 @@ final class ChatHistory extends ChangeNotifier {
   /// one stays where it is when it would leave as plain text, unless the reader
   /// agreed to that with [mayBePlain].
   Future<void> sendAgain(PendingSend failed, {required bool mayBePlain}) async {
-    if (failed.isPrivate && !mayBePlain && await _session.sendsPlain(_chat)) {
-      return;
+    if (!mayBePlain) {
+      final waiting = _session.encryptionRequests.value;
+      if (waiting.containsKey(_session.fold(_chat))) return;
+      if (failed.isPrivate && (await _session.sendsPlain(_chat) ?? true)) {
+        return;
+      }
     }
     final CommandSend(:text, :kind, :replyTo, :context, :tags, :file) =
         failed.command as CommandSend;

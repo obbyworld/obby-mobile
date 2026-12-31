@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "Klucz szyfrowania użytkownika {nick} uległ zmianie. Zweryfikuj nowy klucz, zanim go zaakceptujesz.",
   "encryptionKeysLost": "Twoje klucze szyfrowania zostały utracone. Utwórz nowe klucze, aby wysyłać prywatne wiadomości",
   "encryptionKeysNotSaved": "Nie udało się jeszcze zapisać Twoich kluczy szyfrowania. Pozostaw Obby otwarte",
-  "encryptionKeysRefused": "To urządzenie nie mogło zapisać Twoich kluczy. Zwolnij miejsce i spróbuj ponownie",
+  "encryptionKeysRefused": "Bez szyfrowania: to urządzenie nie mogło zapisać Twoich kluczy. Zwolnij miejsce i spróbuj ponownie",
   "encryptionKeysTooNew": "Zaktualizuj Obby, aby odczytać swoje klucze szyfrowania",
   "encryptionKeysUnreadable": "To urządzenie nie może teraz odczytać Twoich kluczy szyfrowania, więc prywatne wiadomości czekają",
   "encryptionKeysUnusable": "Nie można użyć kluczy szyfrowania",

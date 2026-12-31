@@ -307,7 +307,7 @@ void main() {
     final (server, _) = await open(tester);
     final blocker = Directory('${folders.values.path}.new')..createSync();
     const refused =
-        'This device could not save your keys. '
+        'Not encrypted: this device could not save your keys. '
         'Free some space and try again';
     await tester.tap(lock('Not encrypted'));
     await tester.tapText('Encrypt this chat');

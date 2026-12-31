@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "Šifrovací klíč uživatele {nick} se změnil. Než nový klíč přijmete, ověřte ho.",
   "encryptionKeysLost": "Vaše šifrovací klíče jsou ztracené. Chcete-li posílat soukromé zprávy, vytvořte nové",
   "encryptionKeysNotSaved": "Vaše šifrovací klíče se zatím nepodařilo uložit. Nechte Obby otevřené",
-  "encryptionKeysRefused": "Zařízení nemohlo uložit vaše klíče. Uvolněte místo a zkuste to znovu",
+  "encryptionKeysRefused": "Nezašifrováno: zařízení nemohlo uložit vaše klíče. Uvolněte místo a zkuste to znovu",
   "encryptionKeysTooNew": "Aktualizujte Obby, aby přečetlo vaše šifrovací klíče",
   "encryptionKeysUnreadable": "Zařízení teď nemůže přečíst vaše šifrovací klíče, soukromé zprávy proto čekají",
   "encryptionKeysUnusable": "Šifrovací klíče nelze použít",

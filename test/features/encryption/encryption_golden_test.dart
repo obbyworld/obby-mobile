@@ -61,12 +61,12 @@ void main() {
   const dark = Brightness.dark;
   const ltr = TextDirection.ltr;
   for (final (look, size, scale, brightness, direction, locale) in [
-    ('states', const Size(360, 1360), 1.0, dark, ltr, 'en'),
-    ('states_light', const Size(360, 1360), 1.0, Brightness.light, ltr, 'en'),
-    ('states_large_text', const Size(320, 3250), 2.0, dark, ltr, 'de'),
+    ('states', const Size(360, 1380), 1.0, dark, ltr, 'en'),
+    ('states_light', const Size(360, 1380), 1.0, Brightness.light, ltr, 'en'),
+    ('states_large_text', const Size(320, 3270), 2.0, dark, ltr, 'de'),
     (
       'states_right_to_left',
-      const Size(360, 1360),
+      const Size(360, 1380),
       1.0,
       dark,
       TextDirection.rtl,

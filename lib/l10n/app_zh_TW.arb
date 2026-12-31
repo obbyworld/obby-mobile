@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "{nick} 的加密金鑰已變更。接受新金鑰前請先驗證。",
   "encryptionKeysLost": "你的加密金鑰已遺失。請建立新金鑰以傳送私人訊息",
   "encryptionKeysNotSaved": "你的加密金鑰尚未儲存。請保持 Obby 開啟",
-  "encryptionKeysRefused": "此裝置無法儲存你的金鑰。請釋出一些空間後再試一次",
+  "encryptionKeysRefused": "未加密：此裝置無法儲存你的金鑰。請釋出一些空間後再試一次",
   "encryptionKeysTooNew": "請更新 Obby 以讀取你的加密金鑰",
   "encryptionKeysUnreadable": "此裝置目前無法讀取你的加密金鑰，私人訊息將等待傳送",
   "encryptionKeysUnusable": "無法使用加密金鑰",

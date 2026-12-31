@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "Cheia de criptare a lui {nick} s-a schimbat. Verifică noua cheie înainte să o accepți.",
   "encryptionKeysLost": "Cheile tale de criptare s-au pierdut. Creează chei noi pentru a trimite mesaje private",
   "encryptionKeysNotSaved": "Cheile tale de criptare nu au putut fi salvate încă. Ține Obby deschis",
-  "encryptionKeysRefused": "Acest dispozitiv nu a putut salva cheile tale. Eliberează spațiu și încearcă din nou",
+  "encryptionKeysRefused": "Necriptat: acest dispozitiv nu a putut salva cheile tale. Eliberează spațiu și încearcă din nou",
   "encryptionKeysTooNew": "Actualizează Obby pentru a citi cheile tale de criptare",
   "encryptionKeysUnreadable": "Acest dispozitiv nu poate citi acum cheile tale de criptare, așa că mesajele private așteaptă",
   "encryptionKeysUnusable": "Cheile de criptare nu pot fi folosite",

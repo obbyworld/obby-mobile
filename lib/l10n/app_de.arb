@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "Der Schlüssel von {nick} hat sich geändert. Verifiziere den neuen Schlüssel, bevor du ihn akzeptierst.",
   "encryptionKeysLost": "Deine Schlüssel sind verloren. Erstelle neue Schlüssel, um private Nachrichten zu senden",
   "encryptionKeysNotSaved": "Deine Verschlüsselungsschlüssel konnten noch nicht gespeichert werden. Lass Obby geöffnet",
-  "encryptionKeysRefused": "Dieses Gerät konnte deine Schlüssel nicht speichern. Gib Speicherplatz frei und versuche es erneut",
+  "encryptionKeysRefused": "Nicht verschlüsselt: Dieses Gerät konnte deine Schlüssel nicht speichern. Gib Speicherplatz frei und versuche es erneut",
   "encryptionKeysTooNew": "Aktualisiere Obby, um deine Verschlüsselungsschlüssel zu lesen",
   "encryptionKeysUnreadable": "Dieses Gerät kann deine Verschlüsselungsschlüssel gerade nicht lesen, daher warten private Nachrichten",
   "encryptionKeysUnusable": "Verschlüsselungsschlüssel nicht nutzbar",

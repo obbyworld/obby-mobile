@@ -37,9 +37,18 @@ void main() {
     expect(it.text, 'secret');
     expect(find.textContaining('encryption has not started'), findsOne);
     await it.show();
-    await send('/msg IRIS secret');
-    expect(it.text, '/msg IRIS secret');
+    for (final line in [
+      '/msg IRIS secret',
+      '/msg iris!u@h secret',
+      '/msg tom,@iris secret',
+      '/notice iris secret',
+    ]) {
+      await send(line);
+      expect(it.text, line);
+      expect(it.commands.whereType<CommandSendRawLine>(), isEmpty);
+    }
     expect(it.sent, isEmpty);
+    await send('/msg IRIS secret');
 
     it.session.giveUpEncrypting('iris');
     await tester.tap(it.sendButton);

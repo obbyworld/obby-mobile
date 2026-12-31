@@ -241,6 +241,38 @@ void main() {
     await soon(isOut);
   });
 
+  test(
+    'nothing is sent again while the chat waits for its encryption',
+    () async {
+      await connect();
+      await session.keys.until((keys) => keys == .ready);
+      await server.clients.single.hangUp();
+      await session.state.until((state) => state.phase != .registered);
+      final history = await open(null, 'bob');
+      expect(await session.say('bob', 'words'), isA<SendFailureDisconnected>());
+      await soon(() => history.sends.singleOrNull?.failure != null);
+      await session.untilRegistered();
+      await phone.values.file.save();
+      phone.fillDisk();
+      addTearDown(phone.emptyDisk);
+      session.send(
+        const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+      );
+      await session.encryptionRequests.until(
+        (all) => all['bob']?.isRefused ?? false,
+      );
+      final failed = history.sends.single;
+      await history.sendAgain(failed, mayBePlain: false);
+      expect(history.sends.single.id, failed.id);
+      await history.sendAgain(failed, mayBePlain: true);
+      await soon(
+        () => server.clients.last.heard.any(
+          (it) => it.contains('PRIVMSG bob words'),
+        ),
+      );
+    },
+  );
+
   test('a message that failed goes to the new nick of the person', () async {
     await connect();
     await session.keys.until((keys) => keys == .ready);

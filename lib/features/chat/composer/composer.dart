@@ -723,8 +723,13 @@ class _ComposerState extends State<Composer> {
     if (!_isConnected) return setState(() => _isHeld = true);
     setState(call.check);
     if (call.problems.isNotEmpty) return call.focus();
+    final command = call.toCommand(_chat);
+    if (_waitsForEncryption(readersIn(command))) {
+      setState(() => _notice = L10n.of(context).composerNotEncrypted);
+      return;
+    }
     _forgetCommand();
-    _session.send(call.toCommand(_chat));
+    _session.send(command);
     SentTexts.add(_session, _chat, call.line);
     _ranCall = call;
     _ranLongAgo = Timer(_answerTime, _forgetCommand);
@@ -763,6 +768,12 @@ class _ComposerState extends State<Composer> {
     WidgetsBinding.instance.addPostFrameCallback((_) => before.dispose());
   }
 
+  /// Whether the reader asked to encrypt what one of these people gets, and
+  /// that has not begun.
+  bool _waitsForEncryption(Iterable<String> readers) => readers
+      .map(_session.fold)
+      .any(_session.encryptionRequests.value.containsKey);
+
   void _send() {
     final text = _raw;
     if (!_canSend(_text.text)) return;
@@ -795,11 +806,9 @@ class _ComposerState extends State<Composer> {
       setState(() => _isHeld = true);
       return;
     }
-    final waiting = _session.encryptionRequests.value;
-    if (commands.any(
-      (it) =>
-          it is CommandSend && waiting.containsKey(_session.fold(it.target)),
-    )) {
+    if (_waitsForEncryption([
+      for (final it in commands) ...command?.readersOf(it) ?? readersIn(it),
+    ])) {
       setState(() => _notice = L10n.of(context).composerNotEncrypted);
       return;
     }
@@ -1228,7 +1237,11 @@ class _ComposerState extends State<Composer> {
 
   /// The state of the connection and of the chat decides about it.
   Widget _buildAttachButton(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_session.state, _session.targets]),
+    listenable: Listenable.merge([
+      _session.state,
+      _session.targets,
+      _session.keys,
+    ]),
     builder: (context, _) => switch (_outbox.sendingTo(_readers)) {
       .offered || .needsLogin => SizedBox(
         height: _lineHeightOf(context),

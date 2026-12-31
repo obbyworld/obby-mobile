@@ -655,7 +655,7 @@
   "encryptionKeyChangedBy": "{nick}'s encryption key changed. Verify the new key before you accept it.",
   "encryptionKeysLost": "Your encryption keys are lost. Make new keys to send private messages",
   "encryptionKeysNotSaved": "Your encryption keys could not be saved yet. Keep Obby open",
-  "encryptionKeysRefused": "This device could not save your keys. Free some space and try again",
+  "encryptionKeysRefused": "Not encrypted: this device could not save your keys. Free some space and try again",
   "encryptionKeysTooNew": "Update Obby to read your encryption keys",
   "encryptionKeysUnreadable": "This device cannot read your encryption keys now, so private messages wait",
   "encryptionKeysUnusable": "Encryption keys cannot be used",

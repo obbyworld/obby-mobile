@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "{nick} の暗号化キーが変更されました。受け入れる前に新しい鍵を確認してください。",
   "encryptionKeysLost": "暗号化キーが失われました。プライベートメッセージを送るには新しい鍵を作成してください",
   "encryptionKeysNotSaved": "暗号化キーをまだ保存できていません。Obby を開いたままにしてください",
-  "encryptionKeysRefused": "この端末に鍵を保存できませんでした。空き容量を増やしてもう一度お試しください",
+  "encryptionKeysRefused": "暗号化されていません：この端末に鍵を保存できませんでした。空き容量を増やしてもう一度お試しください",
   "encryptionKeysTooNew": "暗号化キーを読み取るには Obby を更新してください",
   "encryptionKeysUnreadable": "この端末は今、暗号化キーを読み取れないため、プライベートメッセージは待機しています",
   "encryptionKeysUnusable": "暗号化キーを使用できません",

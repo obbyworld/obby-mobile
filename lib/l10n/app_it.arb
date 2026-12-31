@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "La chiave di cifratura di {nick} è cambiata. Verifica la nuova chiave prima di accettarla.",
   "encryptionKeysLost": "Le tue chiavi di cifratura sono andate perse. Crea nuove chiavi per inviare messaggi privati",
   "encryptionKeysNotSaved": "Non è stato ancora possibile salvare le tue chiavi di cifratura. Tieni aperto Obby",
-  "encryptionKeysRefused": "Questo dispositivo non è riuscito a salvare le tue chiavi. Libera spazio e riprova",
+  "encryptionKeysRefused": "Non cifrata: questo dispositivo non è riuscito a salvare le tue chiavi. Libera spazio e riprova",
   "encryptionKeysTooNew": "Aggiorna Obby per leggere le tue chiavi di cifratura",
   "encryptionKeysUnreadable": "Questo dispositivo ora non può leggere le tue chiavi di cifratura, quindi i messaggi privati attendono",
   "encryptionKeysUnusable": "Le chiavi di cifratura non sono utilizzabili",

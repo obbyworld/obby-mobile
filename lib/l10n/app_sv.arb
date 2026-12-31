@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "Krypteringsnyckeln för {nick} har ändrats. Verifiera den nya nyckeln innan du accepterar den.",
   "encryptionKeysLost": "Dina krypteringsnycklar har gått förlorade. Skapa nya nycklar för att skicka privata meddelanden",
   "encryptionKeysNotSaved": "Dina krypteringsnycklar kunde inte sparas än. Håll Obby öppet",
-  "encryptionKeysRefused": "Enheten kunde inte spara dina nycklar. Frigör utrymme och försök igen",
+  "encryptionKeysRefused": "Inte krypterad: enheten kunde inte spara dina nycklar. Frigör utrymme och försök igen",
   "encryptionKeysTooNew": "Uppdatera Obby för att läsa dina krypteringsnycklar",
   "encryptionKeysUnreadable": "Enheten kan inte läsa dina krypteringsnycklar just nu, så privata meddelanden väntar",
   "encryptionKeysUnusable": "Krypteringsnycklarna kan inte användas",

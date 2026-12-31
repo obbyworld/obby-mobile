@@ -422,7 +422,7 @@
   "encryptionKeyChangedBy": "A chave de criptografia de {nick} mudou. Verifique a nova chave antes de aceitá-la.",
   "encryptionKeysLost": "Suas chaves de criptografia foram perdidas. Crie novas chaves para enviar mensagens privadas",
   "encryptionKeysNotSaved": "Suas chaves de criptografia ainda não puderam ser salvas. Mantenha o Obby aberto",
-  "encryptionKeysRefused": "Este dispositivo não conseguiu salvar suas chaves. Libere espaço e tente novamente",
+  "encryptionKeysRefused": "Sem criptografia: este dispositivo não conseguiu salvar suas chaves. Libere espaço e tente novamente",
   "encryptionKeysTooNew": "Atualize o Obby para ler suas chaves de criptografia",
   "encryptionKeysUnreadable": "Este dispositivo não consegue ler suas chaves de criptografia agora, então as mensagens privadas aguardam",
   "encryptionKeysUnusable": "Não é possível usar as chaves de criptografia",
