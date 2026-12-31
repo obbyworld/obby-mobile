@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:obby_mobile/data/media/cleaning/blank.dart';
 
 /// The index of a film. One of three hours has about 10 MB.
@@ -9,6 +10,7 @@ const int _largestIndex = 64 << 20;
 const _mostBoxes = 10000;
 
 final int _moov = _type('moov');
+final int _moof = _type('moof');
 final int _trak = _type('trak');
 final int _free = _type('free');
 
@@ -20,13 +22,13 @@ final Set<int> _outerParts = _types(
 final Set<int> _parts = _types(
   'mvhd mvex trak tkhd tapt edts elst tref mdia mdhd elng hdlr minf vmhd smhd '
   'gmhd dinf dref stbl stsd stts ctts cslg stsc stsz stz2 stco co64 stss stps '
-  'stsh sdtp sbgp sgpd subs saiz saio',
+  'stsh sdtp sbgp sgpd subs saiz saio mfhd traf tfhd tfdt trun',
 );
 
 /// The boxes that begin with the time they were made.
 final Set<int> _dated = _types('mvhd tkhd mdhd');
 
-final Set<int> _containers = _types('mdia minf stbl edts dinf');
+final Set<int> _containers = _types('mdia minf stbl edts dinf traf');
 
 /// The pictures and the sound of a film. Cameras write where they were into
 /// others, among them the ones for subtitles.
@@ -50,10 +52,9 @@ Uint8List _name(int type) =>
 /// comes out as MP4 when MP4 can hold its sound.
 bool cleanMp4(RandomAccessFile film) {
   final length = film.lengthSync();
-  final hidden = <_Range>[];
-  var hasIndex = false;
-  var hasFragments = false;
-  var fitsMp4 = false;
+  final media = <_Range>[];
+  _Index? main;
+  var isInPieces = false;
   _Range? brands;
   var at = 0;
   for (var count = 0; at < length; count++) {
@@ -70,34 +71,51 @@ bool cleanMp4(RandomAccessFile film) {
       blank(film, at + start, at + end);
     } else if (type == _type('ftyp')) {
       brands = (from: at + start, to: at + end);
-    } else if (type == _type('moof')) {
-      hasFragments = true;
-    } else if (type == _moov) {
-      if (hasIndex || end - start > _largestIndex) return false;
-      hasIndex = true;
+    } else if (type == _type('mdat')) {
+      media.add((from: at + start, to: at + end));
+    } else if (type == _moov || type == _moof) {
+      final isMain = type == _moov;
+      if (isMain && main != null || end - start > _largestIndex) return false;
       film.setPositionSync(at + start);
       final index = film.readSync(end - start);
       if (index.length < end - start) return false;
       final found = _cleanIndex(index);
       if (found == null) return false;
-      hidden.addAll(found.hidden);
-      fitsMp4 = found.fitsMp4;
+      isMain ? main = found : isInPieces = true;
       film
         ..setPositionSync(at + start)
         ..writeFromSync(index);
     }
     at += end;
   }
-  // The parts of a film that comes in pieces are not listed in its index.
-  if (!hasIndex || hidden.isNotEmpty && hasFragments) return false;
-  // Tables that name the same bytes again and again would never end.
-  if (hidden.fold(0, (sum, it) => sum + it.to - it.from) > length) return false;
-  for (final (:from, :to) in hidden) {
-    if (to > length) return false;
-    blank(film, from, to);
-  }
-  if (brands != null && fitsMp4) _nameMp4(film, brands);
+  // The index does not say where the pieces of a film have what.
+  if (main == null || main.hidesTrack && isInPieces) return false;
+  if (!isInPieces) _blankAround(film, media, main.shown);
+  if (brands != null && main.fitsMp4) _nameMp4(film, brands);
   return true;
+}
+
+/// Overwrites what lies in [media] and is not [shown]: the tracks that we hid,
+/// and what some cameras write between the pictures without telling.
+void _blankAround(
+  RandomAccessFile film,
+  List<_Range> media,
+  List<_Range> shown,
+) {
+  shown.sortBy<num>((it) => it.from);
+  var next = 0;
+  for (final box in media) {
+    for (var at = box.from; at < box.to;) {
+      while (next < shown.length && shown[next].to <= at) {
+        next++;
+      }
+      final (:from, :to) = next < shown.length
+          ? shown[next]
+          : (from: box.to, to: box.to);
+      blank(film, at, min(from, box.to));
+      at = from < box.to ? to : box.to;
+    }
+  }
 }
 
 void _nameMp4(RandomAccessFile film, _Range brands) {
@@ -116,6 +134,9 @@ void _nameMp4(RandomAccessFile film, _Range brands) {
 
 typedef _Range = ({int from, int to});
 
+/// Where the pictures and the sound lie, and whether there was more.
+typedef _Index = ({List<_Range> shown, bool hidesTrack, bool fitsMp4});
+
 typedef _Box = ({int type, int start, int end});
 
 /// The box at [at], where its content starts, and where it ends.
@@ -133,11 +154,11 @@ _Box? _boxAt(ByteData data, int at, int room) {
   return (type: data.getUint32(at + 4), start: at + start, end: at + size);
 }
 
-/// Cleans the content of the box `moov`, and returns where the tracks lie that
-/// nobody sees or hears.
-({List<_Range> hidden, bool fitsMp4})? _cleanIndex(Uint8List index) {
+/// Cleans the content of the box `moov`, or of the `moof` of one piece.
+_Index? _cleanIndex(Uint8List index) {
   final data = ByteData.sublistView(index);
-  final hidden = <_Range>[];
+  final shown = <_Range>[];
+  var hidesTrack = false;
   final sounds = <bool>[];
   // Each entry is the content of a box that we still have to read.
   final open = <_Range>[(from: 0, to: index.length)];
@@ -157,13 +178,14 @@ _Box? _boxAt(ByteData data, int at, int room) {
         final track = _Track.read(data, start, end);
         if (track == null) return null;
         if (_shown.contains(track.handler)) {
+          final samples = track.samples();
+          if (samples == null) return null;
+          shown.addAll(samples);
           track.hideRecorder();
           if (track.handler == _type('soun')) sounds.add(track.fitMp4());
           open.add((from: start, to: end));
         } else {
-          final samples = track.samples();
-          if (samples == null) return null;
-          hidden.addAll(samples);
+          hidesTrack = true;
           data.setUint32(at + 4, _free);
           index.fillRange(start, end, 0);
         }
@@ -184,7 +206,11 @@ _Box? _boxAt(ByteData data, int at, int room) {
     }
   }
   // An iPhone can add a second sound of a kind that players skip.
-  return (hidden: hidden, fitsMp4: sounds.isEmpty || sounds.contains(true));
+  return (
+    shown: shown,
+    hidesTrack: hidesTrack,
+    fitsMp4: sounds.isEmpty || sounds.contains(true),
+  );
 }
 
 /// Where a track has its samples: each of its tables is a box in `stbl`.
@@ -288,6 +314,18 @@ class _Track {
       ..setUint32(from + 4, _free);
   }
 
+  /// How many bytes a sample of a sound has that is not compressed.
+  int get _plainSize {
+    final kinds = _boxes[_type('stsd')];
+    if (handler != _type('soun') ||
+        kinds == null ||
+        kinds.to < kinds.from + 36) {
+      return 0;
+    }
+    final channels = _data.getUint16(kinds.from + 32);
+    return channels * _data.getUint16(kinds.from + 34) ~/ 8;
+  }
+
   /// Null when its tables make no sense.
   List<_Range>? samples() {
     final sizes = _table('stsz', header: 12);
@@ -296,7 +334,9 @@ class _Track {
     final runs = _table('stsc', header: 8);
     if (sizes == null || chunks == null || runs == null) return null;
     final width = small == null ? 8 : 4;
-    final sameSize = _data.getUint32(sizes.from + 4);
+    final namedSize = _data.getUint32(sizes.from + 4);
+    // Old programs count each sample of a sound as one byte.
+    final sameSize = namedSize == 0 ? 0 : max(namedSize, _plainSize);
     final samples = _data.getUint32(sizes.from + 8);
     final count = _data.getUint32(chunks.from + 4);
     final runCount = _data.getUint32(runs.from + 4);

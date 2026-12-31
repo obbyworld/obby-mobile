@@ -94,15 +94,24 @@ class _Preparing {
 
 /// A message whose files are on their way.
 final class Outgoing {
-  new _(this._chat, this._draft, {required this._isKept});
+  new _(this._chat, this._draft, {required this._isKept})
+    : _files = _draft.attachments {
+    _stopped.future.ignore();
+  }
 
   String _chat;
   Draft _draft;
-  late final List<String> _files = _draft.attachments;
+  final List<String> _files;
   final bool _isKept;
+
+  /// Whether one that we sent before it is in the draft again.
+  bool _comesLater = false;
   final _stopped = Completer<Never>();
   final _settled = Completer<void>();
   Upload? _upload;
+
+  /// Who reads it. A whisper from a channel reaches only one person.
+  String get _readers => _draft.answered?.readers ?? _chat;
 
   /// The names of its files.
   List<String> get names => _files.map(p.basename).toList();
@@ -110,9 +119,6 @@ final class Outgoing {
   /// How much of all its files has left, from 0 to 1.
   ValueListenable<double> get progress => _progress;
   final ValueNotifier<double> _progress = ValueNotifier(0);
-
-  /// Stops it at once. Its text and its files go back to the draft.
-  void cancel() => _stop(null);
 
   void _stop(FileProblem? problem) {
     if (!_stopped.isCompleted) _stopped.completeError(_Stopped(problem));
@@ -153,7 +159,6 @@ final class Outbox extends ChangeNotifier {
 
   /// Where a file is that we uploaded for a message which came back.
   final Map<String, String> _addresses = {};
-  bool _isRunning = false;
   bool _isClosed = false;
 
   String get _server => _session.server;
@@ -179,13 +184,12 @@ final class Outbox extends ChangeNotifier {
 
   /// Listen to the state and the targets of the session for changes.
   FileSending sendingTo(String chat) {
-    final ClientState(:services, :me) = _session.state.value;
     if (_isEncrypted(chat)) return .encrypted;
-    return switch (services) {
-      Services(openFileHosts: [_, ...]) => .offered,
+    return switch (_host) {
+      OpenHost() => .offered,
       // The engine asks for a token only over an encrypted connection.
-      Services(fileHost: _?) when _endpoint.isSecure =>
-        me.account == null ? .needsLogin : .offered,
+      TokenHost() when _endpoint.isSecure =>
+        _session.state.value.me.account == null ? .needsLogin : .offered,
       // The button stays where it is while the connection comes back.
       _
           when !_isConnected &&
@@ -204,14 +208,18 @@ final class Outbox extends ChangeNotifier {
         target.encryption is! EncryptionStateNone,
   );
 
-  FileHost? get _host => switch (_session.state.value.services) {
-    Services(openFileHosts: [final address, ...]) => OpenHost(address),
-    Services(fileHost: final address?) => TokenHost(
-      address,
-      () => _session.fileHostToken(address),
-    ),
-    _ => null,
-  };
+  FileHost? get _host {
+    final Services(:fileHost, :openFileHosts) = _session.state.value.services;
+    bool isAddress(String text) => Uri.tryParse(text) != null;
+    return switch (openFileHosts.firstWhereOrNull(isAddress)) {
+      final address? => OpenHost(address),
+      null when fileHost != null && isAddress(fileHost) => TokenHost(
+        fileHost,
+        () => _session.fileHostToken(fileHost),
+      ),
+      null => null,
+    };
+  }
 
   GateContext get _context => gateContextOf(
     _values,
@@ -226,10 +234,16 @@ final class Outbox extends ChangeNotifier {
 
   /// What the host has against these files, as far as it tells before it gets
   /// them.
-  Future<FileProblem?> check(Iterable<String> attachments) async {
-    final host = _host;
-    if (host == null) return null;
-    final (:mostBytes, :endings) = await limitsOf(_gate, host, _context);
+  Future<FileProblem?> check(Iterable<String> attachments) async =>
+      _against(await _limits, attachments);
+
+  Future<HostLimits> get _limits async => switch (_host) {
+    final host? => await limitsOf(_gate, host, _context),
+    null => unknownLimits,
+  };
+
+  FileProblem? _against(HostLimits limits, Iterable<String> attachments) {
+    final (:mostBytes, :endings) = limits;
     for (final attachment in attachments) {
       final ending = p
           .extension(attachment)
@@ -263,10 +277,10 @@ final class Outbox extends ChangeNotifier {
 
   /// Moves [picked] files into the draft of [chat], without what they tell
   /// about the reader. Where it takes none, it deletes them.
-  Future<void> attach(String chat, List<PickedFile> picked) async {
+  Future<void> attach(String chat, List<ReceivedFile> picked) async {
     final sending = sendingTo(chat);
     if (_isClosed || sending != .offered) {
-      deletePicked(picked);
+      deleteReceived(picked);
       if (_isClosed) return;
       _problems[_session.fold(chat)] = NoFilesHere(sending);
       return notifyListeners();
@@ -275,12 +289,15 @@ final class Outbox extends ChangeNotifier {
     _preparing.add(preparing);
     _problems.remove(_session.fold(chat));
     notifyListeners();
+    final limits = _limits;
     for (final (:file, :name) in picked) {
-      final (:attachment, :problem) = await _prepare(file, name);
+      final (:attachment, :problem) = await _prepare(file, name, limits);
       final isKept = await _session.isKept(preparing.chat);
       final isWanted = _preparing.contains(preparing);
       final to = _session.fold(preparing.chat);
-      if (attachment != null && isWanted && problem == null) {
+      // One that the host does not take can be the only copy of a new photo, so
+      // the reader decides about it.
+      if (attachment != null && isWanted) {
         _drafts.add(
           _server,
           to,
@@ -300,12 +317,13 @@ final class Outbox extends ChangeNotifier {
   Future<({String? attachment, FileProblem? problem})> _prepare(
     File file,
     String? name,
+    Future<HostLimits> limits,
   ) async {
     String? attachment;
     FileProblem? problem;
     try {
       attachment = await _drafts.attach(file, name: name);
-      problem = await check([attachment]);
+      problem = _against(await limits, [attachment]);
     } on UncleanFile {
       problem = OtherFileProblem.unclean;
     } on FileSystemException catch (error) {
@@ -320,35 +338,49 @@ final class Outbox extends ChangeNotifier {
   void send(String chat, Draft draft, {required bool isKept}) {
     _drafts.send(_server, _session.fold(chat), draft, isKept: isKept);
     _problems.remove(_session.fold(chat));
-    _outgoing.add(Outgoing._(chat, draft, isKept: isKept));
+    final earlier = [for (final message in _outgoing) message._settled.future];
+    final message = Outgoing._(chat, draft, isKept: isKept);
+    _outgoing.add(message);
     notifyListeners();
-    unawaited(_run());
+    unawaited(_run(message, earlier));
   }
 
-  Future<void> _run() async {
-    if (_isRunning) return;
-    _isRunning = true;
-    while (_outgoing.isNotEmpty) {
-      final message = _outgoing.first;
-      message._stopped.future.ignore();
-      try {
-        await Future.any([message._stopped.future, _deliver(message)]);
-        final files = message._files;
-        _drafts.forget(_server, _session.fold(message._chat), files);
-        files.forEach(_addresses.remove);
-      } on _Stopped catch (stopped) {
-        _giveBack(message, stopped.problem);
-      } on UploadException catch (error) {
-        _giveBack(message, UploadFailed(error.failure));
-      }
+  /// Stops it at once. Its text and its files go back to the draft.
+  void cancel(Outgoing message) => message._stop(null);
+
+  Future<void> _run(Outgoing message, List<Future<void>> earlier) async {
+    var isSent = false;
+    FileProblem? problem;
+    try {
+      await Future.any([
+        message._stopped.future,
+        Future.wait(earlier).then((_) => _deliver(message)),
+      ]);
+      isSent = true;
+    } on _Stopped catch (stopped) {
+      problem = stopped.problem;
+    } on UploadException catch (error) {
+      problem = UploadFailed(error.failure);
+    } finally {
+      isSent ? _forget(message) : await _giveBack(message, problem);
       _outgoing.remove(message);
       message._settled.complete();
       notifyListeners();
     }
-    _isRunning = false;
   }
 
-  void _giveBack(Outgoing message, FileProblem? problem) {
+  void _forget(Outgoing message) {
+    message._files.forEach(_addresses.remove);
+    try {
+      _drafts.forget(_server, _session.fold(message._chat), message._files);
+    } on FileSystemException {
+      // The next start deletes them, since no draft has them any more.
+    }
+  }
+
+  Future<void> _giveBack(Outgoing message, FileProblem? problem) async {
+    // The chat can be encrypted since the reader sent it.
+    final isKept = message._isKept && await _session.isKept(message._chat);
     final chat = _session.fold(message._chat);
     if (problem != null) _problems[chat] = problem;
     _drafts.giveBack(
@@ -356,12 +388,17 @@ final class Outbox extends ChangeNotifier {
       chat,
       message._files,
       message._draft,
-      isKept: message._isKept,
+      isKept: isKept,
+      comesLater: message._comesLater,
     );
+    for (final later in to(chat).skipWhile((it) => it != message).skip(1)) {
+      later._comesLater = true;
+    }
   }
 
   Future<void> _deliver(Outgoing message) async {
     final attachments = message._draft.attachments;
+    if (message._stopped.isCompleted) return;
     await _ready(message);
     if (await check(attachments) case final problem?) throw _Stopped(problem);
     for (final (index, attachment) in attachments.indexed) {
@@ -419,7 +456,7 @@ final class Outbox extends ChangeNotifier {
     final changes = Listenable.merge([_session.state, _session.targets]);
     final isReady = Completer<void>();
     void look() {
-      final sending = sendingTo(message._chat);
+      final sending = sendingTo(message._readers);
       if (isReady.isCompleted) return;
       if (sending == .encrypted || _isConnected && sending == .needsLogin) {
         isReady.completeError(_Stopped(NoFilesHere(sending)));
@@ -435,7 +472,7 @@ final class Outbox extends ChangeNotifier {
         patience,
         onTimeout: () => throw _Stopped(
           _takesMessages(message._chat)
-              ? NoFilesHere(sendingTo(message._chat))
+              ? NoFilesHere(sendingTo(message._readers))
               : OtherFileProblem.notReady,
         ),
       );
@@ -477,8 +514,10 @@ final class Outbox extends ChangeNotifier {
       }
     } else if (event case ObbyEventEncryptionChanged(:final nick, :final state)
         when state is! EncryptionStateNone) {
-      for (final message in to(nick)) {
-        message._stop(const NoFilesHere(.encrypted));
+      for (final message in _outgoing) {
+        if (_session.fold(message._readers) == _session.fold(nick)) {
+          message._stop(const NoFilesHere(.encrypted));
+        }
       }
     }
   }
@@ -491,8 +530,18 @@ final class Outbox extends ChangeNotifier {
     _drafts.deleteFiles(_server);
   }
 
-  Future<void> _stopAll() => Future.wait([
-    for (final message in _outgoing) (message..cancel())._settled.future,
+  /// Ends once nothing is on its way to [chat] any more.
+  Future<void> stop(String chat) {
+    _preparing.removeWhere(
+      (files) => _session.fold(files.chat) == _session.fold(chat),
+    );
+    return _stop(to(chat));
+  }
+
+  Future<void> _stopAll() => _stop(_outgoing);
+
+  Future<void> _stop(List<Outgoing> messages) => Future.wait([
+    for (final message in messages) (message.._stop(null))._settled.future,
   ]);
 
   /// Ends once every message that was on its way is a draft again.

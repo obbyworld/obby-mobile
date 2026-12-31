@@ -34,8 +34,8 @@ class _FieldMenuState extends State<FieldMenu> {
   }
 
   Future<void> _look() async {
-    final hasPicture = await hasCopiedPicture();
-    if (mounted) setState(() => _hasPicture = hasPicture);
+    // A rebuild closes the part of the menu that has no room at first.
+    if (await hasCopiedPicture() && mounted) setState(() => _hasPicture = true);
   }
 
   @override

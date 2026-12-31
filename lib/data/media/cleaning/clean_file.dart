@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -98,12 +100,33 @@ Future<T> _besideUi<T>(T Function() work) => Isolate.run(() {
   return work();
 });
 
-/// Whether a file of a kind that we do not open is a picture or a film. The
-/// original files of cameras are all built like TIFF.
+/// Where the files of cameras have which letters, when we cannot clean them.
+/// Their names have no type that we could look up.
+const _camerasOnly = [
+  (0, 'FUJIFILMCCD-RAW'),
+  (0, 'FOVb'),
+  (0, '\x00MRM'),
+  (4, 'ftypcrx'),
+  (4, 'jP  '),
+  (4, 'JXL '),
+  (8, 'AVI '),
+  (0, '\x00\x00\x01\xba'),
+  (0, '\x30\x26\xb2\x75'),
+];
+
+/// Whether a file of a kind that we do not open is a picture or a film.
 bool _isPicture(File file, Uint8List head) {
-  if (head case [0x49, 0x49, 0x2a, 0, ...] || [0x4d, 0x4d, 0, 0x2a, ...]) {
+  final start = latin1.decode(head);
+  final isBinary = head.contains(0);
+  // The original photos of most cameras are built like TIFF.
+  if (isBinary && (start.startsWith('II') || start.startsWith('MM')) ||
+      _camerasOnly.any(
+        (it) => start.startsWith(it.$2, min(it.$1, start.length)),
+      )) {
     return true;
   }
   final type = lookupMimeType(file.path, headerBytes: head) ?? '';
+  // TypeScript has the same ending as the films of camcorders.
+  if (type == 'video/mp2t') return isBinary;
   return type.startsWith('image/') || type.startsWith('video/');
 }

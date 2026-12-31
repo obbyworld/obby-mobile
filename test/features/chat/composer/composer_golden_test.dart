@@ -390,9 +390,7 @@ void main() {
       await compare(tester, 'attach_$name');
       Navigator.of(tester.element(find.text('Take photo'))).pop();
       await tester.pumpAndSettle();
-      for (final message in outbox.to('#garden')) {
-        message.cancel();
-      }
+      outbox.to('#garden').forEach(outbox.cancel);
       await it.finishUploads();
       // The question for the token gives up.
       await tester.pump(const Duration(seconds: 10));

@@ -8,6 +8,7 @@ environment:
   flutter: 3.50.4
 
 dependencies:
+  android_file_picker: ^2.4.1
   clock: any
   collection: any
   connectivity_plus: ^7.3.2

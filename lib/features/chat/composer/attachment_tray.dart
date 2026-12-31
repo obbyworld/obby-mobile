@@ -6,6 +6,7 @@ import 'package:mime/mime.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/media/hand_over.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/message_text/one_line.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:path/path.dart' as p;
@@ -19,6 +20,7 @@ class AttachmentTray extends StatelessWidget {
     this.files, {
     required this.preparing,
     required this.onRemove,
+    required this.onLeave,
     super.key,
   });
 
@@ -27,6 +29,9 @@ class AttachmentTray extends StatelessWidget {
   /// How many more come once we took the metadata out of them.
   final int preparing;
   final ValueChanged<int> onRemove;
+
+  /// Moves the focus on when no file comes after the one that had it.
+  final VoidCallback onLeave;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -40,14 +45,20 @@ class AttachmentTray extends StatelessWidget {
             file,
             key: ValueKey(file.path),
             onRemove: () => onRemove(index),
+            onLeave: index + 1 < files.length
+                ? FocusScope.of(context).nextFocus
+                : onLeave,
           ),
         for (var i = 0; i < preparing; i++)
-          const SizedBox.square(
+          SizedBox.square(
             dimension: _height,
             child: Center(
               child: SizedBox.square(
                 dimension: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  semanticsLabel: L10n.of(context).timelineLoading,
+                ),
               ),
             ),
           ),
@@ -57,10 +68,16 @@ class AttachmentTray extends StatelessWidget {
 }
 
 class _Attachment extends StatelessWidget {
-  const new(this.file, {required this.onRemove, super.key});
+  const new(
+    this.file, {
+    required this.onRemove,
+    required this.onLeave,
+    super.key,
+  });
 
   final File file;
   final VoidCallback onRemove;
+  final VoidCallback onLeave;
 
   @override
   Widget build(BuildContext context) {
@@ -78,27 +95,33 @@ class _Attachment extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 8),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _longestName),
-              child: Text(
+              child: OneLine(
                 name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           ),
           Builder(
             builder: (button) => IconButton(
-              tooltip: texts.fileSave,
+              tooltip: '${texts.fileSave}\n$name',
               color: colors.muted,
               icon: const Icon(Icons.download_rounded),
               onPressed: () => unawaited(_save(button)),
             ),
           ),
-          IconButton(
-            tooltip: texts.fileRemove,
-            color: colors.muted,
-            icon: const Icon(Icons.close_rounded),
-            onPressed: onRemove,
+          Focus(
+            canRequestFocus: false,
+            child: Builder(
+              builder: (button) => IconButton(
+                tooltip: '${texts.fileRemove}\n$name',
+                color: colors.muted,
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () {
+                  if (Focus.of(button).hasFocus) onLeave();
+                  onRemove();
+                },
+              ),
+            ),
           ),
         ],
       ),

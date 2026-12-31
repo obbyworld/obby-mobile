@@ -42,5 +42,17 @@ void main() {
       await deleteCopies(folder);
       expect(folder.listSync().map((it) => it.path), [other.path]);
     });
+
+    test('of picking is nothing', () async {
+      const id = 'b1f2c3d4-0000-4aaa-8bbb-0123456789ab';
+      put('$id/IMG_1.jpg');
+      put('${id.toUpperCase()}123.jpg');
+      put('file_picker/$id/notes.txt');
+      put('flutter_file_picker/$id/notes.txt');
+      put('image_picker_$id.jpg');
+      final others = [put('received/$id').parent.path, put('avatar.png').path];
+      await deletePickerCopiesIn(folder);
+      expect(folder.listSync().map((it) => it.path), unorderedEquals(others));
+    });
   });
 }

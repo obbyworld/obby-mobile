@@ -69,7 +69,13 @@ void main() {
     });
   }
 
-  for (final name in ['film.mp4', 'film.mov', 'film.webm', 'voice.m4a']) {
+  for (final name in [
+    'film.mp4',
+    'film.mov',
+    'film.webm',
+    'voice.m4a',
+    'pieces.mp4',
+  ]) {
     test('$name keeps its size, and nothing tells about it', () async {
       final before = _sample(name);
       expect(_secretIn(before), isNotNull);
@@ -105,6 +111,71 @@ void main() {
     expect(film.contains('wave'), isTrue);
   });
 
+  test('what a camera wrote between the pictures goes', () async {
+    final before = _sample('film.mp4');
+    final end = latin1.decode(before).indexOf('moov') - 4;
+    final mdat = latin1.decode(before).indexOf('mdat') - 4;
+    final note = bytesOf(['Secret place 52.5200']);
+    final file = put(
+      bytesOf([
+        before.sublist(0, mdat),
+        big32(end - mdat + note.length),
+        before.sublist(mdat + 4, end),
+        note,
+        before.sublist(end),
+      ]),
+    );
+    final plain = put(before, 'plain');
+    await cleanFile(file);
+    await cleanFile(plain);
+    final (after, expected) = (file.readAsBytesSync(), plain.readAsBytesSync());
+    expect(after.sublist(end, end + note.length), everyElement(0));
+    expect(after.sublist(mdat + 4, end), expected.sublist(mdat + 4, end));
+  });
+
+  // Old programs count each sample of a sound as one byte.
+  for (final size in [2, 1]) {
+    test('plain sound stays whole when a sample has $size bytes', () async {
+      final before = _sample('pcm.mov');
+      final sizes = latin1.decode(before).lastIndexOf('stsz') + 8;
+      expect(before.sublist(sizes, sizes + 4), big32(2));
+      before.setAll(sizes, big32(size));
+      final file = put(before);
+      await cleanFile(file);
+      final (from, to) = (36, latin1.decode(before).indexOf('moov') - 4);
+      expect(
+        file.readAsBytesSync().sublist(from, to),
+        before.sublist(from, to),
+      );
+    });
+  }
+
+  test('a film in pieces keeps no box that we do not know', () async {
+    final before = _sample('pieces.mp4');
+    final header = latin1.decode(before).indexOf('mfhd') - 4;
+    final piece = latin1.decode(before).indexOf('moof') - 4;
+    final note = bytesOf([big32(28), 'uuidSecret 52.5200 13.40']);
+    final length = ByteData.sublistView(before).getUint32(piece);
+    final file = put(
+      bytesOf([
+        before.sublist(0, piece),
+        big32(length + note.length),
+        before.sublist(piece + 4, header),
+        note,
+        before.sublist(header),
+      ]),
+    );
+    await cleanFile(file);
+    expect(_secretIn(file.readAsBytesSync()), isNull);
+  });
+
+  test('a film without a brand is one too', () async {
+    final before = _sample('film.mov')..setAll(4, 'wide'.codeUnits);
+    final file = put(before);
+    expect(await cleanFile(file), MediaFormat.mov);
+    expect(_secretIn(file.readAsBytesSync()), isNull);
+  });
+
   test('a photo that lies on its side comes out upright', () async {
     mockRedraw(_sample('photo.jpg'));
     final file = put(_sample('turned.jpg'));
@@ -124,7 +195,17 @@ void main() {
     ('half a PNG', 'a.png', _sample('photo.png').sublist(0, 200)),
     ('half a film', 'a.mp4', _sample('film.mp4').sublist(0, 5000)),
     ('an original of a camera', 'a.bin', bytesOf(['II*', 0, 8, 0, 0, 0])),
-    ('a film of a kind we do not know', 'a.avi', bytesOf(['RIFF    AVI '])),
+    ('an original of Olympus', 'a', bytesOf(['IIRO', 8, 0, 0, 0])),
+    ('an original of Panasonic', 'a', bytesOf(['IIU', 0, 24, 0, 0, 0])),
+    ('an original of Fujifilm', 'a', bytesOf(['FUJIFILMCCD-RAW 0201'])),
+    ('an original of Sigma', 'a', bytesOf(['FOVb', 0, 0, 3, 0])),
+    ('an original of Minolta', 'a', bytesOf([0, 'MRM', 0, 0, 1, 0])),
+    ('an original of Canon', 'a', bytesOf([0, 0, 0, 24, 'ftypcrx ', 0])),
+    ('a JPEG 2000', 'a', bytesOf([0, 0, 0, 12, 'jP  \r\n\x87\n'])),
+    ('a JPEG XL', 'a', bytesOf([0, 0, 0, 12, 'JXL \r\n\x87\n'])),
+    ('a film of a kind we do not know', 'a', bytesOf(['RIFF    AVI '])),
+    ('a film of a camcorder', 'a.mts', bytesOf([0, 0, 0, 0, 'G@', 0, 16])),
+    ('a film with its place in pieces', 'a', _sample('pieces_with_text.mp4')),
     ('a drawing', 'a.svg', bytesOf(['<svg/>'])),
   ]) {
     test('$what is refused', () async {
@@ -136,12 +217,18 @@ void main() {
     });
   }
 
-  test('a document stays as it is', () async {
-    final text = bytesOf(['Secret notes']);
-    final file = put(text, 'notes.txt');
-    expect(await cleanFile(file), isNull);
-    expect(file.readAsBytesSync(), text);
-  });
+  for (final (name, content) in [
+    ('notes.txt', 'Secret notes'),
+    ('MMORPG', 'MMORPG night'),
+    ('index.ts', 'export {};'),
+  ]) {
+    test('$name stays as it is', () async {
+      final text = bytesOf([content]);
+      final file = put(text, name);
+      expect(await cleanFile(file), isNull);
+      expect(file.readAsBytesSync(), text);
+    });
+  }
 
   /// Every byte of a file once with each of a few other values. Nothing may
   /// throw, take long, or grow the file.
@@ -168,6 +255,7 @@ void main() {
   for (final (name, clean) in [
     ('film.mp4', cleanMp4),
     ('film.mov', cleanMp4),
+    ('pieces.mp4', cleanMp4),
     ('film.webm', cleanWebm),
   ]) {
     test('no changed byte breaks the reader of $name', () {

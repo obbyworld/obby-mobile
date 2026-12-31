@@ -142,6 +142,27 @@ Future<void> _delete(Iterable<FileSystemEntity> entries) async {
   }
 }
 
+/// Deletes what the pickers copied for us when the app ended before we took it.
+/// It can still tell where a photo was taken.
+Future<void> deletePickerCopies() async {
+  if (Platform.isIOS) await deletePickerCopiesIn(Directory.systemTemp);
+  if (Platform.isAndroid) {
+    await deletePickerCopiesIn(await getTemporaryDirectory());
+  }
+}
+
+@visibleForTesting
+Future<void> deletePickerCopiesIn(Directory folder) => _delete([
+  for (final entry in folder.listSync())
+    if (_pickerCopy.hasMatch(p.basename(entry.path))) entry,
+]);
+
+/// The pickers name some of theirs only by a random id.
+final _pickerCopy = RegExp(
+  r'^((flutter_)?file_picker$|image_picker|[0-9a-f]{8}(-[0-9a-f]{4}){3}-)',
+  caseSensitive: false,
+);
+
 /// How the folders start that we delete when the app starts.
 const copyFolder = 'hand_over';
 

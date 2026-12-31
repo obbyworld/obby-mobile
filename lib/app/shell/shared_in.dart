@@ -35,7 +35,7 @@ Future<void> takeShared(
     builder: (_, scroll) => _Chats(shared, scroll),
   );
   final (:files, :text, isComplete: _) = shared;
-  if (to == null) return deletePicked(files);
+  if (to == null) return deleteReceived(files);
   final (session, chat) = to;
   shell.openChat(server: session.server, chat: chat);
   if (files.isNotEmpty) unawaited(session.outbox.attach(chat, files));

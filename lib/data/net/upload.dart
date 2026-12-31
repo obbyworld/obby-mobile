@@ -1,6 +1,6 @@
 part of 'gate.dart';
 
-const HostLimits _unknownLimits = (mostBytes: null, endings: {});
+const HostLimits unknownLimits = (mostBytes: null, endings: {});
 
 /// What a host takes. Null and empty when it did not say so.
 typedef HostLimits = ({int? mostBytes, Set<String> endings});
@@ -232,16 +232,24 @@ Future<HostLimits> limitsOf(
   FileHost host,
   GateContext context,
 ) async {
-  if (host is! TokenHost) return _unknownLimits;
-  final answer = await askHost(
-    gate,
-    host,
-    context,
-    path: const ['upload', 'info'],
-    needsToken: false,
+  if (host is! TokenHost || !host._isAllowed(context)) return unknownLimits;
+  final client = gate._newClient(
+    allowsPrivate: context._allowsPrivate(host._uri),
   );
-  final json = answer?.status == HttpStatus.ok ? _jsonIn(answer!.text) : null;
-  if (json is! Map<String, Object?>) return _unknownLimits;
+  final Object? json;
+  try {
+    json = await _infoOf(
+      client,
+      host,
+    ).timeout(gate.times.firstByte, onTimeout: () => null);
+  } on GateException {
+    return unknownLimits;
+  } on IOException {
+    return unknownLimits;
+  } finally {
+    client.close(force: true);
+  }
+  if (json is! Map<String, Object?>) return unknownLimits;
   return (
     mostBytes: switch (json['max_size']) {
       final int most when most > 0 => most,
@@ -253,4 +261,12 @@ Future<HostLimits> limitsOf(
           ending.toLowerCase().replaceFirst('.', ''),
     },
   );
+}
+
+Future<Object?> _infoOf(HttpClient client, TokenHost host) async {
+  final request = await client.getUrl(host._at('/upload/info'));
+  _tellNothing(request);
+  final response = await request.close();
+  if (response.statusCode != HttpStatus.ok) return null;
+  return _jsonIn(await _textOf(response) ?? '');
 }

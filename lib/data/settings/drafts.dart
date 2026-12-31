@@ -173,16 +173,24 @@ final class Drafts {
   }
 
   /// Puts [left] of the message with these [files] before what the reader wrote
-  /// in the chat since.
+  /// in the chat since. When it [comesLater], an earlier message is in the
+  /// draft already, and stays before it.
   void giveBack(
     String server,
     CaseFolded chat,
     List<String> files,
     Draft left, {
     required bool isKept,
+    bool comesLater = false,
   }) {
     _stopKeeping(server, chat, files);
-    _change(server, chat, _merged(left, read(server, chat)), isKept: isKept);
+    final since = read(server, chat);
+    _change(
+      server,
+      chat,
+      comesLater ? _merged(since, left) : _merged(left, since),
+      isKept: isKept,
+    );
   }
 
   /// Puts [more] after what the reader wrote in the chat.
@@ -292,7 +300,11 @@ final class Drafts {
   /// Deletes the attachments of a server. The store deletes the drafts
   /// themselves with the other values, so this can be repeated until then.
   void forgetServer(String server) {
-    _unsaved.removeWhere((chat, _) => chat.$1 == server);
+    for (final (owner, chat) in _unsaved.keys.toList()) {
+      if (owner == server) {
+        _unsaved.remove((owner, chat))!.attachments.forEach(delete);
+      }
+    }
     _attachmentsOf(server).forEach(delete);
   }
 

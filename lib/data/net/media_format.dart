@@ -61,6 +61,12 @@ enum MediaFormat {
       return has('WAVE', 8) ? wav : null;
     }
     if (has('ftyp', 4)) return _ofBrand(head);
+    // Old cameras name no brand. No text starts with a size.
+    if (head.length > 8 &&
+        head[0] < 0x20 &&
+        _movParts.any((it) => has(it, 4))) {
+      return mov;
+    }
     if (has('\x1a\x45\xdf\xa3')) return webm;
     if (has('OggS')) return ogg;
     if (has('fLaC')) return flac;
@@ -76,6 +82,8 @@ enum MediaFormat {
         : null;
   }
 
+  static const _movParts = ['moov', 'mdat', 'wide', 'free', 'skip', 'pnot'];
+
   static MediaFormat? _ofBrand(Uint8List head) {
     if (head.length < 12) return null;
     return switch (latin1.decode(Uint8List.sublistView(head, 8, 12))) {
@@ -83,6 +91,8 @@ enum MediaFormat {
       'heic' || 'heix' || 'hevc' || 'hevx' || 'mif1' || 'msf1' => heic,
       'M4A ' || 'M4B ' => m4a,
       'qt  ' => mov,
+      // The original photos of some cameras.
+      'crx ' => null,
       _ => mp4,
     };
   }

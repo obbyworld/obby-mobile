@@ -197,7 +197,7 @@ class _ComposerState extends State<Composer> {
     _lifecycle = AppLifecycleListener(onInactive: _keepDraft);
     _values.of(Setting.keepHistory).addListener(_onKeepingChanged);
     unawaited(_storeAsAllowed());
-    unawaited(_takeLostPhotos());
+    unawaited(_takeLostFiles());
   }
 
   @override
@@ -558,7 +558,9 @@ class _ComposerState extends State<Composer> {
     showAttachSheet(
       context,
       onPick: _pick,
-      onLogin: _outbox.sendingTo(_chat) == .needsLogin ? widget.onLogin : null,
+      onLogin: _outbox.sendingTo(_readers) == .needsLogin
+          ? widget.onLogin
+          : null,
     ),
   );
 
@@ -577,7 +579,7 @@ class _ComposerState extends State<Composer> {
   );
 
   /// The files join the draft also when the reader left the chat meanwhile.
-  Future<void> _attach(Future<List<PickedFile>> picking) async {
+  Future<void> _attach(Future<List<ReceivedFile>> picking) async {
     setState(() => _isPicking = true);
     try {
       final picked = await picking;
@@ -594,10 +596,10 @@ class _ComposerState extends State<Composer> {
   }
 
   /// Android can end the app while the camera is open.
-  Future<void> _takeLostPhotos() async {
+  Future<void> _takeLostFiles() async {
     if (!_picking.value) return;
     _picking.value = false;
-    final lost = await findLostPhotos();
+    final lost = await findLostFiles();
     if (lost.isNotEmpty) unawaited(_outbox.attach(_chat, lost));
   }
 
@@ -636,15 +638,13 @@ class _ComposerState extends State<Composer> {
     _store(chat, _drafts.read(_session.server, chat));
   }
 
-  void _store(CaseFolded chat, Draft draft) => _drafts.write(
-    _session.server,
-    chat,
-    draft,
-    isKept:
-        _isKept &&
-        TypedCommand.read(draft.text) == null &&
-        !canHoldSecret(draft.text),
-  );
+  void _store(CaseFolded chat, Draft draft) =>
+      _drafts.write(_session.server, chat, draft, isKept: _mayKeep(draft));
+
+  bool _mayKeep(Draft draft) =>
+      _isKept &&
+      TypedCommand.read(draft.text) == null &&
+      !canHoldSecret(draft.text);
 
   /// Takes the [command] out of the field, and asks for what the bot needs.
   void _startCall(OfferedCommand offered, TypedCommand command) {
@@ -737,7 +737,7 @@ class _ComposerState extends State<Composer> {
     if (!saysHere) _awaitAnswer(text, commands);
     final hasFiles = command == null && _attachments.isNotEmpty;
     if (hasFiles) {
-      _outbox.send(_chat, _draft, isKept: _isKept);
+      _outbox.send(_chat, _draft, isKept: _mayKeep(_draft));
       _attachments = const [];
     }
     for (final command in hasFiles ? const <Command>[] : commands) {
@@ -976,6 +976,7 @@ class _ComposerState extends State<Composer> {
                               _attachments.map(_drafts.fileOf).toList(),
                               preparing: _preparing,
                               onRemove: _removeAttachment,
+                              onLeave: _focus.requestFocus,
                             ),
                         ],
                       ),
@@ -1158,7 +1159,7 @@ class _ComposerState extends State<Composer> {
   /// The state of the connection and of the chat decides about it.
   Widget _buildAttachButton(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_session.state, _session.targets]),
-    builder: (context, _) => switch (_outbox.sendingTo(_chat)) {
+    builder: (context, _) => switch (_outbox.sendingTo(_readers)) {
       .offered || .needsLogin => SizedBox(
         height: _lineHeightOf(context),
         child: IconButton(

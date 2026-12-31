@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/media/hand_over.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 
 import '../../../data/net/sample_files.dart';
 import 'composer_fixture.dart';
@@ -38,7 +40,7 @@ void main() {
     final cat = it.drafts.fileOf(
       it.drafts.read(server, '#garden').attachments.first,
     );
-    await tester.tap(find.byTooltip('Remove attachment').first);
+    await tester.tap(find.byTooltip('Remove attachment\ncat.png'));
     await tester.pump();
     expect(find.text('cat.png'), findsNothing);
     expect(filesIn(it), ['notes.txt']);
@@ -71,6 +73,77 @@ void main() {
     expect(it.sent, isEmpty);
     await it.keyboardSays('typed since then');
     expect(find.textContaining('Could not reach the file host'), findsNothing);
+  });
+
+  testWidgets('the focus goes to the next file, and then to the field', (
+    tester,
+  ) async {
+    final it = await start(tester);
+    await it.attach({'cat.png': onePixelPng, 'notes.txt': _words});
+    Future<void> removeWithKeys(String name) async {
+      final button = find.byTooltip('Remove attachment\n$name');
+      Focus.of(
+        tester.element(
+          find.descendant(of: button, matching: find.byType(Icon)),
+        ),
+      ).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await removeWithKeys('cat.png');
+    expect(find.text('cat.png'), findsNothing);
+    final focused = find.byElementPredicate(
+      (it) => it == FocusManager.instance.primaryFocus!.context,
+    );
+    expect(
+      find.ancestor(
+        of: focused,
+        matching: find.byTooltip('Save file\nnotes.txt'),
+      ),
+      findsOne,
+    );
+    await removeWithKeys('notes.txt');
+    expect(tester.widget<TextField>(it.field).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('a text that can hold a password never reaches the disk', (
+    tester,
+  ) async {
+    final it = await start(tester);
+    await it.focus();
+    await it.keyboardSays('identify hunter2');
+    await it.attach({'notes.txt': _words});
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(it.session.outbox.to('#garden'), hasLength(1));
+    expect(
+      it.values.of(Setting.outgoing, server: server, chat: '#garden').value,
+      isEmpty,
+    );
+    await it.finishUploads();
+    expect(it.text, 'identify hunter2');
+  });
+
+  testWidgets('a whisper to somebody we encrypt for offers no files', (
+    tester,
+  ) async {
+    final it = await start(tester);
+    expect(find.byTooltip('Attach'), findsOne);
+    await it.know(
+      fileHosts: _host,
+      targets: [
+        targetOf('#garden'),
+        targetOf('bob', encryption: const EncryptionStateNegotiating()),
+      ],
+    );
+    await tester.pump();
+    expect(find.byTooltip('Attach'), findsOne);
+    it.answering.value = messageOf('bob', 'psst', context: '#garden');
+    await tester.pump();
+    expect(find.byTooltip('Attach'), findsNothing);
   });
 
   testWidgets('a command leaves the files where they are', (tester) async {
@@ -147,7 +220,7 @@ void main() {
     await findDownloads();
     final it = await start(tester);
     await it.attach({'notes.txt': _words});
-    await tester.tap(find.byTooltip('Save file'));
+    await tester.tap(find.byTooltip('Save file\nnotes.txt'));
     await tester.pump();
     expect(calls.last.arguments, containsPair('name', 'notes.txt'));
     expect(calls.last.arguments, containsPair('mimeType', 'text/plain'));

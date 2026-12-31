@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:android_file_picker/android_file_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart' hide PickedFile;
+import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
-import 'package:image_picker_platform_interface/image_picker_platform_interface.dart'
-    hide PickedFile;
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mime/mime.dart';
 import 'package:obby_mobile/data/media/received_files.dart';
@@ -59,12 +59,9 @@ Future<void> showAttachSheet(
 }
 
 /// Returns nothing when the reader chooses nothing.
-Future<List<PickedFile>> pickFrom(FileSource source) async {
+Future<List<ReceivedFile>> pickFrom(FileSource source) async {
   if (source == .files) {
-    return [
-      for (final PlatformFile(:path) in await FilePicker.pickFiles())
-        if (path != null) (file: File(path), name: null),
-    ];
+    return _filesOf(await FilePicker.pickFiles());
   }
   if (ImagePickerPlatform.instance case final ImagePickerAndroid android) {
     // It gives us only what the reader picks, without a permission.
@@ -80,18 +77,25 @@ Future<List<PickedFile>> pickFrom(FileSource source) async {
   });
 }
 
-/// What the camera took before Android ended the app.
-Future<List<PickedFile>> findLostPhotos() async =>
-    defaultTargetPlatform == .android
-    ? _nameAll((await ImagePicker().retrieveLostData()).files ?? const [])
-    : const [];
+/// What the reader picked before Android ended the app.
+Future<List<ReceivedFile>> findLostFiles() async => [
+  if (defaultTargetPlatform == .android)
+    ..._nameAll((await ImagePicker().retrieveLostData()).files ?? const []),
+  if (FilePickerPlatform.instance case final FilePickerAndroid android)
+    ..._filesOf((await android.retrieveLostData())?.files ?? const []),
+];
 
-List<PickedFile> _nameAll(List<XFile> files) =>
+List<ReceivedFile> _nameAll(List<XFile> files) =>
     namePictures([for (final XFile(:path) in files) File(path)]);
+
+List<ReceivedFile> _filesOf(List<PlatformFile> files) => [
+  for (final PlatformFile(:path) in files)
+    if (path != null) (file: File(path), name: null),
+];
 
 /// The library of a phone names its files after a number, or after a time that
 /// can be years ago.
-List<PickedFile> namePictures(List<File> files) {
+List<ReceivedFile> namePictures(List<File> files) {
   String two(int number) => '$number'.padLeft(2, '0');
   final DateTime(:year, :month, :day, :hour, :minute, :second) = DateTime.now();
   final time =

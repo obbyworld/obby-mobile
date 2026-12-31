@@ -5,9 +5,9 @@ import 'package:obby_mobile/data/media/hand_over.dart';
 
 /// A file that the reader chose, which is ours to move and to delete. Without a
 /// name it goes by the one it has on the disk.
-typedef PickedFile = ({File file, String? name});
+typedef ReceivedFile = ({File file, String? name});
 
-void deletePicked(List<PickedFile> picked) {
+void deleteReceived(List<ReceivedFile> picked) {
   for (final (:file, name: _) in picked) {
     // The system clears the folder it is in too.
     if (file.existsSync()) file.deleteSync();
@@ -16,7 +16,7 @@ void deletePicked(List<PickedFile> picked) {
 
 /// What another app shares with us. It is not complete when a file was too
 /// large, or when we could not read one.
-typedef Shared = ({List<PickedFile> files, String text, bool isComplete});
+typedef Shared = ({List<ReceivedFile> files, String text, bool isComplete});
 
 /// More would only slow the field down.
 const _longestText = 20000;

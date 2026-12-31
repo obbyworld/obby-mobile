@@ -61,6 +61,7 @@ TargetSummary targetOf(
   String name, {
   int memberCount = 1,
   bool mayWrite = true,
+  EncryptionState encryption = const EncryptionStateNone(),
 }) => TargetSummary(
   name: name,
   isChannel: name.startsWith('#'),
@@ -73,7 +74,7 @@ TargetSummary targetOf(
   mentions: 0,
   readMarker: const ReadMarkerNotTold(),
   typing: const [],
-  encryption: const EncryptionStateNone(),
+  encryption: encryption,
 );
 
 /// A composer whose engine we play: we see its commands and say what the engine

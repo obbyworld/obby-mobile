@@ -221,7 +221,7 @@ void main() {
     final draft = Draft(text: 'look', attachments: [await attach('a.png')]);
     session.outbox.send('#tea', draft, isKept: true);
     await soon(() => canary.requests.any((it) => it.path == '/upload'));
-    session.outbox.to('#tea').single.cancel();
+    session.outbox.cancel(session.outbox.to('#tea').single);
     await settled();
     expect(session.outbox.problemIn('#tea'), isNull);
     expect(inTea().text, 'look');
@@ -311,6 +311,7 @@ void main() {
     expect(inTea().attachments, isEmpty);
     expect(heard(), isEmpty);
     await phone.restart();
+    drafts = phone.drafts;
     expect(inTea().text, 'look https://other.example.test/1');
   });
 
@@ -391,7 +392,7 @@ void main() {
       await start();
       final folder = Directory.systemTemp.createTempSync('picked');
       addTearDown(() => folder.deleteSync(recursive: true));
-      PickedFile pick(String name, String content) => (
+      ReceivedFile pick(String name, String content) => (
         file: File('${folder.path}/$name')..writeAsStringSync(content),
         name: null,
       );
@@ -429,6 +430,122 @@ void main() {
     expect(inTea().isEmpty, isTrue);
   });
 
+  /// Encrypts what we say to bob from now on.
+  Future<void> encryptBob() async {
+    server.clients.last.say(':bob!u@h PRIVMSG ada :hi');
+    await session.targets.until((it) => it.any((it) => it.name == 'bob'));
+    session.send(
+      const CommandEncryption(nick: 'bob', action: EncryptionActionStart()),
+    );
+    await soon(() => session.outbox.sendingTo('bob') == FileSending.encrypted);
+  }
+
+  test('a whisper to somebody we encrypt for carries no file', () async {
+    await start();
+    await encryptBob();
+    session.outbox.send(
+      '#tea',
+      Draft(
+        answered: (msgid: null, readers: 'bob', isWhisper: true),
+        attachments: [await attach('a.png')],
+      ),
+      isKept: true,
+    );
+    await settled();
+    expect(session.outbox.problemIn('#tea'), isA<NoFilesHere>());
+    expect(canary.heardNothing, isTrue);
+    expect(inTea().attachments, hasLength(1));
+  });
+
+  test('a token that no header can carry stops only its message', () async {
+    await start(onToken: ':irc.test TOKEN GENERATE FILEHOST $_files :to\x01k');
+    for (final name in ['a.png', 'b.png']) {
+      session.outbox.send(
+        '#tea',
+        Draft(text: name, attachments: [await attach(name)]),
+        isKept: true,
+      );
+    }
+    await settled();
+    expect(session.outbox.problemIn('#tea'), isA<UploadFailed>());
+    expect(inTea().text, 'a.png\nb.png');
+    expect(uploaded, isEmpty);
+  });
+
+  test('a file that cannot be deleted holds no other message up', () async {
+    await start();
+    final stuck = await attach('a.png');
+    final folder = drafts.fileOf(stuck).parent.path;
+    Process.runSync('chmod', ['555', folder]);
+    addTearDown(() => Process.runSync('chmod', ['755', folder]));
+    for (final file in [stuck, await attach('b.png')]) {
+      session.outbox.send('#tea', Draft(attachments: [file]), isKept: true);
+    }
+    await soon(() => heard().length == 2);
+    await settled();
+    expect(inTea().isEmpty, isTrue);
+  });
+
+  test('a message that waits behind another can be stopped too', () async {
+    await start();
+    canary.answer = (request) => Completer<void>().future;
+    for (final name in ['first', 'second', 'third']) {
+      session.outbox.send(
+        '#tea',
+        Draft(text: name, attachments: [await attach('$name.png')]),
+        isKept: true,
+      );
+    }
+    final [first, second, third] = session.outbox.to('#tea');
+    session.outbox.cancel(second);
+    await soon(() => inTea().text == 'second');
+    expect(session.outbox.to('#tea'), [first, third]);
+    session.outbox.cancel(first);
+    await soon(() => inTea().text == 'first\nsecond');
+    session.outbox.cancel(third);
+    await settled();
+    expect(inTea().text, 'first\nsecond\nthird');
+    expect(session.outbox.problemIn('#tea'), isNull);
+  });
+
+  test('a file that the host does not take waits to be saved', () async {
+    await start();
+    canary.answer = (request) =>
+        request.response.write('{"max_size": 100, "allowed_extensions": []}');
+    final folder = Directory.systemTemp.createTempSync('picked');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    await session.outbox.attach('#tea', [
+      for (final name in ['a.gif', 'b.gif'])
+        (
+          file: File('${folder.path}/$name')
+            ..writeAsBytesSync(gif(1, 1, frames: 9)),
+          name: null,
+        ),
+    ]);
+    expect(session.outbox.problemIn('#tea'), isA<FileTooLarge>());
+    final files = inTea().attachments;
+    expect(files, hasLength(2));
+    expect(drafts.fileOf(files.first).existsSync(), isTrue);
+    expect(canary.requests, hasLength(1), reason: 'it is asked once');
+  });
+
+  test('a host without a real address is no host', () async {
+    await start(host: 'obby.world/FILEHOST=https://files.example.test:port');
+    expect(session.outbox.sendingTo('#tea'), FileSending.notOffered);
+  });
+
+  test('a closed chat takes what is on its way along', () async {
+    await start();
+    canary.answer = (request) => Completer<void>().future;
+    final file = await attach('a.png');
+    session.outbox.send('bob', Draft(attachments: [file]), isKept: true);
+    expect(await session.forgetClosedChat(session.fold('bob')), isTrue);
+    expect(session.outbox.to('bob'), isEmpty);
+    expect(drafts.read('one', session.fold('bob')).isEmpty, isTrue);
+    expect(drafts.fileOf(file).existsSync(), isFalse);
+    expect(heard(), isEmpty);
+  });
+
   test('nothing leaves for a chat that is encrypted', () async {
     await start();
     server.clients.last.say(':bob!u@h PRIVMSG ada :hi');
@@ -436,7 +553,7 @@ void main() {
     canary.answer = (request) => Completer<void>().future;
     session.outbox.send(
       'bob',
-      Draft(attachments: [await attach('a.png')]),
+      Draft(text: 'our secret', attachments: [await attach('a.png')]),
       isKept: true,
     );
     await soon(() => canary.requests.any((it) => it.path == '/upload'));
@@ -445,6 +562,12 @@ void main() {
     );
     await soon(() => session.outbox.to('bob').isEmpty);
     expect(session.outbox.problemIn('bob'), isA<NoFilesHere>());
+    expect(drafts.read('one', session.fold('bob')).text, 'our secret');
+    await phone.values.file.save();
+    expect(
+      File('${phone.folder.path}/values.json').readAsStringSync(),
+      isNot(contains('our')),
+    );
     await soon(() => session.outbox.sendingTo('bob') == FileSending.encrypted);
     canary.forget();
     session.outbox.send(

@@ -17,7 +17,7 @@ void main() {
     final strip = find.byType(OutgoingStrip);
     Finder inStrip(Finder finder) =>
         find.descendant(of: strip, matching: finder);
-    final cancel = find.byTooltip('Cancel upload');
+    final cancel = find.byTooltip('Cancel upload\ncat.png');
 
     await it.attach({'cat.png': onePixelPng});
     await tester.tap(it.sendButton);

@@ -284,11 +284,18 @@ void main() {
 
     final home = await save('home');
     final work = await save('work');
+    final open = await drafts.attach(picked('open.txt'));
     drafts
-      ..write('home', 'bob', const Draft(text: 'secret'), isKept: false)
+      ..write(
+        'home',
+        'bob',
+        Draft(text: 'secret', attachments: [open]),
+        isKept: false,
+      )
       ..forgetServer('home')
       ..forgetServer('home');
     expect(home.existsSync(), isFalse);
+    expect(drafts.fileOf(open).existsSync(), isFalse);
     expect(work.existsSync(), isTrue);
     expect(drafts.read('home', 'bob').isEmpty, isTrue);
     expect(drafts.read('work', '#general').text, 'work');
