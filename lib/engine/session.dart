@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show InternetAddress;
 import 'dart:isolate';
 import 'dart:math';
 
@@ -62,6 +63,10 @@ final class Session {
 
   /// Why we are not connected, or null.
   ValueListenable<LinkProblem?> get problem => _problem;
+
+  /// Where the server is while we are connected to it, so it knows ours too.
+  InternetAddress? get address => _address;
+  InternetAddress? _address;
 
   /// Whether private messages can be sent, and why not.
   ValueListenable<KeysStatus> get keys => _keys.status;
@@ -480,7 +485,8 @@ final class Session {
         _keys.onLoaded();
       case HistorySaved(:final changes):
         changes.forEach(_changes.add);
-      case LinkChanged(:final problem):
+      case LinkChanged(:final problem, :final address):
+        _address = address;
         _problem.value =
             problem ??
             switch (_problem.value) {

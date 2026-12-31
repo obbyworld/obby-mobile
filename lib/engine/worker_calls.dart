@@ -1,3 +1,4 @@
+import 'dart:io' show InternetAddress;
 import 'dart:isolate';
 
 import 'package:meta/meta.dart';
@@ -148,9 +149,12 @@ final class KeysLoaded extends WorkerReport {
 
 /// The link opened, closed, or could not open because of a [problem].
 final class LinkChanged extends WorkerReport {
-  const new(super.engine, [this.problem]);
+  const new(super.engine, {this.problem, this.address});
 
   final LinkProblem? problem;
+
+  /// Where the server is, while the link is open.
+  final InternetAddress? address;
 }
 
 /// The history changed.

@@ -1,0 +1,41 @@
+import 'package:flutter/foundation.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/call.dart';
+import 'package:obby_mobile/engine/session.dart';
+
+/// The one call the reader can be in, whatever the server.
+final class Calls {
+  new(this._values);
+
+  final ValueStore _values;
+
+  /// It stays after it is over, until the reader has seen why.
+  ValueListenable<Call?> get current => _current;
+  final ValueNotifier<Call?> _current = ValueNotifier(null);
+
+  void join(Session session, String channel) {
+    leave();
+    _current.value = Call(session, channel, _values);
+  }
+
+  /// Joins again after [CallOver], with the same microphone and camera.
+  void rejoin() {
+    final before = _current.value!;
+    _current.value = Call(
+      before.session,
+      switch (before.phase.value) {
+        CallOver(reason: CallEndChannelRenamed(:final to)) => to,
+        _ => before.channel,
+      },
+      _values,
+      sound: before.sound.wish,
+      picture: before.picture.wish,
+    );
+  }
+
+  void leave() {
+    _current.value?.leave();
+    _current.value = null;
+  }
+}

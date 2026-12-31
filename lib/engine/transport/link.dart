@@ -23,6 +23,7 @@ final class Link {
     Stream<Uint8List> source, {
     required this.write,
     required this._sayGoodbye,
+    this.address,
     this._destroy,
   }) {
     _reading = source.listen(
@@ -52,6 +53,9 @@ final class Link {
         ? await _openSocket(endpoint)
         : await _openWebSocket(endpoint);
   }
+
+  /// Where the server is, as our own socket sees it.
+  final InternetAddress? address;
 
   final void Function() _sayGoodbye;
   final void Function()? _destroy;
@@ -89,19 +93,27 @@ final class Link {
       write: socket.add,
       sayGoodbye: () => socket.close().ignore(),
       destroy: socket.destroy,
+      address: socket.remoteAddress,
     );
   }
 
   static Future<Link> _openWebSocket(Endpoint endpoint) async {
+    InternetAddress? address;
+    Future<Socket> connect() async {
+      final socket = await _connect(endpoint);
+      address = socket.remoteAddress;
+      return socket;
+    }
+
     final http = newGateHttpClient()
       ..findProxy = null
       ..userAgent = null
       // Every request goes to the address of the reader, a redirect included.
       ..connectionFactory = (_, _, _) async =>
-          ConnectionTask.fromSocket(_connect(endpoint)..ignore(), () {});
+          ConnectionTask.fromSocket(connect()..ignore(), () {});
     try {
       final [path, ...query] = endpoint.webSocketPath.split('?');
-      final address = Uri(
+      final uri = Uri(
         scheme: endpoint.isSecure ? 'wss' : 'ws',
         host: endpoint.host,
         port: endpoint.port,
@@ -109,7 +121,7 @@ final class Link {
         query: query.isEmpty ? null : query.join('?'),
       );
       final socket = await WebSocket.connect(
-        '$address',
+        '$uri',
         protocols: [_binaryProtocol, _textProtocol],
         compression: CompressionOptions.compressionOff,
         customClient: http,
@@ -119,6 +131,7 @@ final class Link {
         socket.map(_lineOf),
         write: (line) => _writeFrame(socket, line),
         sayGoodbye: () => socket.close().ignore(),
+        address: address,
       );
     } finally {
       http.close(force: true);

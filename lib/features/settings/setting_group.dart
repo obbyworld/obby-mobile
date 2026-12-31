@@ -8,6 +8,7 @@ enum SettingGroup {
   mentions(Icons.alternate_email_rounded),
   events(Icons.event_note_outlined),
   statusMessages(Icons.nightlight_outlined),
+  calls(Icons.call_outlined),
   privacy(Icons.shield_outlined),
   history(Icons.history_rounded);
 
@@ -21,6 +22,7 @@ enum SettingGroup {
     mentions => l10n.settingsMentions,
     events => l10n.settingsEvents,
     statusMessages => l10n.settingsStatusMessages,
+    calls => l10n.settingsCalls,
     privacy => l10n.settingsPrivacy,
     history => l10n.settingsHistory,
   };

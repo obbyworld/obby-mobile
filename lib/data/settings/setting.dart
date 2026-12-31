@@ -6,6 +6,8 @@ import 'package:obby_mobile/data/settings/chat_state.dart';
 /// chat. What is about the [link] is the same for a bouncer and its networks.
 enum SettingScope { app, server, link, chat }
 
+enum CameraFacing { front, back }
+
 /// Everything the app remembers, besides secrets and messages.
 ///
 /// The name on the disk is the name of the value here, so renaming one forgets
@@ -30,6 +32,12 @@ enum Setting<T extends Object> {
   newLineOnShiftEnter<bool>(true),
 
   mediaLevel<MediaLevel>(.safe, options: MediaLevel.values),
+  echoCancellation<bool>(true),
+  noiseSuppression<bool>(true),
+  autoGain<bool>(true),
+
+  /// The camera a call used last.
+  cameraFacing<CameraFacing>(.front, options: CameraFacing.values),
 
   /// Whom we hide, as `nick!user@host`.
   ignoreList<List<String>>(['HistServ!*@*']),
@@ -66,6 +74,13 @@ enum Setting<T extends Object> {
 
   /// One exact certificate the reader accepted, with the address it is for.
   acceptedCertificate<String>('', scope: .link),
+
+  /// Machines besides the server's own that may see our address in a call.
+  callRelays<List<String>>([], scope: .link),
+
+  /// The reader agreed to calls without a relay, where the server learns the
+  /// address of the phone in its own network.
+  allowsDirectCalls<bool>(false, scope: .link),
 
   /// This host wants encryption on that port, until that moment.
   stsHost<String>('', scope: .link),

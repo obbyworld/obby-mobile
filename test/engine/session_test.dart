@@ -730,7 +730,7 @@ void main() {
       final after = await setUpEngine();
       expect(after, isNot(before));
       session
-        ..handle(LinkChanged(before, const Unreachable()))
+        ..handle(LinkChanged(before, problem: const Unreachable()))
         ..handle(
           Happened(before, const [
             ObbyEventModelChanged(
