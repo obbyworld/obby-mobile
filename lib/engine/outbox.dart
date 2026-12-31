@@ -11,6 +11,7 @@ import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/media_rules.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/file_host_token.dart';
 import 'package:obby_mobile/engine/saying.dart';
@@ -178,12 +179,19 @@ final class Outbox extends ChangeNotifier {
     return switch (services) {
       Services(openFileHosts: [_, ...]) => .offered,
       // The engine asks for a token only over an encrypted connection.
-      Services(fileHost: _?)
-          when Endpoint.of(_values, _server, now: DateTime.now()).isSecure =>
+      Services(fileHost: _?) when _endpoint.isSecure =>
         me.account == null ? .needsLogin : .offered,
+      // The button stays where it is while the connection comes back.
+      _
+          when !_isConnected &&
+              _endpoint.isSecure &&
+              _values.of(Setting.fileHosts, server: _server).value.isNotEmpty =>
+        .offered,
       _ => .notOffered,
     };
   }
+
+  Endpoint get _endpoint => Endpoint.of(_values, _server, now: DateTime.now());
 
   bool _isEncrypted(String chat) => _session.targets.value.any(
     (target) =>

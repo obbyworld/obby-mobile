@@ -15,6 +15,7 @@ import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/outbox.dart';
 import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/chat/composer/attach_sheet.dart';
 import 'package:obby_mobile/features/chat/composer/attachment_tray.dart';
 import 'package:obby_mobile/features/chat/composer/bot_call.dart';
 import 'package:obby_mobile/features/chat/composer/bot_form.dart';
@@ -46,6 +47,7 @@ class Composer extends StatefulWidget {
     required this.quote,
     required this.onOpen,
     required this.onPerson,
+    required this.onLogin,
     this.onAsk,
     super.key,
   });
@@ -72,6 +74,9 @@ class Composer extends StatefulWidget {
 
   /// The reader sent the server a command that we have no screen for.
   final VoidCallback? onAsk;
+
+  /// Lets a guest log in, who can send files after that.
+  final VoidCallback onLogin;
 
   @override
   State<Composer> createState() => _ComposerState();
@@ -145,6 +150,9 @@ class _ComposerState extends State<Composer> {
   /// The files that go out with the next message.
   List<String> _attachments = const [];
 
+  /// Whether the reader chooses more of them, or the phone still loads those.
+  bool _isPicking = false;
+
   /// The last answer to whether a text of this chat may reach the disk.
   bool _isKept = false;
   TextDirection? _direction;
@@ -186,6 +194,7 @@ class _ComposerState extends State<Composer> {
     _lifecycle = AppLifecycleListener(onInactive: _keepDraft);
     _values.of(Setting.keepHistory).addListener(_onKeepingChanged);
     unawaited(_storeAsAllowed());
+    unawaited(_takeLostPhotos());
   }
 
   @override
@@ -533,6 +542,47 @@ class _ComposerState extends State<Composer> {
     answered: _answered,
     attachments: _attachments,
   );
+
+  int get _preparing => _outbox.preparingFor(_chat) + (_isPicking ? 1 : 0);
+
+  ValueNotifier<bool> get _picking => _values.of(
+    Setting.picking,
+    server: _session.server,
+    chat: _session.fold(_chat),
+  );
+
+  void _offerFiles() => unawaited(
+    showAttachSheet(
+      context,
+      onPick: _pick,
+      onLogin: _outbox.sendingTo(_chat) == .needsLogin ? widget.onLogin : null,
+    ),
+  );
+
+  /// The files join the draft also when the reader left the chat meanwhile.
+  Future<void> _pick(FileSource source) async {
+    final picking = _picking..value = true;
+    setState(() => _isPicking = true);
+    try {
+      final picked = await pickFrom(source);
+      if (picked.isNotEmpty) unawaited(_outbox.attach(_chat, picked));
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() => _notice = textOfPickProblem(error, L10n.of(context)));
+      }
+    } finally {
+      picking.value = false;
+      if (mounted) setState(() => _isPicking = false);
+    }
+  }
+
+  /// Android can end the app while the camera is open.
+  Future<void> _takeLostPhotos() async {
+    if (!_picking.value) return;
+    _picking.value = false;
+    final lost = await findLostPhotos();
+    if (lost.isNotEmpty) unawaited(_outbox.attach(_chat, lost));
+  }
 
   void _removeAttachment(int index) {
     _drafts.delete(_attachments[index]);
@@ -902,11 +952,10 @@ class _ComposerState extends State<Composer> {
                               onRun: _runCall,
                               onCancel: _cancelCall,
                             ),
-                          if (_attachments.isNotEmpty ||
-                              _outbox.preparingFor(_chat) > 0)
+                          if (_attachments.isNotEmpty || _preparing > 0)
                             AttachmentTray(
                               _attachments.map(_drafts.fileOf).toList(),
-                              preparing: _outbox.preparingFor(_chat),
+                              preparing: _preparing,
                               onRemove: _removeAttachment,
                             ),
                         ],
@@ -932,6 +981,7 @@ class _ComposerState extends State<Composer> {
                               ),
                             ),
                           ),
+                        if (_call == null) _buildAttachButton(context),
                         // It stays the same field when a reply comes before it.
                         Expanded(
                           key: const ValueKey('field'),
@@ -1087,6 +1137,23 @@ class _ComposerState extends State<Composer> {
     title: Text(L10n.of(context).composerHideFromOthers),
     value: call.isPrivate,
     onChanged: (isOn) => setState(() => call.isPrivate = isOn),
+  );
+
+  /// The state of the connection and of the chat decides about it.
+  Widget _buildAttachButton(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_session.state, _session.targets]),
+    builder: (context, _) => switch (_outbox.sendingTo(_chat)) {
+      .offered || .needsLogin => SizedBox(
+        height: _lineHeightOf(context),
+        child: IconButton(
+          tooltip: L10n.of(context).fileAttach,
+          color: ObbyColors.of(context).muted,
+          icon: const Icon(Icons.add_rounded),
+          onPressed: _offerFiles,
+        ),
+      ),
+      .encrypted || .notOffered => const SizedBox.shrink(),
+    },
   );
 
   /// The keyboard of a phone has its own emoji.

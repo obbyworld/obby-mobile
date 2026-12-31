@@ -286,6 +286,7 @@ SettingRow? _rowOf(
   .openChat ||
   .scrollPosition ||
   .closedAtMs ||
+  .picking ||
   .draft ||
   .outgoing => null,
 };

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/server_news.dart';
+import 'package:obby_mobile/app/shell/account_sheets.dart';
 import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/channel_settings.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
@@ -24,6 +25,7 @@ import 'package:obby_mobile/features/channels/channel_browser.dart';
 import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/chat/chat_view.dart';
 import 'package:obby_mobile/features/chat/notices_view.dart';
+import 'package:obby_mobile/features/chat/outgoing_strip.dart';
 import 'package:obby_mobile/features/chat/topic_sheet.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/panes/pane_scope.dart';
@@ -96,6 +98,7 @@ class _Chat extends StatelessWidget {
         final below = Column(
           children: [
             PlayingStrip(shell),
+            if (session != null) OutgoingStrip(session.outbox, chat),
             if ((session, startup.news[session]) case (
               final session?,
               final news?,
@@ -164,6 +167,7 @@ class _Chat extends StatelessWidget {
       onClosed: media?.close,
       avatars: _picture,
       onPerson: (nick) => openPerson(context, shell, session, nick),
+      onLogin: () => unawaited(openLogin(context, session)),
       onIrcLink: (link) => openServerLink(context, shell, link),
       onOpen: _open,
       goal: shell.goal,

@@ -140,6 +140,9 @@ enum Setting<T extends Object> {
   /// moment, or 0. A later message brings the chat back.
   closedAtMs<int>(0, scope: .chat),
 
+  /// The reader chooses files for this chat in another app.
+  picking<bool>(false, scope: .chat),
+
   /// Only for `Drafts`, which knows what may be saved.
   draft<Draft>(Draft(), scope: .chat),
 

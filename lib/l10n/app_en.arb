@@ -621,15 +621,23 @@
   "emojiSmileys": "Smileys",
   "emojiSymbols": "Symbols",
   "emojiTravel": "Travel and places",
+  "fileAttach": "Attach",
   "fileBadAnswer": "Try the upload again. The file host sent back an answer we could not read",
+  "fileCancelUpload": "Cancel upload",
   "fileElsewhere": "Check the address before you send it. It leads to a host that this server does not name",
   "fileEncryptedChat": "End encryption to send files. Anyone with the link can open them",
   "fileGone": "Add the file again. We can no longer read it",
   "fileNeedsLogin": "Log in to send files",
+  "fileNoCamera": "Allow camera access to take a photo or video",
   "fileNoRoom": "Free up space on this device, then add the file again",
+  "filePickFiles": "Choose file",
+  "filePickPhotos": "Choose photos or videos",
+  "filePublic": "Anyone with the link can open your files",
+  "fileRecordVideo": "Record video",
   "fileRefused": "Choose a different file. The file host refused this one",
   "fileRemove": "Remove attachment",
   "fileSave": "Save file",
+  "fileTakePhoto": "Take photo",
   "fileTooLarge": "Choose a smaller file. This one is too large for the file host",
   "fileTooLargeFor": "Choose a file under {limit}, the most the file host accepts",
   "@fileTooLargeFor": {
@@ -649,6 +657,14 @@
   },
   "fileUnclean": "Save this file as JPEG, PNG or MP4 first. It can hold your location, which we cannot remove",
   "fileUnreachable": "Could not reach the file host. Check your connection and try again",
+  "fileUploading": "{count, plural, one {Uploading 1 file} other {Uploading {count} files}}",
+  "@fileUploading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "historyAskMove": "Move your saved chats?",
   "historyAskMoveHelp": "Leave them, and they come back when you return to {place}",
   "@historyAskMoveHelp": {

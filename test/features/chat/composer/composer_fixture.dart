@@ -144,6 +144,9 @@ final class ComposerFixture {
   /// The people whose profile it opened.
   final List<String> lookedUp = [];
 
+  /// How often it asked for a login.
+  int logins = 0;
+
   late ClientState _state;
   late List<TargetSummary> _targets;
   List<Member> members = const [];
@@ -190,10 +193,18 @@ final class ComposerFixture {
     String? away,
     List<TargetSummary>? targets,
     List<String> fileHosts = const [],
+    String? tokenHost,
+    String? account,
   }) async {
     _state = ClientState(
       phase: phase,
-      me: LocalUser(nick: 'ada', modes: '', metadata: metadata, away: away),
+      me: LocalUser(
+        nick: 'ada',
+        modes: '',
+        metadata: metadata,
+        away: away,
+        account: account,
+      ),
       caps: caps,
       can: Abilities(
         reply: canReply,
@@ -206,7 +217,11 @@ final class ComposerFixture {
       offeredModes: const [],
       commands: commands,
       bots: bots,
-      services: Services(openFileHosts: fileHosts, tokenServices: const {}),
+      services: Services(
+        fileHost: tokenHost,
+        openFileHosts: fileHosts,
+        tokenServices: const {},
+      ),
       watched: const [],
     );
     _targets = targets ?? [targetOf('#garden')];
@@ -224,8 +239,9 @@ final class ComposerFixture {
     Setting<T> setting,
     T value, {
     String? server,
+    String? chat,
   }) {
-    values.of(setting, server: server).value = value;
+    values.of(setting, server: server, chat: chat).value = value;
     return hearFromEngine();
   }
 
@@ -343,6 +359,7 @@ final class ComposerFixture {
                             ReplyQuote(message, demoScope(), onTap: () {}),
                         onOpen: opened.add,
                         onPerson: lookedUp.add,
+                        onLogin: () => logins++,
                       ),
                     ),
                   ],

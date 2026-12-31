@@ -9,9 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
+import 'package:obby_mobile/features/chat/outgoing_strip.dart';
 
 import 'composer_fixture.dart';
 
+const _host = ['https://files.example.test/put'];
 const _small = Size(360, 800);
 const _side = Size(800, 360);
 const _tablet = Size(1180, 820);
@@ -289,7 +291,7 @@ void main() {
 
   Future<ComposerFixture> startWithFiles(WidgetTester tester) async {
     final it = await start(tester);
-    await it.know(fileHosts: ['https://files.example.test/put']);
+    await it.know(fileHosts: _host);
     return it;
   }
 
@@ -347,4 +349,53 @@ void main() {
     );
     await compare(tester, 'phone_files_large_text_rtl');
   });
+
+  for (final (name, size, brightness, textScale, direction) in const [
+    ('phone_dark', _small, Brightness.dark, 1.0, TextDirection.ltr),
+    ('phone_light', _small, Brightness.light, 1.0, TextDirection.ltr),
+    ('side', _side, Brightness.dark, 1.0, TextDirection.ltr),
+    ('tablet', _tablet, Brightness.light, 1.0, TextDirection.ltr),
+    ('large_text_rtl', Size(320, 640), Brightness.dark, 2.0, TextDirection.rtl),
+  ]) {
+    testWidgets('files on their way, and more of them, $name', (tester) async {
+      final it = await start(tester);
+      // The files wait for a token that never comes.
+      await it.know(tokenHost: _host.single, account: 'ada');
+      final outbox = it.session.outbox;
+      await it.show(
+        size: size,
+        brightness: brightness,
+        textScale: textScale,
+        direction: direction,
+        messages: Column(
+          children: [
+            OutgoingStrip(outbox, '#garden'),
+            Expanded(child: _messages),
+          ],
+        ),
+      );
+      await it.attach({'seeds.txt': utf8.encode('beans')});
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      await addFiles(tester, it);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      for (final message in outbox.to('#garden')) {
+        (message.progress as ValueNotifier).value = 0.4;
+      }
+      await compare(tester, 'outgoing_$name');
+
+      await tester.tap(find.byTooltip('Attach'));
+      await tester.pumpAndSettle();
+      await compare(tester, 'attach_$name');
+      Navigator.of(tester.element(find.text('Take photo'))).pop();
+      await tester.pumpAndSettle();
+      for (final message in outbox.to('#garden')) {
+        message.cancel();
+      }
+      await it.finishUploads();
+      // The question for the token gives up.
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
 }
