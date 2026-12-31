@@ -320,6 +320,49 @@ void main() {
         expect(it.text, isEmpty);
       });
 
+      testWidgets('gets a file from the open chat only after another tap', (
+        tester,
+      ) async {
+        final it = await ComposerFixture.start(tester);
+        const hosts = ['https://files.example.test/put'];
+        await it.know(fileHosts: hosts, targets: [targetOf('bob')]);
+        await it.show(chat: 'bob');
+        await it.attach({'a.txt': 'secret'.codeUnits}, to: 'bob');
+        await it.know(
+          phase: .disconnected,
+          fileHosts: hosts,
+          targets: [targetOf('bob')],
+        );
+        await tester.tap(it.sendButton);
+        await tester.pump();
+        expect(find.text(_later), findsOne);
+        for (final phase in [
+          ConnectionPhase.disconnected,
+          ConnectionPhase.registered,
+        ]) {
+          await it.know(
+            phase: phase,
+            fileHosts: hosts,
+            targets: [
+              targetOf(
+                'bob',
+                encryption: const EncryptionStateEstablished(
+                  verified: false,
+                  peerClosed: false,
+                ),
+              ),
+            ],
+          );
+        }
+        expect(it.session.outbox.to('bob'), isEmpty);
+        expect(it.session.outbox.problemIn('bob'), isNull);
+        expect(find.text(_later), findsNothing);
+        expect(it.drafts.read(server, 'bob').attachments, hasLength(1));
+        await tester.tap(it.sendButton);
+        expect(it.session.outbox.to('bob'), hasLength(1));
+        await it.leave();
+      });
+
       testWidgets('says why the text is still here after a minute', (
         tester,
       ) async {

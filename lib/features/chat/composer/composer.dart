@@ -222,6 +222,9 @@ class _ComposerState extends State<Composer> {
   /// Whether the chat was encrypted, or about to be, when we last looked.
   bool _wasSecret = false;
 
+  /// Whether the reader saw an open chat when they sent what we hold.
+  bool _isHeldOpen = false;
+
   Session get _session => widget.session;
   Outbox get _outbox => _session.outbox;
 
@@ -665,13 +668,16 @@ class _ComposerState extends State<Composer> {
     _heldUntil = clock.now().add(_patience);
     _hasOffered = false;
     _wasSecret = _isSecret;
+    _isHeldOpen = !_isSecret && _session.keys.value != .loading;
     setState(() => _isHeld = true);
   }
 
   void _sendHeld() {
     if (!_isHeld) return;
-    if (_wasSecret && !_isSecret) {
-      // Without encryption, the reader decides again.
+    if (_wasSecret && !_isSecret ||
+        _isHeldOpen && _isSecret && _attachments.isNotEmpty) {
+      // A text never leaves less private than it was written, and a file
+      // leaves only as the reader saw.
       return setState(() => _isHeld = false);
     }
     if (!_goesOutLater || _problem.value != null) return;

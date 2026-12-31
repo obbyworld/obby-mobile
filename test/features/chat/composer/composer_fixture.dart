@@ -277,23 +277,26 @@ final class ComposerFixture {
   }
 
   /// Attaches files with these names and contents.
-  Future<void> attach(Map<String, List<int>> files) async {
-    startAttaching(files);
-    await finishAttaching();
+  Future<void> attach(
+    Map<String, List<int>> files, {
+    String to = '#garden',
+  }) async {
+    startAttaching(files, to: to);
+    await finishAttaching(to: to);
   }
 
-  Future<void> finishAttaching() async {
-    while (session.outbox.preparingFor('#garden') > 0) {
+  Future<void> finishAttaching({String to = '#garden'}) async {
+    while (session.outbox.preparingFor(to) > 0) {
       await hearFromEngine();
     }
     await hearFromEngine();
   }
 
-  void startAttaching(Map<String, List<int>> files) {
+  void startAttaching(Map<String, List<int>> files, {String to = '#garden'}) {
     final folder = Directory.systemTemp.createTempSync('picked');
     addTearDown(() => folder.deleteSync(recursive: true));
     unawaited(
-      session.outbox.attach('#garden', [
+      session.outbox.attach(to, [
         for (final MapEntry(key: name, value: content) in files.entries)
           (
             file: File('${folder.path}/$name')..writeAsBytesSync(content),
