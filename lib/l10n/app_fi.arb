@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Päivitä Obby, jotta se voi lukea salausavaimesi",
   "encryptionKeysUnreadable": "Laite ei voi nyt lukea salausavaimiasi, joten yksityisviestit odottavat",
   "encryptionKeysUnusable": "Salausavaimia ei voi käyttää",
-  "encryptionLost": "Salaus käyttäjän {nick} kanssa pysähtyi. Salaa keskustelu uudelleen, jotta voit kirjoittaa",
   "encryptionMarkVerified": "Merkitse vahvistetuksi",
   "encryptionNewKeys": "Luo uudet avaimet",
   "encryptionNewKeysAbout": "Kaikki, joiden kanssa salaat, näkevät muuttuneen avaimen. Obby myös unohtaa, mitkä keskustelut olivat salattuja, joten ne ottavat vastaan salaamatonta tekstiä, kunnes salaat ne uudelleen.",

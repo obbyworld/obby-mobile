@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Werk Obby bij om je versleutelingssleutels te lezen",
   "encryptionKeysUnreadable": "Dit apparaat kan je versleutelingssleutels nu niet lezen, dus privéberichten wachten",
   "encryptionKeysUnusable": "Versleutelingssleutels zijn niet bruikbaar",
-  "encryptionLost": "De versleuteling met {nick} is gestopt. Versleutel de chat opnieuw om te schrijven",
   "encryptionMarkVerified": "Markeren als geverifieerd",
   "encryptionNewKeys": "Nieuwe sleutels maken",
   "encryptionNewKeysAbout": "Iedereen met wie je versleutelt ziet een gewijzigde sleutel. Obby vergeet ook welke chats versleuteld waren, dus die accepteren gewone tekst totdat je ze weer versleutelt.",

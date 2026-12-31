@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "请更新 Obby 以读取你的加密密钥",
   "encryptionKeysUnreadable": "此设备目前无法读取你的加密密钥，私信将等待发送",
   "encryptionKeysUnusable": "无法使用加密密钥",
-  "encryptionLost": "与 {nick} 的加密已中断。请重新加密此聊天后再发消息",
   "encryptionMarkVerified": "标记为已验证",
   "encryptionNewKeys": "创建新密钥",
   "encryptionNewKeysAbout": "与你加密聊天的每个人都会看到密钥已更改。Obby 也会忘记哪些聊天曾加密，在你重新加密之前，这些聊天会以明文发送。",

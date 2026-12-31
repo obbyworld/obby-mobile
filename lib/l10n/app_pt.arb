@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Atualize o Obby para ler suas chaves de criptografia",
   "encryptionKeysUnreadable": "Este dispositivo não consegue ler suas chaves de criptografia agora, então as mensagens privadas aguardam",
   "encryptionKeysUnusable": "Não é possível usar as chaves de criptografia",
-  "encryptionLost": "A criptografia com {nick} parou. Criptografe a conversa de novo para escrever",
   "encryptionMarkVerified": "Marcar como verificado",
   "encryptionNewKeys": "Criar novas chaves",
   "encryptionNewKeysAbout": "Todas as pessoas com quem você usa criptografia verão uma chave alterada. O Obby também esquece quais conversas eram criptografadas, então elas aceitam texto sem criptografia até você criptografá-las de novo.",

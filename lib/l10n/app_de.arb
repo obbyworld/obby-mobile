@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Aktualisiere Obby, um deine Verschlüsselungsschlüssel zu lesen",
   "encryptionKeysUnreadable": "Dieses Gerät kann deine Verschlüsselungsschlüssel gerade nicht lesen, daher warten private Nachrichten",
   "encryptionKeysUnusable": "Verschlüsselungsschlüssel nicht nutzbar",
-  "encryptionLost": "Die Verschlüsselung mit {nick} wurde unterbrochen. Verschlüssle den Chat erneut, um zu schreiben",
   "encryptionMarkVerified": "Als verifiziert markieren",
   "encryptionNewKeys": "Neue Schlüssel erstellen",
   "encryptionNewKeysAbout": "Alle, mit denen du verschlüsselst, sehen einen geänderten Schlüssel. Obby vergisst auch, welche Chats verschlüsselt waren. Sie nehmen Klartext an, bis du sie wieder verschlüsselst.",

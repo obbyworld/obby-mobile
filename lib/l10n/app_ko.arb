@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "암호화 키를 읽으려면 Obby를 업데이트하세요",
   "encryptionKeysUnreadable": "이 기기가 지금 암호화 키를 읽을 수 없어 개인 메시지가 대기 중입니다",
   "encryptionKeysUnusable": "암호화 키를 사용할 수 없음",
-  "encryptionLost": "{nick} 님과의 암호화가 중단되었습니다. 메시지를 쓰려면 대화를 다시 암호화하세요",
   "encryptionMarkVerified": "확인됨으로 표시",
   "encryptionNewKeys": "새 키 만들기",
   "encryptionNewKeysAbout": "암호화해서 대화하는 모든 사람에게 키가 변경된 것으로 표시됩니다. Obby는 어떤 대화가 암호화되었는지도 잊으므로, 다시 암호화할 때까지 일반 텍스트로 전송됩니다.",

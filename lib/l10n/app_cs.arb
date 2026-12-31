@@ -441,7 +441,6 @@
   "encryptionKeysTooNew": "Aktualizujte Obby, aby přečetlo vaše šifrovací klíče",
   "encryptionKeysUnreadable": "Zařízení teď nemůže přečíst vaše šifrovací klíče, soukromé zprávy proto čekají",
   "encryptionKeysUnusable": "Šifrovací klíče nelze použít",
-  "encryptionLost": "Šifrování s uživatelem {nick} se zastavilo. Chcete-li psát, zašifrujte chat znovu",
   "encryptionMarkVerified": "Označit jako ověřené",
   "encryptionNewKeys": "Vytvořit nové klíče",
   "encryptionNewKeysAbout": "Všichni, s kým šifrujete, uvidí změněný klíč. Obby také zapomene, které chaty byly šifrované, takže přijímají nešifrovaný text, dokud je znovu nezašifrujete.",
