@@ -344,6 +344,7 @@ void main() {
     server.clients.single.say(':irc.test MODE #tea +o maya');
     // Our row goes above theirs.
     await tester.untilShown('Op  1');
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.longPress(bob);
     await tester.untilShown('Ban user');
     tester.view.physicalSize = const Size(360, 800);

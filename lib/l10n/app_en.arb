@@ -125,6 +125,153 @@
     }
   },
   "certificateValid": "Valid",
+  "channelFloodNormal": "Normal",
+  "channelFloodOff": "Off",
+  "channelFloodRelaxed": "Relaxed",
+  "channelFloodStrict": "Strict",
+  "channelFloodVeryRelaxed": "Very Relaxed",
+  "channelFloodVeryStrict": "Very Strict",
+  "channelModeCensor": "Filter bad words",
+  "channelModeCensorAbout": "Replace bad words with <censored>",
+  "channelModeDelayJoin": "Delay joins",
+  "channelModeDelayJoinAbout": "Hide users who join until they send a message",
+  "channelModeFlood": "Flood parameters",
+  "channelModeFloodProfile": "Flood profile",
+  "channelModeHistory": "Channel history",
+  "channelModeHistoryAbout": "Record history as max-lines:max-minutes. Leave empty to disable.",
+  "channelModeInviteOnly": "Invite-only",
+  "channelModeInviteOnlyAbout": "Require an invite to join.",
+  "channelModeKey": "Channel key",
+  "channelModeKeyAbout": "Set the password needed to join. Leave empty to remove the key.",
+  "channelModeLimit": "Client limit",
+  "channelModeLimitAbout": "Set the maximum number of users. Leave empty for no limit.",
+  "channelModeLink": "Channel link",
+  "channelModeLinkAbout": "Enter a channel to send users to when they cannot join this one. Leave empty to disable.",
+  "channelModeModerated": "Moderated",
+  "channelModeModeratedAbout": "Let only users with voice or higher speak.",
+  "channelModeNoColor": "Block color codes",
+  "channelModeNoColorAbout": "Block messages containing mIRC color codes",
+  "channelModeNoCtcp": "No CTCPs",
+  "channelModeNoCtcpAbout": "Block CTCP commands in the channel",
+  "channelModeNoInvite": "No invites",
+  "channelModeNoInviteAbout": "Block the /INVITE command.",
+  "channelModeNoKick": "No kicks",
+  "channelModeNoKickAbout": "Block kicks.",
+  "channelModeNoKnock": "No knocks",
+  "channelModeNoKnockAbout": "Block the /KNOCK command.",
+  "channelModeNoNickChange": "No nick changes",
+  "channelModeNoNickChangeAbout": "Block nickname changes.",
+  "channelModeNoNotice": "No notices",
+  "channelModeNoNoticeAbout": "Block NOTICE.",
+  "channelModeNoOutside": "No external messages",
+  "channelModeNoOutsideAbout": "Block messages from users outside the channel.",
+  "channelModeOperOnly": "IRC operator only",
+  "channelModeOperOnlyAbout": "Let only IRC operators join. Only IRCops can set this.",
+  "channelModePermanent": "Permanent channel",
+  "channelModePermanentAbout": "Keep the channel after everyone leaves. Only IRCops can set this.",
+  "channelModePrivate": "Private channel",
+  "channelModePrivateAbout": "Mark the channel as private.",
+  "channelModeRegisteredOnly": "Registered users only",
+  "channelModeRegisteredOnlyAbout": "Let only registered users (+r) join.",
+  "channelModeRegisteredSpeak": "Registered nick required",
+  "channelModeRegisteredSpeakAbout": "Require a registered nickname (+r) to talk.",
+  "channelModeSecret": "Secret",
+  "channelModeSecretAbout": "Hide the channel from LIST and NAMES.",
+  "channelModeSecureOnly": "Secure connection required",
+  "channelModeSecureOnlyAbout": "Let only clients on secure connections (SSL/TLS) join.",
+  "channelModeStripColor": "Strip color codes",
+  "channelModeStripColorAbout": "Strip mIRC color codes from messages",
+  "channelModeTopicLock": "Protected topic",
+  "channelModeTopicLockAbout": "Let only operators change the topic.",
+  "channelSeconds": "{count, plural, one {{count} second} other {{count} seconds}}",
+  "@channelSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "channelSettings": "Channel settings",
+  "channelSettingsAccess": "Access control",
+  "channelSettingsAddBan": "Add ban",
+  "channelSettingsAddException": "Add exception",
+  "channelSettingsAddInvitation": "Add invitation",
+  "channelSettingsAdvanced": "Advanced",
+  "channelSettingsAskBan": "No bans yet, ask a channel operator to add one",
+  "channelSettingsAskException": "No exceptions yet, ask a channel operator to add one",
+  "channelSettingsAskInvitation": "No invitations yet, ask a channel operator to add one",
+  "channelSettingsBans": "Bans",
+  "channelSettingsBehavior": "Channel behavior",
+  "channelSettingsDisplayName": "Display name",
+  "channelSettingsEmoji": "Custom emoji pack",
+  "channelSettingsEmojiAbout": "Enter the URL of an IRCv3 custom-emoji pack JSON document. Its shortcodes override the network pack in this channel. Leave blank for the network default.",
+  "channelSettingsExceptions": "Exceptions",
+  "channelSettingsFilters": "Content filtering",
+  "channelSettingsFlood": "Flood protection",
+  "channelSettingsGeneral": "General",
+  "channelSettingsGone": "You are no longer in this channel",
+  "channelSettingsHits": "Hits {names}",
+  "@channelSettingsHits": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "channelSettingsHitsMore": "Hits {names} and {count} more",
+  "@channelSettingsHitsMore": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "channelSettingsHitsNobody": "Hits nobody here now",
+  "channelSettingsInvitations": "Invitations",
+  "channelSettingsMask": "Mask, such as nick!*@*",
+  "channelSettingsMode": "Mode {mode}",
+  "@channelSettingsMode": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "channelSettingsMuted": "Can read, but not write",
+  "channelSettingsName": "Channel name",
+  "channelSettingsNameAbout": "Rename this channel. Everyone sees the new name.",
+  "channelSettingsNoBans": "No bans yet, add one above",
+  "channelSettingsNoExceptions": "No exceptions yet, add one above",
+  "channelSettingsNoInvitations": "No invitations yet, add one above",
+  "channelSettingsNoLimit": "No limit",
+  "channelSettingsProperties": "Channel properties",
+  "channelSettingsReadOnly": "Ask a channel operator to change this list.",
+  "channelSettingsRemove": "Remove",
+  "channelSettingsRemoved": "Removed {mask}",
+  "@channelSettingsRemoved": {
+    "placeholders": {
+      "mask": {
+        "type": "String"
+      }
+    }
+  },
+  "channelSettingsSetBy": "set by {nick}",
+  "@channelSettingsSetBy": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      }
+    }
+  },
+  "channelSettingsTopic": "Topic",
+  "channelSettingsUnban": "Unban",
+  "channelSettingsUnchanged": "The server did not change this",
+  "channelSettingsUnmute": "Unmute",
+  "channelSlowMode": "Slow mode",
+  "channelSlowModeAbout": "Let users without a rank write once in this time.",
   "channelsAddChannel": "Add channel",
   "channelsAlerts": "Open Server Notices to see what went wrong",
   "channelsAway": "Away",
@@ -187,7 +334,6 @@
   "chatAddReactionOf": "Add reaction {emoji}",
   "chatBeginning": "This is the beginning of {chat}",
   "chatBot": "Bot",
-  "chatChangeTopic": "Change topic",
   "chatCopyLink": "Copy link",
   "chatDelete": "Delete",
   "chatDeleteQuestion": "Delete this message? This cannot be undone.",

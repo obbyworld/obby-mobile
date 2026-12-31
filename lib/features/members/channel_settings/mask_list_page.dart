@@ -1,0 +1,320 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/engine/answers.dart';
+import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/members/asks.dart';
+import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
+import 'package:obby_mobile/features/members/rights.dart';
+import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/reorder/undo_bar.dart';
+import 'package:obby_mobile/ui/sheets/form_fields.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
+import 'package:obby_mobile/ui/sheets/sheet_form.dart';
+import 'package:obby_mobile/ui/theme/obby_theme.dart';
+
+typedef MaskWords = ({String title, String add, String empty, String ask});
+
+/// What to call a list of masks. A server can have others, which we only know
+/// by their names.
+MaskWords maskWordsOf(NamedMode list, L10n l10n) => switch (list.name) {
+  'ban' => (
+    title: l10n.channelSettingsBans,
+    add: l10n.channelSettingsAddBan,
+    empty: l10n.channelSettingsNoBans,
+    ask: l10n.channelSettingsAskBan,
+  ),
+  'banex' => (
+    title: l10n.channelSettingsExceptions,
+    add: l10n.channelSettingsAddException,
+    empty: l10n.channelSettingsNoExceptions,
+    ask: l10n.channelSettingsAskException,
+  ),
+  'invex' => (
+    title: l10n.channelSettingsInvitations,
+    add: l10n.channelSettingsAddInvitation,
+    empty: l10n.channelSettingsNoInvitations,
+    ask: l10n.channelSettingsAskInvitation,
+  ),
+  final name => (
+    title: l10n.channelSettingsMode(
+      name == list.letter ? '+$name' : shownName(name),
+    ),
+    add: l10n.settingsAdd,
+    empty: '',
+    ask: '',
+  ),
+};
+
+/// Whom a channel keeps out, or lets in all the same.
+class MaskListPage extends StatefulWidget {
+  const new(
+    this.session,
+    this.channel,
+    this.list, {
+    required this.mayChange,
+    super.key,
+  });
+
+  final Session session;
+  final String channel;
+  final NamedMode list;
+  final bool mayChange;
+
+  @override
+  State<MaskListPage> createState() => _MaskListPageState();
+}
+
+class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
+  final _typed = TextEditingController();
+  late final ValueListenable<List<Member>> _members = widget.session.membersOf(
+    widget.channel,
+  );
+  late final String? _silence = BanKinds.of(widget.session.state.value.isupport)
+      .silence;
+
+  /// Null until the server told them.
+  List<ListedMask>? _masks;
+
+  bool get _isOfBans => widget.list.name == 'ban';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      _run(() => widget.session.listMasks(widget.channel, widget.list.letter!)),
+    );
+  }
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  /// Whether it worked. Every answer brings the whole list.
+  Future<bool> _run(Future<Answer> Function() ask) async {
+    late Answer answer;
+    final isDone = await attempt(() async => answer = await ask());
+    if (!mounted) return answer.worked;
+    if (answer.event case ObbyEventMasksListed(:final masks)) {
+      setState(() => _masks = masks);
+    }
+    return isDone;
+  }
+
+  Future<bool> _change(String mask, {required bool set}) => _run(
+    () => widget.session.changeMask(
+      widget.channel,
+      widget.list.letter!,
+      mask,
+      set: set,
+    ),
+  );
+
+  Future<void> _add() async {
+    final before = {for (final it in _masks ?? <ListedMask>[]) it.mask};
+    final isDone = await _run(() async {
+      final answer = await widget.session.changeMask(
+        widget.channel,
+        widget.list.letter!,
+        wholeMask(_typed.text),
+        set: true,
+      );
+      return switch (answer.event) {
+        // A server can spell a mask in another way.
+        ObbyEventMasksListed(:final masks)
+            when masks.any((it) => !before.contains(it.mask)) =>
+          (worked: true, event: answer.event),
+        _ => answer,
+      };
+    });
+    if (isDone && mounted) _typed.clear();
+  }
+
+  Future<void> _remove(String mask) async {
+    if (!await _change(mask, set: false) || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    showUndoBar(
+      context,
+      list: MediaQuery.paddingOf(context)
+          .deflateRect(Offset.zero & MediaQuery.sizeOf(context)),
+      message: L10n.of(context).channelSettingsRemoved(shownName(mask)),
+      onUndo: () => unawaited(_putBack(mask, messenger)),
+    );
+  }
+
+  /// The reader can have left the page since, so what went wrong shows in a
+  /// bar as well.
+  Future<void> _putBack(String mask, ScaffoldMessengerState messenger) async {
+    if (mounted) {
+      await _change(mask, set: true);
+      return;
+    }
+    final (:worked, :event) = await widget.session.changeMask(
+      widget.channel,
+      widget.list.letter!,
+      mask,
+      set: true,
+    );
+    if (worked || !messenger.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(content: Text(failureText(event, L10n.of(messenger.context)))),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final words = maskWordsOf(widget.list, l10n);
+    final masks = _masks;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(words.title),
+        bottom: isWaiting
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(),
+              )
+            : null,
+      ),
+      body: SafeArea(
+        top: false,
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView.builder(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              itemCount: 1 + (masks?.length ?? 0),
+              itemBuilder: (context, index) => index == 0
+                  ? _head(words, l10n)
+                  : _row(masks![index - 1], l10n),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _head(MaskWords words, L10n l10n) => switch (widget.mayChange) {
+    true => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SheetColumn(
+        action: words.add,
+        isWaiting: isWaiting,
+        failure: failure,
+        onSubmit: () => unawaited(_add()),
+        children: [
+          NetworkField(
+            _typed,
+            label: l10n.channelSettingsMask,
+            validator: (mask) =>
+                (mask ?? '').isEmpty ? l10n.profileRequired : null,
+          ),
+          if (_isOfBans)
+            ListenableBuilder(
+              listenable: Listenable.merge([_typed, _members]),
+              builder: (context, _) => _typed.text.isEmpty
+                  ? const SizedBox.shrink()
+                  : _Reach(reachOf(wholeMask(_typed.text), _members.value)),
+            ),
+          if (_masks?.isEmpty ?? false) Text(words.empty),
+        ],
+      ),
+    ),
+    false => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: failure != null
+          ? FailureText(failure!)
+          : Text(switch (_masks?.isEmpty) {
+              null => '',
+              true => words.ask,
+              false => l10n.channelSettingsReadOnly,
+            }),
+    ),
+  };
+
+  Widget _row(ListedMask listed, L10n l10n) {
+    final ListedMask(:mask, :by, :setMs) = listed;
+    final isSilence =
+        _isOfBans &&
+        _silence != null &&
+        mask.contains(RegExp('(^|:)${RegExp.escape(_silence)}'));
+    final small = Theme.of(context).textTheme.bodySmall;
+    return ListTile(
+      title: Text(
+        revealHidden(mask),
+        textDirection: TextDirection.ltr,
+        textAlign: technicalAlign(context),
+        style: Theme.of(context).textTheme.bodyLarge!.mono,
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isSilence) Text(l10n.channelSettingsMuted),
+          if ([
+                if (by != null)
+                  l10n.channelSettingsSetBy(
+                    '\u2068${shownName(by.split('!').first)}\u2069',
+                  ),
+                if (setMs != null)
+                  MaterialLocalizations.of(
+                    context,
+                  ).formatShortDate(DateTime.fromMillisecondsSinceEpoch(setMs)),
+              ].join(', ')
+              case final facts when facts.isNotEmpty)
+            Text(facts, style: small),
+        ],
+      ),
+      trailing: widget.mayChange
+          ? IconButton(
+              tooltip: isSilence
+                  ? l10n.channelSettingsUnmute
+                  : _isOfBans
+                  ? l10n.channelSettingsUnban
+                  : l10n.channelSettingsRemove,
+              onPressed: isWaiting ? null : () => unawaited(_remove(mask)),
+              icon: const Icon(Icons.delete_outline_rounded),
+            )
+          : null,
+    );
+  }
+}
+
+/// Whom a ban would keep out of those who are here.
+class _Reach extends StatelessWidget {
+  const new(this.reach);
+
+  final MaskReach? reach;
+
+  @override
+  Widget build(BuildContext context) {
+    final hits = reach?.hits ?? const [];
+    final l10n = L10n.of(context);
+    final ThemeData(:textTheme, :colorScheme) = Theme.of(context);
+    final style = textTheme.bodySmall!;
+    final warning = style.copyWith(color: colorScheme.error);
+    final mayHitMore = !(reach?.isSure ?? false);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hits.isNotEmpty)
+          Text(switch (firstNames(hits)) {
+            (final names, 0) => l10n.channelSettingsHits(names),
+            (final names, final more) => l10n.channelSettingsHitsMore(
+              names,
+              more,
+            ),
+          }, style: warning)
+        else if (!mayHitMore)
+          Text(l10n.channelSettingsHitsNobody, style: style),
+        if (mayHitMore) Text(l10n.moderationMayHitMore, style: warning),
+      ],
+    );
+  }
+}

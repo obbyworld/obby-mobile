@@ -78,6 +78,22 @@ final class Rights {
   final List<Rank> ranks;
 }
 
+/// Whether [me] runs this channel. Servers differ in what a halfop may change,
+/// so we offer it and show what is refused.
+bool runsChannel(
+  List<Member> members,
+  String me, {
+  required Map<String, String?> isupport,
+  required CaseFolded Function(String nick) fold,
+}) {
+  final marks = memberIn(members, me, fold)?.prefixes ?? '';
+  return ranksOf(isupport['PREFIX']).any(
+    (rank) =>
+        const {'q', 'a', 'o', 'h'}.contains(rank.mode) &&
+        marks.contains(rank.mark),
+  );
+}
+
 Member? memberIn(
   List<Member> members,
   String nick,

@@ -12,6 +12,7 @@ InputDecoration _decoration(
   String? hint,
   String? helper,
   Widget? button,
+  Color? fillColor,
 }) => InputDecoration(
   labelText: label,
   hintText: hint,
@@ -19,13 +20,18 @@ InputDecoration _decoration(
   helperMaxLines: 5,
   errorMaxLines: 5,
   suffixIcon: button,
-  fillColor: ObbyColors.of(context).pane,
+  fillColor: fillColor ?? ObbyColors.of(context).pane,
   // The label stays inside of the field.
   border: UnderlineInputBorder(
     borderRadius: BorderRadius.circular(ObbyRadius.control),
     borderSide: BorderSide.none,
   ),
 );
+
+/// Names and addresses read from the left in every language, on the side where
+/// the rest of the page begins.
+TextAlign technicalAlign(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl ? .right : .left;
 
 /// A field for words.
 class LabeledField extends StatelessWidget {
@@ -86,6 +92,8 @@ class NetworkField extends StatelessWidget {
       ...inputFormatters,
     ],
     style: Theme.of(context).textTheme.bodyLarge!.mono,
+    textDirection: TextDirection.ltr,
+    textAlign: technicalAlign(context),
     onChanged: onChanged,
     validator: validator,
     decoration: _decoration(context, label: label, hint: hint, helper: helper),
@@ -100,6 +108,8 @@ class PasswordField extends StatefulWidget {
     this.isNew = false,
     this.isOptional = false,
     this.validator,
+    this.focusNode,
+    this.fillColor,
     super.key,
   });
 
@@ -115,6 +125,11 @@ class PasswordField extends StatefulWidget {
   /// What else is wrong with a password that is there.
   final FormFieldValidator<String>? validator;
 
+  final FocusNode? focusNode;
+
+  /// The one for a sheet when null.
+  final Color? fillColor;
+
   @override
   State<PasswordField> createState() => _PasswordFieldState();
 }
@@ -129,6 +144,7 @@ class _PasswordFieldState extends State<PasswordField> {
       isSecretShown: !_isHidden,
       child: TextFormField(
         controller: widget.controller,
+        focusNode: widget.focusNode,
         obscureText: _isHidden,
         autocorrect: false,
         enableSuggestions: false,
@@ -152,6 +168,7 @@ class _PasswordFieldState extends State<PasswordField> {
           context,
           label: widget.label,
           helper: widget.helper,
+          fillColor: widget.fillColor,
           button: IconButton(
             tooltip: _isHidden
                 ? l10n.serverShowPassword

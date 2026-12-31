@@ -237,6 +237,7 @@ final class Connection {
 
   static const _profileKeys = [
     'display-name', 'avatar', 'color', 'status', 'pronouns', 'homepage', //
+    'draft/emoji',
   ];
   bool _isSubscribed = false;
 

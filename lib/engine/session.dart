@@ -945,6 +945,15 @@ final class Session {
     }
   }
 
+  /// Takes the new key of a channel, which lets us in again later. An empty one
+  /// deletes it.
+  void saveChannelKey(String channel, String key) {
+    final id = _secret(.channelKey, chat: fold(channel));
+    key.isEmpty
+        ? _changeSecrets(() => _secrets.delete(id))
+        : _saveSecret(id, Secret(key));
+  }
+
   void _moveChannelKey(CaseFolded from, CaseFolded to) {
     if (from == to) return;
     final before = _secret(.channelKey, chat: from);
