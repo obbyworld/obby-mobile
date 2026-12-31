@@ -36,6 +36,9 @@ class PlayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final (play, resume) = player.isBlocked
+        ? (null, null)
+        : (onPlay, player.resume);
     return switch (state) {
       PlayReady(:final video) => ValueListenableBuilder(
         valueListenable: video,
@@ -44,7 +47,7 @@ class PlayButton extends StatelessWidget {
           icon: Icon(
             value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
           ),
-          onPressed: value.isPlaying ? player.pause : player.resume,
+          onPressed: value.isPlaying ? player.pause : resume,
         ),
       ),
       PlayLoading(:final progress) => Stack(
@@ -65,12 +68,12 @@ class PlayButton extends StatelessWidget {
         icon: const Icon(Icons.play_arrow_rounded),
         iconSize: 32,
         style: IconButton.styleFrom(fixedSize: const Size.square(56)),
-        onPressed: onPlay,
+        onPressed: play,
       ),
       PlayNotLoaded() || PlayRefused() || null => IconButton(
         tooltip: l10n.mediaPlay,
         icon: const Icon(Icons.play_arrow_rounded),
-        onPressed: onPlay,
+        onPressed: play,
       ),
     };
   }

@@ -118,6 +118,39 @@ void main() {
       expect(told.last.method, 'hide');
     });
 
+    testMedia('nothing plays during a call, nor by itself after it', (
+      tester,
+      rig,
+    ) async {
+      final told = tester.listen(_playing);
+      rig.serve('/a.mp3', bytesOf(['ID3', List.filled(600, 0)]));
+      await rig.show(tester, [demoMessage('iris', '$files/a.mp3')]);
+      await tester.tap(find.byTooltip('Play'));
+      await rig.until(
+        tester,
+        () => find.byTooltip('Pause').evaluate().isNotEmpty,
+      );
+      rig.player.isBlocked = true;
+      await tester.pump();
+      expect(told.last.method, 'hide');
+      await tester.tap(find.byTooltip('Play'));
+      await tester.say(_playing, 'play');
+      expect(rig.player.ready!.value.isPlaying, isFalse);
+      rig.player.stop();
+      await tester.pump();
+      await tester.tap(find.byTooltip('Play'));
+      await tester.pump();
+      expect(rig.player.playable, isNull);
+      rig.player.isBlocked = false;
+      await tester.pump();
+      expect(rig.player.playable, isNull);
+      await tester.tap(find.byTooltip('Play'));
+      await rig.until(
+        tester,
+        () => find.byTooltip('Pause').evaluate().isNotEmpty,
+      );
+    });
+
     testMedia('hears of a jump, and not of the time that goes by', (
       tester,
       rig,

@@ -14,6 +14,7 @@ import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/call.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/connections.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -54,13 +55,22 @@ final class Startup extends ChangeNotifier {
 
   late final PublicServers publicServers = PublicServers(gate);
 
-  late final Calls calls = Calls(values)..current.addListener(_quietPlayer);
+  late final Calls calls = Calls(values)..current.addListener(_onCall);
 
-  /// The people in a call would hear it.
-  void _quietPlayer() {
-    if (calls.current.value == null) return;
-    player.state is PlayLoading ? player.stop() : player.pause();
+  void _onCall() {
+    calls.current.value?.phase.addListener(_quietPlayer);
+    _quietPlayer();
   }
+
+  /// The people in a call would hear what plays.
+  void _quietPlayer() =>
+      player.isBlocked = switch (calls.current.value?.phase.value) {
+        CallJoining() ||
+        CallNeedsConsent() ||
+        CallRunning() ||
+        CallReturning() => true,
+        CallOver() || null => false,
+      };
 
   /// Null until the key store has opened.
   SecretStore? get secrets => _secrets;
