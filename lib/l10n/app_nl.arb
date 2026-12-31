@@ -251,6 +251,7 @@
   "inviteLinkCreate": "Uitnodigingslink maken",
   "inviteLinkDelete": "Uitnodigingslink verwijderen",
   "inviteLinkDeleteQuestion": "Niemand kan met deze link nog deelnemen aan {channel}.",
+  "inviteLinkOnlyCode": "Deze server geeft alleen een code. Deel in plaats daarvan de link naar het kanaal.",
   "inviteLinks": "Uitnodigingslinks",
   "inviteSend": "Uitnodiging versturen",
   "inviteSent": "{nick} is uitgenodigd voor {channel}",

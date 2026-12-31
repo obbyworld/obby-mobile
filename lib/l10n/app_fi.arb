@@ -251,6 +251,7 @@
   "inviteLinkCreate": "Luo kutsulinkki",
   "inviteLinkDelete": "Poista kutsulinkki",
   "inviteLinkDeleteQuestion": "Kukaan ei voi enää liittyä kanavalle {channel} tällä linkillä.",
+  "inviteLinkOnlyCode": "Tämä palvelin antaa vain koodin. Jaa sen sijaan linkki kanavalle.",
   "inviteLinks": "Kutsulinkit",
   "inviteSend": "Lähetä kutsu",
   "inviteSent": "{nick} sai kutsun kanavalle {channel}",

@@ -251,6 +251,7 @@
   "inviteLinkCreate": "创建邀请链接",
   "inviteLinkDelete": "删除邀请链接",
   "inviteLinkDeleteQuestion": "将无法再通过此链接加入 {channel}。",
+  "inviteLinkOnlyCode": "此服务器只提供代码。请改为分享频道链接。",
   "inviteLinks": "邀请链接",
   "inviteSend": "发送邀请",
   "inviteSent": "已邀请 {nick} 加入 {channel}",

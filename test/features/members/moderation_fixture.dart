@@ -50,6 +50,9 @@ final class Moderated {
     List<Member>? people,
     Map<String, String> isupport = unrealIsupport,
     List<TargetSummary> targets = const [],
+    List<String> caps = const ['draft/metadata-2'],
+    String? account,
+    List<NamedMode> offeredModes = const [],
   }) async {
     final all = Moderated._();
     all.session = (await serverWith(
@@ -57,6 +60,9 @@ final class Moderated {
       people ?? teaRoom,
       isupport: isupport,
       targets: targets,
+      caps: caps,
+      account: account,
+      offeredModes: offeredModes,
       onSend: (command) {
         all.sent.add(command);
         return all.answers(command);

@@ -76,6 +76,17 @@ void main() {
 
   double top(WidgetTester tester) => tester.getTopLeft(_surface).dy;
 
+  testWidgets('a dialog is as tall as its content while the window has room', (
+    tester,
+  ) async {
+    await pumpPage(tester, size: const Size(820, 1180));
+    await openActions(tester, height: 800);
+    expect(tester.getSize(_content).height, 800);
+    expect(find.byType(Scrollable), findsOneWidget);
+    expect(tester.getSize(_surface).height, greaterThan(800));
+    expect(tester.getSize(_surface).height, lessThan(900));
+  });
+
   testWidgets('a sheet is as tall as its content, above the system bar', (
     tester,
   ) async {

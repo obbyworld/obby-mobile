@@ -251,6 +251,7 @@
   "inviteLinkCreate": "초대 링크 만들기",
   "inviteLinkDelete": "초대 링크 삭제",
   "inviteLinkDeleteQuestion": "이 링크로는 더 이상 {channel}에 참여할 수 없습니다.",
+  "inviteLinkOnlyCode": "이 서버는 코드만 제공합니다. 대신 채널 링크를 공유하세요.",
   "inviteLinks": "초대 링크",
   "inviteSend": "초대 보내기",
   "inviteSent": "{nick}: {channel}에 초대됨",

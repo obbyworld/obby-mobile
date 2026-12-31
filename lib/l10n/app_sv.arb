@@ -251,6 +251,7 @@
   "inviteLinkCreate": "Skapa inbjudningslänk",
   "inviteLinkDelete": "Ta bort inbjudningslänk",
   "inviteLinkDeleteQuestion": "Ingen kan längre gå med i {channel} via den här länken.",
+  "inviteLinkOnlyCode": "Den här servern ger bara en kod. Dela länken till kanalen i stället.",
   "inviteLinks": "Inbjudningslänkar",
   "inviteSend": "Skicka inbjudan",
   "inviteSent": "{nick} är inbjuden till {channel}",

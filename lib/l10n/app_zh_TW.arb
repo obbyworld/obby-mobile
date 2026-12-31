@@ -251,6 +251,7 @@
   "inviteLinkCreate": "建立邀請連結",
   "inviteLinkDelete": "刪除邀請連結",
   "inviteLinkDeleteQuestion": "將無法再透過此連結加入 {channel}。",
+  "inviteLinkOnlyCode": "此伺服器只提供代碼。請改為分享頻道連結。",
   "inviteLinks": "邀請連結",
   "inviteSend": "傳送邀請",
   "inviteSent": "已邀請 {nick} 加入 {channel}",

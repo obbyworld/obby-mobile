@@ -251,6 +251,7 @@
   "inviteLinkCreate": "Davet bağlantısı oluştur",
   "inviteLinkDelete": "Davet bağlantısını sil",
   "inviteLinkDeleteQuestion": "Artık kimse bu bağlantıyla {channel} kanalına katılamaz.",
+  "inviteLinkOnlyCode": "Bu sunucu yalnızca bir kod veriyor. Bunun yerine kanalın bağlantısını paylaşın.",
   "inviteLinks": "Davet bağlantıları",
   "inviteSend": "Davet gönder",
   "inviteSent": "{nick}, {channel} kanalına davet edildi",

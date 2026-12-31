@@ -251,6 +251,7 @@
   "inviteLinkCreate": "Vytvořit zvací odkaz",
   "inviteLinkDelete": "Smazat zvací odkaz",
   "inviteLinkDeleteQuestion": "Přes tento odkaz se už do {channel} nikdo nepřipojí.",
+  "inviteLinkOnlyCode": "Tento server dává jen kód. Sdílejte místo toho odkaz na kanál.",
   "inviteLinks": "Zvací odkazy",
   "inviteSend": "Odeslat pozvánku",
   "inviteSent": "{nick} má pozvánku do {channel}",

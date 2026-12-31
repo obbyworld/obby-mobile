@@ -251,6 +251,7 @@
   "inviteLinkCreate": "Criar link de convite",
   "inviteLinkDelete": "Excluir link de convite",
   "inviteLinkDeleteQuestion": "Ninguém mais poderá entrar em {channel} com este link.",
+  "inviteLinkOnlyCode": "Este servidor só fornece um código. Em vez disso, partilhe o link para o canal.",
   "inviteLinks": "Links de convite",
   "inviteSend": "Enviar convite",
   "inviteSent": "{nick} recebeu convite para {channel}",

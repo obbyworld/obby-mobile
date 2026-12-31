@@ -251,6 +251,7 @@
   "inviteLinkCreate": "Создать ссылку-приглашение",
   "inviteLinkDelete": "Удалить ссылку-приглашение",
   "inviteLinkDeleteQuestion": "Никто больше не сможет войти в {channel} по этой ссылке.",
+  "inviteLinkOnlyCode": "Этот сервер даёт только код. Вместо этого поделитесь ссылкой на канал.",
   "inviteLinks": "Ссылки-приглашения",
   "inviteSend": "Отправить приглашение",
   "inviteSent": "{nick}: приглашение в {channel} отправлено",

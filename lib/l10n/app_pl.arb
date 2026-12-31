@@ -251,6 +251,7 @@
   "inviteLinkCreate": "Utwórz link zapraszający",
   "inviteLinkDelete": "Usuń link zapraszający",
   "inviteLinkDeleteQuestion": "Nikt już nie dołączy do {channel} przez ten link.",
+  "inviteLinkOnlyCode": "Ten serwer podaje tylko kod. Zamiast tego udostępnij link do kanału.",
   "inviteLinks": "Linki zapraszające",
   "inviteSend": "Wyślij zaproszenie",
   "inviteSent": "{nick} ma zaproszenie do {channel}",

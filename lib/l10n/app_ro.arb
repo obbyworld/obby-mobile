@@ -251,6 +251,7 @@
   "inviteLinkCreate": "Creează link de invitație",
   "inviteLinkDelete": "Șterge linkul de invitație",
   "inviteLinkDeleteQuestion": "Nimeni nu va mai putea intra în {channel} cu acest link.",
+  "inviteLinkOnlyCode": "Acest server oferă doar un cod. Distribuie în schimb linkul către canal.",
   "inviteLinks": "Linkuri de invitație",
   "inviteSend": "Trimite invitația",
   "inviteSent": "{nick} are invitație în {channel}",

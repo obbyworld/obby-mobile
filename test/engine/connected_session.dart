@@ -11,6 +11,8 @@ Future<(Phone, Session)> connectedSession(
   WidgetTester tester, {
   Map<String, String> isupport = const {},
   String? sasl,
+  String? account,
+  List<NamedMode> offeredModes = const [],
   List<Capability> caps = const [],
   Object? Function(Read<Object> call)? onRead,
   List<ObbyEvent> Function(Command command)? onSend,
@@ -25,7 +27,12 @@ Future<(Phone, Session)> connectedSession(
       unreact: false,
       delete: false,
     ),
-    me: const LocalUser(nick: 'maya', modes: '', metadata: {}),
+    me: LocalUser(
+      nick: 'maya',
+      account: account,
+      modes: '',
+      metadata: const {},
+    ),
     caps: [
       const Capability(
         name: 'draft/account-registration',
@@ -36,7 +43,7 @@ Future<(Phone, Session)> connectedSession(
     ],
     isupport: isupport,
     bouncerNetworks: const [],
-    offeredModes: const [],
+    offeredModes: offeredModes,
     commands: const [],
     bots: const [],
     watched: const [],

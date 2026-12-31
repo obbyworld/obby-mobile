@@ -272,7 +272,8 @@ void main() {
     await settle(tester);
     await openSheet(
       tester,
-      (context) => showInviteSheet(context, server.session, '#tea'),
+      (context) =>
+          showInviteSheet(context, server.session, '#tea', address: null),
     );
     expect(find.text('Invite links'), findsNothing);
     await tester.enterText(find.byType(TextFormField), 'ad');
@@ -294,8 +295,36 @@ void main() {
     expect(find.text('Adam is invited to #tea'), findsOneWidget);
   });
 
+  testWidgets('a code that nothing opens is not copied', (tester) async {
+    final server = await Moderated.start(
+      tester,
+      caps: const ['obby.world/invitation'],
+      account: 'maya',
+    );
+    server.answers = (_) => const [
+      ObbyEventInviteLinks(
+        links: [
+          Invitation(shareId: 'a1', channel: '#tea', url: 'a1', redeemed: 0),
+        ],
+      ),
+    ];
+    await openPane(
+      tester,
+      Material(child: InviteLinks(server.session, '#tea', address: null)),
+    );
+    expect(find.text('a1'), findsOneWidget);
+    expect(find.byTooltip('Copy'), findsNothing);
+    expect(find.text('Create invite link'), findsNothing);
+    expect(find.textContaining('gives only a code'), findsOneWidget);
+    expect(find.byTooltip('Delete invite link'), findsOneWidget);
+  });
+
   testWidgets('makes and deletes invite links', (tester) async {
-    final server = await Moderated.start(tester);
+    final server = await Moderated.start(
+      tester,
+      caps: const ['obby.world/invitation'],
+      account: 'maya',
+    );
     Invitation link(String id, String channel) => Invitation(
       shareId: id,
       channel: channel,
@@ -317,11 +346,19 @@ void main() {
     };
     await openPane(
       tester,
-      Material(child: InviteLinks(server.session, '#tea')),
+      Material(
+        child: InviteLinks(
+          server.session,
+          '#tea',
+          address: .to('#tea', host: 'irc.example', port: 6697, isSecure: true),
+        ),
+      ),
     );
+    expect(find.text('ircs://irc.example:6697/%23tea'), findsOneWidget);
     expect(find.textContaining('https://'), findsNothing);
     await press(tester, find.text('Create invite link'));
     expect(find.text('https://irc.example.org/i/new'), findsOneWidget);
+    expect(find.byTooltip('Copy'), findsNWidgets(2));
     await press(tester, find.byTooltip('Delete invite link'));
     expect(links, hasLength(2));
     await press(tester, button('Delete invite link'));

@@ -42,6 +42,8 @@ Future<T?> showObbyListSheet<T>(
         context,
         title,
         (context) => builder(context, PrimaryScrollController.of(context)),
+        // A list takes all the height it gets.
+        maxHeight: 560,
       );
 
 class _ListSheet extends StatefulWidget {
@@ -119,12 +121,13 @@ Future<T?> _showDialog<T>(
   String? title,
   WidgetBuilder builder, {
   String? name,
+  double maxHeight = double.infinity,
 }) => showDialog(
   context: context,
   routeSettings: RouteSettings(name: name),
   builder: (context) => Dialog(
     clipBehavior: Clip.antiAlias,
-    constraints: const BoxConstraints(maxWidth: 480, maxHeight: 560),
+    constraints: BoxConstraints(maxWidth: 480, maxHeight: maxHeight),
     child: _Titled(
       title,
       action: const CloseButton(),

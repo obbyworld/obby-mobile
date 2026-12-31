@@ -394,6 +394,7 @@
       }
     }
   },
+  "inviteLinkOnlyCode": "This server gives only a code. Share the link to the channel instead.",
   "inviteLinks": "Invite links",
   "inviteSend": "Send invite",
   "inviteSent": "{nick} is invited to {channel}",

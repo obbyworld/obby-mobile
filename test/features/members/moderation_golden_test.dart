@@ -62,7 +62,12 @@ void main() {
     (
       'invite',
       const Look(),
-      (context, server) => showInviteSheet(context, server.session, '#tea'),
+      (context, server) => showInviteSheet(
+        context,
+        server.session,
+        '#tea',
+        address: .to('#tea', host: 'irc.example', port: 6697, isSecure: true),
+      ),
     ),
   ]) {
     testWidgets(name, (tester) async {

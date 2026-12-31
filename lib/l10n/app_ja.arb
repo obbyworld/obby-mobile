@@ -251,6 +251,7 @@
   "inviteLinkCreate": "招待リンクを作成",
   "inviteLinkDelete": "招待リンクを削除",
   "inviteLinkDeleteQuestion": "このリンクから {channel} に参加できなくなります。",
+  "inviteLinkOnlyCode": "このサーバーはコードしか発行しません。代わりにチャンネルへのリンクを共有してください。",
   "inviteLinks": "招待リンク",
   "inviteSend": "招待を送信",
   "inviteSent": "{nick} を {channel} に招待しました",
