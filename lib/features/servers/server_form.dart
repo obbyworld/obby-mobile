@@ -78,9 +78,6 @@ class _ServerFormState extends State<ServerForm> {
   late final _nick = TextEditingController(
     text: widget.saved == null ? _newNick : _of(Setting.nick).value,
   );
-  late final _realName = TextEditingController(
-    text: _of(Setting.realName).value,
-  );
   final _account = TextEditingController();
   final _password = TextEditingController();
   final _serverPassword = TextEditingController();
@@ -129,7 +126,6 @@ class _ServerFormState extends State<ServerForm> {
       _port,
       _name,
       _nick,
-      _realName,
       _account,
       _password,
       _serverPassword,
@@ -283,7 +279,6 @@ class _ServerFormState extends State<ServerForm> {
     set(Setting.webSocketPath, webSocketPath);
     set(Setting.allowsPlainText, allowsPlainText);
     set(Setting.nick, nick);
-    set(Setting.realName, _realName.text.trim());
     if (_logsIn) set(Setting.account, account.isEmpty ? nick : account);
     if (widget.saved == null) {
       _of(Setting.joinedChannels).value = [..._channels];
@@ -338,9 +333,7 @@ class _ServerFormState extends State<ServerForm> {
                   l10n.serverLogIn,
                   value: _logsIn,
                   onChanged: (logsIn) => setState(() => _logsIn = logsIn),
-                )
-              else
-                LabeledField(_realName, label: l10n.serverRealName),
+                ),
               if (_logsIn) ...[
                 ListenableBuilder(
                   listenable: _nick,

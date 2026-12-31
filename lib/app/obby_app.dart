@@ -11,6 +11,7 @@ import 'package:obby_mobile/app/shell/chat_search.dart';
 import 'package:obby_mobile/app/shell/list_pane.dart';
 import 'package:obby_mobile/app/shell/open_chat.dart';
 import 'package:obby_mobile/app/shell/open_person.dart';
+import 'package:obby_mobile/app/shell/own_profile.dart';
 import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
@@ -70,6 +71,10 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     ),
     screens: [
       GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
+      GoRoute(
+        path: 'profile/:server',
+        builder: (_, state) => OwnProfile(state.pathParameters['server']!),
+      ),
     ],
   );
 

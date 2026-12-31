@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_client/types.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
+import 'package:obby_mobile/app/shell/own_profile.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
@@ -149,8 +151,15 @@ List<RowAction> _actionsFor(
   final everywhere = '$nick!*@*';
   bool isSame(String mask) => session.fold(mask) == session.fold(everywhere);
   final isIgnored = ignored.value.any(isSame);
-  final isOwn = session.fold(nick) == session.fold(session.state.value.me.nick);
+  final ClientState(:me, :phase) = session.state.value;
+  final isOwn = session.fold(nick) == session.fold(me.nick);
   return [
+    if (isOwn && phase == .registered)
+      RowAction(
+        label: l10n.profileEdit,
+        icon: Icons.badge_outlined,
+        onPressed: () => editProfile(context, session.server),
+      ),
     if (!isOwn)
       RowAction(
         label: l10n.channelsOpenPrivateChat,

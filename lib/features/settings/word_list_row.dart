@@ -99,6 +99,7 @@ class _WordListState extends State<_WordList> {
             onSubmitted: (_) => _add(),
             decoration: InputDecoration(
               labelText: widget.row.title,
+              border: labeledFieldBorder,
               helperText: widget.row.about,
               helperMaxLines: 10,
               errorText: _error,

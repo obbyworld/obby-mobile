@@ -612,7 +612,9 @@ final class Session {
           ObbyEventNamedModesOffered() ||
           ObbyEventBouncerNetworkRemoved() ||
           ObbyEventBouncerNetworkChanged() ||
-          ObbyEventPersistenceChanged():
+          ObbyEventPersistenceChanged() ||
+          // A mode of our own changes with no other event.
+          ObbyEventRawLine():
         _state.markStale();
       case ObbyEventServerReply(:final severity, :final command):
         if (severity == .fail && _setsPassword.contains(command)) {
@@ -640,7 +642,6 @@ final class Session {
           ObbyEventLineRefused() ||
           ObbyEventKeysChanged() ||
           ObbyEventMessageWithheld() ||
-          ObbyEventRawLine() ||
           ObbyEventTagMessage():
     }
   }

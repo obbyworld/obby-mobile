@@ -132,7 +132,7 @@ void main() {
       () => server.clients.length == 2 && password() == 'PASS sesame',
     );
 
-    await edit(tester, 'Real name', 'Maya Tea');
+    await edit(tester, 'Nickname', 'mia');
     await untilClosed(tester);
     await tester.until(
       () => server.clients.length == 3 && password() == 'PASS sesame',
@@ -145,7 +145,7 @@ void main() {
     await tester.until(
       () =>
           server.clients.length == 4 &&
-          server.clients.last.heard.contains('NICK maya'),
+          server.clients.last.heard.contains('NICK mia'),
     );
     expect(password(), isNull);
     await tester.leave();

@@ -5,6 +5,7 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/features/settings/setting_group.dart';
 import 'package:obby_mobile/ui/sheets/obby_sheet.dart';
+import 'package:obby_mobile/ui/theme/obby_theme.dart';
 import 'package:provider/provider.dart';
 
 /// One row of the settings. The search looks through its [searchText].
@@ -165,6 +166,7 @@ class TextRow extends SettingRow {
         onChanged: (text) => value.value = text.trim(),
         decoration: InputDecoration(
           labelText: title,
+          border: labeledFieldBorder,
           helperText: about,
           helperMaxLines: 5,
         ),
