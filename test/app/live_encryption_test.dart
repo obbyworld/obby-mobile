@@ -9,6 +9,7 @@ import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
+import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/chat/waiting_row.dart';
 import 'package:obby_mobile/features/encryption/encryption_lock.dart';
 import 'package:obby_mobile/features/encryption/encryption_sheet.dart';
@@ -607,6 +608,31 @@ void main() {
         .say(':lily!u@h NICK iris');
     await tester.until(() => find.text('End encryption?').evaluate().isEmpty);
     await leave(tester);
+  });
+
+  testWidgets('an encrypted contact stays in the list, also under a new nick '
+      'and after a restart', (tester) async {
+    final (server, iris) = await open(tester);
+    iris.send(
+      const CommandEncryption(nick: 'maya', action: EncryptionActionStart()),
+    );
+    await tester.tapText('Accept');
+    await untilLock(tester, 'Encrypted, not verified');
+    server.clients
+        .lastWhere((client) => client.nick == 'maya')
+        .say(':iris!u@h NICK lily');
+    Finder row(String name) => find.descendant(
+      of: find.byType(ChannelListPane, skipOffstage: false),
+      matching: find.text(name, skipOffstage: false),
+      skipOffstage: false,
+    );
+    await tester.until(() => row('lily').evaluate().isNotEmpty);
+    await tester.draw(other.disconnect());
+    await tester.leave();
+    await tester.open(folders);
+    await untilLock(tester, 'Encryption stopped');
+    await tester.until(() => row('lily').evaluate().isNotEmpty);
+    await tester.leave();
   });
 
   testWidgets('a verified person with another key stops the chat until we '
