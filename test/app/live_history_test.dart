@@ -88,8 +88,7 @@ void main() {
       ..say(':ada!u@h PRIVMSG #milk :maya: fresh');
     await tester.until(() => shows('a new start'));
     await tester.pump(const Duration(milliseconds: 500));
-    // Clearing reads nothing, so the server and other devices still have both.
-    expect(mark(ChatRow, '2'), findsOne);
+    await tester.until(() => mark(ChatRow, '1').evaluate().isNotEmpty);
     await tester.leave();
     expect(isOnDisk(folders, 'zanzibar'), isFalse);
   });

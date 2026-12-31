@@ -35,6 +35,7 @@ final class ServerNews {
       ..addListener(_count);
     _session.targets.addListener(_count);
     _ignoreList.addListener(_count);
+    _highlights.addListener(_count);
     _session.state.addListener(_keepPicture);
     _session.problem.addListener(_onProblem);
     _saves = _session.changes.listen((_) => _saved.markStale());
@@ -46,6 +47,9 @@ final class ServerNews {
   final List<HistoryReader> _histories;
   late final ValueNotifier<List<String>> _ignoreList = _values.of(
     Setting.ignoreList,
+  );
+  late final ValueNotifier<bool> _highlights = _values.of(
+    Setting.highlightMentions,
   );
   late final LiveValue<List<ChatSummary>> _saved = LiveValue(const [], () {
     _network = _session.keyOf('').network;
@@ -138,6 +142,7 @@ final class ServerNews {
     unawaited(_events.cancel());
     _session.targets.removeListener(_count);
     _ignoreList.removeListener(_count);
+    _highlights.removeListener(_count);
     _session.state.removeListener(_keepPicture);
     _session.problem.removeListener(_onProblem);
     for (final isMuted in _mutes) {
@@ -204,7 +209,7 @@ final class ServerNews {
         closed.add(id);
         continue;
       }
-      final count = unreadOf(target, saved[id]);
+      final count = _unreadIn(target, saved[id]);
       if (count.unread > 0 || count.mentions > 0) unread[id] = count;
     }
     if (!setEquals(closed, _closed.value)) _closed.value = closed;
@@ -239,6 +244,22 @@ final class ServerNews {
 
   static int _newestMs(TargetSummary target, ChatSummary? saved) =>
       max(target.newest?.timeMs ?? 0, saved?.newestMs ?? 0);
+
+  /// The history counts, since the engine knows nothing of who is ignored.
+  Unread _unreadIn(TargetSummary target, ChatSummary? saved) {
+    final isRead = switch (target.readMarker) {
+      ReadMarkerAt(:final timeMs) => (saved?.newestMs ?? 0) <= timeMs,
+      ReadMarkerNeverRead() || ReadMarkerNotTold() => false,
+    };
+    // In a channel all of the history counts until we know where we are.
+    final isUnknown = target.isChannel && saved?.readMs == null;
+    return saved == null || isRead || isUnknown
+        ? (unread: 0, mentions: 0)
+        : (
+            unread: saved.unread,
+            mentions: _highlights.value ? saved.mentions : saved.replies,
+          );
+  }
 
   void _addUp() {
     var unread = 0;
@@ -403,7 +424,14 @@ Future<List<ChatSummary>?> _summariesIn(
     for (final chat
         in await ifReadable(history.summaries(network)) ??
             const <ChatSummary>[]) {
-      final ChatSummary(:target, :readMs, :newestMs, :unread, :mentions) = chat;
+      final ChatSummary(
+        :target,
+        :readMs,
+        :newestMs,
+        :unread,
+        :mentions,
+        :replies,
+      ) = chat;
       final other = all[target];
       all[target] = other == null
           ? chat
@@ -413,21 +441,9 @@ Future<List<ChatSummary>?> _summariesIn(
               newestMs: [?newestMs, ?other.newestMs].maxOrNull,
               unread: max(unread, other.unread),
               mentions: max(mentions, other.mentions),
+              replies: max(replies, other.replies),
             );
     }
   }
   return all.values.toList();
-}
-
-/// The engine only counts among the messages it holds, and knows nothing of who
-/// is ignored. It counts as long as the history is behind with the read
-/// position.
-Unread unreadOf(TargetSummary target, ChatSummary? saved) {
-  final readMs = switch (target.readMarker) {
-    ReadMarkerAt(:final timeMs) => timeMs,
-    ReadMarkerNeverRead() || ReadMarkerNotTold() => 0,
-  };
-  return saved == null || (saved.readMs ?? -1) < readMs
-      ? (unread: target.unread, mentions: target.mentions)
-      : (unread: saved.unread, mentions: saved.mentions);
 }

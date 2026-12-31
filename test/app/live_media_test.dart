@@ -221,20 +221,13 @@ void main() {
       await tester.leave();
     });
 
-    testWidgets('of a chat that is cleared', (tester) async {
-      final startup = await showPicture(tester, keepsHistory: true);
-      final connections = startup.connections!;
-      await tester.runAsync(() => connections.clearChat('one', '#tea'));
-      expect(pictures(), isEmpty);
-      final chat = connections['one']!.timelineOf('#tea');
-      expect((await chat.newest()).messages, isEmpty);
-      await tester.leave();
-    });
-
     testWidgets('when everything is cleared', (tester) async {
       final startup = await showPicture(tester, keepsHistory: true);
+      final decoded = PaintingBinding.instance.imageCache;
+      await tester.until(() => decoded.currentSize > 0);
       await tester.runAsync(startup.connections!.clearHistory);
       expect(pictures(), isEmpty);
+      expect(decoded.currentSize, 0);
       await tester.leave();
     });
 

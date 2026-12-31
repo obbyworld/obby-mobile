@@ -11,14 +11,13 @@ enum SidePane { members, profile, bot, search }
 /// The selected chat and the visible pane are separate: a chat stays selected
 /// while the list is on screen. [panes] knows which pane that is.
 class ShellState extends ChangeNotifier {
-  new({required TickerProvider vsync, this._hasMembers = _never})
+  new({required TickerProvider vsync, required this._hasMembers})
     : panes = PaneController(vsync: vsync);
 
   final PaneController panes;
 
   /// Whether a chat has a member list, which is then at its side.
   final bool Function(String server, String chat) _hasMembers;
-  static bool _never(String server, String chat) => false;
 
   /// Null while Home is open.
   String? get server => _server;

@@ -78,6 +78,15 @@ class _ChannelsDemoState extends State<ChannelsDemo> {
     ),
   );
 
+  List<TargetSummary> get _targets => [
+    ..._isBig
+        ? _bigChannels
+        : widget.longNames
+        ? _longChannels
+        : _smallChannels,
+    ..._directs,
+  ];
+
   Widget _pane() => ChannelListPane(
     key: ValueKey(_server),
     model: ChannelListModel(
@@ -86,14 +95,8 @@ class _ChannelsDemoState extends State<ChannelsDemo> {
       host: 'irc.fernwood.chat',
       phase: widget.phase,
       state: sampleState(widget.phase),
-      targets: [
-        ..._isBig
-            ? _bigChannels
-            : widget.longNames
-            ? _longChannels
-            : _smallChannels,
-        ..._directs,
-      ],
+      targets: _targets,
+      unread: sampleUnread(_targets),
       fold: _fold,
       order: _isBig ? _bigOrder : _smallOrder,
       muted: const {'#rust', '#averyveryverylongchannelnamewithoutanybreaks'},
@@ -122,6 +125,11 @@ class _ChannelsDemoState extends State<ChannelsDemo> {
     ],
   );
 }
+
+Map<CaseFolded, Unread> sampleUnread(List<TargetSummary> targets) => {
+  for (final TargetSummary(:name, :unread, :mentions) in targets)
+    _fold(name): (unread: unread, mentions: mentions),
+};
 
 CaseFolded _fold(String name) => name.toLowerCase();
 

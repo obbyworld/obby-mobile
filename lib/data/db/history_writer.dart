@@ -116,9 +116,16 @@ final class HistoryWriter {
     await _deleteDamaged();
   }
 
+  /// Deletes what was said in every chat and keeps their read positions, or
+  /// what the servers send again would count as unread.
   Future<void> clearEverything() async {
     await _db.deleteMessages((_) => const Constant(true));
-    await _db.delete(_db.networks).go();
+    await _db.batch((batch) {
+      batch
+        ..deleteAll(_db.gaps)
+        ..deleteAll(_db.waitingEdits)
+        ..deleteAll(_db.sends);
+    });
     await _giveSpaceBack();
     await _deleteDamaged();
   }
@@ -350,7 +357,8 @@ final class HistoryWriter {
       message: message,
       unreadWeight: switch (counts) {
         false => 0,
-        true => message.mentionsMe || repliesToMe ? 2 : 1,
+        true when repliesToMe => 3,
+        true => message.mentionsMe ? 2 : 1,
       },
       words: words,
       marks: marks,

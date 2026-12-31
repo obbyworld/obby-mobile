@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,7 +7,9 @@ import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/features/channels/channel_list_model.dart';
 import 'package:obby_mobile/features/channels/chat_rows.dart';
+import 'package:obby_mobile/features/channels/list_marks.dart';
 import 'package:obby_mobile/features/chat/swipe_to_reply.dart';
 
 import '../engine/engine_fixture.dart';
@@ -100,6 +104,77 @@ void main() {
 
     values.of(Setting.ignoreList).value = [];
     await tester.until(() => shows('eve'));
+    await tester.leave();
+  });
+
+  /// What the row of [chat] says is unread.
+  Unread unreadIn(String chat) {
+    final marks = find.descendant(
+      of: find.widgetWithText(ChatRow, chat),
+      matching: find.byType(UnreadMark),
+    );
+    return switch (marks.evaluate().firstOrNull?.widget) {
+      UnreadMark(:final unread, :final mentions) => (
+        unread: unread,
+        mentions: mentions,
+      ),
+      _ => (unread: 0, mentions: 0),
+    };
+  }
+
+  testWidgets('a badge never counts ignored people, or what was deleted', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start();
+    await tester.open(
+      await phoneOn(
+        server.port,
+        channels: ['#tea', '#milk'],
+        change: (values) => values.of(Setting.ignoreList).value = ['eve!*@*'],
+      ),
+    );
+    await tester.until(() => hasJoined(server, '#milk'));
+    final seen = <int>[];
+    Future<void> hear(List<String> nicks, {required int mentions}) async {
+      for (final nick in nicks) {
+        server.clients.last.say(':$nick!u@h PRIVMSG #milk :maya: hello');
+      }
+      await tester.until(() {
+        seen.add(unreadIn('milk').mentions);
+        return seen.last == mentions;
+      });
+    }
+
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    for (var i = 0; i < 2; i++) {
+      await hear(['eve', 'eve', 'bob', 'eve'], mentions: 1);
+      await hear(['eve', 'eve', 'bob', 'bob'], mentions: 3);
+      await startup.connections!.clearHistory();
+      await hear([], mentions: 0);
+    }
+    expect(seen.reduce(max), 3);
+    await tester.leave();
+  });
+
+  testWidgets('without highlights a mention is a message like any other', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start();
+    final values = await tester.open(
+      await phoneOn(
+        server.port,
+        change: (values) => values
+          ..of(Setting.highlightMentions).value = false
+          ..of(Setting.mentionWords).value = ['cake'],
+      ),
+    );
+    await tester.until(() => hasJoined(server, '#tea'));
+    server.clients.last
+      ..say(':bob!u@h PRIVMSG #tea :maya: hello')
+      ..say(':bob!u@h PRIVMSG #tea :who has cake?');
+    await tester.until(() => unreadIn('tea') == (unread: 2, mentions: 0));
+    values.of(Setting.highlightMentions).value = true;
+    await tester.until(() => unreadIn('tea') == (unread: 2, mentions: 2));
     await tester.leave();
   });
 

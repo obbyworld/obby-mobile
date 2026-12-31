@@ -117,25 +117,13 @@ final class Connections {
       values: _values,
       gate: _gate,
     );
-  }
-
-  /// Deletes what was said in a chat, and the pictures of its server, which do
-  /// not say which chat they came from.
-  Future<void> clearChat(String server, String chat) async {
-    final session = this[server]!;
-    final key = session.keyOf(chat);
-    // What still waits to be saved would come back after this.
-    await session.finishSaving();
-    for (final history in [_disk, _memory]) {
-      await history.write.clearChat(key);
-    }
-    await _forgetPictures((other) => networkOf(_values, other) == key.network);
-    session.onHistoryCleared();
+    PaintingBinding.instance.imageCache.clear();
   }
 
   /// Deletes what was said in every chat, and all pictures. Returns whether
   /// that worked.
   Future<bool> clearHistory() async {
+    // What still waits to be saved would come back after this.
     await _sessions.value.map((session) => session.finishSaving()).wait;
     var isDone = true;
     try {
@@ -145,21 +133,18 @@ final class Connections {
     }
     await _memory.write.clearEverything();
     try {
-      await _forgetPictures((_) => true);
+      for (final server in _values.of(Setting.servers).value) {
+        await _gate.forgetServer(server);
+      }
     } on FileSystemException {
       isDone = false;
     }
+    PaintingBinding.instance.imageCache.clear();
     for (final session in _sessions.value) {
       session.onHistoryCleared();
     }
     await measureHistory();
     return isDone;
-  }
-
-  Future<void> _forgetPictures(bool Function(String server) isMeant) async {
-    for (final server in _values.of(Setting.servers).value.where(isMeant)) {
-      await _gate.forgetServer(server);
-    }
   }
 
   /// Leaves every server and stops the worker. The history stays open.

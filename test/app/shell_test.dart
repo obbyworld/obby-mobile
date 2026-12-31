@@ -164,7 +164,7 @@ void main() {
   });
 
   testWidgets('a pane can show a snack bar over the panes', (tester) async {
-    final state = ShellState(vsync: tester);
+    final state = ShellState(vsync: tester, hasMembers: (_, _) => false);
     addTearDown(state.dispose);
     await tester.pumpWidget(
       MaterialApp(

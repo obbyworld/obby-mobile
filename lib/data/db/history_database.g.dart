@@ -2200,7 +2200,7 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
 
   Selectable<ChatSummary> chatSummaries(int network) {
     return customSelect(
-      'SELECT chats.target, chats.read_ms, (SELECT max(time_ms) FROM messages WHERE messages.chat = chats.id) AS newest_ms, (SELECT count(*) FROM messages WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms) AS unread, (SELECT count(*) FROM messages WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > chats.read_ms AND unread_weight = 2) AS mentions FROM chats WHERE network = ?1',
+      'SELECT chats.target, chats.read_ms, (SELECT max(time_ms) FROM messages WHERE messages.chat = chats.id) AS newest_ms, (SELECT count(*) FROM messages WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > coalesce(chats.read_ms, 0)) AS unread, (SELECT count(*) FROM messages WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > coalesce(chats.read_ms, 0) AND unread_weight > 1) AS mentions, (SELECT count(*) FROM messages WHERE messages.chat = chats.id AND unread_weight > 0 AND time_ms > coalesce(chats.read_ms, 0) AND unread_weight = 3) AS replies FROM chats WHERE network = ?1',
       variables: [Variable<int>(network)],
       readsFrom: {this.chats, this.messages},
     ).map(
@@ -2210,6 +2210,7 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
         newestMs: row.readNullable<int>('newest_ms'),
         unread: row.read<int>('unread'),
         mentions: row.read<int>('mentions'),
+        replies: row.read<int>('replies'),
       ),
     );
   }
@@ -2596,12 +2597,14 @@ class ChatSummary {
   final int? newestMs;
   final int unread;
   final int mentions;
+  final int replies;
   ChatSummary({
     required this.target,
     this.readMs,
     this.newestMs,
     required this.unread,
     required this.mentions,
+    required this.replies,
   });
 }
 
