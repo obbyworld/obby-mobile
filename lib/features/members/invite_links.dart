@@ -38,9 +38,18 @@ class _InviteLinksState extends State<InviteLinks> with SheetForm, Asks {
   List<Invitation> _links = const [];
   late final bool _isOffered = offersInviteLinks(widget.session.state.value);
 
+  late final StreamSubscription<void> _lists;
+
+  @override
+  void dispose() {
+    unawaited(_lists.cancel());
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _lists = widget.session.events.expand((it) => it).listen(_onEvent);
     if (_isOffered) unawaited(_ask(const CommandListInviteLinks()));
   }
 
@@ -49,23 +58,27 @@ class _InviteLinksState extends State<InviteLinks> with SheetForm, Asks {
   static bool _opens(Invitation link) => ChatLink.parse(link.url) != null;
 
   /// The server tells all of our links after each change.
-  Future<void> _ask(Command command) => attempt(() async {
-    final answer = await widget.session.ask(
+  Future<void> _ask(Command command) => attempt(
+    () => widget.session.ask(
       command,
       isDone: (event) => event is ObbyEventInviteLinks,
       about: ['INVITELINK'],
-    );
-    if (answer.event case ObbyEventInviteLinks(:final links)) {
+    ),
+  );
+
+  void _onEvent(ObbyEvent event) {
+    if (event case ObbyEventInviteLinks(:final links)) {
       final fold = widget.session.fold;
-      _links = [
-        for (final link in links)
-          if (link.channel case final channel?
-              when fold(channel) == fold(widget.channel))
-            link,
-      ];
+      setState(
+        () => _links = [
+          for (final link in links)
+            if (link.channel case final channel?
+                when fold(channel) == fold(widget.channel))
+              link,
+        ],
+      );
     }
-    return answer;
-  });
+  }
 
   Future<void> _delete(Invitation link) async {
     final l10n = L10n.of(context);

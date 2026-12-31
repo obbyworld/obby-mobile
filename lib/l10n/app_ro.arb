@@ -586,7 +586,6 @@
   "moderationRanks": "Schimbă rangul",
   "moderationRanksTitle": "Rangul lui {nick} în {channel}",
   "moderationReason": "Motiv (opțional)",
-  "moderationUnchanged": "Serverul nu și-a schimbat lista",
   "nickLoggedOut": "Nu ești autentificat",
   "nickNotRegistered": "{nick} nu este înregistrat. Înregistrează-l ca să îl păstrezi",
   "nickRegistered": "{nick} este înregistrat. Autentifică-te ca să îl folosești",

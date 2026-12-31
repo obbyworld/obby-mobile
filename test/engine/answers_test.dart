@@ -39,8 +39,8 @@ Future<(ScriptedServer, Session)> _opOfTea(
   return (server, session);
 }
 
-String? _codeOf(Answer answer) => switch (answer.event) {
-  ObbyEventRawLine(:final message) => message.command,
+String? _codeOf(Answer answer) => switch (answer.failure) {
+  SendFailureRefused(:final code) => code,
   _ => null,
 };
 
@@ -65,8 +65,7 @@ void main() {
         'KICK': (_) => [':irc.test NOTICE ada :You may not kick bob'],
       });
       final answer = await session.kick('#tea', 'bob');
-      expect(answer.worked, isFalse);
-      expect(answer.event, isA<ObbyEventModelChanged>());
+      expect(answer, (worked: false, failure: null));
     });
 
     test('says why, and not why something else failed', () async {
@@ -78,13 +77,8 @@ void main() {
           ':irc.test 482 ada #tea :Not an operator',
         ],
       });
-      final answer = await session.kick('#tea', 'bob');
-      expect(answer.worked, isFalse);
-      expect((answer.event! as ObbyEventRawLine).message.params, [
-        'ada',
-        '#tea',
-        'Not an operator',
-      ]);
+      const why = SendFailureRefused(code: '482', text: 'Not an operator');
+      expect(await session.kick('#tea', 'bob'), (worked: false, failure: why));
     });
 
     test('has not done what it refused, whatever others did', () async {
@@ -173,7 +167,7 @@ void main() {
       });
       expect(heard, hasLength(2));
       expect(refused.keys.map((it) => it.letter), ['m']);
-      expect(refused.values.single, isA<ObbyEventRawLine>());
+      expect(refused.values.single, isA<SendFailureRefused>());
     });
   });
 
@@ -215,16 +209,14 @@ void main() {
     test('lacks what was dropped without a word', () async {
       final session = await bansOf((_) => null);
       final added = await session.changeMask('#tea', 'b', '~foo:x', set: true);
-      expect(added.worked, isFalse);
-      expect(added.event, isA<ObbyEventMasksListed>());
+      expect(added, (worked: false, failure: null));
       final removed = await session.changeMask(
         '#tea',
         'b',
         'old!*@*',
         set: false,
       );
-      expect(removed.worked, isFalse);
-      expect(removed.event, isA<ObbyEventMasksListed>());
+      expect(removed, (worked: false, failure: null));
     });
 
     test('has an entry that was there, or that is spelled anew', () async {
@@ -232,14 +224,8 @@ void main() {
         (mask) => mask.toLowerCase().replaceFirst('~q:', '~quiet:'),
       );
       for (final mask in ['OLD!*@*', '~q:bob!*@*']) {
-        final (:worked, :event) = await session.changeMask(
-          '#tea',
-          'b',
-          mask,
-          set: true,
-        );
-        expect(worked, isTrue, reason: mask);
-        expect((event! as ObbyEventMasksListed).masks, hasLength(list.length));
+        final answer = await session.changeMask('#tea', 'b', mask, set: true);
+        expect(answer.worked, isTrue, reason: mask);
       }
       expect(list, ['old!*@*', '~quiet:bob!*@*']);
     });

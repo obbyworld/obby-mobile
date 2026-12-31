@@ -302,7 +302,7 @@ void main() {
     await press(tester, find.text('Bans'));
     await tester.enterText(find.byType(TextField), '~foo:bar');
     await press(tester, find.widgetWithText(FilledButton, 'Add ban'));
-    expect(find.text('The server did not change its list'), findsOneWidget);
+    expect(find.text('The server did not change this'), findsOneWidget);
     expect(find.text('~foo:bar'), findsOneWidget);
   });
 

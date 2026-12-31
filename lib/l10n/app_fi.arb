@@ -586,7 +586,6 @@
   "moderationRanks": "Muuta arvoa",
   "moderationRanksTitle": "{nick}: arvo kanavalla {channel}",
   "moderationReason": "Syy (valinnainen)",
-  "moderationUnchanged": "Palvelin ei muuttanut luetteloaan",
   "nickLoggedOut": "Et ole kirjautunut sisään",
   "nickNotRegistered": "{nick} ei ole rekisteröity. Rekisteröi se, jotta voit pitää sen",
   "nickRegistered": "{nick} on rekisteröity. Kirjaudu sisään käyttääksesi sitä",

@@ -9,7 +9,7 @@ extension FileHostToken on Session {
   /// Asks the server for a token that its file host at [address] takes once.
   /// Returns null when it gave none.
   Future<Secret?> fileHostToken(String address) async {
-    final (:worked, :event) = await ask(
+    final event = await answerTo(
       const CommandGenerateToken(service: _service),
       isDone: (event) => switch (event) {
         ObbyEventAuthToken(:final service, :final endpoint) =>
@@ -20,7 +20,7 @@ extension FileHostToken on Session {
       about: const ['TOKEN'],
     );
     return switch (event) {
-      ObbyEventAuthToken(:final token) when worked => Secret(token),
+      ObbyEventAuthToken(:final token) => Secret(token),
       _ => null,
     };
   }

@@ -46,7 +46,7 @@ void main() {
         ..load();
       await pumpEventQueue();
     });
-    expect(directory.hasFailed, isTrue);
+    expect(directory.failure, isNotNull);
     Future<void> list() => tester.runAsync(() async {
       session.send(const CommandJoin(channel: '#tea'));
       await pumpEventQueue();
@@ -54,7 +54,7 @@ void main() {
 
     await list();
     expect(directory.channels, hasLength(_channels.length));
-    expect(directory.hasFailed, isFalse);
+    expect(directory.failure, isNull);
     expect(typed, 0);
     await list();
     expect(typed, 1);
@@ -76,7 +76,8 @@ void main() {
       expect(directory.isLoading, isTrue);
       await pumpEventQueue();
     });
-    expect((directory.isLoading, directory.hasFailed), (false, true));
+    expect(directory.isLoading, isFalse);
+    expect(directory.failure, isNotNull);
     directory.dispose();
   });
 

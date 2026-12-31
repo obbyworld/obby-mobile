@@ -148,7 +148,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
       for (final MapEntry(key: fact, value: field) in facts) {
         // The page is of the old name, where the rest is still to be changed.
         if (fact == .name && _fields.any((it) => it.problem != null)) continue;
-        final (:worked, :event) = await fact.change(
+        final (:worked, :failure) = await fact.change(
           widget.session,
           widget.channel,
           field.typed,
@@ -158,7 +158,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
         if (worked) {
           field.known = field.typed;
         } else {
-          field.problem = failureText(event, l10n);
+          field.problem = failureText(failure, l10n);
         }
       }
       if (!mounted) return;
@@ -193,10 +193,8 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
       }
     }
     if (!mounted) return;
-    for (final MapEntry(key: mode, value: event) in refused.entries) {
-      _modes[mode]!.problem = event == null
-          ? l10n.channelSettingsUnchanged
-          : failureText(event, l10n);
+    for (final MapEntry(key: mode, value: failure) in refused.entries) {
+      _modes[mode]!.problem = failureText(failure, l10n);
     }
   }
 

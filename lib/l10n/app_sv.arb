@@ -586,7 +586,6 @@
   "moderationRanks": "Ändra rang",
   "moderationRanksTitle": "Rang för {nick} i {channel}",
   "moderationReason": "Anledning (valfritt)",
-  "moderationUnchanged": "Servern ändrade inte sin lista",
   "nickLoggedOut": "Du är inte inloggad",
   "nickNotRegistered": "{nick} är inte registrerat. Registrera det för att behålla det",
   "nickRegistered": "{nick} är registrerat. Logga in för att använda det",

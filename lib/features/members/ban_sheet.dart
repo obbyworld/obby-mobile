@@ -54,14 +54,14 @@ Future<void> showBanSheet(
         ? l10n.moderationMuted(who, where)
         : l10n.moderationBanned(who, where),
     onUndo: () async {
-      final (:worked, :event) = await session.changeMask(
+      final (:worked, failure: why) = await session.changeMask(
         channel,
         'b',
         mask,
         set: false,
       );
       if (worked || !messenger.mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(failureText(event, l10n))));
+      messenger.showSnackBar(SnackBar(content: Text(failureText(why, l10n))));
     },
   );
 }

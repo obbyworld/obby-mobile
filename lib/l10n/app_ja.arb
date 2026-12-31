@@ -586,7 +586,6 @@
   "moderationRanks": "ランクを変更",
   "moderationRanksTitle": "{channel} での {nick} のランク",
   "moderationReason": "理由(任意)",
-  "moderationUnchanged": "サーバーはリストを変更しませんでした",
   "nickLoggedOut": "ログインしていません",
   "nickNotRegistered": "{nick} は登録されていません。使い続けるには登録してください",
   "nickRegistered": "{nick} は登録済みです。使うにはログインしてください",

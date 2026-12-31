@@ -586,7 +586,6 @@
   "moderationRanks": "Cambiar rango",
   "moderationRanksTitle": "Rango de {nick} en {channel}",
   "moderationReason": "Motivo (opcional)",
-  "moderationUnchanged": "El servidor no cambió su lista",
   "nickLoggedOut": "No has iniciado sesión",
   "nickNotRegistered": "{nick} no está registrado. Regístralo para conservarlo",
   "nickRegistered": "{nick} está registrado. Inicia sesión para usarlo",

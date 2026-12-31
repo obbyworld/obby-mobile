@@ -153,7 +153,7 @@ void main() {
       ),
     );
     await press(tester, button('Ban user'));
-    expect(find.text('The server did not change its list'), findsOneWidget);
+    expect(find.text('The server did not change this'), findsOneWidget);
     expect(server.sent.whereType<CommandKick>(), isEmpty);
   });
 
