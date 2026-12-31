@@ -147,11 +147,12 @@ final class ChatSaver {
   });
 
   void addSend(CommandSend command) {
-    final CommandSend(:id, :target, :file) = command;
+    final CommandSend(:id, :target, :file, :encryptedOnly) = command;
     _sends[id] = target;
     final chat = _keyOf(target);
     final timeMs = DateTime.now().millisecondsSinceEpoch;
-    final isPrivate = !_mayKeep(target);
+    // The reader saw a lock, also when the encryption has ended since.
+    final isPrivate = encryptedOnly == true || !_mayKeep(target);
     _changeBoth(
       chat,
       (write) => write.addSend(
@@ -161,7 +162,7 @@ final class ChatSaver {
         isPrivate: isPrivate,
       ),
       // A file comes with the key it is encrypted with.
-      isKept: file == null && _isKept(target),
+      isKept: file == null && !isPrivate && _isKept(target),
     );
   }
 

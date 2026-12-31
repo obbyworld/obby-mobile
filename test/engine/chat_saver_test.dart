@@ -358,6 +358,21 @@ void main() {
     );
   });
 
+  test('a message that may only leave encrypted is private', () async {
+    final saver = newSaver()
+      ..addSend(
+        const CommandSend(
+          id: 1,
+          target: 'bob',
+          text: 'secret',
+          encryptedOnly: true,
+        ),
+      );
+    await saver.close();
+    expect((await memory.read.sends(bob)).single.isPrivate, isTrue);
+    expect(await disk.read.sends(bob), isEmpty);
+  });
+
   test('a message is confirmed wherever it waits', () async {
     final saver = newSaver()
       ..addSend(const CommandSend(id: 1, target: '#general', text: 'one'))

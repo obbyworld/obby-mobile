@@ -242,6 +242,35 @@ void main() {
     await soon(isOut);
   });
 
+  test('a text for the lock we still see is never sent openly', () async {
+    await connect();
+    await session.keys.until((keys) => keys == .ready);
+    void act(EncryptionAction action) =>
+        session.send(CommandEncryption(nick: 'bob', action: action));
+    act(const EncryptionActionStart());
+    await session.untilEncryption<EncryptionStateNegotiating>('bob');
+    act(const EncryptionActionEnd());
+    session.send(
+      CommandSend(
+        id: Session.newId(),
+        target: 'bob',
+        text: 'secret',
+        encryptedOnly: true,
+      ),
+    );
+    final history = await open(null, 'bob');
+    await soon(() => history.sends.singleOrNull?.failure != null);
+    final failed = history.sends.single;
+    expect(failed.isPrivate, isTrue);
+    await history.sendAgain(failed, mayBePlain: false);
+    // What left would be here by the time this answer is.
+    await session.say('bob', 'the end');
+    expect(
+      server.clients.last.heard.where((line) => line.contains('secret')),
+      isEmpty,
+    );
+  });
+
   test('nothing is sent again when the encryption ends just then', () async {
     await connect();
     await session.keys.until((keys) => keys == .ready);
