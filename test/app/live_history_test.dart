@@ -227,7 +227,7 @@ void main() {
     final app = tester.state<ObbyAppState>(find.byType(ObbyApp));
     await tester.until(() => app.startup?.connections != null);
     final session = app.startup!.connections!['one']!;
-    await tester.until(() => pages > 0 && session.isCaughtUp);
+    await tester.until(() => pages > 0 && session.isCaughtUp.value);
     await tester.until(
       () => !session.targets.value.any((it) => it.name == 'quentin'),
     );

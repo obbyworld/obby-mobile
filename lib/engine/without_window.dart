@@ -95,7 +95,7 @@ extension WithoutWindow on Session {
   /// Ends when all that we missed is here and saved, or some of it after
   /// [patience].
   Future<void> settle({Duration patience = const Duration(seconds: 10)}) async {
-    if (!isCaughtUp) {
+    if (!isCaughtUp.value) {
       await firstEvent(
         (event) => event is ObbyEventCaughtUp,
         after: () {},

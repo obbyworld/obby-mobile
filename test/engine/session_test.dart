@@ -144,7 +144,7 @@ void main() {
     hear(10, 'bob');
     await session.untilSaved('bob', (texts) => texts.isNotEmpty);
     await start();
-    await soon(() => session.isCaughtUp);
+    await soon(() => session.isCaughtUp.value);
     await session.finishSaving();
 
     endsAnswers = false;
@@ -152,7 +152,7 @@ void main() {
     await session.reopenChat('dave');
     hear(50, 'carol');
     await session.untilSaved('carol', (texts) => texts.isNotEmpty);
-    expect(session.isCaughtUp, isFalse);
+    expect(session.isCaughtUp.value, isFalse);
     await server.clients.last.hangUp();
     await soon(() => asked.length == 4);
     await start();
@@ -177,7 +177,7 @@ void main() {
     await session.untilRegistered();
     server.clients.single.say(':bob!u@h PRIVMSG ada :hi');
     await session.settle(patience: const Duration(milliseconds: 500));
-    expect(session.isCaughtUp, isFalse);
+    expect(session.isCaughtUp.value, isFalse);
     expect(await session.texts('bob'), ['hi']);
   });
 

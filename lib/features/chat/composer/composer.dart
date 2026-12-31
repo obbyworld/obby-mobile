@@ -236,6 +236,7 @@ class _ComposerState extends State<Composer> {
   late ValueListenable<TargetSummary?> _target = _session.targetOf(_chat);
   late final Listenable _changes = Listenable.merge([
     _session.state,
+    _session.isCaughtUp,
     _session.targets,
     _session.keys,
     _session.encryptionRequests,
@@ -756,7 +757,9 @@ class _ComposerState extends State<Composer> {
     if (!_isConnected) return .notConnected;
     if (!_session.isChannel(_chat)) return null;
     return switch (_target.value) {
-      null || TargetSummary(memberCount: 0) => .notInChannel,
+      // The server lets us back into our channels one by one.
+      null || TargetSummary(memberCount: 0) =>
+        _session.isCaughtUp.value ? .notInChannel : .notConnected,
       TargetSummary(:final mayWrite) => mayWrite ? null : .notWritable,
     };
   }

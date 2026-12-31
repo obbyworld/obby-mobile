@@ -568,6 +568,8 @@ void main() {
       final it = await ComposerFixture.start(tester);
       await it.show();
       expect(find.text('Message #garden'), findsOne);
+      await it.know(targets: [], isCaughtUp: false);
+      expect(find.text('Not connected'), findsOne);
       await it.know(targets: []);
       expect(find.text('You are no longer in this channel'), findsOne);
       await it.know(targets: [targetOf('#Garden', memberCount: 0)]);

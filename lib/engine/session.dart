@@ -301,8 +301,8 @@ final class Session {
   bool awaitsAnswer = false;
 
   /// Whether the server told us all that we missed before this connection.
-  bool get isCaughtUp => _isCaughtUp;
-  bool _isCaughtUp = false;
+  ValueListenable<bool> get isCaughtUp => _isCaughtUp;
+  final ValueNotifier<bool> _isCaughtUp = ValueNotifier(false);
 
   /// Turns the server on and connects now, with the settings as they are now.
   void connect() => _connect();
@@ -671,7 +671,7 @@ final class Session {
       case LinkChanged(:final problem, :final address, :final isSecure):
         _address = address;
         _isEncrypted = isSecure;
-        _isCaughtUp = false;
+        _isCaughtUp.value = false;
         _problem.value =
             problem ??
             switch (_problem.value) {
@@ -737,6 +737,7 @@ final class Session {
       target.dispose();
     }
     _problem.dispose();
+    _isCaughtUp.dispose();
     _isPasswordUnsaved.dispose();
     _clearings.dispose();
     _departures.dispose();
@@ -858,9 +859,9 @@ final class Session {
       case ObbyEventEventsLost():
         _markAllStale();
       case ObbyEventCaughtUp():
-        _isCaughtUp = true;
+        _isCaughtUp.value = true;
       case ObbyEventRegistered():
-        awaitsAnswer = _isCaughtUp = false;
+        awaitsAnswer = _isCaughtUp.value = false;
         _onLetIn();
         _state.markStale();
       case ObbyEventCapabilitiesAcknowledged() ||

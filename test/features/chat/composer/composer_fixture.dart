@@ -216,6 +216,7 @@ final class ComposerFixture {
     List<String> fileHosts = const [],
     String? tokenHost,
     String? account,
+    bool isCaughtUp = true,
   }) async {
     _state = ClientState(
       phase: phase,
@@ -263,7 +264,10 @@ final class ComposerFixture {
               : null,
         ),
       )
-      ..handle(KeysLoaded(_engine!));
+      ..handle(KeysLoaded(_engine!))
+      ..handle(
+        Happened(_engine!, [if (isCaughtUp) const ObbyEventCaughtUp(atMs: 1)]),
+      );
     await hearFromEngine();
   }
 
