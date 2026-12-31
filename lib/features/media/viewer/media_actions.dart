@@ -7,24 +7,32 @@ import 'package:obby_mobile/data/net/gate_failure.dart';
 import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/features/media/viewer/copy_picture.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/privacy/privacy_channel.dart';
 
-/// Copies, shares and saves the picture at [url] once it is here. Give it a key
-/// of the picture.
-class PictureActions extends StatefulWidget {
-  const new(this.url, {required this.name, required this.gate, super.key});
+/// Shares and saves the picture or video at [url] once it is here, and copies a
+/// picture. Give it a key of the file.
+class MediaActions extends StatefulWidget {
+  const new(
+    this.url, {
+    required this.name,
+    required this.gate,
+    required this.isPicture,
+    super.key,
+  });
 
   final TrustedUrl url;
 
   /// What its address calls the file.
   final String name;
   final Gate gate;
+  final bool isPicture;
 
   @override
-  State<PictureActions> createState() => _PictureActionsState();
+  State<MediaActions> createState() => _MediaActionsState();
 }
 
-class _PictureActionsState extends State<PictureActions> {
-  GatedFile? _picture;
+class _MediaActionsState extends State<MediaActions> {
+  GatedFile? _media;
   bool _isWaiting = true;
   bool _isBusy = false;
 
@@ -45,24 +53,26 @@ class _PictureActionsState extends State<PictureActions> {
       final file = await widget.gate
           .fetch(widget.url)
           .whenComplete(() => _isWaiting = false);
-      // One without a size is no picture this device can open.
-      if (mounted && file.size != null) setState(() => _picture = file);
+      // A picture without a size is none this device can open.
+      if (mounted && (file.size != null || !widget.isPicture)) {
+        setState(() => _media = file);
+      }
     } on GateException {
       return;
     }
   }
 
-  /// Gives the picture to [action], and says what came of it when [done] has a
+  /// Gives the file to [action], and says what came of it when [done] has a
   /// text for that.
   Future<void> _handOver(
-    Future<HandOver> Function(GatedFile picture) action, {
+    Future<HandOver> Function(GatedFile media) action, {
     required String failed,
     String? done,
   }) async {
     if (_isBusy) return;
     _isBusy = true;
     final noAccess = L10n.of(context).mediaNoPhotoAccess;
-    final note = switch (await action(_picture!)) {
+    final note = switch (await action(_media!)) {
       HandOver.done => done,
       HandOver.notAllowed => noAccess,
       HandOver.failed => failed,
@@ -76,7 +86,7 @@ class _PictureActionsState extends State<PictureActions> {
 
   void _save(L10n l10n) => unawaited(
     _handOver(
-      (picture) => savePicture(picture, widget.name),
+      (media) => saveToPhotos(media, widget.name),
       done: l10n.mediaSaved,
       failed: l10n.mediaNotSaved,
     ),
@@ -87,32 +97,34 @@ class _PictureActionsState extends State<PictureActions> {
     final from = box.localToGlobal(Offset.zero) & box.size;
     unawaited(
       _handOver(
-        (picture) => sharePicture(picture, widget.name, from: from),
+        (media) => shareFile(media, widget.name, from: from),
         failed: l10n.mediaFailed,
       ),
     );
   }
 
-  void _copy(L10n l10n) => unawaited(
-    _handOver(
+  Future<void> _copy(L10n l10n) async {
+    final isSaid = await confirmsCopies();
+    await _handOver(
       (picture) => copyPicture(picture, widget.gate.room),
-      done: l10n.messageCopied,
+      done: isSaid ? null : l10n.messageCopied,
       failed: l10n.mediaFailed,
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final isHere = _picture != null;
+    final isHere = _media != null;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          tooltip: l10n.messageCopy,
-          icon: const Icon(Icons.copy_rounded),
-          onPressed: isHere ? () => _copy(l10n) : null,
-        ),
+        if (widget.isPicture)
+          IconButton(
+            tooltip: l10n.messageCopy,
+            icon: const Icon(Icons.copy_rounded),
+            onPressed: isHere ? () => unawaited(_copy(l10n)) : null,
+          ),
         Builder(
           builder: (button) => IconButton(
             tooltip: l10n.mediaShare,

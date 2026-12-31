@@ -9,6 +9,7 @@ import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/app/shell/open_person.dart';
+import 'package:obby_mobile/app/shell/playing_strip.dart';
 import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
@@ -77,6 +78,7 @@ class _Chat extends StatelessWidget {
               ]),
               builder: (context, _) => _buildHeader(context, startup, session),
             ),
+            PlayingStrip(shell),
             if ((session, startup.news[session]) case (
               final session?,
               final news?,
@@ -112,7 +114,9 @@ class _Chat extends StatelessWidget {
     int clearings,
   ) {
     final id = session.fold(chat);
-    final media = news == null ? null : ChatMedia(news.media, id);
+    final media = news == null
+        ? null
+        : ChatMedia(news.media, context.read<Startup>().player, id);
     return ChatView(
       key: ValueKey((session, id, clearings)),
       session: session,
@@ -217,6 +221,7 @@ class _NoChat extends StatelessWidget {
                     isBouncer ? l10n.bouncerNetworks : l10n.browseFind,
                     icon: isBouncer ? Icons.hub_outlined : Icons.search_rounded,
                   ),
+                  PlayingStrip(shell),
                   Expanded(
                     child: switch ((session, news)) {
                       (final session?, final news?) when isBouncer =>

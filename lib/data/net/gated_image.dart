@@ -34,6 +34,10 @@ Future<ui.Codec> openPicture(
   Size? covering,
 }) async {
   final GatedFile(:file, :format, :size) = picture;
+  // Android decodes some formats before it tells us their size.
+  if (size != null && size.width * size.height > mostPixelsOf(format)) {
+    throw const GateException(GateFailure.tooLarge);
+  }
   final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
   try {
     final source = await room.run(

@@ -14,13 +14,17 @@ import 'package:obby_mobile/features/chat/reactions_bar.dart';
 import 'package:obby_mobile/features/chat/reply_quote.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
 import 'package:obby_mobile/features/media/message_media.dart';
+import 'package:obby_mobile/features/media/player/media_player.dart';
+import 'package:obby_mobile/features/media/player/player_controls.dart';
 import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/copy_button.dart';
 import 'package:obby_mobile/ui/message_text/message_text.dart';
 import 'package:obby_mobile/ui/message_text/open_link_dialog.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
+import '../../tool/demo/fake_players.dart';
 import '../../tool/leak_chat/canary.dart';
 import '../../tool/leak_chat/leak_chat.dart';
 import '../../tool/leak_chat/leak_messages.dart';
@@ -34,6 +38,8 @@ void main() {
   late Directory folder;
   late Gate gate;
   late NetworkWatch watch;
+  late FakePlayers players;
+  late MediaPlayer player;
   final opened = <Object?>[];
   var copies = 0;
   var readers = 0;
@@ -46,6 +52,8 @@ void main() {
       network: canary.network,
     );
     watch = NetworkWatch();
+    VideoPlayerPlatform.instance = players = FakePlayers();
+    player = MediaPlayer();
     opened.clear();
     copies = 0;
     readers = 0;
@@ -64,6 +72,8 @@ void main() {
   });
   tearDown(() async {
     watch.stop();
+    // The player of the system never gets an address.
+    expect(players.opened.where((it) => !it.isScheme('file')), isEmpty);
     gate.close();
     await canary.stop();
     await folder.delete(recursive: true);
@@ -157,6 +167,8 @@ void main() {
       for (final part in [ReplyQuote, PreviewCard, ReactionsBar, ChatPicture]) {
         final found = find.descendant(of: row, matching: find.byType(part));
         if (found.evaluate().isEmpty) continue;
+        await tester.ensureVisible(found.first);
+        await tester.pump();
         await tester.tap(found.first);
         await settle(tester);
         if (find.byType(PictureViewer).evaluate().isNotEmpty) {
@@ -167,6 +179,16 @@ void main() {
         if (find.byType(OpenLinkDialog).evaluate().isEmpty) continue;
         await tester.tap(find.text('Cancel'));
         await tester.pump(const Duration(milliseconds: 300));
+      }
+      final sounds = find.descendant(
+        of: row,
+        matching: find.byType(PlayButton),
+      );
+      for (var index = 0; index < sounds.evaluate().length; index++) {
+        await tester.ensureVisible(sounds.at(index));
+        await tester.pump();
+        await tester.tap(sounds.at(index));
+        await settle(tester);
       }
       for (final copy
           in find
@@ -218,7 +240,12 @@ void main() {
       final messages = leakMessages(originOf);
       await show(
         tester,
-        LeakChat(messages: messages, gate: gate, values: valuesWith(level)),
+        LeakChat(
+          messages: messages,
+          gate: gate,
+          values: valuesWith(level),
+          player: player,
+        ),
       );
       expect(await useChat(tester, messages), greaterThan(20));
       expect(copies, greaterThan(messages.length ~/ 2));
@@ -241,6 +268,7 @@ void main() {
         messages: messages,
         gate: gate,
         values: valuesWith(MediaLevel.trustedSources),
+        player: player,
       ),
     );
     // What leaves the screen stops loading, so the first ones get their time.
@@ -261,6 +289,7 @@ void main() {
         messages: messages,
         gate: gate,
         values: valuesWith(MediaLevel.trustedSources),
+        player: player,
       ),
     );
     await hearSomething(tester);
@@ -292,6 +321,7 @@ void main() {
         ],
         gate: gate,
         values: valuesWith(MediaLevel.trustedSources),
+        player: player,
       ),
     );
     bool hasPack() => folder
@@ -316,6 +346,7 @@ void main() {
           messages: messages,
           gate: gate,
           values: valuesWith(MediaLevel.external),
+          player: player,
         ),
       );
       await useChat(tester, messages);
@@ -323,7 +354,15 @@ void main() {
       expect(
         canary.lookups,
         containsAll([
-          for (final path in ['image', 'picture', 'avatar', 'emoji', 'preview'])
+          for (final path in const [
+            'image',
+            'picture',
+            'avatar',
+            'emoji',
+            'preview',
+            'video',
+            'audio',
+          ])
             '$path.canary.example',
         ]),
       );

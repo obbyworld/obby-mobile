@@ -5,19 +5,22 @@ import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/features/chat/chat_links.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
 import 'package:obby_mobile/features/media/message_media.dart';
+import 'package:obby_mobile/features/media/player/media_player.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
 
 /// What a chat needs of the media of its server.
 final class ChatMedia {
-  const new(this.media, this.chat);
+  const new(this.media, this.player, this.chat);
 
   final ServerMedia media;
+  final MediaPlayer player;
   final CaseFolded chat;
 
   Gate get _gate => media.gate;
@@ -40,16 +43,20 @@ final class ChatMedia {
         null => null,
       };
 
-  /// What a tap on a link can show in the chat. A picture that is there needs
+  /// What a tap on a link can show in the chat. What is there already needs
   /// nothing.
   VoidCallback? loaderAt(String address) => switch (ChatLink.parse(address)) {
     final WebLink link
-        when link.namesPicture && media.pictureAt(chat, link) == null =>
+        when link.namedKind != null && media.mediaAt(chat, link) == null =>
       media.loaderOf(chat, link),
     _ => null,
   };
 
-  void close() => media.close(chat);
+  void close() {
+    // The files of such a chat go with it.
+    if (!media.keepsHistory) player.leave(media.server, chat);
+    media.close(chat);
+  }
 
   Widget show(
     BuildContext context,
@@ -62,6 +69,7 @@ final class ChatMedia {
     message: message,
     parsed: parsed,
     media: media,
+    player: player,
     chat: chat,
     text: text,
     preview: preview,
@@ -71,10 +79,16 @@ final class ChatMedia {
   );
 
   /// Shows [opened] in full, between the other pictures of the chat.
-  void _view(BuildContext context, LinkedPicture opened, ChatScope scope) {
+  void _view(BuildContext context, LinkedMedia opened, ChatScope scope) {
     final pictures = [
       for (final message in scope.messages.value)
-        ...picturesOf(message, scope.parser.parse(message.text), media, chat),
+        for (final it in mediaIn(
+          message,
+          scope.parser.parse(message.text),
+          media,
+          chat,
+        ))
+          if (it.kind == MediaKind.image) it,
     ];
     final first = pictures.indexWhere(
       (it) =>
@@ -91,11 +105,11 @@ final class ChatMedia {
           changes: Listenable.merge([media, scope.messages]),
           allowed: (picture) => _isDeleted(picture.message, scope)
               ? null
-              : media.pictureAt(chat, picture.link),
+              : media.mediaAt(chat, picture.link),
           onLink: (context, picture) =>
               _ask(context, scope, picture.link, picture.text),
           onRetry: (context, picture, movedTo) {
-            final LinkedPicture(:link, :text) = picture;
+            final LinkedMedia(:link, :text) = picture;
             final load = media.loaderOf(chat, link, movedTo: movedTo);
             movedTo == null
                 ? load?.call()

@@ -9,7 +9,11 @@ import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
+import 'package:obby_mobile/features/media/player/mini_player.dart';
+import 'package:obby_mobile/features/media/player/sound_row.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
+import '../../tool/demo/fake_players.dart';
 import '../data/net/sample_files.dart';
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -70,6 +74,63 @@ void main() {
     expect(find.byType(SmallPicture), findsOne);
     expect(asked, unorderedEquals(['/a.png', '/pack.json', '/wave.png']));
     await tester.leave();
+  });
+
+  testWidgets('a sound goes on in another chat, and leads back', (
+    tester,
+  ) async {
+    final players = VideoPlayerPlatform.instance = FakePlayers();
+    final host = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => host.close(force: true));
+    host.listen((request) {
+      request.response.headers.removeAll(HttpHeaders.contentTypeHeader);
+      request.response.add(webmSound());
+      unawaited(request.response.close());
+    });
+    final files = 'http://127.0.0.1:${host.port}';
+    final tea = HistoryServer()..add(1);
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: (client, line) {
+        if (line.startsWith('USER')) {
+          client.say(':irc.test 005 maya draft/FILEHOST=$files :are supported');
+        }
+        return tea.answer(client, line);
+      },
+    );
+    final folders = await phoneOn(
+      server.port,
+      channels: ['#tea', '#cats'],
+      change: (values) =>
+          values.of(Setting.openChat, server: 'one').value = '#tea',
+    );
+    await tester.open(folders);
+    await tester.until(() => hasJoined(server, '#cats'));
+    server.clients.last.say(
+      '@msgid=p :bob!u@h PRIVMSG #tea :$files/voice-message-1.webm',
+    );
+    await tester.until(() => find.byType(SoundRow).evaluate().isNotEmpty);
+    await tester.tap(find.byTooltip('Play'));
+    await tester.until(() => players.isPlaying);
+    final strip = find.descendant(
+      of: find.byType(MiniPlayer),
+      matching: find.text('voice-message-1.webm'),
+    );
+    expect(strip, findsNothing);
+
+    await tester.tapText('cats');
+    await tester.until(() => strip.evaluate().isNotEmpty);
+    expect(find.byType(SoundRow), findsNothing);
+    expect(strip, findsOne);
+    expect(players.isPlaying, isTrue);
+
+    await tester.tap(strip);
+    await tester.until(() => find.byType(SoundRow).evaluate().isNotEmpty);
+    await tester.until(() => strip.evaluate().isEmpty);
+    expect(players.isPlaying, isTrue);
+    expect(players.opened, hasLength(1));
+    await tester.leave();
+    expect(players.alive, 0);
   });
 
   group('no picture stays behind', () {

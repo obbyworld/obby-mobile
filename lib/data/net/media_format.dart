@@ -15,6 +15,9 @@ enum MediaFormat {
   mp4(MediaKind.video),
   webm(MediaKind.video),
   ogg(MediaKind.audio),
+
+  /// We write these ourselves, and refuse one from a host.
+  caf(MediaKind.audio),
   m4a(MediaKind.audio),
   mp3(MediaKind.audio),
   aac(MediaKind.audio),
@@ -26,6 +29,14 @@ enum MediaFormat {
   new(this.kind);
 
   final MediaKind kind;
+
+  String get mimeType => switch (this) {
+    m4a => 'audio/mp4',
+    mp3 => 'audio/mpeg',
+    caf => 'audio/x-caf',
+    pdf || json => 'application/$name',
+    _ => '${kind.name}/$name',
+  };
 
   /// How many first bytes [detect] needs.
   static const headLength = 512;

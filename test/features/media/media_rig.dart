@@ -13,10 +13,14 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
+import 'package:obby_mobile/features/media/player/media_player.dart';
+import 'package:obby_mobile/features/media/player/mini_player.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
+import '../../../tool/demo/fake_players.dart';
 import '../../../tool/demo/messages.dart';
 import '../../../tool/leak_chat/canary.dart';
 
@@ -32,6 +36,7 @@ void testMedia(
   final rig = (await tester.runAsync(MediaRig.open))!;
   addTearDown(rig.close);
   await body(tester, rig);
+  rig.player.stop();
   await tester.pumpWidget(const SizedBox());
   rig.gate.close();
   await tester.runAsync(() => rig.values.file.save());
@@ -47,6 +52,7 @@ final class MediaRig {
     values = ValueStore.open(File('${_folder.path}/values.json'));
     values.of(Setting.fileHosts, server: 'net').value = [files];
     media = ServerMedia(values, gate, 'net');
+    VideoPlayerPlatform.instance = players;
     canary.answer = (request) async {
       final answer = answers[request.uri.path];
       if (answer == null) {
@@ -69,6 +75,13 @@ final class MediaRig {
   late final Gate gate;
   late final ValueStore values;
   late final ServerMedia media;
+  final MediaPlayer player = MediaPlayer();
+  final players = FakePlayers();
+
+  /// The messages the reader went to from the mini player.
+  final shown = <Playable>[];
+
+  late final chat = ChatMedia(media, player, '#general');
 
   /// What the chat that is shown last works with.
   late ChatScope scope;
@@ -99,6 +112,7 @@ final class MediaRig {
   Iterable<String> get requested => canary.requests.map((it) => it.path);
 
   Future<void> close() async {
+    player.dispose();
     media.dispose();
     await values.file.save();
     await canary.stop();
@@ -122,11 +136,7 @@ final class MediaRig {
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    scope = demoScope(
-      people: demoPeople,
-      media: ChatMedia(media, '#general'),
-      messages: messages,
-    );
+    scope = demoScope(people: demoPeople, media: chat, messages: messages);
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -137,18 +147,25 @@ final class MediaRig {
         builder: (context, child) =>
             Directionality(textDirection: direction, child: child!),
         home: Scaffold(
-          body: ListenableBuilder(
-            listenable: media,
-            builder: (_, _) => ListView(
-              children: [
-                for (final line in linesOf(
-                  demoSaved(messages),
-                  fold: scope.fold,
-                  hides: (_) => false,
-                ))
-                  ChatRow(line, scope: scope),
-              ],
-            ),
+          body: Column(
+            children: [
+              MiniPlayer(player, onShow: shown.add),
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: media,
+                  builder: (_, _) => ListView(
+                    children: [
+                      for (final line in linesOf(
+                        demoSaved(messages),
+                        fold: scope.fold,
+                        hides: (_) => false,
+                      ))
+                        ChatRow(line, scope: scope),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

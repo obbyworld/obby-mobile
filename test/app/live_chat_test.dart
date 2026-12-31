@@ -42,7 +42,7 @@ void main() {
     await tester.until(() => said('fresh').evaluate().isNotEmpty);
 
     var flings = 0;
-    while (find.textContaining('beginning').evaluate().isEmpty) {
+    while (said('beginning').evaluate().isEmpty) {
       expect(flings++, lessThan(60));
       await tester.fling(find.byType(ChatView), const Offset(0, 500), 4000);
       await tester.pump(const Duration(milliseconds: 100));

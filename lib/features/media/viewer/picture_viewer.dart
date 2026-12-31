@@ -8,15 +8,19 @@ import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/features/media/message_media.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
-import 'package:obby_mobile/features/media/viewer/picture_actions.dart';
+import 'package:obby_mobile/features/media/viewer/media_actions.dart';
 import 'package:obby_mobile/features/media/viewer/zoomable_picture.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/motion.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
+/// The name of what shows a picture or a video over the whole screen.
+const viewerRoute = 'viewer';
+
 Future<void> showPictureViewer(BuildContext context, PictureViewer viewer) =>
     Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder<void>(
+        settings: const RouteSettings(name: viewerRoute),
         fullscreenDialog: true,
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
@@ -37,23 +41,23 @@ class PictureViewer extends StatefulWidget {
     super.key,
   });
 
-  final List<LinkedPicture> pictures;
+  final List<LinkedMedia> pictures;
   final int first;
   final Gate gate;
 
   /// What may load now, or null once a picture is gone or not allowed any more.
   /// [changes] tells when that is something else.
-  final AllowedPicture? Function(LinkedPicture picture) allowed;
+  final AllowedMedia? Function(LinkedMedia picture) allowed;
   final Listenable changes;
 
   /// Asks what to do with the address of a picture.
-  final void Function(BuildContext context, LinkedPicture picture) onLink;
+  final void Function(BuildContext context, LinkedMedia picture) onLink;
 
   /// Loads a picture again that failed. The link is where its address
   /// leads now, when that is why.
   final void Function(
     BuildContext context,
-    LinkedPicture picture,
+    LinkedMedia picture,
     ChatLink? movedTo,
   )
   onRetry;
@@ -81,7 +85,7 @@ class _PictureViewerState extends State<PictureViewer>
   int _fingers = 0;
   Size? _screen;
 
-  LinkedPicture get _picture => widget.pictures[_index];
+  LinkedMedia get _picture => widget.pictures[_index];
 
   @override
   void initState() {
@@ -183,6 +187,7 @@ class _PictureViewerState extends State<PictureViewer>
                   backgroundColor: Colors.black.withValues(
                     alpha: (1 - _pull.value.abs() / 400).clamp(0, 1),
                   ),
+                  extendBody: true,
                   body: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -190,12 +195,22 @@ class _PictureViewerState extends State<PictureViewer>
                         offset: Offset(0, _pull.value),
                         child: pages,
                       ),
-                      _Bars(
-                        isShown: _areBarsShown && _pull.value == 0,
-                        top: _buildTop(context),
-                        bottom: _buildBottom(context),
+                      Align(
+                        alignment: Alignment.topCenter,
+                        child: _Bar(
+                          isShown: _areBarsShown && _pull.value == 0,
+                          child: SafeArea(
+                            bottom: false,
+                            child: _buildTop(context),
+                          ),
+                        ),
                       ),
                     ],
+                  ),
+                  // What we say about a button appears above this.
+                  bottomNavigationBar: _Bar(
+                    isShown: _areBarsShown && _pull.value == 0,
+                    child: SafeArea(top: false, child: _buildBottom(context)),
                   ),
                 ),
                 child: _buildPages(),
@@ -292,7 +307,7 @@ class _PictureViewerState extends State<PictureViewer>
   Widget _buildBottom(BuildContext context) {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    final LinkedPicture(:link, :message) = _picture;
+    final LinkedMedia(:link, :message) = _picture;
     final ChatMessage(:sender, :key) = message;
     final time = DateTime.fromMillisecondsSinceEpoch(key.timeMs);
     final day = MaterialLocalizations.of(context).formatMediumDate(time);
@@ -327,17 +342,19 @@ class _PictureViewerState extends State<PictureViewer>
           onPressed: () => widget.onLink(context, _picture),
         ),
         if (widget.allowed(_picture) case (:final url, :final tries))
-          PictureActions(
+          MediaActions(
             url,
             key: ValueKey((_index, url, tries)),
-            name: link is WebLink ? link.fileName : '',
+            name: link.fileName,
             gate: widget.gate,
+            isPicture: true,
           ),
       ],
     );
     final isLargeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
     return isLargeText
         ? Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [caption, buttons],
           )
@@ -350,13 +367,12 @@ class _PictureViewerState extends State<PictureViewer>
   }
 }
 
-/// What can be done, over the edges of the picture.
-class _Bars extends StatelessWidget {
-  const new({required this.isShown, required this.top, required this.bottom});
+/// What can be done, over an edge of the picture.
+class _Bar extends StatelessWidget {
+  const new({required this.isShown, required this.child});
 
   final bool isShown;
-  final Widget top;
-  final Widget bottom;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -366,19 +382,7 @@ class _Bars extends StatelessWidget {
       child: AnimatedOpacity(
         opacity: isShown ? 1 : 0,
         duration: Duration(milliseconds: reducesMotion(context) ? 0 : 150),
-        child: Column(
-          children: [
-            ColoredBox(
-              color: Colors.black87,
-              child: SafeArea(bottom: false, child: top),
-            ),
-            const Spacer(),
-            ColoredBox(
-              color: Colors.black87,
-              child: SafeArea(top: false, child: bottom),
-            ),
-          ],
-        ),
+        child: ColoredBox(color: Colors.black87, child: child),
       ),
     ),
   );

@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' show Size;
 
@@ -16,6 +17,8 @@ import 'package:obby_mobile/data/net/gate_failure.dart';
 import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/data/net/media_format.dart';
+import 'package:obby_mobile/data/net/network_guard.dart';
+import 'package:obby_mobile/data/net/webm_sound.dart';
 
 part 'decision.dart';
 part 'fetcher.dart';

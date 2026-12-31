@@ -5,6 +5,9 @@ const int _mostMediaBytes = 50 * _megabyte;
 const int _mostGrantedBytes = 500 * _megabyte;
 const _mostRememberedFailures = 500;
 
+/// Browsers stop a recording long before this size.
+const int _mostRecordedBytes = 20 * _megabyte;
+
 /// How long a fetch may take at each step.
 final class GateTimes {
   const new({
@@ -101,6 +104,12 @@ final class Gate {
   void leave(TrustedUrl url) {
     final running = _running[url._key];
     if (running?.url == url && !url.isGranted) running!.leave();
+  }
+
+  /// The reader does not want [url] any more.
+  void cancel(TrustedUrl url) {
+    final running = _running[url._key];
+    if (running?.url == url) running!.stop(GateFailure.cancelled);
   }
 
   /// The reader tapped [url] again.
@@ -300,11 +309,12 @@ final class Gate {
       Size? size;
       if (format.kind == MediaKind.image || format.kind == MediaKind.data) {
         final bytes = await part.readAsBytes();
-        if (!isWithinLimits(bytes, format)) {
-          throw const GateException(GateFailure.tooLarge);
-        }
+        final isFine = isWithinLimits(bytes, format);
+        const refused = GateException(GateFailure.tooLarge);
         size = switch (format) {
-          MediaFormat.json => null,
+          MediaFormat.json => isFine ? null : throw refused,
+          // One that is too large to show can still be saved.
+          _ when !isFine => claimedSizeOf(bytes) ?? (throw refused),
           // Android decodes these before it tells us their size.
           MediaFormat.avif || MediaFormat.heic => await room.run(
             format,
@@ -314,11 +324,36 @@ final class Gate {
           _ => await pictureSizeOf(bytes),
         };
       }
-      return await _cache.keep(part, url._key, format, size: size);
+      final isMoved = format == MediaFormat.webm && await _moveSound(part);
+      return await _cache.keep(
+        part,
+        url._key,
+        isMoved ? _soundFormat : format,
+        size: size,
+      );
     } finally {
       unawaited(content.cancel());
       if (part != null && part.existsSync()) await part.delete();
     }
+  }
+
+  static final MediaFormat _soundFormat = Platform.isIOS || Platform.isMacOS
+      ? MediaFormat.caf
+      : MediaFormat.ogg;
+
+  /// Browsers record sound as WebM. Apple's players refuse that, and Android's
+  /// cannot seek in it, so we move the sound to a file they can play.
+  static Future<bool> _moveSound(File part) async {
+    if (await part.length() > _mostRecordedBytes) return false;
+    return await Isolate.run(() {
+      installNetworkGuard();
+      final sound = opusIn(part.readAsBytesSync());
+      if (sound == null) return false;
+      part.writeAsBytesSync(
+        _soundFormat == MediaFormat.caf ? sound.toCaf() : sound.toOgg(),
+      );
+      return true;
+    });
   }
 
   Future<bool> _next(_Transfer transfer, StreamIterator<List<int>> content) =>
@@ -349,7 +384,7 @@ final class Gate {
       throw const GateException(GateFailure.wrongType);
     }
     if (response.contentLength > _mostBytes(url, format)) {
-      throw const GateException(GateFailure.tooLarge);
+      throw GateException(GateFailure.tooLarge, bytes: response.contentLength);
     }
     return format;
   }

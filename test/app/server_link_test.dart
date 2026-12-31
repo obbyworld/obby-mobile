@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
 import 'package:obby_mobile/features/servers/server_form.dart';
 
 import '../engine/engine_fixture.dart';
@@ -60,6 +61,24 @@ void main() {
           find.byType(ServerForm).evaluate().length == 1 &&
           fieldText(tester, 'Server Host') == 'two.example.org',
     );
+    await tester.leave();
+  });
+
+  testWidgets('a link closes what covers the whole screen', (tester) async {
+    final links = StreamController<String>();
+    await tester.open(newFolders(), links: links.stream);
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: viewerRoute),
+            builder: (_) => const Text('a picture'),
+          ),
+        );
+    await tester.until(() => find.text('a picture').evaluate().isNotEmpty);
+    links.add('ircs://one.example.org');
+    await tester.until(() => find.byType(ServerForm).evaluate().isNotEmpty);
+    await tester.until(() => find.text('a picture').evaluate().isEmpty);
     await tester.leave();
   });
 

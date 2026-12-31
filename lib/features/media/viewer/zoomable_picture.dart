@@ -146,11 +146,12 @@ class _ZoomablePictureState extends State<ZoomablePicture>
       spacing: 12,
       children: [
         Text(whyNoPicture(error, l10n), textAlign: TextAlign.center),
-        OutlinedButton(
-          onPressed: () =>
-              widget.onRetry(error is GateException ? error.movedTo : null),
-          child: Text(l10n.chatTryAgain),
-        ),
+        if (widget.gate.sizeOf(widget.url) == null)
+          OutlinedButton(
+            onPressed: () =>
+                widget.onRetry(error is GateException ? error.movedTo : null),
+            child: Text(l10n.chatTryAgain),
+          ),
       ],
     );
   }

@@ -127,6 +127,19 @@ void main() {
       await expectLater(load(image()), refused);
     });
 
+    test('without a look at what the file says', () async {
+      final opened = openPicture(
+        GatedFile(
+          File('${folder.path}/none'),
+          MediaFormat.heic,
+          size: const Size(6000, 4000),
+        ),
+        room: DecodingRoom(),
+        longestSide: 50,
+      );
+      await expectLater(opened, refused);
+    });
+
     for (final (name, bytes, isShown) in [
       ('over 40 megapixels', gif(8000, 5001), false),
       ('moving over 4 megapixels', gif(2000, 2001, frames: 2), false),

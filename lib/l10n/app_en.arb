@@ -401,7 +401,7 @@
   },
   "joinWrongKey": "Wrong key, try again",
   "linkHasLogin": "Contains a username",
-  "linkLoad": "Show image",
+  "linkLoad": "Show in chat",
   "linkLookalike": "Lookalike letters",
   "linkNotEncrypted": "Not encrypted",
   "linkOpen": "Open Link",
@@ -426,9 +426,23 @@
   "loginRequired": "This server needs an account. Log in to connect",
   "loginServerNotVerified": "Sign-in stopped, since the server could not prove who it is",
   "loginServerPasswordWrong": "Check the server password and enter it again",
+  "mediaCannotPlay": "This device cannot play this file",
   "mediaClose": "Close viewer",
+  "mediaExitFullScreen": "Exit full screen",
   "mediaExpired": "This image has expired",
   "mediaFailed": "That did not work. Try again",
+  "mediaFileExpired": "This file has expired",
+  "mediaFileNotLoaded": "Could not load this file",
+  "mediaFileTooLarge": "This file is too large",
+  "mediaFullScreen": "Watch full screen",
+  "mediaLoadLarge": "Load {size} MB",
+  "@mediaLoadLarge": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
   "mediaMore": "{count, plural, one {Show 1 more item} other {Show {count} more items}}",
   "@mediaMore": {
     "placeholders": {
@@ -440,7 +454,10 @@
   "mediaNext": "Next image",
   "mediaNoPhotoAccess": "Allow access to your photos in settings to save images",
   "mediaNotLoaded": "Could not load this image",
-  "mediaNotSaved": "Could not save this image",
+  "mediaNotSaved": "Could not save this file",
+  "mediaOpenElsewhere": "Open in another app",
+  "mediaPause": "Pause",
+  "mediaPlay": "Play",
   "mediaPosition": "Image {index} of {count}",
   "@mediaPosition": {
     "placeholders": {
@@ -455,8 +472,12 @@
   "mediaPrevious": "Previous image",
   "mediaSave": "Save",
   "mediaSaved": "Saved",
+  "mediaSeek": "Seek",
   "mediaShare": "Share",
+  "mediaSound": "Audio",
+  "mediaStop": "Stop",
   "mediaTooLarge": "This image is too large to show",
+  "mediaVideo": "Video",
   "membersAdmin": "Admin",
   "membersClearSearch": "Clear search",
   "membersHalfop": "Halfop",

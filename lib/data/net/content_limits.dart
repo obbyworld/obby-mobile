@@ -13,8 +13,10 @@ const _deepestJson = 32;
 bool isWithinLimits(Uint8List bytes, MediaFormat format) => switch (format) {
   MediaFormat.json => _isShallowJson(bytes),
   // Android decodes these before it tells us their size.
-  MediaFormat.avif ||
-  MediaFormat.heic => _isSmallIsoImage(bytes, mostPixelsOf(format)),
+  MediaFormat.avif || MediaFormat.heic => switch (claimedSizeOf(bytes)) {
+    Size(:final width, :final height) => width * height <= mostPixelsOf(format),
+    null => false,
+  },
   _ => true,
 };
 
@@ -34,8 +36,9 @@ Future<Size?> pictureSizeOf(Uint8List bytes) async {
   }
 }
 
-/// AVIF and HEIC list the size of each part in an `ispe` box, inside `meta`.
-bool _isSmallIsoImage(Uint8List bytes, int mostPixels) {
+/// How large an AVIF or HEIC image says it is, or null when that makes no
+/// sense. Each part has its size in an `ispe` box, inside `meta`.
+Size? claimedSizeOf(Uint8List bytes) {
   const ispe = 0x69737065;
   var width = 0;
   var height = 0;
@@ -48,10 +51,11 @@ bool _isSmallIsoImage(Uint8List bytes, int mostPixels) {
     }
   }
   return width > 0 &&
-      height > 0 &&
-      width <= _longestSide &&
-      height <= _longestSide &&
-      width * height <= mostPixels;
+          height > 0 &&
+          width <= _longestSide &&
+          height <= _longestSide
+      ? Size(width.toDouble(), height.toDouble())
+      : null;
 }
 
 /// The outer boxes of [type]. The pixels sit in another one, which is most of

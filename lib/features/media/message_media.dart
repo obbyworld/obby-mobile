@@ -1,7 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
+import 'package:obby_mobile/data/net/media_format.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
+import 'package:obby_mobile/features/media/player/full_screen_video.dart';
+import 'package:obby_mobile/features/media/player/media_player.dart';
+import 'package:obby_mobile/features/media/player/player_sight.dart';
+import 'package:obby_mobile/features/media/player/sound_row.dart';
+import 'package:obby_mobile/features/media/player/video_box.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
@@ -10,52 +18,53 @@ import 'package:obby_mobile/ui/theme/obby_theme.dart';
 const _gap = 4.0;
 const _mostTiles = 4;
 
-/// A picture that a message links to.
-typedef LinkedPicture = ({
-  ChatLink link,
+/// A picture, a sound or a video that a message links to.
+typedef LinkedMedia = ({
+  WebLink link,
+
+  /// What it is as far as the message says.
+  MediaKind kind,
   String text,
-  AllowedPicture allowed,
+  AllowedMedia allowed,
   ChatMessage message,
 });
 
-/// The pictures of [message] that may load in [chat], each address once.
-List<LinkedPicture> picturesOf(
+/// What [message] shows or plays in [chat], each address once.
+List<LinkedMedia> mediaIn(
   ChatMessage message,
   ParsedMessage parsed,
   ServerMedia media,
   CaseFolded chat,
 ) {
   if (message.encryption != null || message.redacted != null) return const [];
-  final pictures = <String, LinkedPicture>{};
+  final found = <String, LinkedMedia>{};
   for (final MapEntry(key: target, value: text) in parsed.links.entries) {
-    final link = _pictureLinkOf(target);
-    final allowed = link == null ? null : media.pictureAt(chat, link);
+    final link = ChatLink.parse(target.value);
+    if (link is! WebLink) continue;
+    final kind =
+        link.namedKind ??
+        (target.kind == TargetKind.picture ? MediaKind.image : null);
+    final allowed = kind == null ? null : media.mediaAt(chat, link);
     if (allowed == null) continue;
-    pictures[link!.address] ??= (
+    found[link.address] ??= (
       link: link,
+      kind: kind!,
       text: text,
       allowed: allowed,
       message: message,
     );
   }
-  return [...pictures.values];
+  return [...found.values];
 }
 
-ChatLink? _pictureLinkOf(PieceTarget target) =>
-    switch (ChatLink.parse(target.value)) {
-      final WebLink link
-          when target.kind == TargetKind.picture || link.namesPicture =>
-        link,
-      _ => null,
-    };
-
-/// A message with the pictures it links to below its [text], or in place of it
-/// when it says nothing else.
+/// A message with what it links to below its [text], or in place of it when it
+/// says nothing else.
 class MessageMedia extends StatelessWidget {
   const new({
     required this.message,
     required this.parsed,
     required this.media,
+    required this.player,
     required this.chat,
     required this.text,
     required this.preview,
@@ -67,25 +76,30 @@ class MessageMedia extends StatelessWidget {
   final ChatMessage message;
   final ParsedMessage parsed;
   final ServerMedia media;
+  final MediaPlayer player;
   final CaseFolded chat;
   final Widget text;
 
   /// What the server found at the first link.
   final Widget? preview;
-  final ValueChanged<LinkedPicture> onOpen;
+  final ValueChanged<LinkedMedia> onOpen;
 
-  /// Asks what to do with a link, and loads the picture there when the reader
+  /// Asks what to do with a link, and loads what is there when the reader
   /// picks that.
   final void Function(ChatLink link, String text, VoidCallback? onLoad) onLink;
 
   @override
   Widget build(BuildContext context) {
-    final pictures = picturesOf(message, parsed, media, chat);
+    final found = mediaIn(message, parsed, media, chat);
+    final pictures = [
+      for (final it in found)
+        if (it.kind == MediaKind.image) it,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: _gap,
       children: [
-        if (!_areAllOf(pictures)) text,
+        if (!_areAllOf(found)) text,
         if (pictures case [final picture])
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -93,7 +107,13 @@ class MessageMedia extends StatelessWidget {
           )
         else if (pictures.isNotEmpty)
           _buildTiles(context, pictures),
-        if (!pictures.any((it) => it.link.address == _previewed)) ?preview,
+        for (final it in found)
+          if (it.kind != MediaKind.image)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _buildPlayer(context, it),
+            ),
+        if (!found.any((it) => it.link.address == _previewed)) ?preview,
       ],
     );
   }
@@ -103,10 +123,10 @@ class MessageMedia extends StatelessWidget {
     null => null,
   };
 
-  /// Whether [pictures] show all that the message says.
-  bool _areAllOf(List<LinkedPicture> pictures) {
+  /// Whether [found] is all that the message says.
+  bool _areAllOf(List<LinkedMedia> found) {
     if (message.kind is MessageKindCtcp || !parsed.isOnlyLinks) return false;
-    final shown = {for (final picture in pictures) picture.link.address};
+    final shown = {for (final it in found) it.link.address};
     return parsed.links.entries.every((entry) {
       final MapEntry(key: target, value: text) = entry;
       return shown.contains(ChatLink.parse(target.value)?.address) &&
@@ -115,7 +135,7 @@ class MessageMedia extends StatelessWidget {
     });
   }
 
-  Widget _buildTiles(BuildContext context, List<LinkedPicture> pictures) {
+  Widget _buildTiles(BuildContext context, List<LinkedMedia> pictures) {
     final more = pictures.length - _mostTiles;
     return Wrap(
       spacing: _gap,
@@ -135,8 +155,67 @@ class MessageMedia extends StatelessWidget {
     );
   }
 
-  Widget _build(LinkedPicture picture, PictureShape shape) {
-    final LinkedPicture(:link, :allowed, :text) = picture;
+  Playable _playableOf(LinkedMedia it) =>
+      Playable(it, gate: media.gate, server: media.server, chat: chat);
+
+  Widget _buildPlayer(BuildContext context, LinkedMedia it) {
+    final playable = _playableOf(it);
+    final LinkedMedia(:link, :text, :allowed) = it;
+    void play() => unawaited(player.play(playable));
+    final again = (
+      play: play,
+      loadLarge: allowed.url.isGranted
+          ? null
+          : () {
+              media.loaderOf(chat, link)?.call();
+              if (media.mediaAt(chat, link) case final allowed?) {
+                final large = (
+                  link: link,
+                  kind: it.kind,
+                  text: text,
+                  allowed: allowed,
+                  message: message,
+                );
+                unawaited(player.play(_playableOf(large)));
+              }
+            },
+      askAboutLink: (ChatLink? movedTo) {
+        final load = media.loaderOf(chat, link, movedTo: movedTo);
+        onLink(
+          movedTo ?? link,
+          text,
+          load == null
+              ? null
+              : () {
+                  player.stop();
+                  load();
+                },
+        );
+      },
+    );
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        final state = player.stateOf(playable);
+        final view = playable.isVideo
+            ? VideoBox(
+                playable,
+                state,
+                player: player,
+                again: again,
+                onFullScreen: () =>
+                    unawaited(showFullScreenVideo(context, player)),
+              )
+            : SoundRow(playable, state, player: player, again: again);
+        return state == null
+            ? view
+            : PlayerSight(playable, player: player, child: view);
+      },
+    );
+  }
+
+  Widget _build(LinkedMedia picture, PictureShape shape) {
+    final LinkedMedia(:link, :allowed, :text) = picture;
     return ChatPicture(
       // One that failed starts over when the reader asks again.
       key: ValueKey((link.address, allowed.tries)),
@@ -144,6 +223,7 @@ class MessageMedia extends StatelessWidget {
       gate: media.gate,
       shape: shape,
       text: text,
+      name: link.fileName,
       onOpen: () => onOpen(picture),
       onFailed: (movedTo) => onLink(
         movedTo ?? link,
