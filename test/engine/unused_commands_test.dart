@@ -17,8 +17,6 @@ const _unused = {
   'CommandSendVoiceSignal',
   'CommandRequestCallOffer',
   'CommandSetPersistence',
-  'CommandEncryption',
-  'CommandResetEncryptionIdentity',
   'CommandQuit',
   'CommandSetHighlights',
   'CommandSetIgnored',
