@@ -116,6 +116,12 @@ final class Session {
     (channel) => _read(_membersOf(channel)),
     areLarge: true,
   );
+
+  /// By the channel and the nick, with a space between them.
+  late final LiveValues<MemberDetails?> _details = LiveValues(null, (both) {
+    final [channel, nick] = both.split(' ');
+    return _read(_detailsOf(channel, nick));
+  });
   late final LiveValues<Person?> _people = LiveValues(null, (nick) async {
     final person = await _read(_personOf(nick));
     if (person?.host case final host?) _hosts[nick] = host;
@@ -384,6 +390,21 @@ final class Session {
   ValueListenable<List<Member>> membersOf(String channel) =>
       _members[fold(channel)];
 
+  /// Somebody in a channel and what we may do with them there, or null.
+  ValueListenable<MemberDetails?> detailsOf(String channel, String nick) =>
+      _details[fold('$channel $nick')];
+
+  /// Everyone in a channel right now.
+  Future<List<Member>> readMembers(String channel) async =>
+      await _read(_membersOf(channel)) ?? const [];
+
+  /// What the engine knows of a channel right now. [targetOf] follows with the
+  /// next frame.
+  Future<TargetSummary?> readTarget(String name) async {
+    final targets = await _read(_targetsOf);
+    return targets?.where((it) => fold(it.name) == fold(name)).firstOrNull;
+  }
+
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
 
@@ -400,6 +421,17 @@ final class Session {
       IgnoreList(_values.of(Setting.ignoreList).value, fold: fold);
 
   CaseFolded fold(String name) => foldName(_values, server, name);
+
+  /// Whether [mask] is about this person. An address that we do not know only
+  /// matches a mask for all of them.
+  bool matches(String mask, String nick, {String? username, String? host}) =>
+      ObbyClient.matchesMask(
+        mask,
+        nick,
+        username: username,
+        host: host,
+        casemapping: _of(Setting.casemapping).value,
+      );
 
   bool isChannel(String name) =>
       name.isNotEmpty && _of(Setting.channelPrefixes).value.contains(name[0]);
@@ -574,6 +606,7 @@ final class Session {
     _clearings.dispose();
     _departures.dispose();
     _members.dispose();
+    _details.dispose();
     _people.dispose();
     unawaited(_events.close());
     unawaited(_changes.close());
@@ -675,6 +708,7 @@ final class Session {
         _extendPolicy();
       case ObbyEventIsupportToken(:final token, :final value):
         _keepNameRule(token, value);
+        _details.markAllStale();
         _state.markStale();
         _targets.markStale();
       case ObbyEventAccount(:final update):
@@ -760,14 +794,17 @@ final class Session {
         _members.markStale(fold(channel));
         _targets.markStale();
       case ModelChangeMemberChanged(:final channel, :final member):
+        _details.markAllStale();
         _members.markStale(fold(channel));
         _people.markStale(fold(member.person.nick));
         _targets.markStale();
       case ModelChangeMemberLeft(:final channel, :final nick):
+        _details.markAllStale();
         _members.markStale(fold(channel));
         _people.markStale(fold(nick));
         _targets.markStale();
       case ModelChangeMembersReset(:final channel):
+        _details.markAllStale();
         _members.markStale(fold(channel));
         _people.markAllStale();
         _targets.markStale();
@@ -777,6 +814,7 @@ final class Session {
         _members.markAllStale();
         _onPersonChanged(fold(target));
       case ModelChangeNickChanged(:final from, :final to):
+        _details.markAllStale();
         _members.markAllStale();
         renameChat(_values, _drafts, server, from, to, fold: fold);
         _onPersonChanged(fold(from));
@@ -786,6 +824,7 @@ final class Session {
         _moveChannelKey(fold(from), fold(to));
         _targets.markStale();
       case ModelChangeOurModesChanged():
+        _details.markAllStale();
         _state.markStale();
         _targets.markStale();
       case ModelChangeMessageEdited() || ModelChangeWhoisReceived():
@@ -828,6 +867,7 @@ final class Session {
   void _markAllStale() {
     _people.markAllStale();
     _members.markAllStale();
+    _details.markAllStale();
     _state.markStale();
     _targets.markStale();
   }
@@ -1027,6 +1067,11 @@ final class Session {
   static String? _safetyNumberOf(ObbyClient client) => client.safetyNumber;
   static List<Member> Function(ObbyClient) _membersOf(String channel) =>
       (client) => client.members(channel);
+  static MemberDetails? Function(ObbyClient) _detailsOf(
+    String channel,
+    String nick,
+  ) =>
+      (client) => client.member(channel, nick);
   static Person? Function(ObbyClient) _personOf(String nick) =>
       (client) => client.person(nick);
 }

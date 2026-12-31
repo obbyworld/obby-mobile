@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_client/obby_client.dart' show ObbyClient;
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -190,6 +193,26 @@ Future<Server> weatherBot(WidgetTester tester) => serverWith(
 
 typedef Server = ({Session session, void Function(ModelChange change) change});
 
+/// An engine where we are maya, with [people] in #tea.
+ObbyClient engineWith(List<Member> people, Map<String, String> isupport) {
+  final client = ObbyClient(const Config(nick: 'maya'));
+  addTearDown(client.close);
+  final tokens = [
+    for (final MapEntry(:key, :value) in isupport.entries) '$key=$value',
+  ];
+  final lines = [
+    ':irc.test 001 maya :Welcome',
+    ':irc.test 005 maya ${tokens.join(' ')} :ok',
+    ':maya!u@h JOIN #tea',
+    for (final Member(:person, :prefixes) in people)
+      ':irc.test 353 maya = #tea :$prefixes${person.nick}',
+    ':irc.test 366 maya #tea :End',
+  ];
+  return client
+    ..handleConnected(0, 0, secure: true)
+    ..handleBytes(utf8.encode('${lines.join('\r\n')}\r\n'), 0, 0);
+}
+
 /// A server whose engine knows only [people], all in one channel. [onSend] says
 /// what happens after a command.
 Future<Server> serverWith(
@@ -199,12 +222,14 @@ Future<Server> serverWith(
   List<String> caps = const ['draft/metadata-2'],
   String? account,
   List<NamedMode> offeredModes = const [],
+  ExtendedBans extendedBans = const ExtendedBans(),
   Person? person,
   List<TargetSummary> targets = const [],
   List<Bot> bots = const [],
   List<ObbyEvent> Function(Command command)? onSend,
 }) async {
   final changes = <ModelChange>[];
+  late final engine = engineWith(people, isupport);
   final (_, session) = (await tester.runAsync(
     () => connectedSession(
       tester,
@@ -212,10 +237,12 @@ Future<Server> serverWith(
       caps: [for (final name in caps) Capability(name: name)],
       account: account,
       offeredModes: offeredModes,
+      extendedBans: extendedBans,
       bots: bots,
       onRead: (call) => switch (call) {
         Read<List<Member>>() => people,
         Read<Person>() => person,
+        Read<MemberDetails>() => call.read(engine),
         Read<List<TargetSummary>>() => targets,
         _ => null,
       },

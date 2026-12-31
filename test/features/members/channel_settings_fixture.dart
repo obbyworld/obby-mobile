@@ -39,6 +39,7 @@ final class TeaRoom {
   static Future<TeaRoom> start(
     WidgetTester tester, {
     String rank = '@',
+    Allowed maySetTopic = .yes,
     bool isNamed = true,
     Map<String, String?> modes = const {'n': null, 't': null},
     List<String> caps = const ['draft/metadata-2', 'draft/channel-rename'],
@@ -48,6 +49,8 @@ final class TeaRoom {
       TargetSummary.fromJson({
         ...savedTarget('#tea').toJson(),
         'topic': 'Week one',
+        'may_change_modes': (rank == '@' ? Allowed.yes : Allowed.no).name,
+        'may_set_topic': maySetTopic.name,
         'modes': modes,
         'channel_metadata': {'display-name': 'Tea room'},
       }),
@@ -60,7 +63,7 @@ final class TeaRoom {
       ],
       targets: targets,
       caps: caps,
-      isupport: {...unrealIsupport, 'MODES': '12', ...isupport},
+      isupport: {'PREFIX': '(qaohv)~&@%+', 'MODES': '12', ...isupport},
       offeredModes: isNamed ? namedModes : const [],
     );
     final room = TeaRoom._(server, targets);
@@ -85,9 +88,6 @@ final class TeaRoom {
       'named_modes': {..._targets.single.namedModes, if (isSet) name: null}
         ..removeWhere((key, _) => key == name && !isSet),
     }),
-    CommandRequestModes() => [
-      refused('329', ['maya', '#Tea', '1767000000']),
-    ],
     CommandListMasks(:final mode) => [
       ObbyEventMasksListed(
         channel: '#Tea',

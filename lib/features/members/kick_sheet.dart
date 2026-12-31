@@ -33,21 +33,15 @@ Future<Answer> kick(
   String channel,
   String nick,
   String reason,
-) => session.ask(
-  CommandKick(
+) => session.confirm(
+  channel,
+  (id) => CommandKick(
+    id: id,
     channel: channel,
     nick: nick,
     reason: reason.trim().isEmpty ? null : reason.trim(),
   ),
-  isDone: (event) => switch (event) {
-    ObbyEventModelChanged(
-      change: ModelChangeMemberLeft(channel: final left, nick: final who),
-    ) =>
-      session.fold(left) == session.fold(channel) &&
-          session.fold(who) == session.fold(nick),
-    _ => false,
-  },
-  about: [channel, nick, 'KICK'],
+  about: [nick],
 );
 
 class _KickForm extends StatefulWidget {

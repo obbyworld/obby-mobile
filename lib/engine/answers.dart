@@ -9,10 +9,8 @@ import 'package:obby_mobile/engine/session.dart';
 /// or the engine said against it, or null when nothing came in time.
 typedef Answer = ({bool worked, ObbyEvent? event});
 
-final _error = RegExp(r'^([45]\d\d|69[67]|97[24])$');
+final _error = RegExp(r'^([45]\d\d|696|97[24])$');
 
-/// The engine does not say which command an event answers, so whoever asks has
-/// to know the answer when it comes.
 extension Answers on Session {
   /// The first event after [after] that passes [test], or null when none came
   /// in time.
@@ -37,8 +35,8 @@ extension Answers on Session {
     return event;
   }
 
-  /// Waits for what [isDone] knows, or for an error that names one of [about]:
-  /// the channel, the person or the command.
+  /// Sends a command that has no id. Waits for what [isDone] knows, or for an
+  /// error that names one of [about]: the channel, the person or the command.
   Future<Answer> ask(
     Command command, {
     required bool Function(ObbyEvent event) isDone,
@@ -52,6 +50,41 @@ extension Answers on Session {
     return (worked: event != null && isDone(event), event: event);
   }
 
+  /// Sends the command that [make] gives an id, and waits for how it ended. A
+  /// server that does not say so can only name [channel] or one of [about] in
+  /// an error.
+  Future<Answer> confirm(
+    String channel,
+    Command Function(int? id) make, {
+    List<String> about = const [],
+  }) async {
+    if (!state.value.confirmsCommands) {
+      send(make(null));
+      // A server answers in order, so a refusal comes before the modes.
+      return await ask(
+        CommandRequestModes(channel: channel),
+        isDone: (event) => switch (event) {
+          ObbyEventModelChanged(
+            change: ModelChangeChannelModesChanged(channel: final name),
+          ) =>
+            fold(name) == fold(channel),
+          _ => false,
+        },
+        about: [channel, ...about, 'KICK', 'INVITE', 'TOPIC', 'MODE'],
+      );
+    }
+    final id = Session.newId();
+    final event = await firstEvent(
+      (event) => switch (event) {
+        ObbyEventSendConfirmed(id: final ended) ||
+        ObbyEventSendFailed(id: final ended) => ended == id,
+        _ => false,
+      },
+      after: () => send(make(id)),
+    );
+    return (worked: event is ObbyEventSendConfirmed, event: event);
+  }
+
   /// Asks for a list of a channel, such as `b` for its bans.
   Future<Answer> listMasks(String channel, String list) => ask(
     CommandListMasks(channel: channel, mode: list),
@@ -63,117 +96,62 @@ extension Answers on Session {
     about: [channel, 'MODE'],
   );
 
-  /// Puts [mask] on a list of a channel, such as `b` for its bans, or takes it
-  /// off. A server can leave it out without a word, so only the list itself
-  /// says that it worked.
+  /// Puts [mask] on a list of a channel, or takes it off.
   Future<Answer> changeMask(
     String channel,
     String list,
     String mask, {
     required bool set,
-  }) async {
-    ObbyEvent? refusal;
-    final listed = await firstEvent(
-      (event) {
-        if (event case ObbyEventMasksListed(channel: final name, :final mode)) {
-          return mode == list && fold(name) == fold(channel);
-        }
-        if (!_isRefusal(event, [channel, 'MODE'])) return false;
-        // The list was refused as well.
-        if (refusal != null) return true;
-        refusal = event;
-        return false;
-      },
-      after: () => this
-        ..send(
-          CommandSetMode(
-            target: channel,
-            modes: '${set ? '+' : '-'}$list',
-            args: [mask],
-          ),
-        )
-        ..send(CommandListMasks(channel: channel, mode: list)),
-      patience: _patience,
-    );
-    if (listed is! ObbyEventMasksListed) {
-      return (worked: false, event: refusal);
-    }
-    final isListed = listed.masks.any((it) => fold(it.mask) == fold(mask));
-    return isListed == set
-        ? (worked: true, event: listed)
-        : (worked: false, event: refusal ?? listed);
-  }
+  }) => confirm(
+    channel,
+    (id) => CommandSetMode(
+      id: id,
+      target: channel,
+      modes: '${set ? '+' : '-'}$list',
+      args: [mask],
+    ),
+  );
 
   /// Gives the modes of a channel the texts in [wanted], as
   /// [ModeText.textIn] reads them. What the server left as it was comes back,
-  /// with the reason if it gave one. A server can refuse a mode it has set, so
-  /// again only the channel itself says what worked.
+  /// with the reason if it gave one. A server can refuse one of several modes
+  /// in a line, so only the channel itself says which of them worked.
   Future<Map<NamedMode, ObbyEvent?>> changeModes(
     String channel,
     Map<NamedMode, String> wanted,
   ) async {
-    Map<NamedMode, String> read(
-      Map<String, String?> modes,
-      Map<String, String?> namedModes,
-    ) => {for (final mode in wanted.keys) mode: mode.textIn(modes, namedModes)};
-    final target = targetOf(channel).value;
-    final before = read(target?.modes ?? const {}, target?.namedModes ?? {});
-    var now = before;
-    final refusals = <ObbyEvent>[];
-    await firstEvent(
-      (event) {
-        switch (event) {
-          case ObbyEventModelChanged(
-                change: ModelChangeChannelModesChanged(
-                  channel: final name,
-                  :final modes,
-                  :final namedModes,
-                ),
-              )
-              when fold(name) == fold(channel):
-            now = read(modes, namedModes);
-          // It comes after all modes of the channel.
-          case ObbyEventRawLine(
-            message: RawMessage(command: '329', params: [_, final name, ...]),
-          ):
-            return fold(name) == fold(channel);
-          case ObbyEventCommandRefused():
-            refusals.add(event);
-            return true;
-          case _
-              when _isRefusal(event, [
-                channel,
-                'MODE',
-                for (final mode in wanted.keys) ?mode.letter,
-              ]):
-            refusals.add(event);
-          case _:
-        }
-        return false;
-      },
-      after: () {
-        _modeCommands(channel, wanted, before).forEach(send);
-        send(CommandRequestModes(channel: channel));
-      },
-      patience: _patience,
-    );
+    Map<NamedMode, String> textsOf(TargetSummary? target) => {
+      for (final mode in wanted.keys)
+        mode: mode.textIn(
+          target?.modes ?? const {},
+          target?.namedModes ?? const {},
+        ),
+    };
+    final before = textsOf(targetOf(channel).value);
+    final changes = _modeCommands(channel, wanted, before);
+    final answers = [
+      for (final (:modes, :make) in changes)
+        await confirm(
+          channel,
+          make,
+          about: [for (final mode in modes) ?mode.letter],
+        ),
+    ];
+    final now = textsOf(await readTarget(channel));
     return {
-      for (final MapEntry(key: mode, value: text) in wanted.entries)
-        // A server can spell a value in another way.
-        if (now[mode] != text && (text.isEmpty || now[mode] == before[mode]))
-          mode:
-              refusals.where((it) => _names(it, mode.letter)).firstOrNull ??
-              refusals
-                  .where(
-                    (it) => !wanted.keys.any((it2) => _names(it, it2.letter)),
-                  )
-                  .firstOrNull,
+      for (final (index, (:modes, make: _)) in changes.indexed)
+        for (final mode in modes)
+          // A server can spell a value in another way.
+          if (now[mode] != wanted[mode] &&
+              (wanted[mode]!.isEmpty || now[mode] == before[mode]))
+            mode: answers[index].worked ? null : answers[index].event,
     };
   }
 
   /// As few lines as the server takes, since everybody in the channel sees
   /// each.
-  List<Command> _modeCommands(
+  List<({Iterable<NamedMode> modes, Command Function(int? id) make})>
+  _modeCommands(
     String channel,
     Map<NamedMode, String> wanted,
     Map<NamedMode, String> before,
@@ -190,27 +168,32 @@ extension Answers on Session {
     return [
       for (final MapEntry(key: mode, value: text) in wanted.entries)
         if (mode.letter == null)
-          CommandSetNamedMode(
-            channel: channel,
-            name: mode.name,
-            set: text.isNotEmpty,
-            value: valueOf(mode),
+          (
+            modes: [mode],
+            make: (id) => CommandSetNamedMode(
+              id: id,
+              channel: channel,
+              name: mode.name,
+              set: text.isNotEmpty,
+              value: valueOf(mode),
+            ),
           ),
       for (final some
           in wanted.keys.where((it) => it.letter != null).slices(most))
-        CommandSetMode(
-          target: channel,
-          modes: [
-            for (final mode in some)
-              '${wanted[mode]!.isEmpty ? '-' : '+'}${mode.letter}',
-          ].join(),
-          args: [for (final mode in some) ?valueOf(mode)],
+        (
+          modes: some,
+          make: (id) => CommandSetMode(
+            id: id,
+            target: channel,
+            modes: [
+              for (final mode in some)
+                '${wanted[mode]!.isEmpty ? '-' : '+'}${mode.letter}',
+            ].join(),
+            args: [for (final mode in some) ?valueOf(mode)],
+          ),
         ),
     ];
   }
-
-  static bool _names(ObbyEvent event, String? letter) =>
-      event is ObbyEventRawLine && event.message.params.contains(letter);
 
   bool _isRefusal(ObbyEvent event, List<String> about) => switch (event) {
     // Our nick comes first, and the text for people last.

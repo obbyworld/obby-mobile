@@ -995,7 +995,6 @@
     }
   },
   "moderationReason": "Reason (optional)",
-  "moderationUnchanged": "The server did not change its list",
   "nickLoggedOut": "You are not logged in",
   "nickNotRegistered": "{nick} is not registered. Register it to keep it",
   "@nickNotRegistered": {

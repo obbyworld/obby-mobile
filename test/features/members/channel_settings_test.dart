@@ -3,12 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/channel_modes.dart';
 import 'package:obby_mobile/features/members/channel_settings/channel_settings_page.dart';
-import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
 
 import 'channel_settings_fixture.dart';
 import 'members_fixture.dart';
 import 'moderation_fixture.dart';
-import 'people.dart';
 
 void main() {
   Future<void> open(WidgetTester tester, TeaRoom room) async {
@@ -56,13 +54,14 @@ void main() {
     await press(tester, find.text('10 seconds'));
     await press(tester, find.byTooltip('Save'));
     expect(room.server.takeSent(), [
-      const CommandSetMode(
-        target: '#tea',
-        modes: '-k+l+f+i-t',
-        args: ['old', '20', '[1t#d]:10'],
-      ).toJson(),
-      const CommandRequestModes(channel: '#tea').toJson(),
-      const CommandSetTopic(channel: '#tea', topic: 'Week two').toJson(),
+      sentAs(
+        const CommandSetMode(
+          target: '#tea',
+          modes: '-k+l+f+i-t',
+          args: ['old', '20', '[1t#d]:10'],
+        ),
+      ),
+      sentAs(const CommandSetTopic(channel: '#tea', topic: 'Week two')),
     ]);
     expect(page, findsNothing);
   });
@@ -172,7 +171,7 @@ void main() {
   testWidgets('without a rank there is only what everybody may do', (
     tester,
   ) async {
-    final room = await TeaRoom.start(tester, rank: '+');
+    final room = await TeaRoom.start(tester, rank: '+', maySetTopic: .no);
     room.lists['b'] = [const ListedMask(mask: '*!*@bad.example')];
     await open(tester, room);
     expect(find.byType(TextField), findsNothing);
@@ -185,10 +184,27 @@ void main() {
     );
   });
 
+  testWidgets('offers the topic when it is not sure, and says who refused', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester, rank: '', maySetTopic: .unknown);
+    final answer = room.server.answers;
+    room.server.answers = (command) => [
+      if (command is CommandSetTopic)
+        refused('482', ['maya', '#Tea', 'Not an operator'])
+      else
+        ...answer(command),
+    ];
+    await open(tester, room);
+    await tester.enterText(field('Topic'), 'Mine');
+    await press(tester, find.byTooltip('Save'));
+    expect(find.text('The server refused: Not an operator'), findsOneWidget);
+  });
+
   testWidgets('everybody may change a topic that is not protected', (
     tester,
   ) async {
-    final room = await TeaRoom.start(tester, rank: '', modes: {'n': null});
+    final room = await TeaRoom.start(tester, rank: '');
     await open(tester, room);
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(field('Topic'), 'Mine');
@@ -250,23 +266,6 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,
     );
-  });
-
-  test('masks are completed and matched as servers do', () {
-    expect(wholeMask('ada'), 'ada!*@*');
-    expect(wholeMask('*@host'), '*!*@host');
-    expect(wholeMask('ada!u'), 'ada!u@*');
-    expect(wholeMask('10.0.0.*'), '*!*@10.0.0.*');
-    expect(wholeMask('2001:db8::1'), '*!*@2001:db8::1');
-    expect(wholeMask('~account:ada'), '~account:ada');
-    expect(wholeMask('m:ada!*@*'), 'm:ada!*@*');
-    expect(reachOf('m:ada!*@*', teaRoom), null);
-    expect(reachOf('A?A!*@*', teaRoom)!.hits, ['ada']);
-    final unknown = [
-      member(Person.fromJson({'nick': 'eve'})),
-    ];
-    expect(reachOf('*!*@bad.example', unknown)!.isSure, false);
-    expect(reachOf('zoe!*@*', unknown)!.isSure, true);
   });
 
   testWidgets('without named modes only the common letters have names', (

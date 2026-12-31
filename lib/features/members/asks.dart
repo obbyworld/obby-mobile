@@ -36,6 +36,15 @@ String failureText(ObbyEvent? event, L10n l10n) => switch (event) {
   ObbyEventServerReply(:final text) => l10n.accountRefused(shownName(text)),
   ObbyEventCommandRefused(:final reason) => refusalText(reason, l10n),
   ObbyEventLineRefused() => l10n.accountInvalid,
-  ObbyEventMasksListed() => l10n.moderationUnchanged,
+  ObbyEventSendFailed(:final reason) => _sendFailureText(reason, l10n),
   _ => l10n.accountNoAnswer,
+};
+
+String _sendFailureText(SendFailure reason, L10n l10n) => switch (reason) {
+  SendFailureRefused(:final text) => l10n.accountRefused(shownName(text)),
+  SendFailureMissingCapability() => l10n.accountNotOffered,
+  SendFailureDisconnected() => l10n.channelsNotConnected,
+  SendFailureUnanswered() => l10n.accountNoAnswer,
+  SendFailureTooLong() => l10n.profileTooLong,
+  SendFailureInvalid() || SendFailureWithheld() => l10n.accountInvalid,
 };

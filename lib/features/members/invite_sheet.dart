@@ -28,7 +28,8 @@ void showInviteSheet(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _InviteForm(session, channel),
+        if (session.targetOf(channel).value?.mayInvite != .no)
+          _InviteForm(session, channel),
         if (address != null || offersInviteLinks(session.state.value))
           InviteLinks(session, channel, address: address),
       ],
@@ -96,14 +97,10 @@ class _InviteFormState extends State<_InviteForm> with SheetForm, Asks {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = L10n.of(context);
     final isInvited = await attempt(
-      () => session.ask(
-        CommandInvite(nick: nick, channel: channel),
-        isDone: (event) => switch (event) {
-          ObbyEventInvited(channel: final where, nick: final who) =>
-            _isHere(where) && session.fold(who) == session.fold(nick),
-          _ => false,
-        },
-        about: [channel, nick, 'INVITE'],
+      () => session.confirm(
+        channel,
+        (id) => CommandInvite(id: id, nick: nick, channel: channel),
+        about: [nick],
       ),
     );
     if (!isInvited || !mounted) return;

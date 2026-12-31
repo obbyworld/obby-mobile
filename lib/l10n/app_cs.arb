@@ -529,7 +529,6 @@
   "moderationRanks": "Změnit hodnost",
   "moderationRanksTitle": "Hodnost {nick} v {channel}",
   "moderationReason": "Důvod (nepovinný)",
-  "moderationUnchanged": "Server svůj seznam nezměnil",
   "nickLoggedOut": "Nejste přihlášeni",
   "nickNotRegistered": "{nick} není registrována. Zaregistrujte ji, abyste si ji ponechali",
   "nickRegistered": "{nick} je registrována. Pro její použití se přihlaste",

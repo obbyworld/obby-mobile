@@ -61,10 +61,8 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final server = await ScriptedServer.start(
       answer: (client, line) {
-        if (line == 'MODE #tea b' || line == 'MODE #tea +b') {
-          client
-            ..say(':irc.test 367 maya #tea bob!*@*')
-            ..say(':irc.test 368 maya #tea :End');
+        if (line.startsWith('MODE #tea +b ')) {
+          client.say(':maya!u@h $line');
           return true;
         }
         if (!line.startsWith('WHOIS ')) return false;
@@ -334,6 +332,20 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Kick user'));
     await tester.untilShown('The server refused: Unknown command');
     expect(server.clients.single.heard, contains('KICK #tea bob'));
+    await tester.leave();
+  });
+
+  testWidgets('offers what the server may refuse to one of its operators', (
+    tester,
+  ) async {
+    final server = await open(tester, const Size(1280, 800));
+    await tester.until(() => isShown(bob));
+    server.clients.single.say(':maya MODE maya :+o');
+    await tester.longPress(bob);
+    await tester.tapText('Kick user');
+    await tester.untilShown('Kick bob from #tea');
+    await tester.tap(find.widgetWithText(FilledButton, 'Kick user'));
+    await tester.untilShown('The server refused: Unknown command');
     await tester.leave();
   });
 

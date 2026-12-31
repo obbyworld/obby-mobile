@@ -529,7 +529,6 @@
   "moderationRanks": "Cambia grado",
   "moderationRanksTitle": "Grado di {nick} in {channel}",
   "moderationReason": "Motivo (facoltativo)",
-  "moderationUnchanged": "Il server non ha modificato la sua lista",
   "nickLoggedOut": "Non hai effettuato l’accesso",
   "nickNotRegistered": "{nick} non è registrato. Registralo per conservarlo",
   "nickRegistered": "{nick} è registrato. Accedi per usarlo",

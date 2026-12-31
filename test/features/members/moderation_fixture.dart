@@ -8,11 +8,11 @@ import 'package:obby_mobile/engine/session.dart';
 import 'members_fixture.dart';
 import 'people.dart';
 
-const unrealIsupport = {
-  'PREFIX': '(qaohv)~&@%+',
-  'EXTBAN': '~,acfijmnpqrtACFGMOST',
-  'ACCOUNTEXTBAN': 'account,a',
-};
+const unrealBans = ExtendedBans(
+  timed: '~time:',
+  mute: '~quiet:',
+  account: '~account:',
+);
 
 /// A channel where we are maya, an op, and two people share an address.
 final List<Member> teaRoom = [
@@ -33,12 +33,6 @@ ObbyEvent refused(String code, List<String> params) => ObbyEventRawLine(
   message: RawMessage(tags: const [], command: code, params: params),
 );
 
-ObbyEvent banned(List<String> masks) => ObbyEventMasksListed(
-  channel: '#Tea',
-  mode: 'b',
-  masks: [for (final mask in masks) ListedMask(mask: mask)],
-);
-
 ObbyEvent changed(ModelChange change) => ObbyEventModelChanged(change: change);
 
 /// A server that notes what we send. [answers] can change while it runs.
@@ -48,7 +42,7 @@ final class Moderated {
   static Future<Moderated> start(
     WidgetTester tester, {
     List<Member>? people,
-    Map<String, String> isupport = unrealIsupport,
+    Map<String, String> isupport = const {'PREFIX': '(qaohv)~&@%+'},
     List<TargetSummary> targets = const [],
     List<String> caps = const ['draft/metadata-2'],
     String? account,
@@ -63,9 +57,10 @@ final class Moderated {
       caps: caps,
       account: account,
       offeredModes: offeredModes,
+      extendedBans: unrealBans,
       onSend: (command) {
         all.sent.add(command);
-        return all.answers(command);
+        return _ended(command, all.answers(command));
       },
     )).session;
     // The app reads who is here as soon as somebody opens the menu.
@@ -75,12 +70,33 @@ final class Moderated {
     return all;
   }
 
+  /// The engine ends each command that has an id, and takes the refusal.
+  static List<ObbyEvent> _ended(Command command, List<ObbyEvent> answers) {
+    final id = command.toJson()['id'] as int?;
+    if (id == null || command is CommandSend) return answers;
+    final refusal = answers.whereType<ObbyEventRawLine>().firstOrNull?.message;
+    return [
+      ...answers.where((it) => it is! ObbyEventRawLine),
+      if (refusal == null)
+        ObbyEventSendConfirmed(id: id)
+      else
+        ObbyEventSendFailed(
+          id: id,
+          reason: SendFailureRefused(
+            code: refusal.command,
+            text: refusal.params.last,
+          ),
+        ),
+    ];
+  }
+
   late final Session session;
   final List<Command> sent = [];
   List<ObbyEvent> Function(Command command) answers = (_) => const [];
 
+  /// Without the ids, which differ each time.
   List<Map<String, Object?>> takeSent() {
-    final all = [for (final command in sent) command.toJson()];
+    final all = [for (final command in sent) sentAs(command)];
     sent.clear();
     return all;
   }
@@ -113,3 +129,8 @@ Future<void> openSheet(
   await tester.tap(find.text('open'));
   await settle(tester);
 }
+
+Map<String, Object?> sentAs(Command command) => {
+  ...command.toJson(),
+  'id': null,
+};

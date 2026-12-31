@@ -50,6 +50,7 @@ Future<void> openProfile(
       child: PersonProfile(
         session: server.session,
         nick: nick,
+        channel: null,
         pictures: (_, _, fallback) => fallback,
         actionsFor: (nick) => [
           RowAction(

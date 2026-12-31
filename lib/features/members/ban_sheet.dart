@@ -8,7 +8,6 @@ import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/members/asks.dart';
 import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
 import 'package:obby_mobile/features/members/kick_sheet.dart';
-import 'package:obby_mobile/features/members/rights.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/undo_bar.dart';
 import 'package:obby_mobile/ui/sheets/form_fields.dart';
@@ -30,9 +29,11 @@ Future<void> showBanSheet(
   // What opened the sheet can go away while it is open.
   final app = Navigator.of(context, rootNavigator: true).context;
   final (who, where) = (shownName(nick), shownName(channel));
+  final members = await session.readMembers(channel);
+  if (!app.mounted) return;
   String? banned;
   await showObbySheet<void>(
-    context,
+    app,
     title: isSilence
         ? l10n.moderationMuteTitle(who, where)
         : l10n.moderationBanTitle(who, where),
@@ -40,6 +41,7 @@ Future<void> showBanSheet(
       session,
       channel,
       nick,
+      members: members,
       isSilence: isSilence,
       onBanned: (mask) => banned = mask,
     ),
@@ -72,6 +74,7 @@ class _BanForm extends StatefulWidget {
     this.session,
     this.channel,
     this.nick, {
+    required this.members,
     required this.isSilence,
     required this.onBanned,
   });
@@ -79,6 +82,9 @@ class _BanForm extends StatefulWidget {
   final Session session;
   final String channel;
   final String nick;
+
+  /// Everyone in the channel.
+  final List<Member> members;
   final bool isSilence;
   final ValueChanged<String> onBanned;
 
@@ -88,19 +94,13 @@ class _BanForm extends StatefulWidget {
 
 class _BanFormState extends State<_BanForm> with SheetForm, Asks {
   final _reason = TextEditingController();
-  late final List<Member> _members = widget.session
-      .membersOf(widget.channel)
-      .value;
-  late final Person? _person = memberIn(
-    _members,
-    widget.nick,
-    widget.session.fold,
-  )?.person;
+  late final Person? _person = widget.members
+      .where((it) => _isThem(it.person))
+      .firstOrNull
+      ?.person;
   late String? _account = _person?.account;
   late String? _host = _person?.host;
-  late final Map<String, String?> _isupport =
-      widget.session.state.value.isupport;
-  late final BanKinds _kinds = .of(_isupport);
+  late final ExtendedBans _bans = widget.session.state.value.extendedBans;
 
   /// The first that follows them best and hits nobody else here.
   late Reach _reach = const [Reach.account, Reach.address].firstWhere(
@@ -114,7 +114,7 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
   late bool _kicks = !widget.isSilence;
 
   Map<Reach, String> get _masks =>
-      masksOf(widget.nick, account: _account, host: _host, isupport: _isupport);
+      masksOf(widget.nick, account: _account, host: _host, bans: _bans);
 
   @override
   void initState() {
@@ -152,15 +152,13 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
     }
   }
 
+  bool _isThem(Person person) =>
+      widget.session.fold(person.nick) == widget.session.fold(widget.nick);
+
   /// Whether an address of somebody here is not known.
   bool _mayHitMore(Reach reach) =>
       reach == .address &&
-      _members.any(
-        (it) =>
-            it.person.host == null &&
-            widget.session.fold(it.person.nick) !=
-                widget.session.fold(widget.nick),
-      );
+      widget.members.any((it) => it.person.host == null && !_isThem(it.person));
 
   /// Who else in the channel a ban hits.
   List<String> _othersHit(Reach reach) {
@@ -168,8 +166,8 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
     bool isSame(String? one, String? other) =>
         one != null && other != null && fold(one) == fold(other);
     return [
-      for (final Member(:person) in _members)
-        if (!isSame(person.nick, widget.nick) &&
+      for (final Member(:person) in widget.members)
+        if (!_isThem(person) &&
             switch (reach) {
               .address => isSame(person.host, _host),
               .account => isSame(person.account, _account),
@@ -179,8 +177,9 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
     ];
   }
 
-  String _spell(Reach reach) => _kinds.spell(
+  String _spell(Reach reach) => spellBan(
     _masks[reach]!,
+    _bans,
     isSilence: widget.isSilence,
     minutes: _minutes,
   );
@@ -238,7 +237,7 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
             ],
           ),
         ),
-        if (_kinds.isTimed)
+        if (_bans.timed != null)
           Wrap(
             spacing: 8,
             children: [

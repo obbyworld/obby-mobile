@@ -529,7 +529,6 @@
   "moderationRanks": "Mudar cargo",
   "moderationRanksTitle": "Cargo de {nick} em {channel}",
   "moderationReason": "Motivo (opcional)",
-  "moderationUnchanged": "O servidor não alterou a lista",
   "nickLoggedOut": "Não tem sessão iniciada",
   "nickNotRegistered": "{nick} não está registrado. Registre-o para mantê-lo",
   "nickRegistered": "{nick} está registrado. Entre para usá-lo",

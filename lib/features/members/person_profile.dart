@@ -25,6 +25,7 @@ class PersonProfile extends StatefulWidget {
   const new({
     required this.session,
     required this.nick,
+    required this.channel,
     required this.pictures,
     required this.actionsFor,
     required this.onChannel,
@@ -35,6 +36,9 @@ class PersonProfile extends StatefulWidget {
 
   final Session session;
   final String nick;
+
+  /// Where [actionsFor] and [runnerOf] act, or null.
+  final String? channel;
   final AvatarBuilder pictures;
   final List<RowAction> Function(String nick) actionsFor;
   final ValueChanged<String> onChannel;
@@ -155,7 +159,13 @@ class _PersonProfileState extends State<PersonProfile> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_person, _session.state, _session.targets]),
+    listenable: Listenable.merge([
+      _person,
+      _session.state,
+      _session.targets,
+      if (widget.channel case final channel?)
+        _session.detailsOf(channel, _nick),
+    ]),
     builder: (context, _) => _buildAll(context),
   );
 
