@@ -77,7 +77,10 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     frame: (child) => Consumer<Startup>(
       builder: (_, startup, _) => CallFrame(
         startup.calls,
-        onOpen: () => _router.push('/call'),
+        onOpen: () {
+          // Two taps can come before the page is there.
+          if (_router.state.path != '/call') unawaited(_router.push('/call'));
+        },
         child: child,
       ),
     ),

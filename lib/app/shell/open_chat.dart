@@ -15,6 +15,7 @@ import 'package:obby_mobile/app/shell/server_link.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/channels/channel_browser.dart';

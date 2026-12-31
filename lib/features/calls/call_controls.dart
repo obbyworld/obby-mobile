@@ -44,14 +44,7 @@ class CallControls extends StatelessWidget {
         children: [
           for (final button in [
             if (sound case final sound?) MicrophoneButton(sound),
-            if (picture case final picture?)
-              _TrackButton(
-                picture,
-                source: .camera,
-                label: l10n.callsCamera,
-                icon: Icons.videocam_rounded,
-                offIcon: Icons.videocam_off_rounded,
-              ),
+            if (picture case final picture?) CameraButton(picture),
             _RoundButton(
               label: isHandUp ? l10n.callsLowerHand : l10n.callsRaiseHand,
               icon: Icons.back_hand_rounded,
@@ -89,6 +82,21 @@ class MicrophoneButton extends StatelessWidget {
     label: L10n.of(context).callsMicrophone,
     icon: Icons.mic_rounded,
     offIcon: Icons.mic_off_rounded,
+  );
+}
+
+class CameraButton extends StatelessWidget {
+  const new(this.picture, {super.key});
+
+  final OwnTrack picture;
+
+  @override
+  Widget build(BuildContext context) => _TrackButton(
+    picture,
+    source: .camera,
+    label: L10n.of(context).callsCamera,
+    icon: Icons.videocam_rounded,
+    offIcon: Icons.videocam_off_rounded,
   );
 }
 

@@ -56,7 +56,11 @@ class _CallBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([call.phase, call.isPublisher]),
+    listenable: Listenable.merge([
+      call.phase,
+      call.isPublisher,
+      call.picture.now,
+    ]),
     builder: (context, _) {
       final l10n = L10n.of(context);
       final channel = shownName(call.channel);
@@ -74,6 +78,7 @@ class _CallBar extends StatelessWidget {
       final text = Theme.of(context).textTheme;
       final colors = ObbyColors.of(context);
       return Row(
+        spacing: 4,
         children: [
           Expanded(
             child: Semantics(
@@ -104,11 +109,11 @@ class _CallBar extends StatelessWidget {
               ),
             ),
           ),
-          if (call.isPublisher.value)
-            SizedBox.square(
-              dimension: kMinInteractiveDimension,
-              child: MicrophoneButton(call.sound),
-            ),
+          for (final button in [
+            if (call.picture.wish == .camera) CameraButton(call.picture),
+            if (call.isPublisher.value) MicrophoneButton(call.sound),
+          ])
+            SizedBox.square(dimension: kMinInteractiveDimension, child: button),
           IconButton(
             tooltip: l10n.callsLeave,
             color: colors.danger,

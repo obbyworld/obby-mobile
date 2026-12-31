@@ -5,11 +5,6 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
 
-String nameOfServer(ValueStore values, String server) {
-  final name = values.of(Setting.serverName, server: server).value;
-  return name.isEmpty ? values.of(Setting.host, server: server).value : name;
-}
-
 /// The session of a server, and those of its networks when it is a bouncer.
 /// They come and go together.
 List<Session> sessionsWith(Startup startup, String server) => [

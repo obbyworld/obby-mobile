@@ -56,6 +56,11 @@ NetworkKey? guestBefore(ValueStore values, String server) {
   return login.isEmpty || isStillGuest ? null : guest;
 }
 
+String nameOfServer(ValueStore values, String server) {
+  final name = values.of(Setting.serverName, server: server).value;
+  return name.isEmpty ? values.of(Setting.host, server: server).value : name;
+}
+
 String addressOf({
   required String host,
   required int port,

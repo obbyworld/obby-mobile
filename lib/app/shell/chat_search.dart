@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
-import 'package:obby_mobile/app/saved_server.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
 import 'package:obby_mobile/app/startup.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/search/search_pane.dart';
 import 'package:provider/provider.dart';

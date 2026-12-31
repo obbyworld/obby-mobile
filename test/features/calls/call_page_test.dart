@@ -152,6 +152,101 @@ void main() {
     expect(find.text(callChannel), findsNothing);
   });
 
+  testWidgets('leaving on the bar while the page closes keeps the chat', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(tester.getCenter(find.byTooltip('Leave call').first));
+    await tester.pumpAndSettle();
+    expect(stage.calls.current.value, isNull);
+    expect(find.text('Another chat'), findsOne);
+  });
+
+  testWidgets('the bar shows the camera while it is on', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage, isPageOpen: false);
+    expect(find.byTooltip('Camera'), findsNothing);
+    stage.call.picture.wish = .camera;
+    await stage.settle();
+    await tester.tap(find.byTooltip('Camera'));
+    await stage.settle();
+    expect(stage.webRtc.sent, {'microphone'});
+    expect(find.byTooltip('Camera'), findsNothing);
+  });
+
+  testWidgets('one person speaking redraws nobody else', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    CallTile shown(String nick) => tester.widget(tileOf(nick));
+    await stage.show([caller('ada'), caller('iris')]);
+    final (ada, iris) = (shown('ada'), shown('iris'));
+    await stage.show([caller('ada', speaking: .on), caller('iris')]);
+    expect(shown('ada').caller.isSpeaking, isTrue);
+    expect(shown('ada'), isNot(same(ada)));
+    expect(shown('iris'), same(iris));
+  });
+
+  testWidgets('a note about the microphone stays closed', (tester) async {
+    final stage = await CallStage.start(tester);
+    stage.webRtc.refusal = 'NotAllowedError';
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    final note = find.text('Allow microphone access in settings to talk');
+    await tester.tap(find.byTooltip('Close'));
+    await stage.settle();
+    expect(note, findsNothing);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(callChannel));
+    await tester.pumpAndSettle();
+    await stage.hearEnd(const CallEndDisconnected());
+    await stage.hearThatWeAreInTheChannel();
+    await stage.connect();
+    expect(stage.phase, isA<CallRunning>());
+    expect(note, findsNothing);
+  });
+
+  for (final size in const [Size(640, 320), Size(568, 320), Size(320, 568)]) {
+    testWidgets('large text, notes and viewers fit $size', (tester) async {
+      final stage = await CallStage.start(tester);
+      stage.webRtc.refusal = 'NotAllowedError';
+      await stage.joinAndConnect();
+      await openCall(tester, stage, look: Look(size: size, textScale: 2));
+      stage.call.picture.wish = .camera;
+      await stage.show(kind: .stream, [
+        caller('maya'),
+        caller('iris', role: .viewer),
+      ]);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(tileOf('maya')).shortestSide, greaterThan(48));
+    });
+  }
+
+  testWidgets('who came later may not send others to the viewers', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    stage.earlier = ['ada'];
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    await stage.show(kind: .stream, [caller('ada'), caller('maya')]);
+    await tester.tap(tileOf('ada'));
+    await tester.pumpAndSettle();
+    expect(find.text('Demote to viewer'), findsNothing);
+    await tester.tap(tileOf('maya'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Demote to viewer'));
+    await stage.settle();
+    expect((stage.said.last as VoiceSignalDemote).target, 'maya');
+  });
+
   testWidgets('the page closes when the reader leaves the call', (
     tester,
   ) async {
@@ -169,7 +264,10 @@ void main() {
     final stage = await CallStage.start(tester, relay: 'turn:192.0.2.7');
     await stage.join();
     await openCall(tester, stage);
-    expect(find.textContaining('192.0.2.7'), findsOne);
+    expect(
+      find.textContaining('irc.example.org sends the call through 192.0.2.7'),
+      findsOne,
+    );
     expect(stage.webRtc.connections, isEmpty);
     await tester.runAsync(() => tester.tap(find.text('Join call')));
     await stage.settle();

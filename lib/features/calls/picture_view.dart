@@ -5,7 +5,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:obby_mobile/engine/calls/media_link.dart';
 
 /// Draws what a camera or a screen sends, and [waiting] until the first of it
-/// is there. Give it the track as its key, since it never changes to another.
+/// is there. Give it the picture as its key, since it never changes to another.
 class PictureView extends StatefulWidget {
   const new(
     this.picture, {

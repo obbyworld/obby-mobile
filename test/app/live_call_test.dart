@@ -60,6 +60,16 @@ void main() {
     );
     expect(joinButton, findsNothing);
 
+    await tester.tap(find.text('^talk').first);
+    await tester.tap(find.text('^talk').first);
+    await tester.until(() => find.byType(ChatHeader).evaluate().isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Back'));
+    await tester.until(() => find.byType(ChatHeader).evaluate().isNotEmpty);
+    await tester.until(
+      () => find.byTooltip('Leave call').evaluate().length == 1,
+    );
+
     final header = tester.element(find.byType(ChatHeader));
     unawaited(header.push('/settings'));
     await tester.untilShown('Search settings');

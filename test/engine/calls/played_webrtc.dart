@@ -226,6 +226,8 @@ final class PlayedWebRtc {
       case 'trackDispose':
         captured.remove(arguments['trackId']);
         return null;
+      case 'createLocalMediaStream':
+        return {'streamId': 'made'};
       case 'streamDispose':
         held.remove(arguments['streamId']);
         return null;

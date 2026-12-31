@@ -101,10 +101,13 @@
   "browseSortUsers": "Sort by users",
   "browseTopicAfter": "Topic set after (min ago)",
   "browseTopicBefore": "Topic set before (min ago)",
-  "callsAskDirect": "This server has no relay for calls. It will see your IP address, also the one in your own network.",
-  "callsAskRelay": "The call goes through {hosts}, which will see your IP address.",
+  "callsAskDirect": "This server offers no relay for calls, so the machines it names see your IP address, also the one in your own network.",
+  "callsAskRelay": "{server} sends the call through {hosts}, which will see your IP address. Obby asks only once.",
   "@callsAskRelay": {
     "placeholders": {
+      "server": {
+        "type": "String"
+      },
       "hosts": {
         "type": "String"
       }

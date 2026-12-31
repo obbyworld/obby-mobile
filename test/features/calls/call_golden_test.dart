@@ -106,6 +106,43 @@ void main() {
     await compare(tester, 'bar_over');
   });
 
+  testWidgets('the bar with the camera on', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    stage.call.picture.wish = .camera;
+    await openCall(
+      tester,
+      stage,
+      isPageOpen: false,
+      look: const Look(size: Size(320, 240), textScale: 2),
+    );
+    await compare(tester, 'bar_camera');
+  });
+
+  testWidgets('the question for a direct call', (tester) async {
+    final stage = await CallStage.start(tester, hasRelay: false);
+    await stage.join();
+    await openCall(tester, stage);
+    await compare(tester, 'question_direct');
+  });
+
+  testWidgets('notes and viewers in a low window', (tester) async {
+    final stage = await CallStage.start(tester);
+    stage.webRtc.refusal = 'NotAllowedError';
+    await stage.joinAndConnect();
+    await openCall(
+      tester,
+      stage,
+      look: const Look(size: Size(640, 320), textScale: 2),
+    );
+    stage.call.picture.wish = .camera;
+    await stage.show(kind: .stream, [
+      caller('maya'),
+      caller('iris', role: .viewer),
+    ]);
+    await compare(tester, 'notes_low');
+  });
+
   testWidgets('the question for the relay', (tester) async {
     final stage = await CallStage.start(tester, relay: 'turn:192.0.2.7');
     await stage.join();

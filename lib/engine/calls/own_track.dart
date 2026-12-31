@@ -54,6 +54,9 @@ final class OwnTrack {
     _change();
   }
 
+  /// The reader has seen why it does not run.
+  void forgetProblem() => _now.value = _nothing;
+
   /// Where it goes, or null while nothing may be captured.
   MediaLink? get link => _link;
   MediaLink? _link;

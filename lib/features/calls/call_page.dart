@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
@@ -52,7 +53,9 @@ class _CallPageState extends State<CallPage> {
   /// A sheet may stand above the page.
   void _onCall() {
     if (widget.calls.current.value != null) return;
-    final page = ModalRoute.of(context);
+    final page = ModalRoute.of(context)!;
+    // The page still listens while it closes.
+    if (!page.isActive) return;
     Navigator.of(context)
       ..popUntil((route) => route == page)
       ..pop();
@@ -81,7 +84,11 @@ class _CallPageState extends State<CallPage> {
         call,
         icon: Icons.shield_outlined,
         text: [
-          if (relays.isNotEmpty) l10n.callsAskRelay(relays.join(', ')),
+          if (relays.isNotEmpty)
+            l10n.callsAskRelay(
+              shownName(nameOfServer(context.read(), call.session.server)),
+              relays.join(', '),
+            ),
           if (isDirect) l10n.callsAskDirect,
         ].join('\n\n'),
         action: l10n.callsJoin,
@@ -241,9 +248,28 @@ class _StageState extends State<_Stage> {
 
   Call get _call => widget.call;
 
+  /// Each part below listens only for what it shows of them, since something
+  /// changes all the time while people talk.
+  late final ValueNotifier<List<Caller>> _callers = ValueNotifier(
+    callersOf(_call),
+  );
+  late final Listenable _sources = Listenable.merge([
+    _call.session.state,
+    _call.isPublisher,
+    _call.pictures,
+    _call.sound.now,
+    _call.picture.now,
+  ]);
+  void _readCallers() => _callers.value = callersOf(_call);
+
+  /// Builds [context] again when what it [reads] changes.
+  T _follow<T>(BuildContext context, T Function(List<Caller> all) reads) =>
+      context.select(reads);
+
   @override
   void initState() {
     super.initState();
+    _sources.addListener(_readCallers);
     _events = _call.session.events.expand((events) => events).listen((event) {
       if (event case ObbyEventVoice(
         signal: VoiceSignalReact(:final member?, :final emoji),
@@ -258,6 +284,8 @@ class _StageState extends State<_Stage> {
   @override
   void dispose() {
     unawaited(_events.cancel());
+    _sources.removeListener(_readCallers);
+    _callers.dispose();
     for (final reaction in _reactions.values) {
       reaction.over.cancel();
     }
@@ -307,8 +335,7 @@ class _StageState extends State<_Stage> {
     final l10n = L10n.of(context);
     void watch() =>
         setState(() => _alone = _alone == caller.id ? null : caller.id);
-    final role = _roleAction(caller);
-    if (role == null) return watch();
+    if (!_mayChangeRole(caller)) return watch();
     unawaited(
       showRowSheet(
         context,
@@ -324,151 +351,171 @@ class _StageState extends State<_Stage> {
                   : Icons.fullscreen_rounded,
               onPressed: watch,
             ),
-          role,
+          if (caller.isPublisher)
+            RowAction(
+              label: l10n.callsDemote,
+              icon: Icons.visibility_outlined,
+              onPressed: () => _call.demote(caller.nick),
+            )
+          else
+            RowAction(
+              label: l10n.callsInvite,
+              icon: Icons.podcasts_rounded,
+              onPressed: () => _call.promote(caller.nick),
+            ),
         ],
       ),
     );
   }
 
-  /// Who streams decides who else may.
-  RowAction? _roleAction(Caller caller) {
-    final room = _call.session.state.value.call;
-    if (room?.kind != .stream || !_call.isPublisher.value) return null;
-    final l10n = L10n.of(context);
-    return caller.isPublisher
-        ? RowAction(
-            label: l10n.callsDemote,
-            icon: Icons.visibility_outlined,
-            onPressed: () => _call.demote(caller.nick),
-          )
-        : RowAction(
-            label: l10n.callsInvite,
-            icon: Icons.podcasts_rounded,
-            onPressed: () => _call.promote(caller.nick),
-          );
-  }
+  bool _mayChangeRole(Caller caller) =>
+      _call.session.state.value.call?.kind == .stream &&
+      _call.isPublisher.value &&
+      (!caller.isPublisher || caller.isMe || _call.mayDemote);
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      _call.session.state,
-      _call.isPublisher,
-      _call.pictures,
-      _call.sound.now,
-      _call.picture.now,
-      _values.of(Setting.cameraFacing),
-    ]),
-    builder: (context, _) => LayoutBuilder(
+  Widget build(BuildContext context) => ValueListenableProvider.value(
+    value: _callers,
+    child: LayoutBuilder(
       builder: (context, room) {
-        final callers = callersOf(_call);
         final isLow = room.maxHeight < 420 && room.maxWidth > room.maxHeight;
-        final controls = _buildControls(
-          callers.last,
-          isLow ? Axis.vertical : Axis.horizontal,
+        final controls = Builder(
+          builder: (context) =>
+              _buildControls(context, isLow ? .vertical : .horizontal),
         );
         final people = Column(
-          spacing: 8,
           children: [
             _Header(_call),
-            Expanded(child: _buildPeople(callers)),
-            ?_buildViewers(callers),
-            ..._buildProblems(),
+            const SizedBox(height: 8),
+            Expanded(child: Builder(builder: _buildPeople)),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: room.maxHeight / 3),
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    _Problem(_call.sound),
+                    _Problem(_call.picture),
+                    Builder(builder: _buildViewers),
+                  ],
+                ),
+              ),
+            ),
           ],
         );
-        return isLow
-            ? Row(
-                spacing: 12,
-                children: [
-                  Expanded(child: people),
-                  controls,
-                ],
-              )
-            : Column(
-                spacing: 12,
-                children: [
-                  Expanded(child: people),
-                  controls,
-                ],
-              );
+        return Flex(
+          direction: isLow ? .horizontal : .vertical,
+          spacing: 12,
+          children: [
+            Expanded(child: people),
+            controls,
+          ],
+        );
       },
     ),
   );
 
-  Widget _buildControls(Caller me, Axis axis) {
+  Widget _buildControls(BuildContext context, Axis axis) {
+    final (:id, :isHandUp, :isPublisher) = _follow(
+      context,
+      (all) => (
+        id: all.last.id,
+        isHandUp: all.last.isHandUp,
+        isPublisher: all.last.isPublisher,
+      ),
+    );
     final isRunning = _call.phase.value is CallRunning;
-    final isPublisher = _call.isPublisher.value;
     return CallControls(
       axis: axis,
       sound: isPublisher ? _call.sound : null,
       picture: isPublisher ? _call.picture : null,
-      isHandUp: me.isHandUp,
-      onRaiseHand: isRunning ? () => _call.raiseHand(isUp: !me.isHandUp) : null,
-      onReact: isRunning ? () => unawaited(_react(me.id)) : null,
+      isHandUp: isHandUp,
+      onRaiseHand: isRunning ? () => _call.raiseHand(isUp: !isHandUp) : null,
+      onReact: isRunning ? () => unawaited(_react(id)) : null,
       onLeave: widget.onLeave,
     );
   }
 
-  Widget _buildPeople(List<Caller> callers) {
+  Widget _buildPeople(BuildContext context) {
     // Nobody hears or sees us now, and we do not know who is still there.
     if (_call.phase.value is CallReturning) {
       return const Center(child: CircularProgressIndicator());
     }
-    final alone = callers
-        .where((it) => it.id == _alone && it.picture != null)
-        .firstOrNull;
-    if (alone != null) return _buildTile(alone, isAlone: true);
-    final shown = [
-      for (final caller in callers)
-        if (caller.isPublisher) caller,
-    ];
+    final isAlone = _follow(
+      context,
+      (all) => all.any((it) => it.id == _alone && it.picture != null),
+    );
+    if (isAlone) return _buildTile(_alone!, isAlone: true);
+    final shown = _follow(
+      context,
+      (all) => [
+        for (final caller in all)
+          if (caller.isPublisher) caller.id,
+      ],
+    );
     return CallGrid(
       count: shown.length,
-      itemBuilder: (context, index) => _buildTile(shown[index]),
+      itemBuilder: (_, index) => _buildTile(shown[index]),
     );
   }
 
-  Widget _buildTile(Caller caller, {bool isAlone = false}) {
-    final Caller(:id, :isMe, :picture, :isScreen) = caller;
-    final sendsCamera = isMe && picture != null && !isScreen;
-    return CallTile(
-      key: ValueKey(id),
-      caller,
-      person: _call.session.personOf(caller.nick),
-      pictures: widget.pictures,
-      reaction: _reactions[id]?.emoji,
-      isMirrored:
-          sendsCamera && _values.of(Setting.cameraFacing).value == .front,
-      isAlone: isAlone,
-      onTap: picture == null && _roleAction(caller) == null
-          ? null
-          : () => _onPerson(caller),
-      onSwitchCamera: sendsCamera ? _switchCamera : null,
-    );
-  }
+  Widget _buildTile(CaseFolded id, {bool isAlone = false}) => Builder(
+    key: ValueKey(id),
+    builder: (context) {
+      final (caller, role) = _follow(context, (all) {
+        final caller = all.where((it) => it.id == id).firstOrNull;
+        return (caller, caller != null && _mayChangeRole(caller));
+      });
+      // They have just left, and the grid is about to know.
+      if (caller == null) return const SizedBox.expand();
+      final Caller(:isMe, :picture, :isScreen) = caller;
+      final sendsCamera = isMe && picture != null && !isScreen;
+      return ValueListenableBuilder(
+        valueListenable: _values.of(Setting.cameraFacing),
+        builder: (_, facing, _) => CallTile(
+          caller,
+          person: _call.session.personOf(caller.nick),
+          pictures: widget.pictures,
+          reaction: _reactions[id]?.emoji,
+          isMirrored: sendsCamera && facing == .front,
+          isAlone: isAlone,
+          onTap: picture == null && !role ? null : () => _onPerson(caller),
+          onSwitchCamera: sendsCamera ? _switchCamera : null,
+        ),
+      );
+    },
+  );
 
-  Widget? _buildViewers(List<Caller> callers) {
-    final viewers = [
-      ...callers.where((it) => !it.isPublisher && it.isHandUp),
-      ...callers.where((it) => !it.isPublisher && !it.isHandUp),
-    ];
-    if (viewers.isEmpty || _call.phase.value is! CallRunning) return null;
+  Widget _buildViewers(BuildContext context) {
+    final viewers = _follow(
+      context,
+      (all) => [
+        ...all.where((it) => !it.isPublisher && it.isHandUp),
+        ...all.where((it) => !it.isPublisher && !it.isHandUp),
+      ],
+    );
+    if (viewers.isEmpty || _call.phase.value is! CallRunning) {
+      return const SizedBox.shrink();
+    }
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    return SizedBox(
-      height: rowHeightOf(context, [text.labelLarge]) + 8,
-      child: Row(
-        spacing: 8,
-        children: [
-          Text(l10n.callsViewers(viewers.length), style: text.labelMedium),
-          Expanded(
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: viewers.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) => _buildViewer(viewers[index]),
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SizedBox(
+        height: rowHeightOf(context, [text.labelLarge]) + 8,
+        child: Row(
+          spacing: 8,
+          children: [
+            Text(l10n.callsViewers(viewers.length), style: text.labelMedium),
+            Expanded(
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: viewers.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, index) => _buildViewer(viewers[index]),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -490,29 +537,38 @@ class _StageState extends State<_Stage> {
       ],
     );
     return Center(
-      child: _roleAction(viewer) == null
-          ? Chip(label: label)
-          : ActionChip(label: label, onPressed: () => _onPerson(viewer)),
+      child: _mayChangeRole(viewer)
+          ? ActionChip(label: label, onPressed: () => _onPerson(viewer))
+          : Chip(label: label),
     );
   }
+}
 
-  /// What the reader wanted to send and cannot.
-  List<Widget> _buildProblems() {
-    final l10n = L10n.of(context);
-    return [
-      for (final text in [
-        ?switch (_call.sound.now.value.state) {
-          CaptureState.denied => l10n.callsMicrophoneDenied,
-          CaptureState.failed => l10n.callsMicrophoneFailed,
-          CaptureState.off || CaptureState.starting || CaptureState.on => null,
-        },
-        ?switch (_call.picture.now.value.state) {
-          CaptureState.denied => l10n.callsCameraDenied,
-          CaptureState.failed => l10n.callsCameraFailed,
-          CaptureState.off || CaptureState.starting || CaptureState.on => null,
-        },
-      ])
-        ActionStrip(text),
-    ];
-  }
+/// Why something the reader turned on is not sent.
+class _Problem extends StatelessWidget {
+  const new(this.track);
+
+  final OwnTrack track;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: track.now,
+    builder: (context, now, _) {
+      final l10n = L10n.of(context);
+      final isSound = now.source == .microphone;
+      final text = switch (now.state) {
+        .denied =>
+          isSound ? l10n.callsMicrophoneDenied : l10n.callsCameraDenied,
+        .failed =>
+          isSound ? l10n.callsMicrophoneFailed : l10n.callsCameraFailed,
+        .off || .starting || .on => null,
+      };
+      return text == null
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ActionStrip(text, onDismiss: track.forgetProblem),
+            );
+    },
+  );
 }

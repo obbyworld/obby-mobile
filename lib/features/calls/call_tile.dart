@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/engine/calls/media_link.dart' show Picture;
 import 'package:obby_mobile/features/calls/caller.dart';
 import 'package:obby_mobile/features/calls/picture_view.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
@@ -81,7 +82,7 @@ class CallTile extends StatelessWidget {
                   if (picture == null)
                     avatar
                   else
-                    _buildPicture(picture.trackId, avatar),
+                    _buildPicture(picture, avatar),
                   PositionedDirectional(
                     start: 8,
                     end: 8,
@@ -127,10 +128,10 @@ class CallTile extends StatelessWidget {
     null => null,
   };
 
-  Widget _buildPicture(String trackId, Widget waiting) {
+  Widget _buildPicture(Picture picture, Widget waiting) {
     final view = PictureView(
-      key: ValueKey(trackId),
-      caller.picture!,
+      key: ValueKey(picture),
+      picture,
       waiting: waiting,
       isWhole: isAlone || caller.isScreen,
       isMirrored: isMirrored,
