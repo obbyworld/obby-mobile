@@ -21,6 +21,7 @@ import 'package:obby_mobile/features/channels/channel_list_pane.dart';
 import 'package:obby_mobile/features/channels/name_dialog.dart';
 import 'package:obby_mobile/features/servers/account/account_form.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
+import 'package:obby_mobile/ui/panes/while_visible.dart';
 import 'package:obby_mobile/ui/reorder/order_tree.dart';
 import 'package:obby_mobile/ui/reorder/row_sheet.dart';
 import 'package:obby_mobile/ui/strips/action_strip.dart';
@@ -127,7 +128,8 @@ class _ServerChatsState extends State<ServerChats> {
           _of(Setting.showsPrivateChats),
           for (final target in targets) _isMuted(_fold(target.name)),
         ]),
-        builder: (context, _) => _pane(targets),
+        builder: (context, _) =>
+            WhileVisible(builder: (context) => _pane(targets)),
       );
     },
   );
