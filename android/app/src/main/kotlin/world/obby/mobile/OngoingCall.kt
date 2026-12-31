@@ -130,6 +130,7 @@ class OngoingCall(private val context: Context, messenger: BinaryMessenger) {
         }
 
     private fun announceScreen() {
+        if (!isShown) return
         sharesScreen = true
         update()
     }

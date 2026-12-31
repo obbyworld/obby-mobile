@@ -89,6 +89,34 @@ void main() {
     expect(stage.webRtc.sent, contains('screen'));
   });
 
+  testWidgets('a reader who agrees to share the screen after the call shares '
+      'nothing', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    final question = stage.webRtc.screenQuestion = Completer();
+    stage.call.picture.wish = .screen;
+    await stage.settle();
+    stage.calls.leave();
+    question.complete();
+    await stage.settle();
+    expect(stage.webRtc.started, isNot(contains('screen')));
+    expect(stage.toldPhone.last.method, 'hide');
+  });
+
+  testWidgets('a screen whose end the phone cannot watch is not shared', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester)
+      ..phoneFailsAt = 'watchScreen';
+    await stage.joinAndConnect();
+    stage.call.picture.wish = .screen;
+    await stage.settle();
+    expect(stage.webRtc.captured.values, {'microphone'});
+    expect(stage.webRtc.held, hasLength(1));
+    expect(stage.call.picture.now.value.state, CaptureState.failed);
+    expect(stage.shownByPhone, containsPair('sharesScreen', false));
+  });
+
   testWidgets('ending the screen outside of the app turns it off', (
     tester,
   ) async {

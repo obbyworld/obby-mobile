@@ -131,6 +131,23 @@ void main() {
     expect(stage.webRtc.sent, {'microphone'});
   });
 
+  testWidgets('a microphone that was taken while the phone slept stays off', (
+    tester,
+  ) async {
+    var now = DateTime.utc(2027);
+    await withClock(Clock(() => now), () async {
+      final stage = await CallStage.start(tester);
+      await stage.joinAndConnect();
+      stage.call.sound.isTaken = true;
+      now = now.add(const Duration(minutes: 10));
+      stage.call.sound.isTaken = false;
+      await stage.settle();
+      expect(stage.call.sound.now.value.state, CaptureState.failed);
+      expect(stage.call.sound.wish, isNull);
+      expect(stage.webRtc.captured, isEmpty);
+    });
+  });
+
   testWidgets('a microphone turned on while it is taken sends nothing yet', (
     tester,
   ) async {

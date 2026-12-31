@@ -51,6 +51,9 @@ final class PlayedWebRtc {
   /// What the reader answers when the system asks for the screen.
   bool maySeeScreen = true;
 
+  /// Holds that answer back.
+  Completer<void>? screenQuestion;
+
   /// Refuses every description of the server.
   bool isStubborn = false;
 
@@ -231,6 +234,7 @@ final class PlayedWebRtc {
         final wanted = arguments['constraints']! as Map<Object?, Object?>;
         return await _capture(wanted['video'] is Map ? 'camera' : 'microphone');
       case 'requestCapturePermission':
+        await screenQuestion?.future;
         return maySeeScreen;
       case 'getDisplayMedia':
         return await _capture('screen');

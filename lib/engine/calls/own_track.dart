@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -87,12 +88,17 @@ final class OwnTrack {
     _isTaken = isTaken;
     if (_now.value case (:final source?, state: .on || .taken, :final stream?)
         when source != .screen) {
-      _send(source, stream);
+      // The clock of the timer stands still while the phone sleeps.
+      final isTooLate = _deadline?.isBefore(clock.now()) ?? false;
+      isTooLate ? _fail(.failed) : _send(source, stream);
     }
   }
 
   bool _isTaken = false;
   Timer? _giveUp;
+
+  /// Until when we wait for what was taken.
+  DateTime? _deadline;
 
   /// What the others may think we send.
   CaptureSource? _told;
@@ -110,6 +116,7 @@ final class OwnTrack {
 
   void _stop() {
     _giveUp?.cancel();
+    _deadline = null;
     if (_stream case final stream?) _drop(stream);
     _stream = null;
   }
@@ -149,6 +156,7 @@ final class OwnTrack {
     final isTaken = _isTaken && source != .screen;
     stream.getTracks().single.enabled = !isTaken;
     _giveUp?.cancel();
+    _deadline = isTaken ? clock.now().add(patience) : null;
     if (isTaken) _giveUp = Timer(patience, () => _fail(.failed));
     _now.value = (
       source: source,
@@ -195,15 +203,22 @@ final class OwnTrack {
     .screen => _captureScreen(),
   };
 
-  static Future<MediaStream> _captureScreen() async {
-    if (!await Helper.requestCapturePermission()) {
+  Future<MediaStream> _captureScreen() async {
+    final isAllowed = await Helper.requestCapturePermission();
+    // The call may be over by the time the reader answers.
+    if (!isAllowed || !_isDone) {
       throw PlatformException(code: 'NotAllowedError');
     }
     await CallPhone.announceScreen();
     final stream = await navigator.mediaDevices.getDisplayMedia({
       'video': true,
     });
-    await CallPhone.watchScreen(stream.getTracks().single.id!);
+    try {
+      await CallPhone.watchScreen(stream.getTracks().single.id!);
+    } on PlatformException {
+      _drop(stream);
+      rethrow;
+    }
     return stream;
   }
 

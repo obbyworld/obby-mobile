@@ -48,6 +48,9 @@ final class CallStage {
       const MethodChannel('world.obby.mobile/call'),
       (call) async {
         stage.toldPhone.add(call);
+        if (call.method == stage.phoneFailsAt) {
+          throw PlatformException(code: call.method);
+        }
         return null;
       },
     );
@@ -94,6 +97,9 @@ final class CallStage {
 
   /// What the system half of the app was asked to do.
   final List<MethodCall> toldPhone = [];
+
+  /// What it cannot do.
+  String? phoneFailsAt;
 
   Map<Object?, Object?> get shownByPhone =>
       toldPhone.last.arguments as Map<Object?, Object?>;
