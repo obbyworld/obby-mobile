@@ -51,8 +51,9 @@ final class RawClient {
     }
   }
 
-  /// All messages the server keeps for [channel].
-  Future<List<RawMessage>> historyOf(String channel, {int page = 50}) async {
+  /// All messages the server keeps for [channel]. Between two pages Ergo can
+  /// leave out what others wrote at the same moment, so one page has to do.
+  Future<List<RawMessage>> historyOf(String channel, {int page = 500}) async {
     final all = <RawMessage>[];
     while (true) {
       _lines.clear();

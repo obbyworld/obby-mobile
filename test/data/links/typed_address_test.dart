@@ -5,6 +5,7 @@ void main() {
   for (final (typed, expected) in [
     ('irc.example.org', ('irc.example.org', null, null, '')),
     (' IRC.Example.org ', ('irc.example.org', null, null, '')),
+    ('ircs://münchen.example', ('xn--mnchen-3ya.example', 6697, true, '')),
     ('localhost', ('localhost', null, null, '')),
     ('irc.example.org:7000', ('irc.example.org', 7000, null, '')),
     ('ircs://irc.example.org', ('irc.example.org', 6697, true, '')),
