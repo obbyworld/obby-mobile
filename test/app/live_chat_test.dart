@@ -55,6 +55,23 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('a setting may change while a chat opens', (tester) async {
+    final server = await ScriptedServer.start(
+      offers: HistoryServer.offers,
+      answer: (HistoryServer()..add(3)).answer,
+    );
+    final values = await tester.open(
+      await phoneOn(server.port, channels: ['#tea', '#cats'], change: openTea),
+    );
+    await tester.until(() => said('line 3').evaluate().isNotEmpty);
+    await tester.tap(find.text('cats').last);
+    await tester.pump();
+    values.of(Setting.renderMarkdown).value = false;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.leave();
+  });
+
   testWidgets('a quote leads to a message that only the server has', (
     tester,
   ) async {
