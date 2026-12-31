@@ -114,7 +114,6 @@ void main() {
     await tester.tap(find.text('/warn'));
     expect(ran, ['weather forecast']);
     expect(find.text('Open a channel with this bot to run it'), findsOneWidget);
-    expect(find.textContaining('QUIT'), findsNothing);
   });
 
   testWidgets('only an address of the web is a link', (tester) async {

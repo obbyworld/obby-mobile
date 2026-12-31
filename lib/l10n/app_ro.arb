@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Mesaj netrimis: cheia de criptare s-a schimbat. Verifică noua cheie sau oprește criptarea pentru a trimite necriptat.",
   "composerWithheldKeysUnavailable": "Mesaj netrimis: acest dispozitiv nu a putut citi cheile tale de criptare",
   "composerWithheldNotEncryptable": "Mesaj netrimis: nu a putut fi criptat. Scurtează-l și încearcă din nou.",
+  "composerWithheldNotEncrypted": "Mesaj netrimis: această conversație nu este criptată",
   "composerWithheldNotReady": "Mesajul nu a fost trimis: această conversație nu este încă criptată. Așteaptă ca lacătul să se închidă sau oprește criptarea pentru a trimite necriptat.",
   "composerYesOrNo": "Introdu yes sau no",
   "emojiActivities": "Activități",

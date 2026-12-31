@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Mensagem não enviada: a chave de criptografia mudou. Verifique a nova chave ou encerre a criptografia para enviar sem criptografia.",
   "composerWithheldKeysUnavailable": "Mensagem não enviada: este dispositivo não conseguiu ler suas chaves de criptografia",
   "composerWithheldNotEncryptable": "Mensagem não enviada: não foi possível criptografá-la. Encurte-a e tente de novo.",
+  "composerWithheldNotEncrypted": "Mensagem não enviada: esta conversa não está criptografada",
   "composerWithheldNotReady": "Mensagem não enviada: esta conversa ainda não está criptografada. Aguarde o cadeado fechar ou encerre a criptografia para enviar sem criptografia.",
   "composerYesOrNo": "Digite yes ou no",
   "emojiActivities": "Atividades",

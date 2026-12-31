@@ -86,7 +86,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
     for (final fact in ChannelFact.values) fact: _Field(_onEdited),
   };
   late final Map<NamedMode, _Field> _modes = {
-    for (final mode in modesOf(_state))
+    for (final mode in _state.offeredModes)
       if (isInForm(mode, isStaff: _state.me.modes.contains('o')))
         mode: _Field(_onEdited),
   };
@@ -230,7 +230,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
               ],
               Column(
                 children: [
-                  for (final mode in modesOf(_state).sortedBy(_placeOf))
+                  for (final mode in _state.offeredModes.sortedBy(_placeOf))
                     if (mode.kind == .list && mode.letter != null)
                       _listRow(mode, l10n, mayChange),
                   if (mayChange &&

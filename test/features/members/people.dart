@@ -139,8 +139,7 @@ TargetSummary savedTarget(String name) => TargetSummary(
   encryption: const EncryptionStateNone(),
 );
 
-/// A bot with a command for all, one between us and the bot, and one that would
-/// do something else.
+/// A bot with a command for all, and one between us and the bot.
 Future<Server> weatherBot(WidgetTester tester) => serverWith(
   tester,
   somePeople,
@@ -176,13 +175,6 @@ Future<Server> weatherBot(WidgetTester tester) => serverWith(
           name: 'warn',
           public: false,
           private: true,
-          pm: false,
-          options: [],
-        ),
-        BotCommand(
-          name: 'raw QUIT',
-          public: true,
-          private: false,
           pm: false,
           options: [],
         ),

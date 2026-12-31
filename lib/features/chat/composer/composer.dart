@@ -367,6 +367,7 @@ class _ComposerState extends State<Composer> {
       SendFailureMissingCapability() => texts.composerNotOffered,
       SendFailureInvalid() => texts.composerInvalid,
       SendFailureTooLong() => texts.profileTooLong,
+      SendFailureInsecureLink() => texts.composerInsecureLink,
       SendFailureUnanswered() => texts.composerUnanswered,
       SendFailureDisconnected() => texts.composerNotConnected,
     });

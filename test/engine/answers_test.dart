@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/answers.dart';
-import 'package:obby_mobile/engine/channel_modes.dart';
 import 'package:obby_mobile/engine/session.dart';
 
 import 'engine_fixture.dart';
@@ -148,7 +147,7 @@ void main() {
         ':irc.test 005 ada MODES=1 CHANMODES=b,k,l,imnt :are supported',
       );
       await session.state.until((it) => it.isupport.containsKey('CHANMODES'));
-      final modes = modesOf(session.state.value);
+      final modes = session.state.value.offeredModes;
       NamedMode mode(String letter) =>
           modes.firstWhere((it) => it.letter == letter);
       final refused = await session.changeModes('#tea', {

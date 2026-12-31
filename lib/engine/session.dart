@@ -873,6 +873,7 @@ final class Session {
         _targets.markStale();
       case ModelChangeChannelTopicChanged() ||
           ModelChangeChannelModesChanged() ||
+          ModelChangeConversationForgotten() ||
           ModelChangeReadMarkerMoved():
         _targets.markStale();
       case ModelChangeChannelJoined(:final channel):

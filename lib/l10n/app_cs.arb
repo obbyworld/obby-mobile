@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Zpráva nebyla odeslána: šifrovací klíč se změnil. Ověřte nový klíč, nebo ukončete šifrování a odešlete ji nešifrovaně.",
   "composerWithheldKeysUnavailable": "Zpráva neodeslána: toto zařízení nemohlo přečíst vaše šifrovací klíče",
   "composerWithheldNotEncryptable": "Zpráva neodeslána: nebylo možné ji zašifrovat. Zkraťte ji a zkuste to znovu.",
+  "composerWithheldNotEncrypted": "Zpráva neodeslána: tento chat není šifrovaný",
   "composerWithheldNotReady": "Zpráva nebyla odeslána: tento chat ještě není šifrovaný. Počkejte, až se zámek zavře, nebo ukončete šifrování a odešlete nešifrovaně.",
   "composerYesOrNo": "Zadej yes nebo no",
   "emojiActivities": "Aktivity",

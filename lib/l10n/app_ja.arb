@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "メッセージは送信されませんでした: 暗号化キーが変更されました。新しいキーを確認するか、暗号化を終了して暗号化なしで送信してください。",
   "composerWithheldKeysUnavailable": "メッセージは送信されませんでした。この端末で暗号鍵を読み取れませんでした。",
   "composerWithheldNotEncryptable": "メッセージは送信されませんでした。暗号化できませんでした。短くしてもう一度お試しください。",
+  "composerWithheldNotEncrypted": "メッセージは送信されませんでした。このチャットは暗号化されていません。",
   "composerWithheldNotReady": "メッセージは送信されませんでした：このチャットはまだ暗号化されていません。ロックが閉じるまで待つか、暗号化を終了して暗号化せずに送信してください。",
   "composerYesOrNo": "yes または no を入力してください",
   "emojiActivities": "アクティビティ",

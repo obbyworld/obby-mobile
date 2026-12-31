@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "訊息未傳送：加密金鑰已變更。請驗證新金鑰，或結束加密以不加密傳送。",
   "composerWithheldKeysUnavailable": "訊息未傳送：此裝置無法讀取你的加密金鑰",
   "composerWithheldNotEncryptable": "訊息未傳送：無法加密。請縮短後再試一次。",
+  "composerWithheldNotEncrypted": "訊息未傳送：此聊天未加密",
   "composerWithheldNotReady": "訊息未送出：此聊天尚未加密。請等待鎖頭關閉，或結束加密以未加密方式傳送。",
   "composerYesOrNo": "請輸入 yes 或 no",
   "emojiActivities": "活動",

@@ -67,6 +67,7 @@ String reasonOf(Refusal reason, L10n texts) => switch (reason) {
 
 String withheldReason(WithheldReason reason, L10n texts) => switch (reason) {
   .notReady => texts.composerWithheldNotReady,
+  .notEncrypted => texts.composerWithheldNotEncrypted,
   .keyChanged => texts.composerWithheldKeyChanged,
   .keysUnavailable => texts.composerWithheldKeysUnavailable,
   .tooLong || .notEncryptable => texts.composerWithheldNotEncryptable,

@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Bericht niet verstuurd: de versleutelingssleutel is gewijzigd. Controleer de nieuwe sleutel, of beëindig de versleuteling om onversleuteld te versturen.",
   "composerWithheldKeysUnavailable": "Bericht niet verzonden: dit apparaat kon je versleutelingssleutels niet lezen",
   "composerWithheldNotEncryptable": "Bericht niet verzonden: het kon niet worden versleuteld. Maak het korter en probeer het opnieuw.",
+  "composerWithheldNotEncrypted": "Bericht niet verzonden: deze chat is niet versleuteld",
   "composerWithheldNotReady": "Bericht niet verzonden: deze chat is nog niet versleuteld. Wacht tot het slot dichtgaat, of beëindig de versleuteling om onversleuteld te verzenden.",
   "composerYesOrNo": "Voer yes of no in",
   "emojiActivities": "Activiteiten",

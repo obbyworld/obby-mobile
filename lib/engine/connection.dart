@@ -374,6 +374,7 @@ final class Connection {
           ModelChangeChannelModesChanged() ||
           ModelChangeMetadataChanged() ||
           ModelChangeOurModesChanged() ||
+          ModelChangeConversationForgotten() ||
           ModelChangeWhoisReceived():
     }
   }

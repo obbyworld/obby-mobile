@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Nachricht nicht gesendet: Der Verschlüsselungsschlüssel hat sich geändert. Prüfe den neuen Schlüssel oder beende die Verschlüsselung, um unverschlüsselt zu senden.",
   "composerWithheldKeysUnavailable": "Nachricht nicht gesendet: Dieses Gerät konnte deine Schlüssel nicht lesen",
   "composerWithheldNotEncryptable": "Nachricht nicht gesendet: Sie konnte nicht verschlüsselt werden. Kürze sie und versuche es erneut.",
+  "composerWithheldNotEncrypted": "Nachricht nicht gesendet: Dieser Chat ist nicht verschlüsselt",
   "composerWithheldNotReady": "Nachricht nicht gesendet: Dieser Chat ist noch nicht verschlüsselt. Warte, bis sich das Schloss schließt, oder beende die Verschlüsselung, um unverschlüsselt zu senden.",
   "composerYesOrNo": "Gib yes oder no ein",
   "emojiActivities": "Aktivitäten",

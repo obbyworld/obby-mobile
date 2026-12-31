@@ -619,6 +619,7 @@
   "composerWithheldKeyChanged": "Message not sent: the encryption key changed. Verify the new key, or end encryption to send unencrypted.",
   "composerWithheldKeysUnavailable": "Message not sent: this device could not read your encryption keys",
   "composerWithheldNotEncryptable": "Message not sent: it could not be encrypted. Shorten it and try again.",
+  "composerWithheldNotEncrypted": "Message not sent: this chat is not encrypted",
   "composerWithheldNotReady": "Message not sent: this chat is not encrypted yet. Wait until the lock closes, or end encryption to send unencrypted.",
   "composerYesOrNo": "Enter yes or no",
   "emojiActivities": "Activities",

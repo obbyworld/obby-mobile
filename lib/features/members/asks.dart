@@ -92,5 +92,6 @@ String _sendFailureText(SendFailure reason, L10n l10n) => switch (reason) {
   SendFailureDisconnected() => l10n.channelsNotConnected,
   SendFailureUnanswered() => l10n.accountNoAnswer,
   SendFailureTooLong() => l10n.profileTooLong,
+  SendFailureInsecureLink() => l10n.accountNotEncrypted,
   SendFailureInvalid() || SendFailureWithheld() => l10n.accountInvalid,
 };

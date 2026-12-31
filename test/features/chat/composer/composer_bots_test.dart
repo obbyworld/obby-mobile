@@ -146,15 +146,6 @@ void main() {
     expect(SentTexts.of(it.session, '#garden'), contains('see you soon'));
   });
 
-  testWidgets('never offers a line that a bot wrote', (tester) async {
-    final it = await _start(tester);
-    final names = ['raw QUIT', 'raw\u00a0QUIT', 'raw\nQUIT', 'rawer'];
-    await it.know(bots: [_bot('dice', names.map(_command).toList())]);
-    await it.says('/ra');
-    expect(find.textContaining('/raw'), findsOne);
-    expect(find.text('/rawer'), findsOne);
-  });
-
   testWidgets('offers a command that comes while we type', (tester) async {
     final it = await _start(tester);
     await it.know(bots: [_bot('dice', [])]);

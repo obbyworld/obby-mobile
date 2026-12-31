@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Mensaje no enviado: la clave de cifrado cambió. Verifica la nueva clave o termina el cifrado para enviarlo sin cifrar.",
   "composerWithheldKeysUnavailable": "Mensaje no enviado: este dispositivo no pudo leer tus claves de cifrado",
   "composerWithheldNotEncryptable": "Mensaje no enviado: no se pudo cifrar. Acórtalo e inténtalo de nuevo.",
+  "composerWithheldNotEncrypted": "Mensaje no enviado: este chat no está cifrado",
   "composerWithheldNotReady": "Mensaje no enviado: este chat aún no está cifrado. Espera a que se cierre el candado o finaliza el cifrado para enviar sin cifrar.",
   "composerYesOrNo": "Escribe yes o no",
   "emojiActivities": "Actividades",

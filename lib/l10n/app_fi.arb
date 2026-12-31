@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Viestiä ei lähetetty: salausavain vaihtui. Vahvista uusi avain tai lopeta salaus lähettääksesi salaamattomana.",
   "composerWithheldKeysUnavailable": "Viestiä ei lähetetty: tämä laite ei voinut lukea salausavaimiasi",
   "composerWithheldNotEncryptable": "Viestiä ei lähetetty: sitä ei voitu salata. Lyhennä sitä ja yritä uudelleen.",
+  "composerWithheldNotEncrypted": "Viestiä ei lähetetty: tätä keskustelua ei ole salattu",
   "composerWithheldNotReady": "Viestiä ei lähetetty: tätä keskustelua ei ole vielä salattu. Odota, että lukko sulkeutuu, tai lopeta salaus lähettääksesi salaamattomana.",
   "composerYesOrNo": "Kirjoita yes tai no",
   "emojiActivities": "Aktiviteetit",

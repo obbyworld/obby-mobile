@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Meddelandet skickades inte: krypteringsnyckeln har ändrats. Verifiera den nya nyckeln, eller avsluta krypteringen för att skicka okrypterat.",
   "composerWithheldKeysUnavailable": "Meddelandet skickades inte: enheten kunde inte läsa dina krypteringsnycklar",
   "composerWithheldNotEncryptable": "Meddelandet skickades inte: det kunde inte krypteras. Korta ner det och försök igen.",
+  "composerWithheldNotEncrypted": "Meddelandet skickades inte: chatten är inte krypterad",
   "composerWithheldNotReady": "Meddelandet skickades inte: den här chatten är inte krypterad ännu. Vänta tills låset stängs, eller avsluta krypteringen för att skicka okrypterat.",
   "composerYesOrNo": "Ange yes eller no",
   "emojiActivities": "Aktiviteter",

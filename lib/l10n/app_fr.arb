@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Message non envoyé : la clé de chiffrement a changé. Vérifiez la nouvelle clé, ou terminez le chiffrement pour envoyer non chiffré.",
   "composerWithheldKeysUnavailable": "Message non envoyé : cet appareil n'a pas pu lire vos clés de chiffrement",
   "composerWithheldNotEncryptable": "Message non envoyé : il n'a pas pu être chiffré. Raccourcissez-le et réessayez.",
+  "composerWithheldNotEncrypted": "Message non envoyé : cette discussion n'est pas chiffrée",
   "composerWithheldNotReady": "Message non envoyé : cette discussion n'est pas encore chiffrée. Attendez que le cadenas se ferme, ou mettez fin au chiffrement pour envoyer sans chiffrement.",
   "composerYesOrNo": "Saisis yes ou no",
   "emojiActivities": "Activités",

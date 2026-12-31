@@ -133,6 +133,7 @@ class WaitingRow extends StatelessWidget {
     SendFailureUnanswered() => l10n.chatNotConfirmed,
     SendFailureWithheld(:final reason) => withheldReason(reason, l10n),
     SendFailureTooLong() => l10n.profileTooLong,
+    SendFailureInsecureLink() => l10n.composerInsecureLink,
     SendFailureMissingCapability() || SendFailureInvalid() => l10n.chatNotSent,
   };
 }

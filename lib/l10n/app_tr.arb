@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Mesaj gönderilmedi: şifreleme anahtarı değişti. Yeni anahtarı doğrulayın veya şifresiz göndermek için şifrelemeyi sonlandırın.",
   "composerWithheldKeysUnavailable": "İleti gönderilmedi: bu cihaz şifreleme anahtarlarınızı okuyamadı",
   "composerWithheldNotEncryptable": "İleti gönderilmedi: şifrelenemedi. Kısaltıp yeniden deneyin.",
+  "composerWithheldNotEncrypted": "İleti gönderilmedi: bu sohbet şifreli değil",
   "composerWithheldNotReady": "Mesaj gönderilmedi: bu sohbet henüz şifreli değil. Kilidin kapanmasını bekleyin ya da şifrelemeyi sonlandırıp şifrelenmemiş olarak gönderin.",
   "composerYesOrNo": "yes veya no girin",
   "emojiActivities": "Etkinlikler",

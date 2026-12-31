@@ -386,6 +386,7 @@
   "composerWithheldKeyChanged": "Wiadomość nie została wysłana: klucz szyfrowania się zmienił. Zweryfikuj nowy klucz albo zakończ szyfrowanie, aby wysłać bez szyfrowania.",
   "composerWithheldKeysUnavailable": "Wiadomość nie została wysłana: to urządzenie nie mogło odczytać twoich kluczy szyfrowania",
   "composerWithheldNotEncryptable": "Wiadomość nie została wysłana: nie udało się jej zaszyfrować. Skróć ją i spróbuj ponownie.",
+  "composerWithheldNotEncrypted": "Wiadomość nie została wysłana: ta rozmowa nie jest szyfrowana",
   "composerWithheldNotReady": "Wiadomość nie została wysłana: ten czat nie jest jeszcze zaszyfrowany. Poczekaj, aż kłódka się zamknie, lub zakończ szyfrowanie, aby wysłać bez szyfrowania.",
   "composerYesOrNo": "Wpisz yes lub no",
   "emojiActivities": "Aktywności",
