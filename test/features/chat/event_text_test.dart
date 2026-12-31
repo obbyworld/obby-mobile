@@ -45,6 +45,10 @@ void main() {
     expect(_one(const MessageKindTopic()), 'ada removed the topic');
     expect(_one(const MessageKindMode(), '+o bob'), 'ada sets mode: +o bob');
     expect(
+      _one(const MessageKindMode(), '+b bob!*@*'),
+      'ada sets mode: +b bob!*@*',
+    );
+    expect(
       _one(const MessageKindCtcp(command: 'VERSION')),
       'ada sent a VERSION request',
     );

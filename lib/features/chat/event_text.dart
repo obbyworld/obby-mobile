@@ -43,7 +43,10 @@ String? eventTextOf(ChatLine line, L10n l10n, MessageParser parser) {
       message.text.isEmpty
           ? l10n.chatEventTopicRemoved(nick)
           : l10n.chatEventTopic(nick, text),
-    MessageKindMode() => l10n.chatEventMode(text, nick),
+    MessageKindMode() => l10n.chatEventMode(
+      _isolated(removeHidden(message.text)),
+      nick,
+    ),
   };
 }
 

@@ -11,6 +11,7 @@ import 'package:obby_mobile/ui/message_text/message_text.dart';
 import 'package:obby_mobile/ui/privacy/privacy_channel.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
+import '../../../tool/demo/channels.dart';
 import '../../../tool/demo/messages.dart';
 
 const _nothing = Abilities(
@@ -39,6 +40,7 @@ void main() {
     WidgetTester tester,
     ChatMessage message, {
     Abilities can = demoAbilities,
+    Allowed mayDeleteOthers = .no,
     Size size = const Size(360, 800),
     double textScale = 1,
   }) async {
@@ -67,6 +69,7 @@ void main() {
     final scope = demoScope(
       people: demoPeople,
       can: can,
+      summary: sampleTarget('#general', mayDeleteOthers: mayDeleteOthers),
       send: sent.add,
       onReply: replies.add,
       recentEmoji: recent,
@@ -171,6 +174,15 @@ void main() {
       await choose(tester, 'Delete');
       final command = sent.single as CommandRedactMessage;
       expect((command.target, command.msgid), ('#general', 'b'));
+    });
+
+    testWidgets('deletes what others said where we may', (tester) async {
+      await show(tester, theirs, mayDeleteOthers: .unknown);
+      await hold(tester);
+      await choose(tester, 'Delete');
+      await choose(tester, 'Delete');
+      final command = sent.single as CommandRedactMessage;
+      expect(command.msgid, theirs.msgid);
     });
 
     testWidgets('for less than the time opens nothing', (tester) async {

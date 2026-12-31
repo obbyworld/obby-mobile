@@ -34,7 +34,8 @@ extension MessageRights on ChatScope {
       can.react;
 
   bool canDelete(ChatMessage message) =>
-      message.own &&
+      (message.own ||
+          (targetOf(target).value?.mayDeleteOthers ?? .no) != .no) &&
       message.msgid != null &&
       message.redacted == null &&
       message.recipient == null &&
