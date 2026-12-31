@@ -225,7 +225,7 @@
             "dsl_features": [],
             "type_converter": {
               "dart_expr": "messageJson",
-              "dart_type_name": "ChatMessage"
+              "dart_type_name": "ChatMessage?"
             }
           },
           {
@@ -677,6 +677,65 @@
         "unique": false,
         "columns": []
       }
+    },
+    {
+      "id": 16,
+      "references": [
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "marked_by",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "network",
+            "getter_name": "network",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY REFERENCES networks(id) ON DELETE CASCADE",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key",
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "networks",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "ignored",
+            "getter_name": "ignored",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "words",
+            "getter_name": "words",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
     }
   ],
   "fixed_sql": [
@@ -821,6 +880,15 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX IF NOT EXISTS sends_by_chat ON sends (chat)"
+        }
+      ]
+    },
+    {
+      "name": "marked_by",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"marked_by\" (\"network\" INTEGER NOT NULL PRIMARY KEY REFERENCES networks(id) ON DELETE CASCADE, \"ignored\" TEXT, \"words\" TEXT NOT NULL);"
         }
       ]
     }

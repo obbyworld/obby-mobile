@@ -26,7 +26,7 @@ class HistoryDatabase extends _$HistoryDatabase {
   new(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 1;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -37,9 +37,8 @@ class HistoryDatabase extends _$HistoryDatabase {
         "VALUES ('secure-delete', 1)",
       );
     },
-    onUpgrade: (migrator, from, to) async {
+    onUpgrade: (_, from, to) async {
       if (from > to) throw const HistoryTooNewException();
-      if (from < 2) await migrator.createTable(markedBy);
     },
   );
 
