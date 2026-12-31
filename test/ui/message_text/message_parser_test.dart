@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obby_client/obby_client.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
-import 'package:obby_mobile/data/settings/mention_words.dart';
 import 'package:obby_mobile/ui/message_text/message_block.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
@@ -11,16 +11,11 @@ MessageParser _parser({
 }) => MessageParser(
   linkLabel: ChatLink.labelOf,
   readsMarkdown: readsMarkdown,
-  names: mentionPattern(names, _fold),
+  names: names,
+  mentions: ObbyClient.mentions,
   mostCharacters: mostCharacters,
-  fold: _fold,
+  fold: ObbyClient.fold,
 );
-
-String _fold(String text) => text
-    .toLowerCase()
-    .replaceAll('[', '{')
-    .replaceAll(']', '}')
-    .replaceAll(r'\', '|');
 
 /// One line per block, with each styled part as `<what|text>`.
 String _shape(MessageBlock block) => switch (block) {
@@ -235,6 +230,7 @@ void main() {
       ('\x11bob', '<mono|bob>'),
       ('[a]b{ {A}B[', '[a]b{ {A}B['),
       ('new release out', 'new <name:release out|release out>'),
+      ('||bob|| |bob', '||<name:bob|bob>|| |bob'),
     ]) {
       test(text, () {
         expect(

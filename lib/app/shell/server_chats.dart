@@ -200,13 +200,13 @@ class _ServerChatsState extends State<ServerChats> {
           NickStrip(session, news),
         ],
         for (final invite in _news?.invites.value ?? <ObbyEventInvited>[])
-          if (_session case final session?)
-            ListenableBuilder(
-              listenable: session.hostsOf([invite.by]),
-              builder: (_, _) => session.ignores(invite.by)
-                  ? const SizedBox.shrink()
-                  : _inviteStrip(invite),
-            ),
+          if (_session?.isIgnored(
+                invite.by,
+                username: invite.username,
+                host: invite.host,
+              ) ==
+              false)
+            _inviteStrip(invite),
       ],
     );
   }

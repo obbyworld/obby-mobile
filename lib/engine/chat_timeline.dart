@@ -8,7 +8,6 @@ import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_reader.dart';
 import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
-import 'package:obby_mobile/data/settings/ignore_list.dart';
 
 /// What the disk has, or null when it cannot be read or was closed.
 Future<T?> ifReadable<T>(Future<T?> read) async {
@@ -70,7 +69,6 @@ final class ChatTimeline {
     required this._memory,
     required this._key,
     required this._casemapping,
-    required this._ignored,
     required this._changes,
     required this._ask,
   });
@@ -81,10 +79,8 @@ final class ChatTimeline {
     required this._memory,
     required ChatKey chat,
     required String casemapping,
-    IgnoreList? ignored,
   }) : _key = (() => chat),
        _casemapping = (() => casemapping),
-       _ignored = (() => ignored),
        _changes = const Stream.empty(),
        _ask = ((_, _) => throw UnsupportedError('there is no server'));
 
@@ -94,7 +90,6 @@ final class ChatTimeline {
   /// Another account has another history, and the same chat to a reader.
   final ChatKey Function() _key;
   final String Function() _casemapping;
-  final IgnoreList? Function() _ignored;
   final Stream<ChatChanges> _changes;
   final Future<ObbyEvent> Function(HistoryRange range, int limit) _ask;
 
@@ -339,24 +334,20 @@ final class ChatTimeline {
     int? fromMs,
     int? toMs,
   }) async {
-    final changes = await _memory.write.apply(
-      [
-        ChatWrites(
-          chat,
-          messages: [for (final row in messages) row.message],
-          ids: [for (final row in messages) row.id],
-          page: (
-            covered: (
-              fromMs: fromMs ?? messages.first.place.timeMs,
-              toMs: toMs ?? messages.last.place.timeMs,
-            ),
-            isEmpty: false,
+    final changes = await _memory.write.apply([
+      ChatWrites(
+        chat,
+        messages: [for (final row in messages) row.message],
+        ids: [for (final row in messages) row.id],
+        page: (
+          covered: (
+            fromMs: fromMs ?? messages.first.place.timeMs,
+            toMs: toMs ?? messages.last.place.timeMs,
           ),
+          isEmpty: false,
         ),
-      ],
-      applyEdit: _applyEdit,
-      ignored: _ignored(),
-    );
+      ),
+    ], applyEdit: _applyEdit);
     return changes.any((change) => change.added.isNotEmpty);
   }
 

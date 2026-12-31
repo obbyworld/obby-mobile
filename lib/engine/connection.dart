@@ -44,6 +44,7 @@ final class Connection {
           _report(HistorySaved(engine, changes, diskResult)),
     );
     _events = _driver.events.listen(_onEvents);
+    _tellRules(rules);
     _loadKeys(keys);
     for (final chat in chats) {
       client.restore([chat]);
@@ -97,6 +98,15 @@ final class Connection {
     _onEvents(client.pollEvents());
     _report(KeysLoaded(engine));
   }
+
+  void changeRules(SavingRules rules) {
+    saver.rules = rules;
+    _tellRules(rules);
+  }
+
+  void _tellRules(SavingRules rules) => _driver
+    ..send(CommandSetIgnored(masks: rules.ignored))
+    ..send(CommandSetHighlights(words: rules.mentionWords));
 
   void connect() {
     client.reconnectNow();

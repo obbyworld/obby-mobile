@@ -275,7 +275,7 @@ final class ServerNews {
   static int _newestMs(TargetSummary target, ChatSummary? saved) =>
       max(target.newest?.timeMs ?? 0, saved?.newestMs ?? 0);
 
-  /// The history counts, since the engine knows nothing of who is ignored.
+  /// The history counts, since the engine holds only the newest messages.
   Unread _unreadIn(TargetSummary target, ChatSummary? saved) {
     final isRead = switch (target.readMarker) {
       ReadMarkerAt(:final timeMs) => (saved?.newestMs ?? 0) <= timeMs,

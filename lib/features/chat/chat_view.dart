@@ -9,7 +9,6 @@ import 'package:obby_mobile/data/db/history_search.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
-import 'package:obby_mobile/data/settings/mention_words.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/live_value.dart';
@@ -394,11 +393,15 @@ class _ChatViewState extends State<ChatView> {
   }
 
   bool Function(ChatMessage message) _hides() {
-    final ignored = _session.ignored;
     bool isOff(Setting<bool> setting) =>
         !_values.of(Setting.showEvents).value || !_values.of(setting).value;
     return (message) =>
-        ignored.hidesMessage(message) ||
+        !message.own &&
+            _session.isIgnored(
+              message.sender,
+              username: message.username,
+              host: message.host,
+            ) ||
         switch (message.kind) {
           MessageKindPrivmsg() ||
           MessageKindNotice() ||
@@ -458,12 +461,13 @@ class _ChatViewState extends State<ChatView> {
         linkLabel: ChatLink.labelOf,
         readsMarkdown: _values.of(Setting.renderMarkdown).value,
         fold: _session.fold,
-        names: marksMentions
-            ? mentionPattern([
-                me.nick,
-                ..._values.of(Setting.mentionWords).value,
-              ], _session.fold)
-            : null,
+        names: [
+          if (marksMentions) ...[
+            me.nick,
+            ..._values.of(Setting.mentionWords).value,
+          ],
+        ],
+        mentions: _session.mentions,
       ),
       ignores: _session.ignores,
       hostsOf: _session.hostsOf,

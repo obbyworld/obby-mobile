@@ -15,7 +15,6 @@ class ChatHeader extends StatelessWidget {
     required TargetSummary this.target,
     required this.id,
     required this.phase,
-    this.ignores = _nobody,
     this.pictures,
     this.onTap,
     this.onSearch,
@@ -30,14 +29,11 @@ class ChatHeader extends StatelessWidget {
     : target = null,
       id = '',
       phase = .registered,
-      ignores = _nobody,
       pictures = null,
       onTap = null,
       onSearch = null,
       onMembers = null,
       onCall = null;
-
-  static bool _nobody(String nick) => false;
 
   /// Null when there is a [title].
   final TargetSummary? target;
@@ -49,8 +45,6 @@ class ChatHeader extends StatelessWidget {
 
   final ConnectionPhase phase;
 
-  /// Whose typing nobody wants to see.
-  final bool Function(String nick) ignores;
   final AvatarBuilder? pictures;
   final VoidCallback? onTap;
   final VoidCallback? onSearch;
@@ -141,10 +135,7 @@ class ChatHeader extends StatelessWidget {
     final l10n = L10n.of(context);
     final small = Theme.of(context).textTheme.bodySmall!;
     final detail = _detail(l10n, target);
-    final typing = [
-      for (final nick in target.typing)
-        if (!ignores(nick)) nick,
-    ];
+    final TargetSummary(:typing) = target;
     return switch (phase) {
       ConnectionPhase.registered when typing.isNotEmpty => Semantics(
         label: '${_typing(l10n, typing)}, $detail',
