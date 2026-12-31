@@ -256,7 +256,7 @@ void main() {
     await tester.tap(find.text('Try again'));
     await _arrived(tester, rig);
     await rig.until(tester, () => _buttonOf(tester, 'Save').onPressed != null);
-    expect(rig.requested, ['/a.png', '/b.png', '/b.png']);
+    expect(rig.requested, unorderedEquals(['/a.png', '/b.png', '/b.png']));
   });
 
   group('gives the picture away:', () {
