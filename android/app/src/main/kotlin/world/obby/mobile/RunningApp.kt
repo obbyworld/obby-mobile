@@ -6,9 +6,6 @@ import android.os.Build
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint
 import io.flutter.plugin.common.EventChannel
-import io.flutter.plugin.common.MethodChannel
-
-private const val MOST_WAITING = 20
 
 /**
  * The app of this process. Android closes a window and lets the process live, and starts one
@@ -48,14 +45,13 @@ object RunningApp {
                 engine = it
             }
 
-    /** Starts the app when it does not run. What we send waits until Dart listens. */
-    fun withoutWindow(context: Context): MethodChannel {
-        val dart = engine(context).dartExecutor
-        val channel = MethodChannel(dart.binaryMessenger, "world.obby.mobile/background")
+    /** Starts the app when it does not run. */
+    fun withoutWindow(context: Context): FlutterEngine {
+        val engine = engine(context)
+        val dart = engine.dartExecutor
         if (!dart.isExecutingDart) {
             dart.executeDartEntrypoint(DartEntrypoint.createDefault(), listOf("no-window"))
         }
-        channel.resizeChannelBuffer(MOST_WAITING)
-        return channel
+        return engine
     }
 }

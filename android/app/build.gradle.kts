@@ -47,6 +47,8 @@ dependencies {
     // versions of its build.gradle.
     compileOnly("io.github.webrtc-sdk:android:150.7871.10")
     compileOnly("com.github.davidliu:audioswitch:039a35aefab7747c557242fa216c9ea11743b604")
+    // Takes a push from Google on a phone where the reader installed no app for that.
+    implementation("org.unifiedpush.android:embedded-fcm-distributor:3.1.0")
     testImplementation("junit:junit:4.13.2")
 }
 

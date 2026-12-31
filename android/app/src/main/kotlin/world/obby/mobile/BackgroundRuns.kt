@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import io.flutter.plugin.common.MethodChannel
 import kotlin.random.Random
+import org.unifiedpush.flutter.connector.UnifiedPushService
 
 private const val TRIES = "tries"
 private const val MOST_TRIES = 3
@@ -38,25 +39,28 @@ fun Context.runInBackground(press: PersistableBundle) {
 class BackgroundJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val press = params.extras
-        RunningApp.withoutWindow(applicationContext)
-            .invokeMethod(
-                "press",
-                mapOf(
-                    "id" to press.getString("id"),
-                    "about" to press.getString("about"),
-                    "pressedMs" to press.getLong("pressedMs"),
-                    "answer" to press.getString("answer"),
-                ),
-                object : MethodChannel.Result {
-                    override fun success(result: Any?) = finish(params, isDone = result != false)
+        val messenger = RunningApp.withoutWindow(applicationContext).dartExecutor.binaryMessenger
+        val channel = MethodChannel(messenger, "world.obby.mobile/background")
+        // What we send waits until Dart listens.
+        channel.resizeChannelBuffer(20)
+        channel.invokeMethod(
+            "press",
+            mapOf(
+                "id" to press.getString("id"),
+                "about" to press.getString("about"),
+                "pressedMs" to press.getLong("pressedMs"),
+                "answer" to press.getString("answer"),
+            ),
+            object : MethodChannel.Result {
+                override fun success(result: Any?) = finish(params, isDone = result != false)
 
-                    // An answer may have left before the error, so we never repeat it.
-                    override fun error(code: String, message: String?, details: Any?) =
-                        finish(params, isDone = true)
+                // An answer may have left before the error, so we never repeat it.
+                override fun error(code: String, message: String?, details: Any?) =
+                    finish(params, isDone = true)
 
-                    override fun notImplemented() = finish(params, isDone = true)
-                },
-            )
+                override fun notImplemented() = finish(params, isDone = true)
+            },
+        )
         return true
     }
 
@@ -72,4 +76,9 @@ class BackgroundJob : JobService() {
 
     // The app can end before Dart is done. Dart knows the press by its id and does nothing twice.
     override fun onStopJob(params: JobParameters) = true
+}
+
+/** Hands a push to the app of this process, and starts it when it does not run. */
+class PushEvents : UnifiedPushService() {
+    override fun getEngine(context: Context) = RunningApp.withoutWindow(context.applicationContext)
 }
