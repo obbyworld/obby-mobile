@@ -71,6 +71,22 @@ void main() {
                   )
                   .any((it) => it.image?.width == _sizes[name]!.width),
       );
+      if (shown != 'gone') {
+        await rig.until(
+          tester,
+          () =>
+              tester
+                  .widget<IconButton>(
+                    find.ancestor(
+                      of: find.byIcon(Icons.download_rounded),
+                      matching: find.byType(IconButton),
+                    ),
+                  )
+                  .onPressed !=
+              null,
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+      }
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/viewer_$look.png'),

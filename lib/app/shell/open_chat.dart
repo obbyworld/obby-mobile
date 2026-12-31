@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_mobile/app/gated_picture.dart';
 import 'package:obby_mobile/app/saved_server.dart';
+import 'package:obby_mobile/app/server_news.dart';
 import 'package:obby_mobile/app/shell/bouncer_pane.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/app/shell/chat_media.dart';
@@ -88,26 +89,10 @@ class _Chat extends StatelessWidget {
                   onSeen: news.markNoticesSeen,
                   onIrcLink: (link) => openServerLink(context, shell, link),
                 ),
-                (final session?, final news) when !_isNotices => ChatView(
-                  key: ValueKey((session, session.fold(chat))),
-                  session: session,
-                  chat: chat,
-                  unread: news?.unread,
-                  notices: news?.notices,
-                  mediaChanges: news?.media,
-                  media: news?.media.show,
-                  loaderOf: news?.media.loaderAt,
-                  previewImages: news?.media.previewImage,
-                  emoji: (_, name) =>
-                      news?.media.emoji(session.fold(chat), name),
-                  avatars: _picture,
-                  onPerson: (nick) => _showPerson(context, nick),
-                  onIrcLink: (link) => openServerLink(context, shell, link),
-                  onOpen: _open,
-                  goal: shell.goal,
-                  onShowNotices: () => _open(ChannelListModel.noticesId),
-                  channelAction: (channel) =>
-                      () => openChannel(shell, session, channel),
+                (final session?, final news) when !_isNotices => _buildChat(
+                  context,
+                  session,
+                  news,
                 ),
                 _ => const SizedBox.expand(),
               },
@@ -115,6 +100,32 @@ class _Chat extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildChat(BuildContext context, Session session, ServerNews? news) {
+    final id = session.fold(chat);
+    final media = news == null ? null : ChatMedia(news.media, id);
+    return ChatView(
+      key: ValueKey((session, id)),
+      session: session,
+      chat: chat,
+      unread: news?.unread,
+      notices: news?.notices,
+      mediaChanges: news?.media,
+      media: media?.show,
+      loaderOf: media?.loaderAt,
+      previewImages: media?.previewImage,
+      emoji: media?.emoji,
+      onClosed: media?.close,
+      avatars: _picture,
+      onPerson: (nick) => _showPerson(context, nick),
+      onIrcLink: (link) => openServerLink(context, shell, link),
+      onOpen: _open,
+      goal: shell.goal,
+      onShowNotices: () => _open(ChannelListModel.noticesId),
+      channelAction: (channel) =>
+          () => openChannel(shell, session, channel),
     );
   }
 

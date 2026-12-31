@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:obby_client/types.dart' hide Secret;
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/drafts.dart';
@@ -24,7 +25,14 @@ import 'package:sqlite3/common.dart' show SqlError;
 
 /// Every server of the reader, each with its [Session].
 final class Connections {
-  new _(this._values, this._secrets, this._drafts, this._disk, this._memory);
+  new _(
+    this._values,
+    this._secrets,
+    this._drafts,
+    this._disk,
+    this._memory,
+    this._gate,
+  );
 
   /// Starts the worker and connects to every saved server that is on.
   ///
@@ -36,9 +44,17 @@ final class Connections {
     required Drafts drafts,
     required HistoryStore disk,
     required HistoryStore memory,
+    required Gate gate,
     Stream<void> networkChanges = const Stream.empty(),
   }) async {
-    final connections = Connections._(values, secrets, drafts, disk, memory);
+    final connections = Connections._(
+      values,
+      secrets,
+      drafts,
+      disk,
+      memory,
+      gate,
+    );
     await connections._start(networkChanges);
     values.of(Setting.servers).value.forEach(connections.add);
     return connections;
@@ -49,6 +65,7 @@ final class Connections {
   final Drafts _drafts;
   final HistoryStore _disk;
   final HistoryStore _memory;
+  final Gate _gate;
   final ValueNotifier<List<Session>> _sessions = ValueNotifier(const []);
 
   /// Those we are leaving, which can still report something to store.
@@ -97,7 +114,32 @@ final class Connections {
       drafts: _drafts,
       secrets: _secrets,
       values: _values,
+      gate: _gate,
     );
+  }
+
+  /// Deletes what was said in a chat, and the pictures of its server, which do
+  /// not say which chat they came from.
+  Future<void> clearChat(String server, String chat) async {
+    final key = this[server]!.keyOf(chat);
+    for (final history in [_disk, _memory]) {
+      await history.write.clearChat(key);
+    }
+    await _forgetPictures((other) => networkOf(_values, other) == key.network);
+  }
+
+  /// Deletes what was said in every chat, and all pictures.
+  Future<void> clearEverything() async {
+    for (final history in [_disk, _memory]) {
+      await history.write.clearEverything();
+    }
+    await _forgetPictures((_) => true);
+  }
+
+  Future<void> _forgetPictures(bool Function(String server) isMeant) async {
+    for (final server in _values.of(Setting.servers).value.where(isMeant)) {
+      await _gate.forgetServer(server);
+    }
   }
 
   /// Leaves every server and stops the worker. The history stays open.

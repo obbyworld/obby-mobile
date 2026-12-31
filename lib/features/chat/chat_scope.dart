@@ -90,7 +90,7 @@ final class ChatScope {
   final VoidCallback? Function(String address)? loaderOf;
 
   /// The messages we have in memory, oldest first.
-  final Iterable<ChatMessage> Function() messages;
+  final ValueListenable<List<ChatMessage>> messages;
   final VoidCallback? Function(String channel)? channelAction;
   final bool marksMentions;
 

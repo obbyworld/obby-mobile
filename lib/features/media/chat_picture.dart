@@ -86,7 +86,6 @@ class ChatPicture extends StatelessWidget {
     return Image(
       image: chatImageOf(url, gate, shape, density: density),
       fit: BoxFit.cover,
-      gaplessPlayback: true,
       excludeFromSemantics: true,
       frameBuilder: (_, picture, frame, _) {
         isHere = frame != null;
@@ -153,7 +152,11 @@ class _Box extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                SizedBox.fromSize(size: picture, child: child),
+                // One that is wider than the room gets smaller as a whole.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox.fromSize(size: picture, child: child),
+                ),
                 Positioned.fill(
                   child: Material(
                     type: MaterialType.transparency,

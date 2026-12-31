@@ -234,6 +234,8 @@ class _MessageRow extends StatelessWidget {
   List<Widget> _buildSaid(BuildContext context, MessageAuthor? actor) {
     final parsed = scope.parser.parse(_message.text);
     final text = _buildText(context, parsed, actor);
+    // The host of a link in an encrypted message would learn that we read it.
+    if (_message.encryption != null) return [text];
     final preview = switch (_message.linkPreview) {
       final preview? => PreviewCard(
         preview,
@@ -276,7 +278,9 @@ class _MessageRow extends StatelessWidget {
         scope.onIrcLink,
         address,
         shownText,
-        onLoad: scope.loaderOf?.call(address),
+        onLoad: _message.encryption == null
+            ? scope.loaderOf?.call(address)
+            : null,
       ),
       channelAction: scope.channelAction,
       emoji: scope.emoji,

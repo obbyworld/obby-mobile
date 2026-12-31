@@ -156,21 +156,26 @@ final class ServerNews {
       ?services.fileHost,
       ...services.openFileHosts,
     ];
-    _findEmoji();
+    _tellMedia();
   }
 
-  void _findEmoji() => media.usePacks(
-    network: _session.state.value.isupport['draft/EMOJI'],
-    chats: {
-      for (final TargetSummary(:name, :channelMetadata)
-          in _session.targets.value)
-        _session.fold(name): ?channelMetadata['draft/emoji'],
-    },
-  );
+  void _tellMedia() => media
+    ..usePacks(
+      network: _session.state.value.isupport['draft/EMOJI'],
+      chats: {
+        for (final TargetSummary(:name, :channelMetadata)
+            in _session.targets.value)
+          _session.fold(name): ?channelMetadata['draft/emoji'],
+      },
+    )
+    ..encrypted = {
+      for (final TargetSummary(:name, :encryption) in _session.targets.value)
+        if (encryption is! EncryptionStateNone) _session.fold(name),
+    };
 
   void _count() {
     if (_network != _session.keyOf('').network) _saved.markStale();
-    _findEmoji();
+    _tellMedia();
     final saved = {for (final chat in _saved.value) chat.target: chat};
     final unread = <CaseFolded, Unread>{};
     final closed = <CaseFolded>{};

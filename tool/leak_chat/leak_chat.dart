@@ -39,10 +39,13 @@ class LeakChat extends StatelessWidget {
   final _parser = MessageParser(linkLabel: ChatLink.labelOf);
 
   /// Each message has an emoji pack of its own.
-  late final Map<String, ServerMedia> _media = {
+  late final Map<String, ChatMedia> _media = {
     for (final message in messages)
-      message.path: ServerMedia(values, gate, server)
-        ..usePacks(network: message.emojiPack, chats: const {}),
+      message.path: ChatMedia(
+        ServerMedia(values, gate, server)
+          ..usePacks(network: message.emojiPack, chats: const {}),
+        '#general',
+      ),
   };
 
   @override
@@ -154,11 +157,11 @@ class LeakChat extends StatelessWidget {
       onReplyTo: (_) {},
       onPerson: (_) {},
       onIrcLink: (_) {},
-      messages: () => [for (final it in messages) _lineOf(it).message],
+      messages: ValueNotifier([for (final it in messages) _lineOf(it).message]),
       media: media.show,
       loaderOf: media.loaderAt,
       previewImages: media.previewImage,
-      emoji: (_, name) => media.emoji('#general', name),
+      emoji: media.emoji,
     );
   }
 

@@ -178,7 +178,7 @@ void main() {
         await tester.tap(find.byWidget(copy.widget));
         await tester.pump(const Duration(seconds: 3));
       }
-      await tester.ensureVisible(text.first);
+      await tester.ensureVisible(said.first);
       await tester.pump();
 
       for (final action in ['Copy link', 'Copy', 'Select text']) {

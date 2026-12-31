@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
+import 'package:obby_mobile/data/net/gate_failure.dart';
 import 'package:obby_mobile/data/net/gated_image.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
-import 'package:obby_mobile/features/media/message_media.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/motion.dart';
 
@@ -15,16 +16,25 @@ const _doubleTapZoom = 3.0;
 /// or a wheel enlarge.
 class ZoomablePicture extends StatefulWidget {
   const new(
-    this.picture, {
+    this.url, {
+    required this.text,
     required this.gate,
     required this.onTap,
+    required this.onRetry,
     required this.onZoom,
     super.key,
   });
 
-  final LinkedPicture picture;
+  final TrustedUrl url;
+
+  /// What the message calls it.
+  final String text;
   final Gate gate;
   final VoidCallback onTap;
+
+  /// Wants to load it again after it failed, with where its address leads when
+  /// that is why.
+  final ValueChanged<ChatLink?> onRetry;
   final void Function({required bool isZoomed}) onZoom;
 
   @override
@@ -40,9 +50,10 @@ class _ZoomablePictureState extends State<ZoomablePicture>
   )..addListener(_onZooming);
   Matrix4Tween? _way;
   Offset _tapped = Offset.zero;
+  Size? _screen;
 
   late final _image = GatedImage(
-    widget.picture.allowed.url,
+    widget.url,
     gate: widget.gate,
     longestSide: mostSideAlone,
   );
@@ -51,6 +62,18 @@ class _ZoomablePictureState extends State<ZoomablePicture>
   void initState() {
     super.initState();
     _view.addListener(() => widget.onZoom(isZoomed: _isZoomed));
+  }
+
+  /// The part that was shown lies somewhere else on a screen of another size.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final screen = MediaQuery.sizeOf(context);
+    if (_screen != null && screen != _screen) {
+      _zooming.stop();
+      _view.value = Matrix4.identity();
+    }
+    _screen = screen;
   }
 
   @override
@@ -101,7 +124,7 @@ class _ZoomablePictureState extends State<ZoomablePicture>
       onInteractionStart: (_) => _zooming.stop(),
       child: Semantics(
         image: true,
-        label: widget.picture.text,
+        label: widget.text,
         child: SizedBox.expand(
           child: Image(
             image: _image,
@@ -109,21 +132,36 @@ class _ZoomablePictureState extends State<ZoomablePicture>
             excludeFromSemantics: true,
             frameBuilder: (context, picture, frame, _) =>
                 frame == null ? _buildPreview(context) : picture,
-            errorBuilder: (context, error, _) =>
-                Center(child: Text(whyNoPicture(error, L10n.of(context)))),
+            errorBuilder: (context, error, _) => _buildFailure(context, error),
           ),
         ),
       ),
     ),
   );
 
+  Widget _buildFailure(BuildContext context, Object error) {
+    final l10n = L10n.of(context);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 12,
+      children: [
+        Text(whyNoPicture(error, l10n), textAlign: TextAlign.center),
+        OutlinedButton(
+          onPressed: () =>
+              widget.onRetry(error is GateException ? error.movedTo : null),
+          child: Text(l10n.chatTryAgain),
+        ),
+      ],
+    );
+  }
+
   /// The small one from the chat, until the large one is decoded.
   Widget _buildPreview(BuildContext context) => Center(
     child: SizedBox.fromSize(
-      size: widget.gate.sizeOf(widget.picture.allowed.url),
+      size: widget.gate.sizeOf(widget.url),
       child: Image(
         image: chatImageOf(
-          widget.picture.allowed.url,
+          widget.url,
           widget.gate,
           PictureShape.large,
           density: MediaQuery.devicePixelRatioOf(context),

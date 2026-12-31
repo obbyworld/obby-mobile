@@ -18,16 +18,18 @@ typedef LinkedPicture = ({
   ChatMessage message,
 });
 
-/// The pictures of [message] that may load, each address once.
+/// The pictures of [message] that may load in [chat], each address once.
 List<LinkedPicture> picturesOf(
   ChatMessage message,
   ParsedMessage parsed,
   ServerMedia media,
+  CaseFolded chat,
 ) {
+  if (message.encryption != null || message.redacted != null) return const [];
   final pictures = <String, LinkedPicture>{};
   for (final MapEntry(key: target, value: text) in parsed.links.entries) {
     final link = _pictureLinkOf(target);
-    final allowed = link == null ? null : media.pictureAt(link);
+    final allowed = link == null ? null : media.pictureAt(chat, link);
     if (allowed == null) continue;
     pictures[link!.address] ??= (
       link: link,
@@ -54,6 +56,7 @@ class MessageMedia extends StatelessWidget {
     required this.message,
     required this.parsed,
     required this.media,
+    required this.chat,
     required this.text,
     required this.preview,
     required this.onOpen,
@@ -64,6 +67,7 @@ class MessageMedia extends StatelessWidget {
   final ChatMessage message;
   final ParsedMessage parsed;
   final ServerMedia media;
+  final CaseFolded chat;
   final Widget text;
 
   /// What the server found at the first link.
@@ -75,27 +79,24 @@ class MessageMedia extends StatelessWidget {
   final void Function(ChatLink link, String text, VoidCallback? onLoad) onLink;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: media,
-    builder: (context, _) {
-      final pictures = picturesOf(message, parsed, media);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: _gap,
-        children: [
-          if (!_areAllOf(pictures)) text,
-          if (pictures case [final picture])
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _build(picture, PictureShape.large),
-            )
-          else if (pictures.isNotEmpty)
-            _buildTiles(context, pictures),
-          if (!pictures.any((it) => it.link.address == _previewed)) ?preview,
-        ],
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    final pictures = picturesOf(message, parsed, media, chat);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: _gap,
+      children: [
+        if (!_areAllOf(pictures)) text,
+        if (pictures case [final picture])
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _build(picture, PictureShape.large),
+          )
+        else if (pictures.isNotEmpty)
+          _buildTiles(context, pictures),
+        if (!pictures.any((it) => it.link.address == _previewed)) ?preview,
+      ],
+    );
+  }
 
   String? get _previewed => switch (parsed.firstLink) {
     final address? => ChatLink.parse(address)?.address,
@@ -144,8 +145,11 @@ class MessageMedia extends StatelessWidget {
       shape: shape,
       text: text,
       onOpen: () => onOpen(picture),
-      onFailed: (movedTo) =>
-          onLink(movedTo ?? link, text, media.loaderOf(link, movedTo: movedTo)),
+      onFailed: (movedTo) => onLink(
+        movedTo ?? link,
+        text,
+        media.loaderOf(chat, link, movedTo: movedTo),
+      ),
     );
   }
 }

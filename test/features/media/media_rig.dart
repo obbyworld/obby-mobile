@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meta/meta.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/app/shell/chat_media.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
+import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
@@ -68,6 +70,9 @@ final class MediaRig {
   late final ValueStore values;
   late final ServerMedia media;
 
+  /// What the chat that is shown last works with.
+  late ChatScope scope;
+
   void serve(String path, List<int> bytes) => answers[path] = (request) async {
     request.response.contentLength = bytes.length;
     request.response.add(bytes);
@@ -117,9 +122,9 @@ final class MediaRig {
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final scope = demoScope(
+    scope = demoScope(
       people: demoPeople,
-      media: media,
+      media: ChatMedia(media, '#general'),
       messages: messages,
     );
     await tester.pumpWidget(

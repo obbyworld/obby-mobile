@@ -5,39 +5,35 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
-import 'package:obby_mobile/data/media/hand_over.dart';
 import 'package:obby_mobile/data/net/gate.dart';
-import 'package:obby_mobile/data/net/gate_failure.dart';
-import 'package:obby_mobile/data/net/media_cache.dart';
 import 'package:obby_mobile/features/media/message_media.dart';
+import 'package:obby_mobile/features/media/server_media.dart';
+import 'package:obby_mobile/features/media/viewer/picture_actions.dart';
 import 'package:obby_mobile/features/media/viewer/zoomable_picture.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/motion.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
-/// Shows [pictures] one by one over the whole screen, from the one at [first].
-Future<void> showPictureViewer(
-  BuildContext context, {
-  required List<LinkedPicture> pictures,
-  required int first,
-  required Gate gate,
-  required void Function(BuildContext context, LinkedPicture picture) onLink,
-}) => Navigator.of(context, rootNavigator: true).push(
-  PageRouteBuilder<void>(
-    fullscreenDialog: true,
-    transitionsBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
-    pageBuilder: (_, _, _) =>
-        PictureViewer(pictures, first: first, gate: gate, onLink: onLink),
-  ),
-);
+Future<void> showPictureViewer(BuildContext context, PictureViewer viewer) =>
+    Navigator.of(context, rootNavigator: true).push(
+      PageRouteBuilder<void>(
+        fullscreenDialog: true,
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        pageBuilder: (_, _, _) => viewer,
+      ),
+    );
 
+/// Shows [pictures] one by one over the whole screen, from the one at [first].
 class PictureViewer extends StatefulWidget {
   const new(
     this.pictures, {
     required this.first,
     required this.gate,
+    required this.changes,
+    required this.allowed,
     required this.onLink,
+    required this.onRetry,
     super.key,
   });
 
@@ -45,8 +41,22 @@ class PictureViewer extends StatefulWidget {
   final int first;
   final Gate gate;
 
+  /// What may load now, or null once a picture is gone or not allowed any more.
+  /// [changes] tells when that is something else.
+  final AllowedPicture? Function(LinkedPicture picture) allowed;
+  final Listenable changes;
+
   /// Asks what to do with the address of a picture.
   final void Function(BuildContext context, LinkedPicture picture) onLink;
+
+  /// Loads a picture again that failed. The link is where its address
+  /// leads now, when that is why.
+  final void Function(
+    BuildContext context,
+    LinkedPicture picture,
+    ChatLink? movedTo,
+  )
+  onRetry;
 
   @override
   State<PictureViewer> createState() => _PictureViewerState();
@@ -56,6 +66,7 @@ class _PictureViewerState extends State<PictureViewer>
     with SingleTickerProviderStateMixin {
   static const _farEnough = 120.0;
   static const _fastEnough = 800.0;
+  static final ThemeData _theme = obbyTheme(Brightness.dark);
 
   late final PageController _pages = PageController(initialPage: widget.first);
   late int _index = widget.first;
@@ -68,13 +79,30 @@ class _PictureViewerState extends State<PictureViewer>
   bool _areBarsShown = true;
   bool _isZoomed = false;
   int _fingers = 0;
-  bool _isBusy = false;
-  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  Size? _screen;
 
   LinkedPicture get _picture => widget.pictures[_index];
 
   @override
+  void initState() {
+    super.initState();
+    widget.changes.addListener(_onChange);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final screen = MediaQuery.sizeOf(context);
+    // A picture is shown as a whole again on a screen of another size.
+    if (screen != _screen) _isZoomed = false;
+    _screen = screen;
+  }
+
+  void _onChange() => setState(() {});
+
+  @override
   void dispose() {
+    widget.changes.removeListener(_onChange);
     _pages.dispose();
     _pull.dispose();
     super.dispose();
@@ -130,70 +158,11 @@ class _PictureViewerState extends State<PictureViewer>
     }
   }
 
-  /// Gives the picture to [action], and says what came of it when [done] has a
-  /// text for that.
-  Future<void> _handOver(
-    Future<HandOver> Function(GatedFile picture, String name) action, {
-    required String failed,
-    String? done,
-  }) async {
-    if (_isBusy) return;
-    _isBusy = true;
-    final LinkedPicture(:link, :allowed) = _picture;
-    final l10n = L10n.of(context);
-    String? note;
-    try {
-      final name = link is WebLink ? link.fileName : '';
-      note = switch (await action(await widget.gate.fetch(allowed.url), name)) {
-        HandOver.done => done,
-        HandOver.notAllowed => l10n.mediaNoPhotoAccess,
-        HandOver.failed => failed,
-      };
-    } on GateException {
-      note = l10n.mediaNotLoaded;
-    } finally {
-      _isBusy = false;
-    }
-    if (note == null || !mounted) return;
-    _messenger.currentState!.showSnackBar(
-      SnackBar(content: Text(note), duration: const Duration(seconds: 2)),
-    );
-  }
-
-  void _save() {
-    final l10n = L10n.of(context);
-    unawaited(
-      _handOver(savePicture, done: l10n.mediaSaved, failed: l10n.mediaNotSaved),
-    );
-  }
-
-  void _share(BuildContext button) {
-    final box = button.findRenderObject()! as RenderBox;
-    final from = box.localToGlobal(Offset.zero) & box.size;
-    unawaited(
-      _handOver(
-        (picture, name) => sharePicture(picture, name, from: from),
-        failed: L10n.of(context).mediaFailed,
-      ),
-    );
-  }
-
-  void _copy() {
-    final l10n = L10n.of(context);
-    unawaited(
-      _handOver(
-        (picture, _) => copyPicture(picture, widget.gate.room),
-        done: l10n.messageCopied,
-        failed: l10n.mediaFailed,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isRightToLeft = Directionality.of(context) == TextDirection.rtl;
     return Theme(
-      data: obbyTheme(Brightness.dark),
+      data: _theme,
       child: AnnotatedRegion(
         value: SystemUiOverlayStyle.light,
         child: CallbackShortcuts(
@@ -208,7 +177,6 @@ class _PictureViewerState extends State<PictureViewer>
           child: Focus(
             autofocus: true,
             child: ScaffoldMessenger(
-              key: _messenger,
               child: AnimatedBuilder(
                 animation: _pull,
                 builder: (context, pages) => Scaffold(
@@ -259,18 +227,35 @@ class _PictureViewerState extends State<PictureViewer>
             _index = index;
             _isZoomed = false;
           }),
-          itemBuilder: (context, index) => ZoomablePicture(
-            widget.pictures[index],
-            gate: widget.gate,
-            onTap: () => setState(() => _areBarsShown = !_areBarsShown),
-            onZoom: ({required isZoomed}) {
-              if (index != _index || isZoomed == _isZoomed) return;
-              setState(() => _isZoomed = isZoomed);
-            },
-          ),
+          itemBuilder: _buildPage,
         ),
       ),
     );
+  }
+
+  Widget _buildPage(BuildContext context, int index) {
+    final picture = widget.pictures[index];
+    void onTap() => setState(() => _areBarsShown = !_areBarsShown);
+    return switch (widget.allowed(picture)) {
+      (:final url, :final tries) => ZoomablePicture(
+        url,
+        // One that failed starts over when the reader asks again.
+        key: ValueKey((index, url, tries)),
+        text: picture.text,
+        gate: widget.gate,
+        onTap: onTap,
+        onRetry: (movedTo) => widget.onRetry(context, picture, movedTo),
+        onZoom: ({required isZoomed}) {
+          if (index != _index || isZoomed == _isZoomed) return;
+          setState(() => _isZoomed = isZoomed);
+        },
+      ),
+      null => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(child: Text(L10n.of(context).mediaNotLoaded)),
+      ),
+    };
   }
 
   Widget _buildTop(BuildContext context) {
@@ -307,7 +292,8 @@ class _PictureViewerState extends State<PictureViewer>
   Widget _buildBottom(BuildContext context) {
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    final ChatMessage(:sender, :key) = _picture.message;
+    final LinkedPicture(:link, :message) = _picture;
+    final ChatMessage(:sender, :key) = message;
     final time = DateTime.fromMillisecondsSinceEpoch(key.timeMs);
     final day = MaterialLocalizations.of(context).formatMediumDate(time);
     final caption = Padding(
@@ -340,23 +326,13 @@ class _PictureViewerState extends State<PictureViewer>
           icon: const Icon(Icons.open_in_new_rounded),
           onPressed: () => widget.onLink(context, _picture),
         ),
-        IconButton(
-          tooltip: l10n.messageCopy,
-          icon: const Icon(Icons.copy_rounded),
-          onPressed: _copy,
-        ),
-        Builder(
-          builder: (button) => IconButton(
-            tooltip: l10n.mediaShare,
-            icon: const Icon(Icons.share_rounded),
-            onPressed: () => _share(button),
+        if (widget.allowed(_picture) case (:final url, :final tries))
+          PictureActions(
+            url,
+            key: ValueKey((_index, url, tries)),
+            name: link is WebLink ? link.fileName : '',
+            gate: widget.gate,
           ),
-        ),
-        IconButton(
-          tooltip: l10n.mediaSave,
-          icon: const Icon(Icons.download_rounded),
-          onPressed: _save,
-        ),
       ],
     );
     final isLargeText = MediaQuery.textScalerOf(context).scale(1) >= 1.5;

@@ -93,22 +93,79 @@ void main() {
 
   test('a file host that goes away takes its pictures along', () {
     final link = ChatLink.parse('$files/a.png')!;
-    expect(rig.media.pictureAt(link), isNotNull);
+    expect(rig.media.pictureAt('#tea', link), isNotNull);
     rig.values.of(Setting.fileHosts, server: 'net').value = const [];
-    expect(rig.media.pictureAt(link), isNull);
+    expect(rig.media.pictureAt('#tea', link), isNull);
     expect(changes, 1);
   });
 
   test('what the reader loads stays, and only that', () {
     rig.values.of(Setting.mediaLevel).value = MediaLevel.off;
     final link = ChatLink.parse('$stranger/a.png')!;
-    rig.media.loaderOf(link)!();
-    expect(rig.media.pictureAt(link)!.tries, 1);
-    expect(rig.media.pictureAt(ChatLink.parse('$stranger/b.png')!), isNull);
+    rig.media.loaderOf('#tea', link)!();
+    expect(rig.media.pictureAt('#tea', link)!.tries, 1);
+    expect(
+      rig.media.pictureAt('#tea', ChatLink.parse('$stranger/b.png')!),
+      isNull,
+    );
+  });
+
+  test('an encrypted chat shows its links only', () {
+    rig.values.of(Setting.mediaLevel).value = MediaLevel.external;
+    rig.media
+      ..usePacks(network: '$files/net.json', chats: const {})
+      ..encrypted = {'ada'};
+    final link = ChatLink.parse('$files/a.png')!;
+    expect(rig.media.pictureAt('#tea', link), isNotNull);
+    expect(rig.media.pictureAt('ada', link), isNull);
+    expect(rig.media.loaderOf('ada', link), isNull);
+    expect(rig.media.previewImageAt('ada', link.address), isNull);
+    expect(rig.media.emojiAt('ada', 'a'), isNull);
+  });
+
+  group('a chat without a history', () {
+    late ChatLink link;
+    Future<void> load(String chat) =>
+        rig.gate.fetch(rig.media.pictureAt(chat, link)!.url);
+
+    setUp(() {
+      link = ChatLink.parse('$files/a.png')!;
+      rig.serve('/a.png', onePixelPng);
+      rig.values.of(Setting.keepHistory).value = false;
+    });
+
+    test('takes its pictures with it, and nothing else', () async {
+      await load('#tea');
+      await load('#milk');
+      rig.media.close('#tea');
+      await pumpEventQueue();
+      await load('#milk');
+      expect(rig.requested, hasLength(2));
+      await load('#tea');
+      expect(rig.requested, hasLength(3));
+    });
+
+    test('takes along what the reader allowed', () {
+      rig.values.of(Setting.mediaLevel).value = MediaLevel.off;
+      rig.media.loaderOf('#tea', link)!();
+      rig.media.loaderOf('#milk', link)!();
+      rig.media.close('#tea');
+      expect(rig.media.pictureAt('#tea', link), isNull);
+      expect(rig.media.pictureAt('#milk', link), isNotNull);
+    });
+
+    test('and one with a history keeps them', () async {
+      rig.values.of(Setting.keepHistory).value = true;
+      await load('#tea');
+      rig.media.close('#tea');
+      await pumpEventQueue();
+      await load('#tea');
+      expect(rig.requested, hasLength(1));
+    });
   });
 
   test('a host in the home of the reader cannot be asked for', () {
     final link = ChatLink.parse('http://192.168.1.1/a.png')!;
-    expect(rig.media.loaderOf(link), isNull);
+    expect(rig.media.loaderOf('#tea', link), isNull);
   });
 }

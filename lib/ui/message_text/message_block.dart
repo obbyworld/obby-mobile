@@ -5,7 +5,7 @@ import 'package:obby_mobile/ui/message_text/run_style.dart';
 /// A parsed message: a flat list of blocks, in reading order.
 @immutable
 class ParsedMessage {
-  const new(this.blocks, {required this.isCut});
+  new(this.blocks, {required this.isCut});
 
   final List<MessageBlock> blocks;
 
@@ -30,7 +30,9 @@ class ParsedMessage {
       pieces.map((piece) => piece.text).join();
 
   /// Every link and picture, with all of its text.
-  Map<PieceTarget, String> get links {
+  late final Map<PieceTarget, String> links = _findLinks();
+
+  Map<PieceTarget, String> _findLinks() {
     final links = <PieceTarget, String>{};
     for (final Piece(:target, :text) in _pieces) {
       if (target == null || !target.isLink) continue;

@@ -216,6 +216,80 @@ void main() {
     await rig.pictures(tester, 1);
   });
 
+  testMedia('a tapped picture that fails is asked for once, however often it '
+      'is said', (tester, rig) async {
+    rig.answers['/a.png'] = (request) async =>
+        request.response.statusCode = HttpStatus.notFound;
+    ChatMessage message(int minutes) => demoMessage(
+      'mallory',
+      '$stranger/a.png',
+      after: Duration(minutes: minutes),
+    );
+    Future<void> load() async {
+      await tester.tap(find.text('Show image'));
+      await tester.pumpAndSettle();
+      await rig.until(
+        tester,
+        () => find.text('This image has expired').evaluate().isNotEmpty,
+      );
+    }
+
+    await rig.show(tester, [message(0)]);
+    await tester.tapOnText(find.textRange.ofSubstring('.example'));
+    await tester.pumpAndSettle();
+    await load();
+    for (var more = 1; more < 5; more++) {
+      await rig.show(tester, [for (var i = 0; i <= more; i++) message(i)]);
+      await rig.until(
+        tester,
+        () => find.text('This image has expired').evaluate().length == more + 1,
+      );
+    }
+    expect(rig.requested, hasLength(1));
+
+    await tester.tap(find.byType(ChatPicture).first);
+    await tester.pumpAndSettle();
+    await load();
+    expect(rig.requested, hasLength(2));
+  });
+
+  testMedia('an encrypted message shows its links only', (tester, rig) async {
+    rig.values.of(Setting.mediaLevel).value = MediaLevel.external;
+    await rig.show(tester, [
+      for (final encryption in [
+        const MessageEncryptionEncrypted(),
+        const MessageEncryptionUnprotected(),
+      ])
+        demoMessage(
+          'ada',
+          '$files/a.png',
+          encryption: encryption,
+          linkPreview: const LinkPreview(title: 'a', image: '$files/b.png'),
+        ),
+    ]);
+    expect(find.byType(Image), findsNothing);
+    expect(find.byType(PreviewCard), findsNothing);
+    await tester.tapOnText(find.textRange.ofSubstring('.example').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Open Link'), findsOne);
+    expect(find.text('Show image'), findsNothing);
+    expect(rig.canary.heardNothing, isTrue);
+  });
+
+  testMedia('a picture wider than the room is shown as a whole', (
+    tester,
+    rig,
+  ) async {
+    await rig.paint(tester, '/a.png', const Size(1600, 120));
+    await rig.show(tester, [demoMessage('iris', '$files/a.png')]);
+    await rig.pictures(tester, 1);
+    final room = tester.getRect(find.byType(ChatPicture));
+    final picture = tester.getRect(find.byType(RawImage));
+    expect(picture.width / picture.height, closeTo(1600 / 120, 0.1));
+    expect(room.expandToInclude(picture), room);
+    expect(picture.width, closeTo(room.width, 0.1));
+  });
+
   testMedia('a screen reader hears what a picture is', (tester, rig) async {
     final semantics = tester.ensureSemantics();
     await rig.show(tester, [demoMessage('iris', '![my cat]($files/a.png)')]);

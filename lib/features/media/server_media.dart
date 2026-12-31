@@ -8,6 +8,7 @@ import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/net/gate_failure.dart';
 import 'package:obby_mobile/data/settings/media_rules.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 
 /// A picture that may load, and how often the reader asked for it.
@@ -16,7 +17,10 @@ typedef AllowedPicture = ({TrustedUrl url, int tries});
 /// Decides what the chats of one server show, and tells when that changes.
 final class ServerMedia extends ChangeNotifier {
   new(this._values, this.gate, this._server)
-    : _rules = gateRulesOf(_values, _server),
+    : _rules = Listenable.merge([
+        gateRulesOf(_values, _server),
+        _values.of(Setting.keepHistory),
+      ]),
       _context = gateContextOf(_values, _server) {
     _rules.addListener(_onRules);
   }
@@ -38,30 +42,59 @@ final class ServerMedia extends ChangeNotifier {
     super.dispose();
   }
 
+  /// The chats that show their links only.
+  Set<CaseFolded> get encrypted => _encrypted;
+  Set<CaseFolded> _encrypted = const {};
+  set encrypted(Set<CaseFolded> chats) {
+    if (setEquals(chats, _encrypted)) return;
+    _encrypted = chats;
+    notifyListeners();
+  }
+
+  bool get _keepsHistory => _values.of(Setting.keepHistory).value;
+
+  GateContext? _contextIn(CaseFolded chat) => _encrypted.contains(chat)
+      ? null
+      : _keepsHistory
+      ? _context
+      : _context.untilClosed(chat);
+
+  /// Deletes what [chat] may not leave behind. The reader closed it.
+  void close(CaseFolded chat) {
+    if (!_keepsHistory) _asked.removeWhere((it, _) => it.chat == chat);
+    unawaited(gate.forgetChat(_server, chat));
+  }
+
   /// What the reader asked for, by the address in the message. A redirect can
   /// have led us to another link.
-  final _asked = <String, ({ChatLink link, int tries})>{};
+  final _asked =
+      <({CaseFolded chat, String address}), ({ChatLink link, int tries})>{};
 
-  /// The picture at [link], or null when it stays a link.
-  AllowedPicture? pictureAt(ChatLink link) {
-    final asked = _asked[link.address];
+  /// The picture at [link] in [chat], or null when it stays a link.
+  AllowedPicture? pictureAt(CaseFolded chat, ChatLink link) {
+    final asked = _asked[(chat: chat, address: link.address)];
+    final context = _contextIn(chat);
+    if (context == null) return null;
     final decision = asked == null
-        ? decide(link, MediaUse.picture, _context)
-        : allowOnce(asked.link, MediaUse.picture, _context);
+        ? decide(link, MediaUse.picture, context)
+        : allowOnce(asked.link, MediaUse.picture, context);
     return switch (decision) {
       LoadIt(:final url) => (url: url, tries: asked?.tries ?? 0),
       ShowLink() => null,
     };
   }
 
-  /// Shows the picture at [link] from now on, because the reader wants that.
-  /// Null when we never contact this address. [movedTo] is where it leads.
-  VoidCallback? loaderOf(ChatLink link, {ChatLink? movedTo}) {
+  /// Shows the picture at [link] in [chat] from now on, because the reader
+  /// wants that. Null when we never contact this address. [movedTo] is where it
+  /// leads.
+  VoidCallback? loaderOf(CaseFolded chat, ChatLink link, {ChatLink? movedTo}) {
+    final context = _contextIn(chat);
+    if (context == null) return null;
     final target = movedTo ?? link;
-    return switch (allowOnce(target, MediaUse.picture, _context)) {
+    final key = (chat: chat, address: link.address);
+    return switch (allowOnce(target, MediaUse.picture, context)) {
       LoadIt(:final url) => () {
-        final tries = (_asked[link.address]?.tries ?? 0) + 1;
-        _asked[link.address] = (link: target, tries: tries);
+        _asked[key] = (link: target, tries: (_asked[key]?.tries ?? 0) + 1);
         gate.askAgain(url);
         notifyListeners();
       },
@@ -69,13 +102,17 @@ final class ServerMedia extends ChangeNotifier {
     };
   }
 
-  TrustedUrl? previewImageAt(String address) =>
-      _allowed(address, MediaUse.previewImage);
+  TrustedUrl? previewImageAt(CaseFolded chat, String address) =>
+      _allowed(address, MediaUse.previewImage, _contextIn(chat));
 
-  TrustedUrl? _allowed(String address, MediaUse use) {
+  static TrustedUrl? _allowed(
+    String address,
+    MediaUse use,
+    GateContext? context,
+  ) {
     final link = ChatLink.parse(address);
-    if (link == null) return null;
-    return switch (decide(link, use, _context)) {
+    if (link == null || context == null) return null;
+    return switch (decide(link, use, context)) {
       LoadIt(:final url) => url,
       ShowLink() => null,
     };
@@ -102,8 +139,9 @@ final class ServerMedia extends ChangeNotifier {
 
   /// The emoji [name] in [chat], or null while no pack we have knows it.
   TrustedUrl? emojiAt(CaseFolded chat, String name) {
+    if (_encrypted.contains(chat)) return null;
     for (final address in [?_chatPacks[chat], ?_networkPack]) {
-      final pack = _allowed(address, MediaUse.emojiPack);
+      final pack = _allowed(address, MediaUse.emojiPack, _context);
       if (pack == null) continue;
       final known = _packs[address];
       if (known == null) {

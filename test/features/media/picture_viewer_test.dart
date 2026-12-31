@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/media/chat_picture.dart';
 import 'package:obby_mobile/features/media/viewer/picture_viewer.dart';
@@ -17,7 +18,11 @@ void main() {
   final messages = [
     demoMessage('iris', '$files/a.png'),
     demoMessage('mallory', '$stranger/cat.png'),
-    demoMessage('theo', 'Two more $files/b.png $files/c.png'),
+    demoMessage(
+      'theo',
+      'Two more $files/b.png $files/c.png',
+      after: const Duration(minutes: 1),
+    ),
   ];
 
   Future<void> open(
@@ -172,14 +177,99 @@ void main() {
     expect(rig.requested, ['/a.png']);
   });
 
+  testMedia('a picture is shown as a whole after the screen turned', (
+    tester,
+    rig,
+  ) async {
+    await open(tester, rig);
+    await _doubleTap(tester, const Offset(300, 620));
+    expect(_matrixOf(tester).getMaxScaleOnAxis(), closeTo(3, 0.01));
+    tester.view.physicalSize = const Size(800, 360);
+    await tester.pumpAndSettle();
+    expect(_matrixOf(tester), Matrix4.identity());
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 3'), findsOneWidget);
+  });
+
+  testMedia('a page asks for what is allowed when it is shown', (
+    tester,
+    rig,
+  ) async {
+    await open(tester, rig);
+    rig.loseFiles();
+    PaintingBinding.instance.imageCache.clear();
+    rig.canary.forget();
+    await tester.runAsync(() async {
+      rig.values.of(Setting.fileHosts, server: 'net').value = const [];
+      await rig.values.file.save();
+    });
+    await tester.pump();
+    expect(find.byType(ZoomablePicture), findsNothing);
+    expect(find.text('Could not load this image'), findsOne);
+    expect(find.byTooltip('Save'), findsNothing);
+    await tester.tap(find.byTooltip('Next image'));
+    await tester.pumpAndSettle();
+    expect(rig.canary.heardNothing, isTrue);
+  });
+
+  testMedia('a picture goes with its message', (tester, rig) async {
+    await open(tester, rig, at: 0);
+    (rig.scope.messages as ValueNotifier<List<ChatMessage>>).value = [
+      demoMessage(
+        'iris',
+        '$files/a.png',
+        redacted: const Redaction(by: 'iris'),
+      ),
+      ...messages.skip(1),
+    ];
+    await tester.pump();
+    expect(find.byType(RawImage), findsNothing);
+    expect(find.byTooltip('Save'), findsNothing);
+    await tester.tap(find.byTooltip('Next image'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ZoomablePicture), findsOne);
+  });
+
+  testMedia('a picture that failed can be tried again', (tester, rig) async {
+    await rig.paint(tester, '/a.png', const Size(1200, 900));
+    await rig.show(tester, [
+      demoMessage('iris', '$files/a.png'),
+      demoMessage('theo', '$files/b.png'),
+    ]);
+    await rig.pictures(tester, 1);
+    await tester.tap(find.byType(ChatPicture).first);
+    await tester.pumpAndSettle();
+    await _arrived(tester, rig);
+    await rig.until(tester, () => _buttonOf(tester, 'Save').onPressed != null);
+
+    await tester.tap(find.byTooltip('Next image'));
+    await tester.pumpAndSettle();
+    await rig.until(
+      tester,
+      () => find.text('This image has expired').evaluate().isNotEmpty,
+    );
+    for (final button in ['Save', 'Share', 'Copy']) {
+      expect(_buttonOf(tester, button).onPressed, isNull);
+    }
+    await rig.paint(tester, '/b.png', const Size(1200, 900));
+    await tester.tap(find.text('Try again'));
+    await _arrived(tester, rig);
+    await rig.until(tester, () => _buttonOf(tester, 'Save').onPressed != null);
+    expect(rig.requested, ['/a.png', '/b.png', '/b.png']);
+  });
+
   group('gives the picture away:', () {
     late List<MethodCall> calls;
     late Map<String, Object?> answers;
     late List<List<int>> shared;
+    late Directory caches;
 
     setUp(() {
       calls = [];
       shared = [];
+      caches = Directory.systemTemp.createTempSync('caches');
+      addTearDown(() => caches.deleteSync(recursive: true));
       answers = {
         'requestPermission': true,
         'shareFiles': 'dev.fluttercommunity.plus/share/unavailable',
@@ -191,14 +281,17 @@ void main() {
       for (final name in [
         'gal',
         'dev.fluttercommunity.plus/share',
-        'pasteboard',
+        'world.obby.mobile/privacy',
+        'plugins.flutter.io/path_provider',
       ]) {
         final channel = MethodChannel(name);
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           channel,
           (call) async {
+            if (call.method == 'getTemporaryDirectory') return caches.path;
             calls.add(call);
-            if (call.arguments case {'path': final String path}) {
+            if (call.arguments
+                case final String path || {'path': final String path}) {
               shared.add(File(path).readAsBytesSync());
             }
             if (answers[call.method] case final Exception error) throw error;
@@ -264,8 +357,9 @@ void main() {
       await open(tester, rig, at: 0);
       await tester.tap(find.byTooltip('Copy'));
       await rig.until(tester, () => find.text('Copied').evaluate().isNotEmpty);
-      final png = calls.single.arguments as Uint8List;
-      expect(png.sublist(1, 4), 'PNG'.codeUnits);
+      expect(calls.single.method, 'copyPicture');
+      expect(shared.single.sublist(1, 4), 'PNG'.codeUnits);
+      expect(caches.listSync(recursive: true).whereType<File>(), isEmpty);
     });
 
     testMedia('only once at a time', (tester, rig) async {

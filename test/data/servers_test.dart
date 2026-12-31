@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart' show CaseFolded;
 import 'package:obby_mobile/data/db/history_store.dart';
+import 'package:obby_mobile/data/net/gate.dart';
 import 'package:obby_mobile/data/secrets/secret.dart';
 import 'package:obby_mobile/data/secrets/secret_store.dart';
 import 'package:obby_mobile/data/servers.dart';
@@ -77,6 +78,7 @@ void main() {
     drafts: drafts,
     secrets: secrets,
     values: values,
+    gate: Gate(cacheDirectory: Directory('${folder.path}/media')),
   );
 
   setUp(() async {

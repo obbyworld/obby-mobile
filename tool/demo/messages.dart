@@ -9,7 +9,6 @@ import 'package:obby_mobile/features/chat/chat_line.dart';
 import 'package:obby_mobile/features/chat/chat_row.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/gap_row.dart';
-import 'package:obby_mobile/features/media/server_media.dart';
 import 'package:obby_mobile/ui/message_text/message_parser.dart';
 
 final _start = DateTime(2026, 3, 14, 9, 30);
@@ -110,7 +109,7 @@ ChatScope demoScope({
   ValueChanged<PendingSend>? forgetSend,
   ValueChanged<ChatMessage>? onReply,
   ValueNotifier<List<String>>? recentEmoji,
-  ServerMedia? media,
+  ChatMedia? media,
   List<ChatMessage> messages = const [],
 }) => ChatScope(
   target: '#general',
@@ -133,11 +132,11 @@ ChatScope demoScope({
   onReplyTo: onReplyTo ?? (_) {},
   onPerson: onPerson ?? (_) {},
   onIrcLink: onIrcLink ?? (_) {},
-  messages: () => messages,
+  messages: ValueNotifier(messages),
   media: media?.show,
   loaderOf: media?.loaderAt,
   previewImages: media?.previewImage,
-  emoji: (_, name) => media?.emoji('#general', name),
+  emoji: media?.emoji,
   channelAction: (channel) => () {},
   marksMentions: marksMentions,
   swipesToReply: swipesToReply,
