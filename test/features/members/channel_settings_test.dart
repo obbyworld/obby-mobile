@@ -268,6 +268,21 @@ void main() {
     );
   });
 
+  testWidgets('keeps a typed ban that the server drops without a word', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester);
+    final answer = room.server.answers;
+    room.server.answers = (command) =>
+        command is CommandSetMode ? const [] : answer(command);
+    await open(tester, room);
+    await press(tester, find.text('Bans'));
+    await tester.enterText(find.byType(TextField), '~foo:bar');
+    await press(tester, find.widgetWithText(FilledButton, 'Add ban'));
+    expect(find.text('The server did not change its list'), findsOneWidget);
+    expect(find.text('~foo:bar'), findsOneWidget);
+  });
+
   testWidgets('without named modes only the common letters have names', (
     tester,
   ) async {

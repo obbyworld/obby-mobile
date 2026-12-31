@@ -529,6 +529,7 @@
   "moderationRanks": "Rang wijzigen",
   "moderationRanksTitle": "Rang van {nick} in {channel}",
   "moderationReason": "Reden (optioneel)",
+  "moderationUnchanged": "De server heeft de lijst niet gewijzigd",
   "nickLoggedOut": "Je bent niet ingelogd",
   "nickNotRegistered": "{nick} is niet geregistreerd. Registreer de naam om hem te houden",
   "nickRegistered": "{nick} is geregistreerd. Log in om de naam te gebruiken",

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/answers.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -27,23 +26,6 @@ void showKickSheet(
   ),
 );
 
-/// Makes [nick] leave [channel]. They may come back.
-Future<Answer> kick(
-  Session session,
-  String channel,
-  String nick,
-  String reason,
-) => session.confirm(
-  channel,
-  (id) => CommandKick(
-    id: id,
-    channel: channel,
-    nick: nick,
-    reason: reason.trim().isEmpty ? null : reason.trim(),
-  ),
-  about: [nick],
-);
-
 class _KickForm extends StatefulWidget {
   const new(this.session, this.channel, this.nick);
 
@@ -67,7 +49,7 @@ class _KickFormState extends State<_KickForm> with SheetForm, Asks {
   Future<void> _kick() async {
     final _KickForm(:session, :channel, :nick) = widget;
     final isGone = await attempt(
-      () => kick(session, channel, nick, _reason.text),
+      () => session.kick(channel, nick, reason: _reason.text),
     );
     if (isGone && mounted) closeSheet();
   }

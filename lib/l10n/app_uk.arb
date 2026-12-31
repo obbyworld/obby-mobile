@@ -529,6 +529,7 @@
   "moderationRanks": "Змінити ранг",
   "moderationRanksTitle": "Ранг {nick} у {channel}",
   "moderationReason": "Причина (необов'язково)",
+  "moderationUnchanged": "Сервер не змінив свій список",
   "nickLoggedOut": "Ви не ввійшли",
   "nickNotRegistered": "{nick} не зареєстровано. Зареєструйте його, щоб зберегти за собою",
   "nickRegistered": "{nick} зареєстровано. Увійдіть, щоб користуватися ним",

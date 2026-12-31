@@ -28,7 +28,8 @@ mixin Asks<T extends StatefulWidget> on SheetForm<T> {
   }
 }
 
-/// Why something did not work. [event] is what came back, if anything.
+/// Why something did not work. [event] is what came back, if anything: when the
+/// server gave no reason, it is what we went by.
 String failureText(ObbyEvent? event, L10n l10n) => switch (event) {
   ObbyEventRawLine(message: RawMessage(:final params)) => l10n.accountRefused(
     shownName(params.last),
@@ -37,7 +38,52 @@ String failureText(ObbyEvent? event, L10n l10n) => switch (event) {
   ObbyEventCommandRefused(:final reason) => refusalText(reason, l10n),
   ObbyEventLineRefused() => l10n.accountInvalid,
   ObbyEventSendFailed(:final reason) => _sendFailureText(reason, l10n),
-  _ => l10n.accountNoAnswer,
+  ObbyEventMasksListed() => l10n.moderationUnchanged,
+  ObbyEventModelChanged() => l10n.channelSettingsUnchanged,
+  null ||
+  ObbyEventEventsLost() ||
+  ObbyEventSendConfirmed() ||
+  ObbyEventRegistered() ||
+  ObbyEventLoggedIn() ||
+  ObbyEventLoggedOut() ||
+  ObbyEventLoginStep() ||
+  ObbyEventSaslFailed() ||
+  ObbyEventTwoFactor() ||
+  ObbyEventAccount() ||
+  ObbyEventAuthToken() ||
+  ObbyEventNickInUse() ||
+  ObbyEventLinkDead() ||
+  ObbyEventReconnectAfter() ||
+  ObbyEventStsPolicy() ||
+  ObbyEventCapabilitiesAcknowledged() ||
+  ObbyEventIsupportToken() ||
+  ObbyEventNamedModesOffered() ||
+  ObbyEventAllowedCommandsChanged() ||
+  ObbyEventServicesChanged() ||
+  ObbyEventPersistenceChanged() ||
+  ObbyEventBouncerNetworkChanged() ||
+  ObbyEventBouncerNetworkRemoved() ||
+  ObbyEventBotsChanged() ||
+  ObbyEventPresenceChanged() ||
+  ObbyEventTypingChanged() ||
+  ObbyEventPushRegistered() ||
+  ObbyEventPushUnregistered() ||
+  ObbyEventVoice() ||
+  ObbyEventCallOfferNeeded() ||
+  ObbyEventCallEnded() ||
+  ObbyEventKeysChanged() ||
+  ObbyEventKeysRejected() ||
+  ObbyEventEncryptionChanged() ||
+  ObbyEventMessageWithheld() ||
+  ObbyEventTagMessage() ||
+  ObbyEventHistoryPage() ||
+  ObbyEventHistoryFailed() ||
+  ObbyEventHistoryGap() ||
+  ObbyEventChannelsListed() ||
+  ObbyEventChannelListFailed() ||
+  ObbyEventMessageOfTheDay() ||
+  ObbyEventInviteLinks() ||
+  ObbyEventInvited() => l10n.accountNoAnswer,
 };
 
 String _sendFailureText(SendFailure reason, L10n l10n) => switch (reason) {

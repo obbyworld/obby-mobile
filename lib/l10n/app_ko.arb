@@ -529,6 +529,7 @@
   "moderationRanks": "등급 변경",
   "moderationRanksTitle": "{channel}에서 {nick}의 등급",
   "moderationReason": "사유 (선택)",
+  "moderationUnchanged": "서버가 목록을 변경하지 않았습니다",
   "nickLoggedOut": "로그인하지 않았습니다",
   "nickNotRegistered": "{nick} 닉네임은 등록되지 않았습니다. 계속 쓰려면 등록하세요",
   "nickRegistered": "{nick} 닉네임은 등록되어 있습니다. 쓰려면 로그인하세요",

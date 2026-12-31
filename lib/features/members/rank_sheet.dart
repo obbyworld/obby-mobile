@@ -41,18 +41,7 @@ class _Ranks extends StatefulWidget {
 class _RanksState extends State<_Ranks> with SheetForm, Asks {
   Future<void> _change(RankRight rank, {required bool give}) {
     final _Ranks(:session, :channel, :nick) = widget;
-    return attempt(
-      () => session.confirm(
-        channel,
-        (id) => CommandSetMode(
-          id: id,
-          target: channel,
-          modes: '${give ? '+' : '-'}${rank.mode}',
-          args: [nick],
-        ),
-        about: [nick],
-      ),
-    );
+    return attempt(() => session.changeRank(channel, nick, rank, give: give));
   }
 
   @override

@@ -529,6 +529,7 @@
   "moderationRanks": "Rang ändern",
   "moderationRanksTitle": "Rang von {nick} in {channel}",
   "moderationReason": "Grund (optional)",
+  "moderationUnchanged": "Der Server hat seine Liste nicht geändert",
   "nickLoggedOut": "Du bist nicht angemeldet",
   "nickNotRegistered": "{nick} ist nicht registriert. Registriere den Namen, um ihn zu behalten",
   "nickRegistered": "{nick} ist registriert. Melde dich an, um den Namen zu nutzen",

@@ -529,6 +529,7 @@
   "moderationRanks": "Rütbeyi değiştir",
   "moderationRanksTitle": "{nick}: {channel} kanalındaki rütbe",
   "moderationReason": "Neden (isteğe bağlı)",
+  "moderationUnchanged": "Sunucu listesini değiştirmedi",
   "nickLoggedOut": "Giriş yapmadın",
   "nickNotRegistered": "{nick} kayıtlı değil. Sizde kalması için kaydedin",
   "nickRegistered": "{nick} kayıtlı. Kullanmak için giriş yapın",

@@ -96,13 +96,7 @@ class _InviteFormState extends State<_InviteForm> with SheetForm, Asks {
     final nick = _nick.text;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = L10n.of(context);
-    final isInvited = await attempt(
-      () => session.confirm(
-        channel,
-        (id) => CommandInvite(id: id, nick: nick, channel: channel),
-        about: [nick],
-      ),
-    );
+    final isInvited = await attempt(() => session.invite(channel, nick));
     if (!isInvited || !mounted) return;
     closeSheet();
     messenger.showSnackBar(

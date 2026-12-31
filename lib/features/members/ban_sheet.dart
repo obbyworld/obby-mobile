@@ -7,7 +7,6 @@ import 'package:obby_mobile/engine/answers.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/members/asks.dart';
 import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
-import 'package:obby_mobile/features/members/kick_sheet.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/reorder/undo_bar.dart';
 import 'package:obby_mobile/ui/sheets/form_fields.dart';
@@ -193,7 +192,9 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
     if (!isBanned) return;
     onBanned(mask);
     if (_kicks &&
-        !await attempt(() => kick(session, channel, nick, _reason.text))) {
+        !await attempt(
+          () => session.kick(channel, nick, reason: _reason.text),
+        )) {
       if (!mounted) return;
       return setState(
         () =>

@@ -529,6 +529,7 @@
   "moderationRanks": "Changer le rang",
   "moderationRanksTitle": "Rang de {nick} dans {channel}",
   "moderationReason": "Raison (facultatif)",
+  "moderationUnchanged": "Le serveur n'a pas modifié sa liste",
   "nickLoggedOut": "Vous n’êtes pas connecté",
   "nickNotRegistered": "{nick} n’est pas enregistré. Enregistrez-le pour le garder",
   "nickRegistered": "{nick} est enregistré. Connectez-vous à votre compte pour l’utiliser",

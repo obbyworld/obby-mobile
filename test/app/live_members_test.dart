@@ -59,13 +59,22 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    final bans = <String>[];
     final server = await ScriptedServer.start(
       answer: (client, line) {
         if (line.startsWith('MODE #tea +b ')) {
+          bans.add(line.split(' ').last);
           client.say(':maya!u@h $line');
           return true;
         }
-        if (!line.startsWith('WHOIS ')) return false;
+        if (line.startsWith('MODE #tea b')) {
+          for (final ban in bans) {
+            client.say(':irc.test 367 maya #tea $ban');
+          }
+          client.say(':irc.test 368 maya #tea :End');
+          return true;
+        }
+        if (!line.startsWith('WHOIS ') || line == 'WHOIS maya') return false;
         whois[line.substring('WHOIS '.length)]?.forEach(client.say);
         return true;
       },

@@ -63,12 +63,7 @@ enum ChannelFact {
     String text, {
     String reason = '',
   }) {
-    if (this == topic) {
-      return session.confirm(
-        channel,
-        (id) => CommandSetTopic(id: id, channel: channel, topic: text),
-      );
-    }
+    if (this == topic) return session.setTopic(channel, text);
     bool isHere(String name) => session.fold(name) == session.fold(channel);
     return session.ask(
       this == name

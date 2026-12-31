@@ -59,8 +59,8 @@ final class Moderated {
       offeredModes: offeredModes,
       extendedBans: unrealBans,
       onSend: (command) {
-        all.sent.add(command);
-        return _ended(command, all.answers(command));
+        if (command is! CommandListMasks) all.sent.add(command);
+        return all._ended(command, all.answers(command));
       },
     )).session;
     // The app reads who is here as soon as somebody opens the menu.
@@ -70,11 +70,31 @@ final class Moderated {
     return all;
   }
 
+  /// Its bans, as long as [answers] says nothing of them.
+  final List<String> bans = [];
+
+  /// Leaves out a ban without a word.
+  bool dropsBans = false;
+
   /// The engine ends each command that has an id, and takes the refusal.
-  static List<ObbyEvent> _ended(Command command, List<ObbyEvent> answers) {
+  List<ObbyEvent> _ended(Command command, List<ObbyEvent> answers) {
+    if (command is CommandListMasks && answers.isEmpty) {
+      return [
+        ObbyEventMasksListed(
+          channel: '#tea',
+          mode: 'b',
+          masks: [for (final mask in bans) ListedMask(mask: mask)],
+        ),
+      ];
+    }
     final id = command.toJson()['id'] as int?;
     if (id == null || command is CommandSend) return answers;
     final refusal = answers.whereType<ObbyEventRawLine>().firstOrNull?.message;
+    if (command case CommandSetMode(:final modes, args: [final mask])
+        when refusal == null && !dropsBans) {
+      if (modes == '+b') bans.add(mask);
+      if (modes == '-b') bans.remove(mask);
+    }
     return [
       ...answers.where((it) => it is! ObbyEventRawLine),
       if (refusal == null)

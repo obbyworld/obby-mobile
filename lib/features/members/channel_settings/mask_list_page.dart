@@ -91,35 +91,31 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
     super.dispose();
   }
 
-  Future<Answer> _read() async {
-    final answer = await widget.session.listMasks(
-      widget.channel,
-      widget.list.letter!,
-    );
+  Future<Answer> _read() async =>
+      _show(await widget.session.listMasks(widget.channel, _letter));
+
+  Future<Answer> _change(String mask, {required bool set}) async => _show(
+    await widget.session.changeMask(widget.channel, _letter, mask, set: set),
+  );
+
+  String get _letter => widget.list.letter!;
+
+  Answer _show(Answer answer) {
     if (answer.event case ObbyEventMasksListed(:final masks) when mounted) {
       setState(() => _masks = masks);
     }
     return answer;
   }
 
-  Future<Answer> _change(String mask, {required bool set}) => widget.session
-      .changeMask(widget.channel, widget.list.letter!, mask, set: set);
-
-  /// Whether it worked, and then the server tells the list again.
-  Future<bool> _changeAndRead(String mask, {required bool set}) =>
-      attempt(() async {
-        final answer = await _change(mask, set: set);
-        return answer.worked ? await _read() : answer;
-      });
-
   Future<void> _add() async {
-    if (await _changeAndRead(wholeMask(_typed.text), set: true) && mounted) {
+    final mask = wholeMask(_typed.text);
+    if (await attempt(() => _change(mask, set: true)) && mounted) {
       _typed.clear();
     }
   }
 
   Future<void> _remove(String mask) async {
-    if (!await _changeAndRead(mask, set: false) || !mounted) return;
+    if (!await attempt(() => _change(mask, set: false)) || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     showUndoBar(
       context,
@@ -134,7 +130,7 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
   /// bar as well.
   Future<void> _putBack(String mask, ScaffoldMessengerState messenger) async {
     if (mounted) {
-      await _changeAndRead(mask, set: true);
+      await attempt(() => _change(mask, set: true));
       return;
     }
     final (:worked, :event) = await _change(mask, set: true);

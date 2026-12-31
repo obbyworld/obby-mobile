@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/engine/answers.dart';
 import 'package:obby_mobile/features/members/ban_sheet.dart';
 import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
 import 'package:obby_mobile/features/members/invite_links.dart';
@@ -52,14 +53,6 @@ void main() {
 
   testWidgets('bans whom it says, and takes it back', (tester) async {
     final server = await Moderated.start(tester);
-    var list = <String>[];
-    server.answers = (command) => switch (command) {
-      CommandSetMode(:final modes, :final args) => () {
-        list = modes == '+b' ? args : [];
-        return const <ObbyEvent>[];
-      }(),
-      _ => const [],
-    };
     await openSheet(
       tester,
       (context) => showBanSheet(
@@ -99,7 +92,7 @@ void main() {
         ),
       ),
     );
-    expect(list, isEmpty);
+    expect(server.bans, isEmpty);
   });
 
   testWidgets('says that a ban did not come about, or a kick after it', (
@@ -141,6 +134,32 @@ void main() {
     await tester.binding.handlePopRoute();
     await settle(tester);
     expect(find.text('Undo'), findsOneWidget);
+  });
+
+  testWidgets('says that the server left its list as it is', (tester) async {
+    final server = await Moderated.start(tester);
+    server.dropsBans = true;
+    await openSheet(
+      tester,
+      (context) => showBanSheet(
+        context,
+        server.session,
+        '#tea',
+        'ada',
+        isSilence: false,
+      ),
+    );
+    await press(tester, button('Ban user'));
+    expect(find.text('The server did not change its list'), findsOneWidget);
+    expect(server.sent.whereType<CommandKick>(), isEmpty);
+  });
+
+  testWidgets('nobody waits for what the engine dropped', (tester) async {
+    final server = await Moderated.start(tester);
+    server.answers = (_) => const [ObbyEventEventsLost(count: 1)];
+    final answer = server.session.listMasks('#tea', 'b');
+    await settle(tester);
+    expect((await answer).worked, isFalse);
   });
 
   testWidgets('asks for an address, and warns of those it does not know', (
