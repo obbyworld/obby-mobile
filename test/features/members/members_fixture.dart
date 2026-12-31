@@ -115,12 +115,11 @@ Future<void> openPane(
       locale: look.locale,
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,
-      home: Builder(
-        builder: (context) => Directionality(
-          textDirection: look.direction ?? Directionality.of(context),
-          child: list(context),
-        ),
+      builder: (context, app) => Directionality(
+        textDirection: look.direction ?? Directionality.of(context),
+        child: app!,
       ),
+      home: Builder(builder: list),
     ),
   );
   await settle(tester);
