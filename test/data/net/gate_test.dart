@@ -670,6 +670,22 @@ void main() {
     expect(canary.requests, hasLength(2));
   });
 
+  test('one that is stopped at once looks for no host', () async {
+    final hosts = <String>[];
+    canary.resolve = (host) {
+      hosts.add(host);
+      return [InternetAddress('93.184.216.34')];
+    };
+    final url = trusted('$_files/a.png');
+    final cancelled = failureOf(url);
+    gate.cancel(url);
+    expect(await cancelled, GateFailure.cancelled);
+    final closed = failureOf(trusted('$_files/b.png'));
+    gate.close();
+    expect(await closed, GateFailure.cancelled);
+    expect(hosts, isEmpty);
+  });
+
   test('two requests run at a time for one host, and six in all', () async {
     final hold = Completer<void>();
     canary.answer = (request) async {

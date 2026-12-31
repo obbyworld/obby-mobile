@@ -293,6 +293,7 @@ final class Gate {
     _Transfer transfer,
     _RemoteUrl hop,
   ) async {
+    await transfer.goesOn;
     final client = hop._context._allowsPrivate(hop.uri)
         ? _privateClient
         : _publicClient;
