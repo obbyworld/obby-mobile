@@ -616,6 +616,33 @@ void main() {
     );
   });
 
+  test('one chat tells of its topic and not of every message', () async {
+    final server = await ScriptedServer.start();
+    final phone = await Phone.start()
+      ..addServer('one', port: server.port, channels: ['#tea', '#cake']);
+    final session = (await phone.connect())['one']!;
+    await session.targets.until((targets) => targets.length == 2);
+    var changes = 0;
+    final tea = session.targetOf('#TEA')..addListener(() => changes++);
+    final cake = session.targetOf('#cake');
+    expect(tea.value?.name, '#tea');
+    await tea.until((it) => it?.memberCount == 2);
+    await cake.until((it) => it?.memberCount == 2);
+    changes = 0;
+
+    server.clients.single
+      ..say(':bob!u@h PRIVMSG #tea :hello')
+      ..say(':bob!u@h TOPIC #cake :With cream');
+    await cake.until((it) => it?.topic == 'With cream');
+    await soon(() => tea.value!.unread == 1);
+    expect(changes, 0);
+
+    server.clients.single.say(':bob!u@h TOPIC #tea :Green');
+    await tea.until((it) => it?.topic == 'Green');
+    expect(changes, 1);
+    expect(session.targetOf('#nowhere').value, isNull);
+  });
+
   test('reads only the person who changed', () async {
     var reads = <CaseFolded>[];
     final people = LiveValues<String?>(null, (nick) async {

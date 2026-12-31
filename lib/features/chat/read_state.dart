@@ -94,9 +94,7 @@ final class ReadState extends ChangeNotifier {
     unawaited(refresh());
   }
 
-  TargetSummary? get _target => _session.targets.value
-      .where((it) => _session.fold(it.name) == _session.fold(_chat))
-      .firstOrNull;
+  TargetSummary? get _target => _session.targetOf(_chat).value;
 
   ReadMarker get _marker => _target?.readMarker ?? const ReadMarkerNotTold();
 

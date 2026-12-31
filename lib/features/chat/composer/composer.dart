@@ -139,6 +139,7 @@ class _ComposerState extends State<Composer> {
 
   Session get _session => widget.session;
 
+  late ValueListenable<TargetSummary?> _target = _session.targetOf(_chat);
   late final ValueNotifier<_Problem?> _problem = ValueNotifier(_findProblem());
 
   @override
@@ -152,7 +153,7 @@ class _ComposerState extends State<Composer> {
     _text.addListener(_onText);
     widget.answering.addListener(_onAnswering);
     _session.state.addListener(_onState);
-    _session.targets.addListener(_onState);
+    _target.addListener(_onState);
     if (draft.answered?.msgid case final msgid?) {
       unawaited(_findAnswered(msgid));
     }
@@ -175,7 +176,7 @@ class _ComposerState extends State<Composer> {
     unawaited(_events.cancel());
     widget.answering.removeListener(_onAnswering);
     _session.state.removeListener(_onState);
-    _session.targets.removeListener(_onState);
+    _target.removeListener(_onState);
     _problem.dispose();
     _completion.dispose();
     _text.dispose();
@@ -278,6 +279,8 @@ class _ComposerState extends State<Composer> {
   void _onRenamed(String from, String to) {
     if (_session.fold(from) == _session.fold(_chat)) {
       _chat = _completion.chat = to;
+      _target.removeListener(_onState);
+      _target = _session.targetOf(to)..addListener(_onState);
       _onState();
     }
     final chat = _session.fold(_chat);
@@ -428,12 +431,10 @@ class _ComposerState extends State<Composer> {
   _Problem? _findProblem() {
     if (!_isConnected) return .notConnected;
     if (!_session.isChannel(_chat)) return null;
-    final key = _session.fold(_chat);
-    final channel = _session.targets.value.firstWhereOrNull(
-      (it) => _session.fold(it.name) == key,
-    );
-    if (channel == null || channel.memberCount == 0) return .notInChannel;
-    return channel.mayWrite ? null : .notWritable;
+    return switch (_target.value) {
+      null || TargetSummary(memberCount: 0) => .notInChannel,
+      TargetSummary(:final mayWrite) => mayWrite ? null : .notWritable,
+    };
   }
 
   String? _sayProblem(BuildContext context) => switch (_problem.value) {

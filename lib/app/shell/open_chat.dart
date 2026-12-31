@@ -67,7 +67,7 @@ class _Chat extends StatelessWidget {
           children: [
             ListenableBuilder(
               listenable: Listenable.merge([
-                session?.targets,
+                session?.targetOf(chat),
                 session?.state,
                 session?.problem,
               ]),
@@ -109,9 +109,7 @@ class _Chat extends StatelessWidget {
     if (_isNotices) return const ChatHeader.notices();
     final id = foldName(startup.values, server, chat);
     final target =
-        session?.targets.value
-            .where((it) => session.fold(it.name) == id)
-            .firstOrNull ??
+        session?.targetOf(chat).value ??
         savedTarget(startup.values, server, chat);
     return ChatHeader(
       target: target,

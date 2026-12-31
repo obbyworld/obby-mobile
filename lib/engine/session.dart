@@ -17,6 +17,7 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
+import 'package:obby_mobile/engine/live_target.dart';
 import 'package:obby_mobile/engine/live_value.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/engine/transport/login.dart';
@@ -79,7 +80,8 @@ final class Session {
   late final LiveValue<List<TargetSummary>> _targets = LiveValue(
     const [],
     () => _read(_targetsOf),
-  );
+  )..addListener(_onTargets);
+  final Map<String, LiveTarget> _targetByName = {};
   final ValueNotifier<LinkProblem?> _problem = ValueNotifier(null);
   late final _keys = EncryptionKeys(server, _values, _secrets);
   late final LiveValues<List<Member>> _members = LiveValues(
@@ -199,6 +201,10 @@ final class Session {
     _of(Setting.acceptedCertificate).value = certificate.id;
     connect();
   }
+
+  /// One of the [targets], for whoever shows a single chat.
+  ValueListenable<TargetSummary?> targetOf(String name) =>
+      _targetByName[name] ??= LiveTarget(_targetsByKey()[fold(name)]);
 
   /// Everyone in a channel.
   ValueListenable<List<Member>> membersOf(String channel) =>
@@ -333,6 +339,9 @@ final class Session {
     await _keys.close();
     _state.dispose();
     _targets.dispose();
+    for (final target in _targetByName.values) {
+      target.dispose();
+    }
     _problem.dispose();
     _members.dispose();
     _people.dispose();
@@ -494,6 +503,17 @@ final class Session {
       case ModelChangeMessageEdited() || ModelChangeWhoisReceived():
     }
   }
+
+  void _onTargets() {
+    final targets = _targetsByKey();
+    for (final MapEntry(key: name, value: target) in _targetByName.entries) {
+      target.value = targets[fold(name)];
+    }
+  }
+
+  Map<CaseFolded, TargetSummary> _targetsByKey() => {
+    for (final target in _targets.value) fold(target.name): target,
+  };
 
   void _onPersonChanged(CaseFolded nick) {
     _people.markStale(nick);
