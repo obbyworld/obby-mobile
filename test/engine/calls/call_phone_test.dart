@@ -6,94 +6,66 @@ import 'package:obby_mobile/engine/calls/own_track.dart';
 
 import 'call_stage.dart';
 
-/// Plays the native half.
-final class _PlayedPhone {
-  new(this._tester) {
-    _tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (
-      call,
-    ) async {
-      heard.add(call);
-      return null;
-    });
-  }
-
-  static const _channel = MethodChannel('world.obby.mobile/call');
-
-  final WidgetTester _tester;
-  final List<MethodCall> heard = [];
-
-  Map<Object?, Object?> get shown =>
-      heard.last.arguments as Map<Object?, Object?>;
-
-  Future<void> say(String method, [Object? arguments]) =>
-      _tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-        _channel.name,
-        _channel.codec.encodeMethodCall(MethodCall(method, arguments)),
-        null,
-      );
-}
-
 void main() {
   testWidgets('the phone knows of the call from the tap until its end', (
     tester,
   ) async {
-    final phone = _PlayedPhone(tester);
     final stage = await CallStage.start(tester);
-    expect(phone.heard, isEmpty);
+    expect(stage.toldPhone, isEmpty);
     stage.calls.join(stage.session, callChannel);
-    expect(phone.heard.last.method, 'show');
+    expect(stage.toldPhone.last.method, 'show');
     await stage.settle();
     await stage.hearEnd(const CallEndKicked(by: 'ops'));
-    expect(phone.heard.last.method, 'hide');
+    expect(stage.toldPhone.last.method, 'hide');
   });
 
   testWidgets('the phone never learns where the call is', (tester) async {
-    final phone = _PlayedPhone(tester);
     final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
-    expect(phone.shown.keys, {
+    expect(stage.shownByPhone.keys, {
       'title',
       'leave',
       'isMicrophoneOn',
       'isCameraOn',
     });
-    expect('${phone.heard}', isNot(contains('talk')));
+    expect('${stage.toldPhone}', isNot(contains('talk')));
   });
 
   testWidgets('nothing runs on the phone while we ask the reader', (
     tester,
   ) async {
-    final phone = _PlayedPhone(tester);
     final stage = await CallStage.start(tester, hasRelay: false);
     await stage.join();
-    expect(phone.heard.last.method, 'hide');
+    expect(stage.toldPhone.last.method, 'hide');
     await stage.consent();
-    expect(phone.heard.last.method, 'show');
+    expect(stage.toldPhone.last.method, 'show');
   });
 
   testWidgets('the phone keeps the call while it comes back', (tester) async {
-    final phone = _PlayedPhone(tester);
     final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
     stage.call.picture.wish = .camera;
     await stage.settle();
-    phone.heard.clear();
+    stage.toldPhone.clear();
     await stage.hearEnd(const CallEndDisconnected());
     await stage.hearThatWeAreInTheChannel();
     await stage.connect();
-    expect(phone.heard, isNotEmpty);
-    for (final MethodCall(:method, :arguments) in phone.heard) {
-      expect(method, 'show');
+    expect(stage.toldPhone.map((it) => it.method).toSet(), {
+      'show',
+      'playReturn',
+    });
+    for (final MethodCall(:arguments) in stage.toldPhone.where(
+      (it) => it.method == 'show',
+    )) {
       expect(arguments, containsPair('isCameraOn', true));
     }
     stage.calls.leave();
   });
 
   testWidgets('leaving from the lock screen leaves', (tester) async {
-    final phone = _PlayedPhone(tester);
     final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
-    await phone.say('leave');
+    await stage.hearPhone('leave');
     await stage.settle();
     expect(stage.calls.current.value, isNull);
     expect(stage.said.last, const VoiceSignalLeave());
@@ -101,14 +73,13 @@ void main() {
   });
 
   testWidgets('muting on the lock screen mutes', (tester) async {
-    final phone = _PlayedPhone(tester);
     final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
-    await phone.say('mute', true);
+    await stage.hearPhone('mute', true);
     await stage.settle();
     expect(stage.webRtc.sent, isEmpty);
-    expect(phone.shown, containsPair('isMicrophoneOn', false));
-    await phone.say('mute', false);
+    expect(stage.shownByPhone, containsPair('isMicrophoneOn', false));
+    await stage.hearPhone('mute', false);
     await stage.settle();
     expect(stage.webRtc.sent, {'microphone'});
   });
@@ -116,24 +87,22 @@ void main() {
   testWidgets('a phone call takes the microphone, also from the next call', (
     tester,
   ) async {
-    final phone = _PlayedPhone(tester);
     final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
-    await phone.say('microphoneTaken', true);
+    await stage.hearPhone('microphoneTaken', true);
     expect(stage.call.sound.now.value.state, CaptureState.taken);
     expect(stage.said.last, const VoiceSignalMic(state: .off));
     await stage.joinAndConnect();
     expect(stage.call.sound.now.value.state, CaptureState.taken);
     expect(stage.webRtc.sent, isEmpty);
-    await phone.say('microphoneTaken', false);
+    await stage.hearPhone('microphoneTaken', false);
     await stage.settle();
     expect(stage.webRtc.sent, {'microphone'});
   });
 
   testWidgets('the reader chooses where the sound comes out', (tester) async {
-    final phone = _PlayedPhone(tester);
     final stage = await CallStage.start(tester);
-    await phone.say('devices', [
+    await stage.hearPhone('devices', [
       {'route': 'speaker', 'name': '', 'isUsed': true},
       {'route': 'bluetooth', 'name': 'Buds', 'isUsed': false},
     ]);
@@ -143,6 +112,6 @@ void main() {
       (SoundRoute.bluetooth, 'Buds', false),
     ]);
     playThrough(.bluetooth);
-    expect(phone.heard.last.arguments, 'bluetooth');
+    expect(stage.toldPhone.last.arguments, 'bluetooth');
   });
 }

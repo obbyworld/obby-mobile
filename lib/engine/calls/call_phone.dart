@@ -32,6 +32,9 @@ final class CallPhone {
 
   static const _channel = OptionalMethodChannel('world.obby.mobile/call');
 
+  /// A short sound that tells the reader that the others hear them again.
+  static void playReturn() => unawaited(_channel.invokeMethod('playReturn'));
+
   final Calls _calls;
   Call? _call;
   bool _isMicrophoneTaken = false;

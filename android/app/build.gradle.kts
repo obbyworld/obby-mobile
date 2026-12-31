@@ -40,6 +40,13 @@ kotlin {
     }
 }
 
+dependencies {
+    // OngoingCall steers the sound of the plugin for calls, which brings both to the app. Take the
+    // versions of its build.gradle.
+    compileOnly("io.github.webrtc-sdk:android:150.7871.10")
+    compileOnly("com.github.davidliu:audioswitch:039a35aefab7747c557242fa216c9ea11743b604")
+}
+
 flutter {
     source = "../.."
 }

@@ -65,6 +65,53 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the reader chooses where the sound comes out', (tester) async {
+    final stage = await CallStage.start(tester);
+    await stage.joinAndConnect();
+    await openCall(tester, stage);
+    final button = find.byTooltip('Sound output');
+    Map<String, Object> device(String route, {bool isUsed = false}) => {
+      'route': route,
+      'name': route == 'bluetooth' ? 'Buds' : '',
+      'isUsed': isUsed,
+    };
+    await stage.hearPhone('devices', [device('speaker', isUsed: true)]);
+    await tester.pump();
+    expect(button, findsNothing);
+    await stage.hearPhone('devices', [
+      device('speaker', isUsed: true),
+      device('earpiece'),
+    ]);
+    await tester.pump();
+    await tester.tap(button);
+    expect(stage.toldPhone.last.arguments, 'earpiece');
+    await stage.hearPhone('devices', [
+      device('speaker'),
+      device('earpiece', isUsed: true),
+      device('bluetooth'),
+    ]);
+    await tester.pump();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buds'));
+    await tester.pumpAndSettle();
+    expect(stage.toldPhone.last.arguments, 'bluetooth');
+  });
+
+  testWidgets('the phone shows the call in the language of the reader', (
+    tester,
+  ) async {
+    final stage = await CallStage.start(tester);
+    await openCall(
+      tester,
+      stage,
+      isPageOpen: false,
+      look: const Look(locale: Locale('de')),
+    );
+    await stage.join();
+    expect(stage.shownByPhone, containsPair('title', 'Sprachanruf'));
+  });
+
   testWidgets('without the permission the page says what to do', (
     tester,
   ) async {
@@ -400,6 +447,10 @@ void main() {
   ) async {
     final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
+    await stage.hearPhone('devices', [
+      {'route': 'speaker', 'name': '', 'isUsed': true},
+      {'route': 'earpiece', 'name': '', 'isUsed': false},
+    ]);
     for (final size in const [Size(320, 568), Size(568, 320)]) {
       await openCall(tester, stage, look: Look(size: size, textScale: 2));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

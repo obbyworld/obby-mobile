@@ -7,6 +7,7 @@ import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/calls/call.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/calls.dart';
 import 'package:obby_mobile/engine/calls/own_track.dart';
 import 'package:obby_mobile/features/calls/call_controls.dart';
@@ -108,6 +109,7 @@ class _CallPageState extends State<CallPage> {
       CallJoining() || CallRunning() || CallReturning() => _Stage(
         key: ValueKey(call),
         call,
+        phone: widget.calls.phone,
         pictures: widget.picturesOf(call.session.server),
         onLeave: widget.calls.leave,
       ),
@@ -223,12 +225,14 @@ class _Question extends StatelessWidget {
 class _Stage extends StatefulWidget {
   const new(
     this.call, {
+    required this.phone,
     required this.pictures,
     required this.onLeave,
     super.key,
   });
 
   final Call call;
+  final CallPhone phone;
   final AvatarBuilder pictures;
   final VoidCallback onLeave;
 
@@ -428,6 +432,7 @@ class _StageState extends State<_Stage> {
       axis: axis,
       sound: isPublisher ? _call.sound : null,
       picture: isPublisher ? _call.picture : null,
+      phone: widget.phone,
       isHandUp: isHandUp,
       onRaiseHand: isRunning ? () => _call.raiseHand(isUp: !isHandUp) : null,
       onReact: isRunning ? () => unawaited(_react(id)) : null,

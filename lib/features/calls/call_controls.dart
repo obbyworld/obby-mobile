@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/own_track.dart';
+import 'package:obby_mobile/features/calls/round_button.dart';
+import 'package:obby_mobile/features/calls/sound_button.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
 import 'package:obby_mobile/ui/theme/obby_colors.dart';
 
@@ -9,6 +12,7 @@ class CallControls extends StatelessWidget {
     required this.axis,
     required this.sound,
     required this.picture,
+    required this.phone,
     required this.isHandUp,
     required this.onRaiseHand,
     required this.onReact,
@@ -21,6 +25,7 @@ class CallControls extends StatelessWidget {
   /// Null for who may not talk.
   final OwnTrack? sound;
   final OwnTrack? picture;
+  final CallPhone phone;
   final bool isHandUp;
 
   /// These are null while the call does not run.
@@ -34,37 +39,41 @@ class CallControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final colors = ObbyColors.of(context);
-    return ConstrainedBox(
-      constraints: axis == Axis.horizontal
-          ? const BoxConstraints(maxWidth: _length)
-          : const BoxConstraints(maxHeight: _length),
-      child: Flex(
-        direction: axis,
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          for (final button in [
-            if (sound case final sound?) MicrophoneButton(sound),
-            if (picture case final picture?) CameraButton(picture),
-            _RoundButton(
-              label: isHandUp ? l10n.callsLowerHand : l10n.callsRaiseHand,
-              icon: Icons.back_hand_rounded,
-              isOn: isHandUp,
-              onPressed: onRaiseHand,
-            ),
-            _RoundButton(
-              label: l10n.callsReact,
-              icon: Icons.add_reaction_outlined,
-              onPressed: onReact,
-            ),
-            _RoundButton(
-              label: l10n.callsLeave,
-              icon: Icons.call_end_rounded,
-              color: colors.danger,
-              onPressed: onLeave,
-            ),
-          ])
-            Flexible(child: button),
-        ],
+    return ValueListenableBuilder(
+      valueListenable: phone.devices,
+      builder: (context, devices, _) => ConstrainedBox(
+        constraints: axis == Axis.horizontal
+            ? const BoxConstraints(maxWidth: _length)
+            : const BoxConstraints(maxHeight: _length),
+        child: Flex(
+          direction: axis,
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            for (final button in [
+              if (sound case final sound?) MicrophoneButton(sound),
+              if (picture case final picture?) CameraButton(picture),
+              if (devices.length > 1) SoundButton(phone),
+              RoundButton(
+                label: isHandUp ? l10n.callsLowerHand : l10n.callsRaiseHand,
+                icon: Icons.back_hand_rounded,
+                isOn: isHandUp,
+                onPressed: onRaiseHand,
+              ),
+              RoundButton(
+                label: l10n.callsReact,
+                icon: Icons.add_reaction_outlined,
+                onPressed: onReact,
+              ),
+              RoundButton(
+                label: l10n.callsLeave,
+                icon: Icons.call_end_rounded,
+                color: colors.danger,
+                onPressed: onLeave,
+              ),
+            ])
+              Flexible(child: button),
+          ],
+        ),
       ),
     );
   }
@@ -130,72 +139,13 @@ class _TrackButtonState extends State<_TrackButton> {
     builder: (context, now, _) {
       final isWanted = widget.track.wish == widget.source;
       final isOn = now.source == widget.source && now.state == .on;
-      return _RoundButton(
+      return RoundButton(
         label: widget.label,
-        icon: isWanted ? widget.icon : widget.offIcon,
+        icon: isWanted && now.state != .taken ? widget.icon : widget.offIcon,
         isOn: isOn,
         isWaiting: isWanted && !isOn,
         onPressed: () => _toggle(isWanted),
       );
     },
   );
-}
-
-class _RoundButton extends StatelessWidget {
-  const new({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-    this.isOn,
-    this.isWaiting = false,
-    this.color,
-  });
-
-  static const _size = 56.0;
-
-  final String label;
-  final IconData icon;
-
-  /// Null for what is not turned on and off.
-  final bool? isOn;
-  final bool isWaiting;
-  final Color? color;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = ObbyColors.of(context);
-    final isFilled = color != null || (isOn ?? false);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: kMinInteractiveDimension,
-        minHeight: kMinInteractiveDimension,
-        maxWidth: _size,
-        maxHeight: _size,
-      ),
-      child: AspectRatio(
-        aspectRatio: 1,
-        child: MergeSemantics(
-          child: Semantics(
-            toggled: isOn,
-            child: IconButton.filled(
-              tooltip: label,
-              style: IconButton.styleFrom(
-                backgroundColor:
-                    color ?? (isFilled ? colors.accent : colors.raised),
-                foregroundColor: isFilled
-                    ? colors.onAccent
-                    : isWaiting
-                    ? colors.muted
-                    : colors.text,
-              ),
-              iconSize: 26,
-              onPressed: onPressed,
-              icon: Icon(icon),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

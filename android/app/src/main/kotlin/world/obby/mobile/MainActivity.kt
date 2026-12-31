@@ -36,7 +36,7 @@ class MainActivity : FlutterActivity() {
                 .setStreamHandler(links)
             Downloads(applicationContext, it.dartExecutor.binaryMessenger)
             PlayingNow(applicationContext, it.dartExecutor.binaryMessenger)
-            OngoingCall(it.dartExecutor.binaryMessenger)
+            OngoingCall(applicationContext, it.dartExecutor.binaryMessenger)
             smallWindow = SmallWindow(it.dartExecutor.binaryMessenger)
             engine = it
         }

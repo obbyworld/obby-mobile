@@ -170,7 +170,7 @@ void main() {
     await wait(pictures: 30);
     expect(picture.now.value.state, CaptureState.on);
     expect(stage.webRtc.sent, {'microphone', 'camera'});
-    expect(stage.toldPhone, ['playReturn']);
+    expect(stage.returnSounds, 1);
     stage.calls.leave();
   });
 
@@ -309,13 +309,13 @@ void main() {
   testWidgets('a sound says that the others hear us again', (tester) async {
     final stage = await CallStage.start(tester);
     await stage.joinAndConnect();
-    expect(stage.toldPhone, isEmpty, reason: 'the reader has just joined');
+    expect(stage.returnSounds, 0, reason: 'the reader has just joined');
     await stage.hearEnd(const CallEndDisconnected());
     await stage.hearThatWeAreInTheChannel();
-    expect(stage.toldPhone, isEmpty);
+    expect(stage.returnSounds, 0);
     await stage.connect();
     expect(stage.webRtc.sent, {'microphone'});
-    expect(stage.toldPhone, ['playReturn']);
+    expect(stage.returnSounds, 1);
   });
 
   testWidgets('who comes back muted hears no sound, also when they unmute', (
@@ -330,7 +330,7 @@ void main() {
     stage.call.sound.wish = .microphone;
     await stage.settle();
     expect(stage.webRtc.sent, {'microphone'});
-    expect(stage.toldPhone, isEmpty);
+    expect(stage.returnSounds, 0);
   });
 
   for (final (name, fallAsleep) in [
@@ -354,7 +354,7 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         expect((stage.phase as CallOver).reason, isA<CallEndDisconnected>());
         expect(stage.webRtc.captured, isEmpty);
-        expect(stage.toldPhone, isEmpty);
+        expect(stage.returnSounds, 0);
       });
     });
   }

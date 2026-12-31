@@ -121,9 +121,11 @@
   "callsCameraFailed": "Turn the camera on to try again",
   "callsCameraTaken": "The camera is in use elsewhere",
   "callsDemote": "Demote to viewer",
+  "callsEarpiece": "Earpiece",
   "callsExitFull": "Exit full screen",
   "callsFull": "The call is full. Try again when somebody leaves.",
   "callsHandUp": "Hand raised",
+  "callsHeadphones": "Headphones",
   "callsInvite": "Invite to stream",
   "callsJoin": "Join call",
   "callsJoinAgain": "Join again",
@@ -168,6 +170,8 @@
       }
     }
   },
+  "callsSoundOutput": "Sound output",
+  "callsSpeaker": "Speaker",
   "callsSpeaking": "Speaking",
   "callsSwitchCamera": "Switch camera",
   "callsTakenOver": "You joined this call on another device",
@@ -181,6 +185,7 @@
       }
     }
   },
+  "callsVoiceCall": "Voice call",
   "callsWatchFull": "Watch full screen",
   "cancel": "Cancel",
   "certificateChanged": "{host} shows another certificate than the one you trusted. Compare the fingerprint with the one the network publishes, and trust it only if they match.",

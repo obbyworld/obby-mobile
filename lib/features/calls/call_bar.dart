@@ -11,7 +11,7 @@ import 'package:obby_mobile/ui/theme/obby_colors.dart';
 import 'package:obby_mobile/ui/theme/obby_theme.dart';
 
 /// Puts the call the reader is in above everything else they open.
-class CallFrame extends StatelessWidget {
+class CallFrame extends StatefulWidget {
   const new(this.calls, {required this.onOpen, required this.child, super.key});
 
   final Calls calls;
@@ -21,8 +21,23 @@ class CallFrame extends StatelessWidget {
   final Widget child;
 
   @override
+  State<CallFrame> createState() => _CallFrameState();
+}
+
+class _CallFrameState extends State<CallFrame> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final l10n = L10n.of(context);
+    widget.calls.phone.words = (
+      title: l10n.callsVoiceCall,
+      leave: l10n.callsLeave,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: calls.current,
+    valueListenable: widget.calls.current,
     builder: (context, call, _) => Material(
       child: Column(
         children: [
@@ -31,14 +46,14 @@ class CallFrame extends StatelessWidget {
               color: ObbyColors.of(context).raised,
               child: SafeArea(
                 bottom: false,
-                child: _CallBar(calls, call, onOpen),
+                child: _CallBar(widget.calls, call, widget.onOpen),
               ),
             ),
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
               removeTop: call != null,
-              child: child,
+              child: widget.child,
             ),
           ),
         ],

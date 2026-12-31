@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/in_order.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
+import 'package:obby_mobile/engine/calls/call_phone.dart';
 import 'package:obby_mobile/engine/calls/camera_watch.dart';
 import 'package:obby_mobile/engine/calls/media_link.dart';
 import 'package:obby_mobile/engine/calls/own_track.dart';
@@ -137,8 +137,6 @@ final class Call {
 
   /// Whether what we capture next goes to the others without a tap.
   bool _comesBack = false;
-
-  static const _phone = OptionalMethodChannel('world.obby.mobile/call');
 
   /// Changes whenever the connection ends, so that the work for it stops.
   Object _round = Object();
@@ -456,7 +454,7 @@ final class Call {
       final state = track.now.value.state;
       if (state == .on && (_comesBack || before == .taken)) {
         _comesBack = false;
-        unawaited(_phone.invokeMethod('playReturn'));
+        CallPhone.playReturn();
       }
       before = state;
     });

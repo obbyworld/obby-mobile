@@ -47,7 +47,7 @@ final class CallStage {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('world.obby.mobile/call'),
       (call) async {
-        stage.toldPhone.add(call.method);
+        stage.toldPhone.add(call);
         return null;
       },
     );
@@ -93,7 +93,23 @@ final class CallStage {
   final List<VoiceSignal> said = [];
 
   /// What the system half of the app was asked to do.
-  final List<String> toldPhone = [];
+  final List<MethodCall> toldPhone = [];
+
+  Map<Object?, Object?> get shownByPhone =>
+      toldPhone.last.arguments as Map<Object?, Object?>;
+
+  /// How often we heard that the others hear us again.
+  int get returnSounds =>
+      toldPhone.where((it) => it.method == 'playReturn').length;
+
+  Future<void> hearPhone(String method, [Object? arguments]) =>
+      _tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'world.obby.mobile/call',
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall(method, arguments),
+        ),
+        null,
+      );
   List<ObbyEvent> _news = [];
 
   /// Where we are.
