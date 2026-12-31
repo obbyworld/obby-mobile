@@ -448,6 +448,20 @@ void main() {
     });
   }
 
+  testWidgets('a server entry that goes while it is away has no address left', (
+    tester,
+  ) async {
+    final stage = await _Stage.open(tester);
+    await stage.turnOn();
+    await stage.give(_a);
+    await stage.cut(stage.one);
+    await stage.start();
+    expect(stage.push.registered, isNotEmpty);
+    stage.sessions.value = const [];
+    await stage.settle();
+    expect(stage.push.registered, isEmpty);
+  });
+
   testWidgets('the same address after a restart stays all the time', (
     tester,
   ) async {

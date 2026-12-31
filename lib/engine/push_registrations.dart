@@ -103,6 +103,7 @@ final class PushRegistrations extends ChangeNotifier {
       final isGone = !sessions.contains(it.session);
       if (isGone) {
         _leave(it);
+        _drop(it);
         it.stop();
       }
       return isGone;
