@@ -106,13 +106,18 @@ void main() {
   });
 
   test('the platforms leave links to us', () {
+    final [_, activity, ...] = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync()
+        .split('<activity');
     expect(
-      File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+      activity,
       matches(
         RegExp(
-          r'android:name="flutter_deeplinking_enabled"\s+android:value="false"',
+          r'android:name="flutter_deeplinking_enabled"\s+android:value="false"'
+          '[^]*</activity>',
         ),
       ),
+      reason: 'Flutter reads it from the activity alone',
     );
     expect(
       File('ios/Runner/Info.plist').readAsStringSync(),

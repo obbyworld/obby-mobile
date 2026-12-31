@@ -3,6 +3,7 @@ package world.obby.mobile
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.PersistableBundle
@@ -13,11 +14,25 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private val links = LinkStream()
+    // Android closes a window and lets the process live, so we have to show the same
+    // running app in the next window. A second one would connect to every server again.
+    private companion object {
+        var engine: FlutterEngine? = null
+        val links = LinkStream()
+        var isHidden = false
+    }
+
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        engine ?: FlutterEngine(applicationContext, flutterEngineFlags.toTypedArray()).also {
+            EventChannel(it.dartExecutor.binaryMessenger, "world.obby.mobile/links")
+                .setStreamHandler(links)
+            engine = it
+        }
 
     // The system starts an activity again with the intent it had before.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyHiding()
         if (savedInstanceState == null) links.take(intent)
     }
 
@@ -28,9 +43,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        val messenger = flutterEngine.dartExecutor.binaryMessenger
-        EventChannel(messenger, "world.obby.mobile/links").setStreamHandler(links)
-        MethodChannel(messenger, "world.obby.mobile/privacy")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "world.obby.mobile/privacy")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "copyPrivately" -> {
@@ -38,7 +51,8 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "hideFromCapture" -> {
-                        hideFromCapture(call.arguments as Boolean)
+                        isHidden = call.arguments as Boolean
+                        applyHiding()
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -46,7 +60,7 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun hideFromCapture(isHidden: Boolean) {
+    private fun applyHiding() {
         window.setFlags(if (isHidden) FLAG_SECURE else 0, FLAG_SECURE)
     }
 
