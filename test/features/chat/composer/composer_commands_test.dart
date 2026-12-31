@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 
 import 'composer_fixture.dart';
@@ -364,6 +365,30 @@ void main() {
     expect(it.commands.whereType<CommandSetAway>(), isEmpty);
     await it.run(tester, 'hello');
     expect(it.commands.last, isA<CommandSetAway>());
+  });
+
+  testWidgets('no operator password goes over an open link', (tester) async {
+    final it = await _start(tester);
+    await it.set(Setting.isSecure, false, server: server);
+    it.session.setUp();
+    await it.know();
+    for (final line in [
+      '/oper ada x',
+      '/OPER ada x',
+      '/quote OPER ada x',
+      '/raw @tag=a :me oper ada x',
+    ]) {
+      expect(await it.run(tester, line), isEmpty, reason: line);
+      expect(
+        find.textContaining('Encrypt the connection first'),
+        findsOneWidget,
+      );
+      expect(it.text, line);
+    }
+    await it.set(Setting.isSecure, true, server: server);
+    it.session.setUp();
+    await it.know();
+    expect(await it.run(tester, '/oper ada x'), hasLength(1));
   });
 
   test('knows a line that can hold a password', () {

@@ -171,6 +171,17 @@ final _login = RegExp(
   multiLine: true,
 );
 
+final _operatorLogin = RegExp(
+  r'^\s*(?:[@:]\S*\s+)*oper\s',
+  caseSensitive: false,
+);
+
+/// Whether it holds the password of an operator.
+bool isOperatorLogin(Command command) => switch (command) {
+  CommandSendRawLine(:final line) => _operatorLogin.hasMatch(line),
+  _ => false,
+};
+
 /// Whether a text can hold a password or the key of a channel, so that we never
 /// save it or offer it again. Only few commands cannot.
 bool canHoldSecret(String raw) {
