@@ -45,6 +45,7 @@ void main() {
         keys: KeysStatus.ready,
         nick: 'iris',
         theirNumber: theirNumber,
+        ourNumber: ourNumber,
         send: isOnline ? sent.add : null,
       );
 
@@ -186,5 +187,31 @@ void main() {
         'End encryption',
       ], reason: reason.name);
     }
+  });
+
+  testWidgets('each decision about a key names the key on the screen', (
+    tester,
+  ) async {
+    for (final (state, label, action) in [
+      (
+        'unverified',
+        'Mark as verified',
+        const EncryptionActionMarkVerified(safetyNumber: theirNumber),
+      ),
+      (
+        'changed',
+        'Accept new key',
+        const EncryptionActionTrustNewKey(safetyNumber: theirNumber),
+      ),
+      ('changed', 'Keep the old key', const EncryptionActionReject()),
+    ]) {
+      sent.clear();
+      await show(tester, details(encryptionStates[state]!));
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      expect(sent, _asks(action), reason: label);
+    }
+    await show(tester, details(encryptionStates['verified']!));
+    expect(find.text('Mark as verified'), findsNothing);
   });
 }

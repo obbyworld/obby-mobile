@@ -181,4 +181,43 @@ void main() {
     expect(find.text('Send unencrypted'), findsNWidgets(texts.length - 1));
     await leave(tester);
   });
+
+  testWidgets('a verified person with another key stops the chat until we '
+      'decide', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final (server, iris) = await open(tester);
+    String inRows(String number) =>
+        '${number.substring(0, 19)}\n${number.substring(20)}';
+    void offer() => iris.send(
+      const CommandEncryption(nick: 'maya', action: EncryptionActionStart()),
+    );
+    offer();
+    await tester.tapText('Accept');
+    await untilLock(tester, 'Encrypted, not verified');
+    final before = (await tester.draw(iris.safetyNumber()))!;
+    await tester.tap(lock('Encrypted, not verified'));
+    await tester.untilShown(inRows(before));
+    expect(find.text('Your fingerprint'), findsOneWidget);
+    await tester.tapText('Mark as verified');
+    await untilLock(tester, 'Encrypted & verified');
+    await tester.tapAt(const Offset(20, 40));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    iris.send(const CommandResetEncryptionIdentity());
+    offer();
+    await untilLock(tester, 'Encryption key changed');
+    final after = (await tester.draw(iris.safetyNumber()))!;
+    expect(after, isNot(before));
+    await say(tester, 'not for a stranger');
+    await tester.untilShown('Try again');
+    expect(wasPlain(server, 'stranger'), isFalse);
+
+    await tester.tapText('Verify…');
+    await tester.untilShown(inRows(after));
+    expect(find.text(inRows(before)), findsOneWidget);
+    await tester.tapText('Accept new key');
+    await untilLock(tester, 'Encrypted, not verified');
+    await leave(tester);
+  });
 }

@@ -150,6 +150,7 @@ void main() {
           keys: KeysStatus.ready,
           nick: 'iris',
           theirNumber: theirNumber,
+          ourNumber: ourNumber,
           send: (_) {},
         ),
       ).ignore();
