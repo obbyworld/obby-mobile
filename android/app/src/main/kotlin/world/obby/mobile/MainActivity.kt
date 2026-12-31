@@ -37,6 +37,7 @@ class MainActivity : FlutterActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 Downloads(applicationContext, it.dartExecutor.binaryMessenger)
             }
+            Pictures(it.dartExecutor.binaryMessenger)
             PlayingNow(applicationContext, it.dartExecutor.binaryMessenger)
             OngoingCall(it.dartExecutor.binaryMessenger)
             smallWindow = SmallWindow(it.dartExecutor.binaryMessenger)

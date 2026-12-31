@@ -25,6 +25,7 @@ dependencies:
   intl: any
   material_ui: ^1.1.0
   meta: any
+  mime: any
   obby_client: ^0.5.1
   path: any
   path_provider: ^2.1.7
