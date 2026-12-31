@@ -37,7 +37,7 @@ class ChannelBrowser extends StatefulWidget {
   final ValueChanged<String> onOpen;
 
   /// Says why there is no list.
-  final String Function(ObbyEvent? event, L10n l10n) failureText;
+  final String Function(SendFailure failure, L10n l10n) failureText;
 
   /// Scrolls away with the list.
   final Widget? header;
@@ -97,7 +97,7 @@ class _ChannelBrowserState extends State<ChannelBrowser> {
       if (mounted &&
           _directory.channels == null &&
           !_directory.isLoading &&
-          !_directory.hasFailed) {
+          _directory.failure == null) {
         _directory.load();
       }
     });
@@ -249,11 +249,11 @@ class _ChannelBrowserState extends State<ChannelBrowser> {
         ),
       );
     }
-    if (_directory.hasFailed) {
+    if (_directory.failure case final failure?) {
       return SliverToBoxAdapter(
         child: ActionStrip(
           '${l10n.browseFailed}\n'
-          '${widget.failureText(_directory.failure, l10n)}',
+          '${widget.failureText(failure, l10n)}',
           action: l10n.startTryAgain,
           onAction: _directory.load,
         ),

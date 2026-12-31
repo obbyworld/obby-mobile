@@ -54,14 +54,14 @@ Future<void> showBanSheet(
         ? l10n.moderationMuted(who, where)
         : l10n.moderationBanned(who, where),
     onUndo: () async {
-      final (:worked, :event) = await session.changeMask(
+      final (:worked, failure: why) = await session.changeMask(
         channel,
         'b',
         mask,
         set: false,
       );
       if (worked || !messenger.mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(failureText(event, l10n))));
+      messenger.showSnackBar(SnackBar(content: Text(failureText(why, l10n))));
     },
   );
 }
@@ -99,10 +99,12 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
   String? get _host => _person?.host ?? _whois?.host;
   late final ExtendedBans _bans = widget.session.state.value.extendedBans;
 
+  /// By the reader, or by us once we know who they are, so it never changes
+  /// right before a tap on the button.
   Reach? _chosen;
+  bool _isWhoKnown = false;
 
-  /// The first that follows them best and hits nobody else here, until the
-  /// reader chooses.
+  /// The first that follows them best and hits nobody else here.
   Reach get _reach =>
       _chosen ??
       const [Reach.account, Reach.address].firstWhere(
@@ -123,10 +125,18 @@ class _BanFormState extends State<_BanForm> with SheetForm, Asks {
     super.initState();
     _here.addListener(_follow);
     _person = _find(_here.value);
-    unawaited(_askWho());
+    unawaited(_askWho().whenComplete(_choose));
   }
 
-  void _follow() => setState(() => _person = _find(_here.value) ?? _person);
+  void _follow() {
+    setState(() => _person = _find(_here.value) ?? _person);
+    if (_isWhoKnown && _here.value.isNotEmpty) _chosen ??= _reach;
+  }
+
+  void _choose() {
+    _isWhoKnown = true;
+    if (mounted) _follow();
+  }
 
   Person? _find(List<Member> members) =>
       members.where((it) => _isThem(it.person)).firstOrNull?.person;

@@ -37,6 +37,7 @@ final class ServerNews {
       ..markStale()
       ..addListener(_count);
     _session.targets.addListener(_count);
+    _session.encryptionRequests.addListener(_count);
     _ignoreList.addListener(_count);
     _highlights.addListener(_count);
     _session.state.addListener(_keepPicture);
@@ -62,20 +63,12 @@ final class ServerNews {
         for (final history in _histories)
           await ifReadable(history.summaries(network)) ?? const <ChatSummary>[],
       ];
-      _newestOnDisk = {
-        for (final ChatSummary(:target, :newestMs) in all.first)
-          target: newestMs,
-      };
       return _merged(all);
     },
   );
 
   /// Whose chats we count. Another address or account has others.
   NetworkKey? _network;
-
-  /// Null for a chat of which the disk has the name alone.
-  Map<CaseFolded, int?> _newestOnDisk = const {};
-  final Set<CaseFolded> _forgetting = {};
   late final StreamSubscription<void> _saves;
   late final StreamSubscription<void> _events;
 
@@ -93,8 +86,7 @@ final class ServerNews {
   final _total = ValueNotifier<Unread>((unread: 0, mentions: 0));
   final Set<ValueNotifier<bool>> _mutes = {};
 
-  /// The invites to us that wait for an answer, one for each channel. Those of
-  /// ignored people are apart, and wait until the reader ignores them no more.
+  /// The invites to us that wait for an answer, one for each channel.
   ValueListenable<List<ObbyEventInvited>> get invites => _invites;
   final _invites = ValueNotifier<List<ObbyEventInvited>>(const []);
   static const _mostInvites = 5;
@@ -117,6 +109,9 @@ final class ServerNews {
   /// Until somebody writes again, or the reader opens the chat.
   void closeChat(TargetSummary target) {
     final id = _session.fold(target.name);
+    if (_session.encryptionRequests.value[id]?.isRefused ?? false) {
+      _session.giveUpEncrypting(target.name);
+    }
     // The clock of the server decides what comes later.
     _closingOf(id).value = max(1, _newestMs(target, _savedOf(id)));
   }
@@ -160,6 +155,7 @@ final class ServerNews {
     unawaited(_saves.cancel());
     unawaited(_events.cancel());
     _session.targets.removeListener(_count);
+    _session.encryptionRequests.removeListener(_count);
     _ignoreList.removeListener(_count);
     _highlights.removeListener(_count);
     _session.state.removeListener(_keepPicture);
@@ -221,7 +217,7 @@ final class ServerNews {
     for (final target in _session.targets.value) {
       final id = _session.fold(target.name);
       final isClosed = _isClosed(target, id, saved[id]);
-      if (isClosed) unawaited(_forgetIfEmpty(id));
+      if (isClosed) unawaited(_forget(target.name));
       if (isClosed || !target.isChannel && _session.ignores(target.name)) {
         closed.add(id);
         continue;
@@ -235,29 +231,28 @@ final class ServerNews {
     _addUp();
   }
 
-  bool _isClosed(TargetSummary target, CaseFolded id, ChatSummary? saved) {
-    if (target.isChannel || target.encryption is! EncryptionStateNone) {
-      return false;
-    }
-    final closing = _closingOf(id);
-    if (closing.value == 0) return false;
-    if (_newestMs(target, saved) <= closing.value) return true;
-    closing.value = 0;
-    return false;
+  /// Encryption can have begun since the last frame, and it would go with the
+  /// chat.
+  Future<void> _forget(String nick) async {
+    final target = await _session.readTarget(nick);
+    if (target == null) return;
+    final id = _session.fold(nick);
+    if (!_isClosed(target, id, _savedOf(id))) return;
+    _session.send(CommandForgetConversation(nick: nick));
   }
 
-  /// The engine knows a closed chat until the app ends, and its name can come
-  /// to the disk again with what it tells us.
-  Future<void> _forgetIfEmpty(CaseFolded id) async {
-    if (_newestOnDisk[id] != null) return;
-    final isNamed =
-        _newestOnDisk.containsKey(id) ||
-        _values.chatsOf(_session.server).contains(id);
-    if (!isNamed || !_forgetting.add(id)) return;
-    // The view of the chat saves the draft when it goes.
-    await WidgetsBinding.instance.endOfFrame;
-    if (await _session.forgetClosedChat(id)) _saved.markStale();
-    _forgetting.remove(id);
+  /// A closed chat that is encrypted, or about to be, opens again.
+  bool _isClosed(TargetSummary target, CaseFolded id, ChatSummary? saved) {
+    if (target.isChannel) return false;
+    final closing = _closingOf(id);
+    if (closing.value == 0) return false;
+    if (target.encryption is EncryptionStateNone &&
+        !_session.encryptionRequests.value.containsKey(id) &&
+        _newestMs(target, saved) <= closing.value) {
+      return true;
+    }
+    closing.value = 0;
+    return false;
   }
 
   ValueNotifier<int> _closingOf(CaseFolded id) {
@@ -311,22 +306,21 @@ final class ServerNews {
 
   void _onEvent(ObbyEvent event) {
     if (event is ObbyEventRegistered) _isGreeting = true;
-    if (noticeOf(event, isGreeting: _isGreeting) case final notice?) {
+    final isShown = event is ObbyEventChannelListFailed && channels.isShown;
+    if (noticeOf(event, isGreeting: _isGreeting) case final notice?
+        when !isShown) {
       _addNotice(notice);
     }
     if (event is ObbyEventMessageOfTheDay) _isGreeting = false;
     if (event case ObbyEventInvited(:final channel, :final nick)
         when _session.fold(nick) ==
-            _session.fold(_session.state.value.me.nick)) {
-      final isIgnored = _isIgnored(event);
-      final (alike, others) = (
-        _invites.value.where((it) => _isIgnored(it) == isIgnored),
-        _invites.value.where((it) => _isIgnored(it) != isIgnored),
-      );
+                _session.fold(_session.state.value.me.nick) &&
+            !_isIgnored(event)) {
       _invites.value = [
         event,
-        ...alike.where((it) => !_isTo(it, channel)).take(_mostInvites - 1),
-        ...others,
+        ..._invites.value
+            .where((it) => !_isTo(it, channel))
+            .take(_mostInvites - 1),
       ];
     } else if (event case ObbyEventModelChanged(
       change: ModelChangeChannelJoined(:final channel),
@@ -345,6 +339,10 @@ final class ServerNews {
       ),
     )) {
       _stopDeleted(target, msgid);
+    } else if (event case ObbyEventModelChanged(
+      change: ModelChangeConversationForgotten(:final nick),
+    )) {
+      unawaited(_dropClosed(_session.fold(nick)));
     } else if (event case ObbyEventHistoryPage(:final target, :final edits)) {
       for (final HistoryEdit(:msgid, :edit) in edits) {
         if (edit is MessageEditRedact) _stopDeleted(target, msgid);
@@ -382,6 +380,13 @@ final class ServerNews {
             AccountUpdatePasswordChanged():
       }
     }
+  }
+
+  Future<void> _dropClosed(CaseFolded chat) async {
+    // The view of the chat saves the draft when it goes.
+    await WidgetsBinding.instance.endOfFrame;
+    if (_closingOf(chat).value == 0) return;
+    await _session.forgetClosedChat(chat);
   }
 
   bool _isIgnored(ObbyEventInvited invite) => _session.isIgnored(

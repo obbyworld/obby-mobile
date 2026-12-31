@@ -338,6 +338,14 @@ final class Session {
   /// refused.
   Future<void> get savedSecrets => _savingSecrets;
 
+  /// Whether nobody on the way can read what we send now, or null while there
+  /// is no link. The settings and the server can ask for another one before it
+  /// opens.
+  bool? get isEncrypted => _isEncrypted;
+  bool? _isEncrypted;
+
+  bool get isOperator => state.value.me.modes.contains('o');
+
   /// Whether we log in with the token of a provider.
   bool get usesToken => _newToken != null || _of(Setting.usesToken).value;
 
@@ -414,9 +422,15 @@ final class Session {
   /// What the engine before still reports is about another login.
   void _connectAnew() {
     _departures.value++;
-    _engines.add(newId());
+    _startEngine();
     _network = null;
     connect();
+  }
+
+  /// The one before no longer tells us about its link.
+  void _startEngine() {
+    _engines.add(newId());
+    _isEncrypted = null;
   }
 
   /// Leaves the server and stays away until [connect].
@@ -460,6 +474,9 @@ final class Session {
     final targets = await _read(_targetsOf);
     return targets?.where((it) => fold(it.name) == fold(name)).firstOrNull;
   }
+
+  /// The bots that the engine knows right now, or null when nobody can tell.
+  Future<List<Bot>?> readBots() async => (await _read(_stateOf))?.bots;
 
   /// Someone the server told us about, in our channels or not, or null.
   ValueListenable<Person?> personOf(String nick) => _people[fold(nick)];
@@ -532,20 +549,32 @@ final class Session {
   Future<bool?> sendsPlain(String target) => _read(_mayKeep(target));
 
   /// Leaves nothing on the disk of a private chat that the reader closed,
-  /// unless something of it is saved. Returns whether that worked.
-  Future<bool> forgetClosedChat(CaseFolded chat) async {
+  /// unless something of it is saved.
+  Future<void> forgetClosedChat(CaseFolded chat) async {
     await outbox.stop(chat);
-    return await ifReadable(
-          forgetChat(
-            server,
-            keyOf(chat),
-            disk: _disk,
-            drafts: _drafts,
-            values: _values,
-          ),
-        ) ??
-        false;
+    await finishSaving();
+    await ifReadable(
+      forgetChat(
+        server,
+        keyOf(chat),
+        disk: _disk,
+        drafts: _drafts,
+        values: _values,
+      ),
+    );
   }
+
+  /// Shows the chat with [nick] again after [forgetClosedChat].
+  Future<void> reopenChat(String nick) async {
+    await _answerTo<Object>((done) => Reopen(server, nick, done));
+    if (!_isClosed) _targets.markStale();
+  }
+
+  Future<void> forgetClosedChats() => [
+    for (final chat in _values.chatsOf(server))
+      if (_values.of(Setting.closedAtMs, server: server, chat: chat).value > 0)
+        forgetClosedChat(chat),
+  ].wait;
 
   /// What was said in a chat. It costs nothing until something is read.
   ChatTimeline timelineOf(String chat) => ChatTimeline(
@@ -626,8 +655,9 @@ final class Session {
         _keys.onLoaded();
       case HistorySaved(:final changes):
         changes.forEach(_changes.add);
-      case LinkChanged(:final problem, :final address):
+      case LinkChanged(:final problem, :final address, :final isSecure):
         _address = address;
+        _isEncrypted = isSecure;
         _problem.value =
             problem ??
             switch (_problem.value) {
@@ -745,7 +775,7 @@ final class Session {
     if (network != _network) {
       _departures.value++;
       _network = network;
-      _engines.add(newId());
+      _startEngine();
       _stsPort = _stsDurationS = null;
     }
     _endpoint = Endpoint.of(_values, server, now: DateTime.now());
@@ -795,6 +825,7 @@ final class Session {
         _problem.value = LoginFailed(reason);
       case ObbyEventStsPolicy(:final port, :final durationS):
         _stsPort = port ?? _stsPort;
+        if (port != null) _endpoint = _endpoint.encryptedAt(port);
         _stsDurationS = durationS ?? _stsDurationS;
         _extendPolicy();
       case ObbyEventIsupportToken(:final token, :final value):
@@ -873,6 +904,7 @@ final class Session {
         _targets.markStale();
       case ModelChangeChannelTopicChanged() ||
           ModelChangeChannelModesChanged() ||
+          ModelChangeConversationForgotten() ||
           ModelChangeReadMarkerMoved():
         _targets.markStale();
       case ModelChangeChannelJoined(:final channel):

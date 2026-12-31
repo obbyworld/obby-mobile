@@ -15,6 +15,7 @@ import '../data/db/history_fixture.dart';
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
 import 'live_app.dart';
+import 'saved_app.dart';
 
 void main() {
   LiveTestWidgetsFlutterBinding.ensureInitialized();
@@ -172,6 +173,69 @@ void main() {
       expect(row, findsNothing);
       server.clients.last.say(':quentin!u@h PRIVMSG maya :tangier');
       await tester.until(() => row.evaluate().isNotEmpty);
+      await tester.leave();
+    });
+  }
+
+  for (final isSaved in [true, false]) {
+    testWidgets('a closed chat has its row again once we open it, '
+        'saved: $isSaved', (tester) async {
+      tester.view
+        ..physicalSize = const Size(1280, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (server, _, folders) = await openTea(
+        tester,
+        before: isSaved
+            ? null
+            : (folders) => saveValues(
+                folders,
+                (values) => values.of(Setting.keepHistory).value = false,
+              ),
+      );
+      final row = find.widgetWithText(ChatRow, 'Quentin');
+      Future<void> close() async {
+        await tester.longPress(row);
+        await tester.tapText('Close conversation');
+        await tester.until(() => row.evaluate().isEmpty);
+      }
+
+      Future<void> openAgain() async {
+        await tester.tap(find.byTooltip('Open private chat'));
+        await tester.untilShown('Nickname');
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          ),
+          'Quentin',
+        );
+        await tester.tapText('Open private chat', of: FilledButton);
+        await tester.until(() => row.evaluate().isNotEmpty);
+        await tester.pump(const Duration(seconds: 1));
+        expect(row, findsOneWidget);
+      }
+
+      server.clients.last.say(':Quentin!u@h PRIVMSG maya :zanzibar');
+      await tester.until(() => row.evaluate().isNotEmpty);
+      await close();
+      await tester.pump(const Duration(seconds: 1));
+      await openAgain();
+      expect(shows('zanzibar'), isTrue);
+
+      await close();
+      await openAgain();
+      await close();
+      await tester.leave();
+      if (!isSaved) return;
+
+      await tester.open(folders);
+      await tester.until(
+        () => server.clients.length > 1 && hasJoined(server, '#milk'),
+      );
+      expect(row, findsNothing);
+      await openAgain();
+      expect(shows('zanzibar'), isTrue);
       await tester.leave();
     });
   }

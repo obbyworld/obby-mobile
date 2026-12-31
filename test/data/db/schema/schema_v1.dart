@@ -520,10 +520,10 @@ class MarkedBy extends Table with TableInfo {
   late final GeneratedColumn<String> ignored = GeneratedColumn<String>(
     'ignored',
     aliasedName,
-    true,
+    false,
     type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
   );
   late final GeneratedColumn<String> words = GeneratedColumn<String>(
     'words',

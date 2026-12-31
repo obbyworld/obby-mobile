@@ -107,6 +107,7 @@ class PasswordField extends StatefulWidget {
     this.helper,
     this.isNew = false,
     this.isOptional = false,
+    this.isKept = true,
     this.validator,
     this.focusNode,
     this.fillColor,
@@ -121,6 +122,9 @@ class PasswordField extends StatefulWidget {
   final bool isNew;
 
   final bool isOptional;
+
+  /// Whether a password manager may fill it in and offer to save it.
+  final bool isKept;
 
   /// What else is wrong with a password that is there.
   final FormFieldValidator<String>? validator;
@@ -152,12 +156,14 @@ class _PasswordFieldState extends State<PasswordField> {
         smartQuotesType: SmartQuotesType.disabled,
         enableIMEPersonalizedLearning: false,
         textInputAction: TextInputAction.next,
-        autofillHints: [
-          if (widget.isNew)
-            AutofillHints.newPassword
-          else
-            AutofillHints.password,
-        ],
+        autofillHints: widget.isKept
+            ? [
+                if (widget.isNew)
+                  AutofillHints.newPassword
+                else
+                  AutofillHints.password,
+              ]
+            : null,
         inputFormatters: [
           FilteringTextInputFormatter.deny(RegExp(r'[\x00\r\n]')),
         ],

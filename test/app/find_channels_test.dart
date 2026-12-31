@@ -242,6 +242,32 @@ void main() {
     await tester.leave();
   });
 
+  testWidgets('a typed /list says why it failed while the page still waits', (
+    tester,
+  ) async {
+    final server = await ScriptedServer.start(
+      answer: (_, line) => line.toUpperCase().startsWith('LIST'),
+    );
+    await tester.open(await phoneOn(server.port));
+    await tester.until(() => hasJoined(server, '#tea'));
+    await findChannels(tester);
+    await tester.until(() => lists(server).isNotEmpty);
+    await tester.binding.handlePopRoute();
+    await tester.until(
+      () => find.text('tea').hitTestable().evaluate().isNotEmpty,
+    );
+    await tester.tapText('tea');
+    await tester.enterText(find.byType(EditableText).last, '/list');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.until(() => lists(server).length == 2);
+    server.clients.last.say(':irc.test 263 maya LIST :Wait a while');
+    await tester.until(
+      () => find.textContaining('Wait a while').evaluate().isNotEmpty,
+    );
+    await tester.leave();
+  });
+
   for (final refusal in [
     '263 maya LIST :Wait a while',
     '421 maya LIST :Wait a while',

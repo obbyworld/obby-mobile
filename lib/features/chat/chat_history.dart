@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
+import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/ui/timeline/timeline_controller.dart';
 import 'package:obby_mobile/ui/timeline/timeline_position.dart';
@@ -158,10 +159,13 @@ final class ChatHistory extends ChangeNotifier {
   /// one stays where it is when it would leave as plain text, unless the reader
   /// agreed to that with [mayBePlain].
   Future<void> sendAgain(PendingSend failed, {required bool mayBePlain}) async {
+    // The encryption can end while we wait for the engine and the disk.
+    final staysEncrypted =
+        !mayBePlain && (failed.isPrivate || _session.showsEncrypted(_chat));
     if (!mayBePlain) {
       final waiting = _session.encryptionRequests.value;
       if (waiting.containsKey(_session.fold(_chat))) return;
-      if (failed.isPrivate && (await _session.sendsPlain(_chat) ?? true)) {
+      if (staysEncrypted && (await _session.sendsPlain(_chat) ?? true)) {
         return;
       }
     }
@@ -178,6 +182,7 @@ final class ChatHistory extends ChangeNotifier {
         context: context,
         tags: tags,
         file: file,
+        encryptedOnly: staysEncrypted ? true : null,
       ),
     );
   }

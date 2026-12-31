@@ -261,16 +261,6 @@ void main() {
     expect(await waiting(), (4, 2));
   });
 
-  test('a message for a nick we had stays marked', () async {
-    final saver = await withTea(rulesWith(mentionWords: ['tea']));
-    saver
-      ..addMessage('#general', said('ada: hello', at: 5, mentionsMe: true))
-      ..rules = rulesWith()
-      ..markUnread(nick: 'maya');
-    await saver.idle;
-    expect(await waiting(), (4, 1));
-  });
-
   test('new messages are saved while many are counted again', () async {
     final saver = newSaver();
     for (var i = 1; i <= 1200; i++) {
@@ -366,6 +356,21 @@ void main() {
       [for (final send in await disk.read.sends(bob)) send.isPrivate],
       [false],
     );
+  });
+
+  test('a message that may only leave encrypted is private', () async {
+    final saver = newSaver()
+      ..addSend(
+        const CommandSend(
+          id: 1,
+          target: 'bob',
+          text: 'secret',
+          encryptedOnly: true,
+        ),
+      );
+    await saver.close();
+    expect((await memory.read.sends(bob)).single.isPrivate, isTrue);
+    expect(await disk.read.sends(bob), isEmpty);
   });
 
   test('a message is confirmed wherever it waits', () async {

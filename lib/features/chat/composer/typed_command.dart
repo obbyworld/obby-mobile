@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/engine/session.dart';
 import 'package:obby_mobile/features/chat/composer/styled_text.dart';
@@ -21,6 +23,7 @@ final class TypedCommand {
   static const names = {
     'me',
     'msg',
+    'privmsg',
     'whisper',
     'join',
     'part',
@@ -32,15 +35,20 @@ final class TypedCommand {
     'quote',
   };
 
-  static final _line = RegExp(r'^\s*/(\S*)\s*(.*)$', dotAll: true);
+  static final _line = RegExp(
+    '^(?:\\s|$formatCode)*/(\\S*)\\s*(.*)\$',
+    dotAll: true,
+  );
   static final _start = RegExp(r'\s*/(?!/)\S*');
   static final _space = RegExp(r'\s+');
+  static final _firstWord = RegExp(r'^\S*\s*');
   static final _breaks = RegExp(r'[\r\n]+');
+  static final _colon = RegExp('^:');
 
   /// Null when [text] is a message.
   static TypedCommand? read(String text) => switch (_line.firstMatch(text)) {
     final match? when isCommand(text) => TypedCommand._(
-      match[1]!.toLowerCase(),
+      withoutCodes(match[1]!).toLowerCase(),
       match[2]!.trimRight(),
     ),
     _ => null,
@@ -50,22 +58,31 @@ final class TypedCommand {
   static int endOfName(String text) => _start.matchAsPrefix(text)?.end ?? 0;
 
   /// What the engine has to do, or what is [Missing]. [say] says a text in the
-  /// open [chat].
+  /// open [chat]. What goes to somebody for whom it [showsEncrypted] never
+  /// leaves as plain text.
   ({List<Command> commands, Missing? missing}) resolve({
     required String chat,
     required bool Function(String name) isChannel,
+    required bool Function(String nick) showsEncrypted,
     required CommandSend Function(String text, SendKind kind) say,
   }) {
-    final words = rest.split(_space);
+    final plain = withoutCodes(rest);
+    final words = plain.split(_space);
     final first = words.first;
-    final others = rest.substring(first.length).trimLeft();
+    final others = rest.replaceFirst(_firstWord, '');
+    final encryptedOnly = _namesIn(first).any(showsEncrypted) ? true : null;
     return switch (name) {
       'me' when rest.isEmpty => _needs(.text),
       'me' => _does(say(rest, .action)),
-      'msg' || 'whisper' when first.isEmpty => _needs(.nick),
-      'msg' || 'whisper' when others.isEmpty => _needs(.text),
-      'msg' => _does(
-        CommandSend(id: Session.newId(), target: first, text: others),
+      'msg' || 'privmsg' || 'whisper' when first.isEmpty => _needs(.nick),
+      'msg' || 'privmsg' || 'whisper' when others.isEmpty => _needs(.text),
+      'msg' || 'privmsg' => _does(
+        CommandSend(
+          id: Session.newId(),
+          target: first,
+          text: name == 'msg' ? others : others.replaceFirst(_colon, ''),
+          encryptedOnly: encryptedOnly,
+        ),
       ),
       'whisper' when isChannel(chat) => _does(
         CommandSend(
@@ -73,6 +90,7 @@ final class TypedCommand {
           target: first,
           text: others,
           context: chat,
+          encryptedOnly: encryptedOnly,
         ),
       ),
       'whisper' => _needs(.channel),
@@ -91,22 +109,18 @@ final class TypedCommand {
       'whois' => _does(CommandWhois(nick: first)),
       'away' => _does(CommandSetAway(message: _oneLine(rest))),
       'back' => _does(const CommandSetAway()),
-      'raw' || 'quote' when rest.isEmpty => _needs(.text),
-      'raw' || 'quote' => _does(CommandSendRawLine(line: _oneLine(rest)!)),
-      _ => _does(CommandSendRawLine(line: _oneLine('$name $rest')!)),
+      'raw' || 'quote' when plain.isEmpty => _needs(.text),
+      'raw' || 'quote' => _sendsRaw(plain),
+      'oper' => _sendsRaw('$name $plain'),
+      _ => _sendsRaw('$name $rest'),
     };
   }
 
-  /// Who reads what [command] says, which this line became. What the reader
-  /// writes to the server word by word is up to them.
-  Iterable<String> readersOf(Command command) => _speaking.contains(name)
-      ? _namesIn(rest.split(_space).first)
-      : readersIn(command);
-
-  static const _speaking = {'privmsg', 'notice', 'cprivmsg', 'cnotice'};
-
   static ({List<Command> commands, Missing? missing}) _does(Command command) =>
       (commands: [command], missing: null);
+
+  static ({List<Command> commands, Missing? missing}) _sendsRaw(String line) =>
+      _does(CommandSendRawLine(line: _oneLine(line)!));
 
   static ({List<Command> commands, Missing? missing}) _needs(Missing missing) =>
       (commands: const [], missing: missing);
@@ -126,7 +140,7 @@ final class TypedCommand {
   bool get _isHarmless => switch ((name, rest.split(_space))) {
     ('me' || 'topic' || 'part' || 'away' || 'back' || 'whois', _) => true,
     ('join' || 'nick', final words) => words.length == 1,
-    ('msg' || 'whisper', [final targets, ...]) =>
+    ('msg' || 'privmsg' || 'whisper', [final targets, ...]) =>
       !targets.split(',').any(isService),
     _ => false,
   };
@@ -143,8 +157,68 @@ Iterable<String> readersIn(Command command) => switch (command) {
     ..._namesIn(target),
     ?bot,
   ],
+  CommandSendRawLine(:final line) => _readersOf(line),
   _ => const [],
 };
+
+/// What we never encrypt.
+enum Unencrypted { botCommand, notice, other }
+
+/// What [command] is when it would take words in the open to somebody for whom
+/// the reader [showsEncrypted].
+Unencrypted? unencryptedIn(
+  Command command, {
+  required bool Function(String nick) showsEncrypted,
+}) => switch (command) {
+  // The engine encrypts it, or gives it back.
+  CommandSend() => null,
+  _ when !readersIn(command).any(showsEncrypted) => null,
+  CommandRunBotCommand() => .botCommand,
+  CommandSendRawLine(:final line)
+      when _notices.contains(_wordsOf(line).firstOrNull) =>
+    .notice,
+  _ => .other,
+};
+
+const _notices = {'notice', 'cnotice'};
+const Set<String> _messages = {..._notices, 'privmsg', 'cprivmsg'};
+
+/// They say nothing to the person they name, and take no password.
+const _harmless = {
+  'topic', 'kick', 'mode', 'invite', 'whowas', 'who', 'whois', 'list', //
+  'helpop', 'away', 'part', 'quit', 'kill',
+};
+
+/// Their names stand before a password, and no person reads them.
+const _logins = {'oper', 'ns', 'nickserv', 'cs', 'chanserv'};
+
+/// The command of a line for the server in small letters, and what follows it.
+List<String> _wordsOf(String line) {
+  final words = withoutCodes(line)
+      .split(' ')
+      .where((word) => word.isNotEmpty)
+      .skipWhile((word) => word.startsWith(_tagsOrSource))
+      .toList();
+  return [?words.firstOrNull?.toLowerCase(), ...words.skip(1)];
+}
+
+final _tagsOrSource = RegExp('[@:]');
+
+/// Who can be meant to read a line. We do not know every command, and one with
+/// a slip is none, so there each name with words behind it counts.
+Iterable<String> _readersOf(String line) {
+  final words = _wordsOf(line);
+  final command = words.firstOrNull;
+  final rest = words.skip(1);
+  if (rest.isEmpty ||
+      _harmless.contains(command) ||
+      _logins.contains(command)) {
+    return const [];
+  }
+  return rest
+      .take(_messages.contains(command) ? 1 : min(2, rest.length - 1))
+      .expand((names) => _namesIn(names.replaceFirst(TypedCommand._colon, '')));
+}
 
 /// A server takes several targets at once, and `nick!user@host` for a person.
 Iterable<String> _namesIn(String targets) => targets
@@ -164,12 +238,26 @@ final _service = RegExp(
 bool isService(String nick) => _service.hasMatch(nick);
 
 final _login = RegExp(
-  r'^\s*/?(?:msg\s+\S*serv(?:@\S*)?\s|(?:msg\s+\S+\s+)?'
+  r'^\s*[\\/]*(?:msg\s+\S*serv(?:@\S*)?\s|'
+  r'(?:(?:me|(?:msg|privmsg|whisper)\s+\S+)\s+)?[:\\/]*'
   '(?:oper|pass|password|identify|register|ghost|recover|regain|release|'
   r'setpass|sendpass|resetpass|login|auth|sasl|nickserv)\b)',
   caseSensitive: false,
   multiLine: true,
 );
+
+final _operatorLogin = RegExp(r'(?<![\w#&])oper\b', caseSensitive: false);
+
+/// Whether it can hold the password of an operator. A slip in the line leaves
+/// the password in it, so the word counts wherever it stands, unless the
+/// command is another one.
+bool isOperatorLogin(Command command) {
+  if (command is! CommandSendRawLine) return false;
+  final name = _wordsOf(command.line).firstOrNull;
+  if (_harmless.contains(name) || _notices.contains(name)) return false;
+  final line = withoutCodes(command.line);
+  return [line, removeHidden(line)].any(_operatorLogin.hasMatch);
+}
 
 /// Whether a text can hold a password or the key of a channel, so that we never
 /// save it or offer it again. Only few commands cannot.

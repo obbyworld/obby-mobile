@@ -83,6 +83,16 @@ final class Ask extends WorkerCall {
   final CommandHistory command;
 }
 
+/// Gives the engine a private chat again that it forgot, and answers once it
+/// has it.
+final class Reopen extends WorkerCall {
+  const new(this.server, this.nick, this.done);
+
+  final String server;
+  final String nick;
+  final SendPort done;
+}
+
 /// Leaves a server, and answers once all of it is saved.
 final class Remove extends WorkerCall {
   const new(this.server, this.quit, this.done);
@@ -149,9 +159,12 @@ final class KeysLoaded extends WorkerReport {
 
 /// The link opened, closed, or could not open because of a [problem].
 final class LinkChanged extends WorkerReport {
-  const new(super.engine, {this.problem, this.address});
+  const new(super.engine, {this.problem, this.address, this.isSecure});
 
   final LinkProblem? problem;
+
+  /// Whether the open link is encrypted, or null without one.
+  final bool? isSecure;
 
   /// Where the server is, while the link is open.
   final InternetAddress? address;

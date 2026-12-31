@@ -675,7 +675,7 @@ void main() {
     canary.answer = (request) => Completer<void>().future;
     final file = await attach('a.png');
     session.outbox.send('bob', Draft(attachments: [file]), isKept: true);
-    expect(await session.forgetClosedChat(session.fold('bob')), isTrue);
+    await session.forgetClosedChat(session.fold('bob'));
     expect(session.outbox.to('bob'), isEmpty);
     expect(drafts.read('one', session.fold('bob')).isEmpty, isTrue);
     expect(drafts.fileOf(file).existsSync(), isFalse);
@@ -713,6 +713,39 @@ void main() {
     );
     await soon(() => session.outbox.to('bob').isEmpty);
     expect(canary.heardNothing, isTrue);
+  });
+
+  test('nothing leaves when the encryption ends while it waits', () async {
+    await start();
+    final isUploaded = Completer<void>();
+    final answer = canary.answer;
+    canary.answer = (request) async {
+      if (request.uri.path == '/upload') await isUploaded.future;
+      await answer(request);
+    };
+    session.outbox.send(
+      '#tea',
+      Draft(attachments: [await attach('a.png')]),
+      isKept: true,
+    );
+    await soon(() => canary.requests.any((it) => it.path == '/upload'));
+    void act(EncryptionAction action) =>
+        session.send(CommandEncryption(nick: 'bob', action: action));
+    act(const EncryptionActionStart());
+    await session.untilEncryption<EncryptionStateNegotiating>('bob');
+    session.outbox.send(
+      'bob',
+      Draft(text: 'our secret', attachments: [await attach('b.png')]),
+      isKept: true,
+    );
+    act(const EncryptionActionEnd());
+    await soon(() => session.outbox.sendingTo('bob') == .offered);
+    isUploaded.complete();
+    await settled();
+    await soon(() => session.outbox.to('bob').isEmpty);
+    expect(heard().where((line) => line.contains('bob')), isEmpty);
+    expect(drafts.read('one', session.fold('bob')).text, 'our secret');
+    expect(uploaded, hasLength(1));
   });
 
   group('nothing leaves where the engine would refuse a text:', () {

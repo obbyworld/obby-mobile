@@ -170,28 +170,21 @@ final class HistoryWriter {
     await _giveSpaceBack();
   }
 
-  /// Begins to mark by new rules what waits for the reader on a network, unless
-  /// it is marked by them already. Until [markPage] is at the end, the history
-  /// knows that it is not. The words are all that something can be marked for.
-  Future<({bool isDone, Set<String> words})> beginMarking(
-    NetworkKey network,
-    MarkingRules rules, {
-    required Set<String> usedWords,
-  }) => _db.transaction(() async {
-    final id = await _db.networkIdOf(network);
-    if (id == null) return (isDone: true, words: usedWords);
-    final before = await _db.markedByRules(id).getSingleOrNull();
-    if (before?.ignored == jsonEncode(rules.ignored) &&
-        before?.words == jsonEncode(rules.words)) {
-      return (isDone: true, words: usedWords);
-    }
-    final words = {
-      ...usedWords,
-      if (before != null) ...(jsonDecode(before.words) as List).cast<String>(),
-    };
-    await _db.saveMarkedBy(id, null, jsonEncode([...words]));
-    return (isDone: false, words: words);
-  });
+  /// Begins to mark by new rules what waits for the reader on a network. Until
+  /// [markPage] is at the end, the history knows that it is not marked. Returns
+  /// false when it is marked by these rules already.
+  Future<bool> beginMarking(NetworkKey network, MarkingRules rules) =>
+      _db.transaction(() async {
+        final id = await _db.networkIdOf(network);
+        if (id == null) return false;
+        final before = await _db.markedByRules(id).getSingleOrNull();
+        if (before?.ignored == jsonEncode(rules.ignored) &&
+            before?.words == jsonEncode(rules.words)) {
+          return false;
+        }
+        await _db.forgetMarkedBy(id);
+        return true;
+      });
 
   /// Marks one page again and tells where the next one starts, or null at the
   /// end.

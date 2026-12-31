@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
-import 'package:obby_mobile/engine/channel_modes.dart';
 import 'package:obby_mobile/features/members/channel_settings/channel_settings_page.dart';
 import 'package:obby_mobile/features/members/channel_settings/mask_list_page.dart';
 
@@ -244,6 +243,27 @@ void main() {
     expect(find.text('The server refused: Full'), findsOneWidget);
   });
 
+  testWidgets('says whom a typed ban hits after the list moved', (
+    tester,
+  ) async {
+    final room = await TeaRoom.start(tester);
+    room.lists['b'] = [
+      for (var i = 0; i < 40; i++) ListedMask(mask: 'troll$i!*@*'),
+    ];
+    await open(tester, room);
+    await press(tester, find.text('Bans'));
+    await tester.enterText(find.byType(TextField), 'cafe.example.org');
+    await tester.pump(MaskReachView.wait);
+    expect(find.text('Hits ada, bob'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.byType(MaskReachView, skipOffstage: false), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    await tester.pump(MaskReachView.wait);
+    expect(find.text('Hits ada, bob'), findsOneWidget);
+  });
+
   testWidgets('says whom a typed ban hits, and sends all of it', (
     tester,
   ) async {
@@ -282,37 +302,17 @@ void main() {
     await press(tester, find.text('Bans'));
     await tester.enterText(find.byType(TextField), '~foo:bar');
     await press(tester, find.widgetWithText(FilledButton, 'Add ban'));
-    expect(find.text('The server did not change its list'), findsOneWidget);
+    expect(find.text('The server did not change this'), findsOneWidget);
     expect(find.text('~foo:bar'), findsOneWidget);
   });
 
-  testWidgets('without named modes only the common letters have names', (
-    tester,
-  ) async {
+  testWidgets('a mode without a name shows its letter', (tester) async {
     final room = await TeaRoom.start(
       tester,
-      isNamed: false,
-      isupport: {'CHANMODES': 'Ibe,k,fl,Cimnst', 'INVEX': '', 'EXCEPTS': ''},
-    );
-    expect(
-      {
-        for (final it in modesOf(room.server.session.state.value))
-          it.letter: it.name,
-      },
-      {
-        'I': 'invex',
-        'b': 'ban',
-        'e': 'banex',
-        'k': 'key',
-        'f': 'f',
-        'l': 'limit',
-        'C': 'C',
-        'i': 'inviteonly',
-        'm': 'moderated',
-        'n': 'noextmsg',
-        's': 'secret',
-        't': 'topiclock',
-      },
+      offered: const [
+        NamedMode(name: 'inviteonly', kind: .flag, letter: 'i'),
+        NamedMode(name: 'C', kind: .flag, letter: 'C'),
+      ],
     );
     await open(tester, room);
     expect(find.text('Slow mode'), findsNothing);

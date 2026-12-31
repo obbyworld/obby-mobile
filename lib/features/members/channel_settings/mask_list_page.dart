@@ -76,33 +76,37 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
 
   bool get _isOfBans => widget.list.name == 'ban';
 
+  late final StreamSubscription<void> _lists;
+
   @override
   void initState() {
     super.initState();
-    unawaited(attempt(_read));
+    final MaskListPage(:session, :channel) = widget;
+    _lists = session.events.expand((events) => events).listen((event) {
+      if (event
+          case ObbyEventMasksListed(
+            channel: final name,
+            :final mode,
+            :final masks,
+          )
+          when mode == _letter && session.fold(name) == session.fold(channel)) {
+        setState(() => _masks = masks);
+      }
+    });
+    unawaited(attempt(() => session.listMasks(channel, _letter)));
   }
 
   @override
   void dispose() {
+    unawaited(_lists.cancel());
     _typed.dispose();
     super.dispose();
   }
 
-  Future<Answer> _read() async =>
-      _show(await widget.session.listMasks(widget.channel, _letter));
-
-  Future<Answer> _change(String mask, {required bool set}) async => _show(
-    await widget.session.changeMask(widget.channel, _letter, mask, set: set),
-  );
+  Future<Answer> _change(String mask, {required bool set}) =>
+      widget.session.changeMask(widget.channel, _letter, mask, set: set);
 
   String get _letter => widget.list.letter!;
-
-  Answer _show(Answer answer) {
-    if (answer.event case ObbyEventMasksListed(:final masks) when mounted) {
-      setState(() => _masks = masks);
-    }
-    return answer;
-  }
 
   Future<void> _add() async {
     final mask = wholeMask(_typed.text);
@@ -130,10 +134,10 @@ class _MaskListPageState extends State<MaskListPage> with SheetForm, Asks {
       await attempt(() => _change(mask, set: true));
       return;
     }
-    final (:worked, :event) = await _change(mask, set: true);
+    final (:worked, failure: why) = await _change(mask, set: true);
     if (worked || !messenger.mounted) return;
     messenger.showSnackBar(
-      SnackBar(content: Text(failureText(event, L10n.of(messenger.context)))),
+      SnackBar(content: Text(failureText(why, L10n.of(messenger.context)))),
     );
   }
 
@@ -307,6 +311,7 @@ class _MaskReachViewState extends State<MaskReachView> {
   void initState() {
     super.initState();
     _sources.addListener(_onChange);
+    if (widget.typed.text.isNotEmpty) _onChange();
   }
 
   @override

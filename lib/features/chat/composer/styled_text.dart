@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:obby_mobile/data/settings/slashes.dart';
 import 'package:obby_mobile/ui/message_text/irc_palette.dart';
 import 'package:obby_mobile/ui/message_text/piece_spans.dart';
 import 'package:obby_mobile/ui/message_text/raw_text.dart';
@@ -37,7 +38,7 @@ enum TextFormat {
 
 const _reset = '\x0f';
 const _color = '\x03';
-final _codes = RegExp('[\x02\x11\x1d\x1e\x1f\x0f]|\x03(?:\\d\\d)?');
+final _codes = RegExp(formatCode);
 
 String withoutCodes(String raw) => raw.replaceAll(_codes, '');
 

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 
 import 'composer_fixture.dart';
@@ -53,6 +54,12 @@ void main() {
           'text': 'waves\nand sits',
           'kind': 'action',
         },
+      ],
+    ),
+    (
+      '/privmsg bob :hi  there\nyou',
+      [
+        {'type': 'send', 'target': 'bob', 'text': 'hi  there\nyou'},
       ],
     ),
     (
@@ -366,6 +373,142 @@ void main() {
     expect(it.commands.last, isA<CommandSetAway>());
   });
 
+  testWidgets('no operator password goes over an open link', (tester) async {
+    final it = await _start(tester);
+    await it.set(Setting.isSecure, false, server: server);
+    it.session.setUp();
+    await it.know();
+    for (final line in [
+      '/oper ada x',
+      '/OPER ada x',
+      '/quote OPER ada x',
+      '/raw @tag=a :me oper ada x',
+      '\x02/oper ada x',
+      '/\x02oper ada x',
+      '/o\x02per ada x',
+      '/quote \x02OPER ada x',
+      '/quote PING x\nOPER ada x',
+      '/raw /oper ada x',
+      '/quote quote oper ada x',
+      '/oper@bot ada x',
+      '/quote o\u00adper ada x',
+      '/o\u200bper ada x',
+    ]) {
+      expect(await it.run(tester, line), isEmpty, reason: line);
+      expect(
+        find.textContaining('Encrypt the connection first'),
+        findsOneWidget,
+      );
+      expect(it.text, line);
+    }
+    await it.set(Setting.isSecure, true, server: server);
+    it.session.setUp();
+    await it.know();
+    expect(await it.run(tester, '/oper ada x'), hasLength(1));
+  });
+
+  testWidgets('no operator password goes over an open link in bold', (
+    tester,
+  ) async {
+    final it = await _start(tester);
+    await it.set(Setting.isSecure, false, server: server);
+    await it.know();
+    Future<Iterable<String>> runBold(String line) async {
+      final before = it.commands.length;
+      await tester.sendKeyDownEvent(.controlLeft);
+      await tester.sendKeyEvent(.keyB);
+      await tester.sendKeyUpEvent(.controlLeft);
+      await it.keyboardSays(line);
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      return it.commands
+          .skip(before)
+          .map((command) => '${command.toJson()['line']}');
+    }
+
+    expect(await runBold('/oper ada x'), isEmpty);
+    expect(find.textContaining('Encrypt the connection first'), findsOne);
+    await it.set(Setting.isSecure, true, server: server);
+    await it.know();
+    await it.keyboardSays('');
+    expect(await runBold('/oper ada x'), ['oper ada x']);
+    expect(await runBold('/quote OPER ada x'), ['OPER ada x']);
+    expect(await it.run(tester, '/\x02join #beans key\x0f'), [
+      {'type': 'join', 'channel': '#beans', 'key': 'key'},
+    ]);
+    expect(await it.run(tester, '/msg\x02 bob\x0f \x02hi\x0f'), [
+      {'type': 'send', 'target': 'bob', 'text': '\x02hi\x0f'},
+    ]);
+  });
+
+  testWidgets('no line of our own takes a text to an encrypted chat', (
+    tester,
+  ) async {
+    final it = await _start(tester);
+    Future<void> know(EncryptionState encryption) => it.know(
+      targets: [
+        targetOf('#garden'),
+        targetOf('Bob', encryption: encryption),
+      ],
+    );
+    await know(
+      const EncryptionStateEstablished(verified: false, peerClosed: false),
+    );
+    const notice = 'Notices cannot be encrypted';
+    const command = 'This command cannot be encrypted';
+    for (final (line, text) in [
+      ('/notice bob secret', notice),
+      ('/notice tom,@bob secret', notice),
+      ('/cnotice bob #garden secret', notice),
+      ('/quote @a=b :me NOTICE bob :secret', notice),
+      ('/quote PRIVMSG bob :secret', command),
+      ('/quote privmsg tom,bob!u@h :secret', command),
+      ('/cprivmsg bob #garden :secret', command),
+      ('/mgs bob secret', command),
+      ('/ms send bob secret', command),
+      ('/quote REDACT bob id secret', command),
+      ('/quote quote PRIVMSG bob secret', command),
+    ]) {
+      expect(await it.run(tester, line), isEmpty, reason: line);
+      expect(find.text(text), findsOneWidget, reason: line);
+      expect(it.text, line);
+    }
+    for (final line in [
+      '/notice #garden bob is here',
+      '/quote PRIVMSG #garden :bob is here',
+      '/kick #garden bob spam',
+      '/invite bob #garden',
+      '/mode #garden +o bob',
+      '/userip bob',
+    ]) {
+      expect(await it.run(tester, line), hasLength(1), reason: line);
+    }
+    await know(const EncryptionStateNone());
+    expect(await it.run(tester, '/notice bob hello'), hasLength(1));
+    expect(await it.run(tester, '/quote PRIVMSG bob :hello'), hasLength(1));
+  });
+
+  testWidgets('a channel or a word with oper in it is no login', (
+    tester,
+  ) async {
+    final it = await _start(tester);
+    await it.set(Setting.isSecure, false, server: server);
+    await it.know();
+    for (final line in [
+      '/mode #oper +o bob',
+      '/quote PING operations',
+      '/topic #musik Oper am Samstag',
+      '/kick bob oper abuse',
+      '/mode #x +b *!oper@*',
+      '/whowas oper',
+      '/list *oper*',
+      '/quote :me TOPIC #musik :Die Oper',
+      '/notice #garden the oper is here',
+    ]) {
+      expect(await it.run(tester, line), hasLength(1), reason: line);
+    }
+  });
+
   test('knows a line that can hold a password', () {
     for (final line in [
       '/oper ada x',
@@ -392,6 +535,13 @@ void main() {
       'nickserv identify x',
       'hello\n/oper ada x',
       'hello\n/2fa disable x',
+      '//oper ada x',
+      r'\/oper ada x',
+      '/me oper ada x',
+      '/me /oper ada x',
+      '/msg irc.example.org :oper ada x',
+      '/msg bob /oper ada x',
+      '/notice bob oper ada x',
     ]) {
       expect(canHoldSecret(line), isTrue, reason: line);
     }
@@ -399,6 +549,9 @@ void main() {
       '/join #garden',
       '/msg bob hello',
       '/me passes the salt',
+      '/me operates the mill',
+      '/msg bob ask an oper',
+      '/privmsg bob :hello',
       '/topic #garden new beans',
       '/part #garden see you',
       '/nick ada',

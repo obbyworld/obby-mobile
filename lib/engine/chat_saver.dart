@@ -89,9 +89,6 @@ final class ChatSaver {
   final Map<CaseFolded, ChatWrites> _missed = {};
   bool _isClosed = false;
 
-  /// All words that a message can be marked for since the start.
-  final Set<String> _usedWords = {};
-
   /// The marking that counts. An older one ends at its next page.
   Object? _marking;
 
@@ -150,11 +147,12 @@ final class ChatSaver {
   });
 
   void addSend(CommandSend command) {
-    final CommandSend(:id, :target, :file) = command;
+    final CommandSend(:id, :target, :file, :encryptedOnly) = command;
     _sends[id] = target;
     final chat = _keyOf(target);
     final timeMs = DateTime.now().millisecondsSinceEpoch;
-    final isPrivate = !_mayKeep(target);
+    // The reader saw a lock, also when the encryption has ended since.
+    final isPrivate = encryptedOnly == true || !_mayKeep(target);
     _changeBoth(
       chat,
       (write) => write.addSend(
@@ -164,7 +162,7 @@ final class ChatSaver {
         isPrivate: isPrivate,
       ),
       // A file comes with the key it is encrypted with.
-      isKept: file == null && _isKept(target),
+      isKept: file == null && !isPrivate && _isKept(target),
     );
   }
 
@@ -204,7 +202,6 @@ final class ChatSaver {
   void markUnread({required String nick}) {
     final (keepsHistory: _, :ignored, :mentionWords) = rules;
     final marking = (ignored: ignored, words: mentionWords);
-    _usedWords.addAll(mentionWords);
     final newest = _marking = Object();
     // Also when newer rules came, since something can be marked by these.
     _change(() async {
@@ -212,17 +209,13 @@ final class ChatSaver {
       for (final store in [_disk, _memory]) {
         final begun = await _in(
           store,
-          () => store.write.beginMarking(
-            _network,
-            marking,
-            usedWords: {..._usedWords},
-          ),
+          () => store.write.beginMarking(_network, marking),
         );
-        if (begun == null || begun.isDone) continue;
+        if (begun != true) continue;
         left.add((
           store: store,
           rules: marking,
-          mark: _markBy(marking, nick: nick, oldWords: begun.words),
+          mark: _markBy(marking, nick: nick),
         ));
       }
       _markPage(newest, left, _firstPage);
@@ -256,17 +249,8 @@ final class ChatSaver {
     Future<T> Function() write,
   ) => identical(store, _disk) ? _onDisk(write, provesDisk: false) : write();
 
-  /// A message that nobody can have marked for one of [oldWords] was marked for
-  /// a nick that we had, and stays so.
-  Mark _markBy(
-    MarkingRules rules, {
-    required String nick,
-    required Set<String> oldWords,
-  }) {
+  Mark _markBy(MarkingRules rules, {required String nick}) {
     final isIgnored = <(String, String?, String?), bool>{};
-    bool mentions(String text, Iterable<String> words) => words.any(
-      (word) => ObbyClient.mentions(text, word, casemapping: casemapping),
-    );
     return (message, {required repliesToMe}) {
       final ChatMessage(:sender, :username, :host, :text) = message;
       return (
@@ -281,8 +265,10 @@ final class ChatSaver {
         ),
         mentionsMe:
             repliesToMe ||
-            mentions(text, [nick, ...rules.words]) ||
-            message.mentionsMe && !mentions(text, oldWords),
+            [nick, ...rules.words].any(
+              (word) =>
+                  ObbyClient.mentions(text, word, casemapping: casemapping),
+            ),
       );
     };
   }

@@ -54,9 +54,25 @@
   "accountSetPassword": "Set new password",
   "accountVerify": "Verify",
   "accountWeakPassword": "Choose a longer password",
+  "botsApprove": "Approve",
   "botsCommands": "Slash commands",
+  "botsDelete": "Delete bot",
+  "botsDeleteAbout": "This cannot be undone",
+  "botsDeleteQuestion": "Delete bot {nick}?",
+  "@botsDeleteQuestion": {
+    "placeholders": {
+      "nick": {
+        "type": "String"
+      }
+    }
+  },
+  "botsFromConfig": "Config-defined bot. Edit obbyircd.conf and REHASH to change state",
   "botsOpenChannel": "Open a channel with this bot to run it",
+  "botsPending": "Waiting for approval",
+  "botsSuspend": "Suspend",
+  "botsSuspended": "Suspended",
   "botsTitle": "Bots",
+  "botsUnsuspend": "Unsuspend",
   "bouncerAdd": "Add network",
   "bouncerColour": "Group colour",
   "bouncerConnected": "Connected",
@@ -554,6 +570,7 @@
     }
   },
   "composerBold": "Bold",
+  "composerBotNotEncryptable": "Bot commands cannot be encrypted",
   "composerCancelCommand": "Cancel the command",
   "composerCancelReply": "Cancel reply",
   "composerColorNumber": "Color {number}",
@@ -570,6 +587,7 @@
   "composerCommandMe": "Send an action / emote",
   "composerCommandMsg": "Open a private message to a user",
   "composerCommandNick": "Change your nickname on this server",
+  "composerCommandNotEncryptable": "This command cannot be encrypted",
   "composerCommandOfServer": "Command provided by the IRC server",
   "composerCommandPart": "Leave a channel",
   "composerCommandWhisper": "Whisper to a user in the current channel context",
@@ -594,6 +612,7 @@
   "composerNoMotd": "This server has no message of the day",
   "composerNotConnected": "Not connected",
   "composerNotEncrypted": "Message not sent: encryption has not started yet. Try again, or close the note above the chat to send unencrypted.",
+  "composerNoticeNotEncryptable": "Notices cannot be encrypted",
   "composerNotInChannel": "You are no longer in this channel",
   "composerNotOffered": "This server does not support that",
   "composerNotWritable": "Only some people can write here",
@@ -619,6 +638,7 @@
   "composerWithheldKeyChanged": "Message not sent: the encryption key changed. Verify the new key, or end encryption to send unencrypted.",
   "composerWithheldKeysUnavailable": "Message not sent: this device could not read your encryption keys",
   "composerWithheldNotEncryptable": "Message not sent: it could not be encrypted. Shorten it and try again.",
+  "composerWithheldNotEncrypted": "Message not sent: this chat is not encrypted",
   "composerWithheldNotReady": "Message not sent: this chat is not encrypted yet. Wait until the lock closes, or end encryption to send unencrypted.",
   "composerYesOrNo": "Enter yes or no",
   "emojiActivities": "Activities",
@@ -1051,7 +1071,6 @@
     }
   },
   "moderationReason": "Reason (optional)",
-  "moderationUnchanged": "The server did not change its list",
   "nickLoggedOut": "You are not logged in",
   "nickNotRegistered": "{nick} is not registered. Register it to keep it",
   "@nickNotRegistered": {
@@ -1069,6 +1088,10 @@
       }
     }
   },
+  "operatorLogIn": "Log in as operator",
+  "operatorName": "Operator name",
+  "operatorNameRequired": "Enter the operator name",
+  "operatorNeedsEncryption": "Encrypt the connection first, or others on the way could read your password",
   "personAccount": "Account",
   "personCertificate": "TLS certificate fingerprint",
   "personChannels": "Channels",

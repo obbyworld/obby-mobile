@@ -6,9 +6,9 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/channel_modes.dart';
 import 'package:obby_mobile/engine/session.dart';
 
-/// What came of a command. When it did not work, the event is what the server
-/// or the engine said against it, or null when nothing came in time.
-typedef Answer = ({bool worked, ObbyEvent? event});
+/// What came of a command. When it did not work and nothing speaks against it,
+/// the server left all as it was.
+typedef Answer = ({bool worked, SendFailure? failure});
 
 /// The codes of refusals, without those for a message or for a join.
 final _error = RegExp(r'^(4(?!04|05|7[1345])\d\d|5\d\d|263|696|742|97[24])$');
@@ -39,21 +39,28 @@ extension Answers on Session {
 
   /// Sends a command that has no id. Waits for what [isDone] knows, or for an
   /// error about it that begins with one of [about]: the channel, the person or
-  /// the command.
+  /// the command. Returns that event, or null when none came in time.
+  Future<ObbyEvent?> answerTo(
+    Command command, {
+    required bool Function(ObbyEvent event) isDone,
+    required List<String> about,
+  }) => firstEvent(
+    (event) =>
+        isDone(event) ||
+        event is ObbyEventEventsLost ||
+        _isRefusal(event, [command], about),
+    after: () => send(command),
+    patience: _patience,
+  );
+
+  /// The same, for who only wants to know whether it worked.
   Future<Answer> ask(
     Command command, {
     required bool Function(ObbyEvent event) isDone,
     required List<String> about,
   }) async {
-    final event = await firstEvent(
-      (event) =>
-          isDone(event) ||
-          event is ObbyEventEventsLost ||
-          _isRefusal(event, [command], about),
-      after: () => send(command),
-      patience: _patience,
-    );
-    return (worked: event != null && isDone(event), event: event);
+    final event = await answerTo(command, isDone: isDone, about: about);
+    return event != null && isDone(event) ? _worked : _failedBy(event);
   }
 
   /// Makes [nick] leave [channel]. They may come back.
@@ -124,17 +131,18 @@ extension Answers on Session {
           );
   }
 
-  /// Sends the command that [make] gives an id. A server that does not say how
-  /// it ended may refuse it in words alone, so there [hasHappened] decides.
+  /// Sends the command that [make] gives an id. A server may refuse it in words
+  /// alone, or without any, so [hasHappened] decides unless it said no.
   Future<Answer> _confirm(
     Command Function(int? id) make, {
     required List<String> about,
     required Future<bool> Function() hasHappened,
   }) async {
     final answer = await _ending(make, about);
-    return state.value.confirmsCommands
-        ? answer
-        : (worked: await hasHappened(), event: answer.event);
+    if (_isRefused(answer)) return answer;
+    return await hasHappened()
+        ? _worked
+        : (worked: false, failure: answer.failure);
   }
 
   /// Sends a command, and waits until the server is done with it. It worked as
@@ -145,9 +153,15 @@ extension Answers on Session {
   ) async {
     if (!state.value.confirmsCommands) {
       final (:end, :refusals) = await _finish([make(null)], about);
-      final refusal = refusals.firstOrNull;
-      return (worked: end != null && refusal == null, event: refusal ?? end);
+      return end != null && refusals.isEmpty
+          ? _worked
+          : _failedBy(refusals.firstOrNull);
     }
+    return await _ended(make);
+  }
+
+  /// The same for a command that the engine always ends by itself.
+  Future<Answer> _ended(Command Function(int id) make) async {
     final id = Session.newId();
     final event = await firstEvent(
       (event) => switch (event) {
@@ -157,7 +171,56 @@ extension Answers on Session {
       },
       after: () => send(make(id)),
     );
-    return (worked: event is ObbyEventSendConfirmed, event: event);
+    return event == null || event is ObbyEventSendFailed
+        ? _failedBy(event)
+        : _worked;
+  }
+
+  /// The reader may let the password of their account go over an open link, and
+  /// never this one.
+  Future<Answer> logInAsOperator(String name, String password) async =>
+      switch (isEncrypted) {
+        true => await _ended(
+          (id) =>
+              CommandLogInAsOperator(id: id, name: name, password: password),
+        ),
+        false => (worked: false, failure: const SendFailureInsecureLink()),
+        null => (worked: false, failure: const SendFailureDisconnected()),
+      };
+
+  /// ObbyIRCd does not end its answer when it takes a running bot away, but it
+  /// always says what became of the bot.
+  Future<Answer> changeBot(String nick, BotChange change) async {
+    final hasChanged = Completer<Answer>();
+    final listening = events
+        .expand((events) => events)
+        .where(
+          (event) =>
+              event is ObbyEventBotsChanged && fold(event.nick) == fold(nick),
+        )
+        .asyncMap((_) => _isAfter(change, nick))
+        .where((isAfter) => isAfter)
+        .listen((_) {
+          if (!hasChanged.isCompleted) hasChanged.complete(_worked);
+        });
+    final answer = await Future.any([
+      hasChanged.future,
+      _ended((id) => CommandManageBot(id: id, nick: nick, change: change)),
+    ]);
+    unawaited(listening.cancel());
+    return answer;
+  }
+
+  /// Whether the bot is now what [change] makes of it.
+  Future<bool> _isAfter(BotChange change, String nick) async {
+    final bots = await readBots();
+    if (bots == null) return false;
+    final bot = bots.firstWhereOrNull((bot) => fold(bot.nick) == fold(nick));
+    return switch (change) {
+      .approve || .unsuspend => bot?.status == .active,
+      .suspend => bot?.status == .suspended,
+      .delete => bot == null || bot.status == .deleted,
+    };
   }
 
   /// Sends [commands] to a server that does not say how they ended. It takes
@@ -187,8 +250,14 @@ extension Answers on Session {
     return (end: end is ObbyEventEventsLost ? null : end, refusals: refusals);
   }
 
-  /// Asks for a list of a channel, such as `b` for its bans.
-  Future<Answer> listMasks(String channel, String list) => ask(
+  /// Asks for a list of a channel, such as `b` for its bans. The list comes as
+  /// an event.
+  Future<Answer> listMasks(String channel, String list) async {
+    final event = await _listOf(channel, list);
+    return event is ObbyEventMasksListed ? _worked : _failedBy(event);
+  }
+
+  Future<ObbyEvent?> _listOf(String channel, String list) => answerTo(
     CommandListMasks(channel: channel, mode: list),
     isDone: (event) => switch (event) {
       ObbyEventMasksListed(channel: final name, :final mode) =>
@@ -199,8 +268,7 @@ extension Answers on Session {
   );
 
   /// Puts [mask] on a list of a channel, or takes it off. A server can say that
-  /// it is done and leave the list as it is, so the list itself decides. The
-  /// event is then the list as it is now.
+  /// it is done and leave the list as it is, so the list itself decides.
   Future<Answer> changeMask(
     String channel,
     String list,
@@ -208,7 +276,7 @@ extension Answers on Session {
     required bool set,
   }) async {
     final (before, answer) = await (
-      listMasks(channel, list),
+      _listOf(channel, list),
       _ending(
         (id) => CommandSetMode(
           id: id,
@@ -219,19 +287,18 @@ extension Answers on Session {
         [channel, 'MODE', list],
       ),
     ).wait;
-    if (!answer.worked && state.value.confirmsCommands) return answer;
-    final after = await listMasks(channel, list);
-    final masks = _masksIn(after);
+    if (_isRefused(answer)) return answer;
+    final masks = _masksIn(await _listOf(channel, list));
     if (masks == null) return answer;
     final isListed = masks.any((it) => fold(it) == fold(mask));
     // A server can spell it in another way.
     final hasChanged = !setEquals(masks, _masksIn(before) ?? masks);
     return isListed == set || answer.worked && hasChanged
-        ? (worked: true, event: after.event)
-        : (worked: false, event: answer.worked ? after.event : answer.event);
+        ? _worked
+        : (worked: false, failure: answer.failure);
   }
 
-  static Set<String>? _masksIn(Answer answer) => switch (answer.event) {
+  static Set<String>? _masksIn(ObbyEvent? event) => switch (event) {
     ObbyEventMasksListed(:final masks) => {for (final it in masks) it.mask},
     _ => null,
   };
@@ -240,7 +307,7 @@ extension Answers on Session {
   /// [ModeText.textIn] reads them. What the server left as it was comes back,
   /// with the reason if it gave one. A server can refuse one of several modes
   /// in a line, so only the channel itself says which of them worked.
-  Future<Map<NamedMode, ObbyEvent?>> changeModes(
+  Future<Map<NamedMode, SendFailure?>> changeModes(
     String channel,
     Map<NamedMode, String> wanted,
   ) async {
@@ -272,7 +339,7 @@ extension Answers on Session {
   }
 
   /// Sends all lines at once. Returns what the server said against each mode.
-  Future<Map<NamedMode, ObbyEvent?>> _sendModes(
+  Future<Map<NamedMode, SendFailure?>> _sendModes(
     List<_ModeCommand> lines, {
     required List<String> about,
   }) async {
@@ -282,8 +349,7 @@ extension Answers on Session {
       ].wait;
       return {
         for (final (index, (:modes, make: _)) in lines.indexed)
-          for (final mode in modes)
-            mode: answers[index].worked ? null : answers[index].event,
+          for (final mode in modes) mode: answers[index].failure,
       };
     }
     final (end: _, :refusals) = await _finish([
@@ -292,11 +358,53 @@ extension Answers on Session {
     final modes = [for (final (:modes, make: _) in lines) ...modes];
     return {
       for (final mode in modes)
-        mode:
-            refusals.firstWhereOrNull((it) => _names(it, mode)) ??
-            refusals.firstWhereOrNull((it) => !modes.any((m) => _names(it, m))),
+        mode: switch (refusals.firstWhereOrNull((it) => _names(it, mode)) ??
+            refusals.firstWhereOrNull(
+              (it) => !modes.any((m) => _names(it, m)),
+            )) {
+          null => null,
+          final refusal => _failedBy(refusal).failure,
+        },
     };
   }
+
+  static const Answer _worked = (worked: true, failure: null);
+
+  static bool _isRefused(Answer answer) =>
+      answer.failure != null && answer.failure is! SendFailureUnanswered;
+
+  /// [event] is what came back, if anything.
+  static Answer _failedBy(ObbyEvent? event) => (
+    worked: false,
+    failure: switch (event) {
+      ObbyEventSendFailed(:final reason) => reason,
+      ObbyEventRawLine(message: RawMessage(:final command, :final params)) =>
+        SendFailureRefused(code: command, text: params.last),
+      ObbyEventServerReply(:final code, :final text) => SendFailureRefused(
+        code: code,
+        text: text,
+      ),
+      ObbyEventLineRefused(:final command) => SendFailureInvalid(
+        argument: command,
+      ),
+      ObbyEventCommandRefused(:final command, :final reason) =>
+        switch (reason) {
+          RefusalDisconnected() => const SendFailureDisconnected(),
+          RefusalNotOffered(:final capability) => SendFailureMissingCapability(
+            capability: capability,
+          ),
+          RefusalInsecureLink() => const SendFailureInsecureLink(),
+          RefusalTooLong() => const SendFailureTooLong(),
+          RefusalInvalid(:final argument) => SendFailureInvalid(
+            argument: argument,
+          ),
+          RefusalUnknownBotCommand() ||
+          RefusalBotOption() ||
+          RefusalKeysUnavailable() => SendFailureInvalid(argument: command),
+        },
+      _ => const SendFailureUnanswered(),
+    },
+  );
 
   static bool _names(ObbyEvent event, NamedMode mode) =>
       event is ObbyEventRawLine && event.message.params.contains(mode.letter);

@@ -98,6 +98,8 @@ void main() {
   });
 
   testWidgets('what is wrong shows at its field', (tester) async {
+    EditableText.debugDeterministicCursor = true;
+    addTearDown(() => EditableText.debugDeterministicCursor = false);
     final room = await open(tester, const Look());
     room.refuses['f'] = refused('974', [
       'maya',

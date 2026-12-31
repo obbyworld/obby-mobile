@@ -4,6 +4,7 @@ import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/features/chat/composer/sent_texts.dart';
 
+import '../../encryption/encryption_states.dart';
 import 'composer_fixture.dart';
 
 const _later = 'Sends when the chat is ready';
@@ -69,6 +70,49 @@ void main() {
       await it.hearFromEngine();
     }
     expect(it.sent.single.target, 'IRIS');
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('asks to encrypt what goes to a chat that shows a lock', (
+    tester,
+  ) async {
+    final it = await ComposerFixture.start(tester);
+    Future<List<bool?>> sendsTo(EncryptionState encryption) async {
+      await it.know(
+        targets: [
+          targetOf('#garden'),
+          targetOf('Iris', memberCount: 0, encryption: encryption),
+        ],
+      );
+      final before = it.sent.length;
+      for (final (chat, text) in [
+        ('Iris', 'hello'),
+        ('Iris', '/me waves'),
+        ('#garden', '/msg iris hello'),
+        ('#garden', '/msg tom,iris hello'),
+        ('#garden', '/privmsg iris :hello'),
+        ('#garden', '/whisper iris hello'),
+        ('#garden', 'hello'),
+        ('#garden', '/msg tom hello'),
+      ]) {
+        await it.show(chat: chat);
+        await it.focus();
+        await it.keyboardSays(text);
+        await tester.tap(it.sendButton);
+        await tester.pump();
+      }
+      return [for (final sent in it.sent.skip(before)) sent.encryptedOnly];
+    }
+
+    for (final MapEntry(key: name, value: state) in encryptionStates.entries) {
+      final isOpen = const {'none', 'offered'}.contains(name);
+      final toIris = isOpen ? null : true;
+      expect(await sendsTo(state), [
+        ...List.filled(6, toIris),
+        null,
+        null,
+      ], reason: name);
+    }
     await tester.pump(const Duration(seconds: 10));
   });
 

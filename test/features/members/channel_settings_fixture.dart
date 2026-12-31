@@ -40,10 +40,10 @@ final class TeaRoom {
     WidgetTester tester, {
     String rank = '@',
     Allowed maySetTopic = .yes,
-    bool isNamed = true,
+    List<NamedMode>? offered,
+    Map<String, String> isupport = const {},
     Map<String, String?> modes = const {'n': null, 't': null},
     List<String> caps = const ['draft/metadata-2', 'draft/channel-rename'],
-    Map<String, String> isupport = const {},
   }) async {
     final targets = [
       TargetSummary.fromJson({
@@ -64,7 +64,7 @@ final class TeaRoom {
       targets: targets,
       caps: caps,
       isupport: {'PREFIX': '(qaohv)~&@%+', 'MODES': '12', ...isupport},
-      offeredModes: isNamed ? namedModes : const [],
+      offeredModes: offered ?? namedModes,
     );
     final room = TeaRoom._(server, targets);
     server.answers = room._answer;

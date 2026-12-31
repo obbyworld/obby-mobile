@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/engine/answers.dart';
-import 'package:obby_mobile/engine/channel_modes.dart';
 import 'package:obby_mobile/engine/session.dart';
 
 import 'engine_fixture.dart';
@@ -40,8 +39,8 @@ Future<(ScriptedServer, Session)> _opOfTea(
   return (server, session);
 }
 
-String? _codeOf(Answer answer) => switch (answer.event) {
-  ObbyEventRawLine(:final message) => message.command,
+String? _codeOf(Answer answer) => switch (answer.failure) {
+  SendFailureRefused(:final code) => code,
   _ => null,
 };
 
@@ -66,8 +65,7 @@ void main() {
         'KICK': (_) => [':irc.test NOTICE ada :You may not kick bob'],
       });
       final answer = await session.kick('#tea', 'bob');
-      expect(answer.worked, isFalse);
-      expect(answer.event, isA<ObbyEventModelChanged>());
+      expect(answer, (worked: false, failure: null));
     });
 
     test('says why, and not why something else failed', () async {
@@ -79,13 +77,25 @@ void main() {
           ':irc.test 482 ada #tea :Not an operator',
         ],
       });
-      final answer = await session.kick('#tea', 'bob');
-      expect(answer.worked, isFalse);
-      expect((answer.event! as ObbyEventRawLine).message.params, [
-        'ada',
-        '#tea',
-        'Not an operator',
-      ]);
+      const why = SendFailureRefused(code: '482', text: 'Not an operator');
+      expect(await session.kick('#tea', 'bob'), (worked: false, failure: why));
+    });
+
+    test('has not done what it refused, whatever others did', () async {
+      final (_, session) = await _opOfTea({
+        'KICK': (_) => [
+          ':bob!u@h NICK bobby',
+          ':irc.test 401 ada bob :No such nick',
+        ],
+        'TOPIC': (_) => [
+          ':eve!u@h TOPIC #tea :theirs',
+          ':irc.test 482 ada #tea :Not an operator',
+        ],
+      });
+      final kicked = await session.kick('#tea', 'bob');
+      expect((kicked.worked, _codeOf(kicked)), (false, '401'));
+      final topic = await session.setTopic('#tea', 'ours');
+      expect((topic.worked, _codeOf(topic)), (false, '482'));
     });
 
     test('has given and taken a rank when they have it or not', () async {
@@ -148,7 +158,7 @@ void main() {
         ':irc.test 005 ada MODES=1 CHANMODES=b,k,l,imnt :are supported',
       );
       await session.state.until((it) => it.isupport.containsKey('CHANMODES'));
-      final modes = modesOf(session.state.value);
+      final modes = session.state.value.offeredModes;
       NamedMode mode(String letter) =>
           modes.firstWhere((it) => it.letter == letter);
       final refused = await session.changeModes('#tea', {
@@ -157,9 +167,19 @@ void main() {
       });
       expect(heard, hasLength(2));
       expect(refused.keys.map((it) => it.letter), ['m']);
-      expect(refused.values.single, isA<ObbyEventRawLine>());
+      expect(refused.values.single, isA<SendFailureRefused>());
     });
   });
+
+  test(
+    'a server that is done without a word has not kicked who is still here',
+    () async {
+      final (_, session) = await _opOfTea({
+        'KICK': (_) => [':irc.test ACK'],
+      }, offers: 'labeled-response batch');
+      expect((await session.kick('#tea', 'bob')).worked, isFalse);
+    },
+  );
 
   group('a list of bans', () {
     late List<String> list;
@@ -189,16 +209,14 @@ void main() {
     test('lacks what was dropped without a word', () async {
       final session = await bansOf((_) => null);
       final added = await session.changeMask('#tea', 'b', '~foo:x', set: true);
-      expect(added.worked, isFalse);
-      expect(added.event, isA<ObbyEventMasksListed>());
+      expect(added, (worked: false, failure: null));
       final removed = await session.changeMask(
         '#tea',
         'b',
         'old!*@*',
         set: false,
       );
-      expect(removed.worked, isFalse);
-      expect(removed.event, isA<ObbyEventMasksListed>());
+      expect(removed, (worked: false, failure: null));
     });
 
     test('has an entry that was there, or that is spelled anew', () async {
@@ -206,14 +224,8 @@ void main() {
         (mask) => mask.toLowerCase().replaceFirst('~q:', '~quiet:'),
       );
       for (final mask in ['OLD!*@*', '~q:bob!*@*']) {
-        final (:worked, :event) = await session.changeMask(
-          '#tea',
-          'b',
-          mask,
-          set: true,
-        );
-        expect(worked, isTrue, reason: mask);
-        expect((event! as ObbyEventMasksListed).masks, hasLength(list.length));
+        final answer = await session.changeMask('#tea', 'b', mask, set: true);
+        expect(answer.worked, isTrue, reason: mask);
       }
       expect(list, ['old!*@*', '~quiet:bob!*@*']);
     });

@@ -21,12 +21,13 @@ final class RowAction {
 }
 
 class ActionTile extends StatelessWidget {
-  const new(this.action, {this.onTap, super.key});
+  const new(this.action, {this.onTap, this.isEnabled = true, super.key});
 
   final RowAction action;
 
   /// Does something else than the action alone.
   final VoidCallback? onTap;
+  final bool isEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +39,7 @@ class ActionTile extends StatelessWidget {
       title: Text(action.label),
       trailing: action.isChecked ? const Icon(Icons.check_rounded) : null,
       selected: action.isChecked,
+      enabled: isEnabled,
       onTap: onTap ?? action.onPressed,
     );
   }

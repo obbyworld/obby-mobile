@@ -2,7 +2,25 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/settings/chat_state.dart';
 import 'package:obby_mobile/engine/session.dart';
 
+extension ExpectedEncryption on TargetSummary {
+  /// Whether nothing we say here may leave as plain text. While somebody only
+  /// offers to encrypt, the chat still is an open one.
+  bool get isMeantEncrypted => switch (encryption) {
+    EncryptionStateNone() || EncryptionStateOfferReceived() => false,
+    EncryptionStateNegotiating() ||
+    EncryptionStateEstablished() ||
+    EncryptionStateKeyChanged() ||
+    EncryptionStateStopped() => true,
+  };
+}
+
 extension Saying on Session {
+  /// Whether the reader sees that we encrypt what [nick] gets. That can end
+  /// before a text is out, so such a text goes with `encryptedOnly`.
+  bool showsEncrypted(String nick) => targets.value.any(
+    (it) => fold(it.name) == fold(nick) && it.isMeantEncrypted,
+  );
+
   /// What says [text] in [chat]. An answer to a message that only some people
   /// read goes to the same people.
   CommandSend say(
@@ -18,5 +36,6 @@ extension Saying on Session {
     context: answered?.isWhisper ?? false ? chat : null,
     // The engine refuses a reply that the server cannot carry.
     replyTo: state.value.can.reply ? answered?.msgid : null,
+    encryptedOnly: showsEncrypted(answered?.readers ?? chat) ? true : null,
   );
 }

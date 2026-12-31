@@ -12,6 +12,9 @@ Future<(Phone, Session)> connectedSession(
   Map<String, String> isupport = const {},
   String? sasl,
   String? account,
+  String modes = '',
+  bool isSecure = false,
+  bool hasLink = false,
   List<NamedMode> offeredModes = const [],
   List<Capability> caps = const [],
   List<Bot> bots = const [],
@@ -22,7 +25,7 @@ Future<(Phone, Session)> connectedSession(
   VoiceRoom? Function()? onCall,
 }) async {
   final phone = await Phone.start()
-    ..addServer('one', port: 1, nick: 'maya');
+    ..addServer('one', port: 1, isSecure: isSecure, nick: 'maya');
   ClientState state() => ClientState(
     phase: ConnectionPhase.registered,
     can: const Abilities(
@@ -34,7 +37,7 @@ Future<(Phone, Session)> connectedSession(
     me: LocalUser(
       nick: 'maya',
       account: account,
-      modes: '',
+      modes: modes,
       metadata: const {},
     ),
     caps: [
@@ -64,13 +67,18 @@ Future<(Phone, Session)> connectedSession(
       switch (call) {
         case SetUp():
           engine = call.engine;
+          if (hasLink) {
+            session.handle(LinkChanged(engine, isSecure: isSecure));
+          }
         case Read<ClientState>(:final answer):
           answer.send(state());
         case Read(:final answer):
           answer.send(onRead?.call(call));
         case Send(:final command):
           session.handle(Happened(engine, onSend?.call(command) ?? const []));
-        case FinishSaving(:final done) || Remove(:final done):
+        case FinishSaving(:final done) ||
+            Remove(:final done) ||
+            Reopen(:final done):
           done.send(null);
         case Connect() || Ask() || CheckLinks() || ChangeRules():
       }

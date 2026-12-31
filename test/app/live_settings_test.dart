@@ -258,7 +258,6 @@ void main() {
     expect(find.widgetWithText(ChatRow, 'eve'), findsNothing);
 
     values.of(Setting.ignoreList).value = [];
-    await tester.until(() => shows('#by-eve') && shows('#by-bob'));
     await tester.until(() => shows('👎 2') && shows('🎉 1'));
     await tester.leave();
   });

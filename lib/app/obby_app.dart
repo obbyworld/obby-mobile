@@ -218,7 +218,10 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     values.of(Setting.openChat, server: server).value = chat ?? '';
     if (chat == null) return;
     final id = foldName(values, server, chat);
-    values.of(Setting.closedAtMs, server: server, chat: id).value = 0;
+    final closedAt = values.of(Setting.closedAtMs, server: server, chat: id);
+    if (closedAt.value == 0) return;
+    closedAt.value = 0;
+    unawaited(_startup!.connections?[server]?.reopenChat(chat));
   }
 
   @override

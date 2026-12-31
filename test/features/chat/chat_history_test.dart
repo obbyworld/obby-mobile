@@ -242,6 +242,71 @@ void main() {
     await soon(isOut);
   });
 
+  test('a text for the lock we still see is never sent openly', () async {
+    await connect();
+    await session.keys.until((keys) => keys == .ready);
+    void act(EncryptionAction action) =>
+        session.send(CommandEncryption(nick: 'bob', action: action));
+    act(const EncryptionActionStart());
+    await session.untilEncryption<EncryptionStateNegotiating>('bob');
+    act(const EncryptionActionEnd());
+    session.send(
+      CommandSend(
+        id: Session.newId(),
+        target: 'bob',
+        text: 'secret',
+        encryptedOnly: true,
+      ),
+    );
+    final history = await open(null, 'bob');
+    await soon(() => history.sends.singleOrNull?.failure != null);
+    final failed = history.sends.single;
+    expect(failed.isPrivate, isTrue);
+    await history.sendAgain(failed, mayBePlain: false);
+    // What left would be here by the time this answer is.
+    await session.say('bob', 'the end');
+    expect(
+      server.clients.last.heard.where((line) => line.contains('secret')),
+      isEmpty,
+    );
+  });
+
+  test('nothing is sent again when the encryption ends just then', () async {
+    await connect();
+    await session.keys.until((keys) => keys == .ready);
+    await server.clients.single.hangUp();
+    await session.state.until((state) => state.phase != .registered);
+    expect(await session.say('bob', 'words'), isA<SendFailureDisconnected>());
+    await session.untilRegistered();
+    void act(EncryptionAction action) =>
+        session.send(CommandEncryption(nick: 'bob', action: action));
+    act(const EncryptionActionStart());
+    await session.untilEncryption<EncryptionStateNegotiating>('bob');
+    expect(await session.say('bob', 'secret'), isA<SendFailureWithheld>());
+    final history = await open(null, 'bob');
+    await soon(
+      () =>
+          history.sends.length == 2 &&
+          history.sends.every((send) => send.failure != null),
+    );
+    final sending = [
+      for (final failed in history.sends)
+        history.sendAgain(failed, mayBePlain: false),
+    ];
+    act(const EncryptionActionEnd());
+    await sending.wait;
+    // What left would be here by the time this answer is.
+    await session.say('bob', 'the end');
+    final heard = server.clients.last.heard;
+    expect(heard.where((line) => line.contains('PRIVMSG bob')), hasLength(1));
+    await soon(
+      () => history.sends
+          .map((send) => (send.command as CommandSend).text)
+          .toSet()
+          .containsAll({'words', 'secret'}),
+    );
+  });
+
   test(
     'nothing is sent again while the chat waits for its encryption',
     () async {

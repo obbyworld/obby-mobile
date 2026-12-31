@@ -58,6 +58,8 @@ NoticeText? noticeOf(ObbyEvent event, {required bool isGreeting}) {
   switch (event) {
     case ObbyEventServerReply(:final severity, :final text):
       return (kind: severity == .fail ? .problem : .said, text: text);
+    case ObbyEventChannelListFailed(reason: SendFailureRefused(:final text)):
+      return (kind: .answer, text: text);
     case ObbyEventMessageOfTheDay(:final text?):
       return (kind: isGreeting ? .welcome : .answer, text: text);
     case ObbyEventRawLine(message: RawMessage(:final command, :final params))

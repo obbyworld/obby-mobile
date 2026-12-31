@@ -146,15 +146,6 @@ void main() {
     expect(SentTexts.of(it.session, '#garden'), contains('see you soon'));
   });
 
-  testWidgets('never offers a line that a bot wrote', (tester) async {
-    final it = await _start(tester);
-    final names = ['raw QUIT', 'raw\u00a0QUIT', 'raw\nQUIT', 'rawer'];
-    await it.know(bots: [_bot('dice', names.map(_command).toList())]);
-    await it.says('/ra');
-    expect(find.textContaining('/raw'), findsOne);
-    expect(find.text('/rawer'), findsOne);
-  });
-
   testWidgets('offers a command that comes while we type', (tester) async {
     final it = await _start(tester);
     await it.know(bots: [_bot('dice', [])]);
@@ -210,6 +201,57 @@ void main() {
       await it.hearFromEngine();
     }
     expect(it.runs.single['name'], 'tell');
+  });
+
+  testWidgets('says that a bot command cannot be encrypted', (tester) async {
+    final it = await _start(tester, chat: 'dice');
+    await it.know(
+      bots: [
+        _bot('dice', [
+          _command('stats', pm: true),
+          _command('tell', pm: true, options: [_option('text')]),
+        ]),
+      ],
+      targets: [
+        targetOf(
+          'Dice',
+          encryption: const EncryptionStateEstablished(
+            verified: true,
+            peerClosed: false,
+          ),
+        ),
+      ],
+    );
+    await it.says('/stats');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(find.text('Bot commands cannot be encrypted'), findsOne);
+    expect(it.text, '/stats');
+    await it.says('/tell ');
+    await tester.enterText(_fields, 'secret');
+    await tester.pump();
+    expect(find.text('Bot commands cannot be encrypted'), findsNothing);
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(find.text('Bot commands cannot be encrypted'), findsOne);
+    expect(find.text('secret'), findsOne);
+    expect(it.runs, isEmpty);
+
+    await it.know(targets: [targetOf('Dice')]);
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(it.runs, hasLength(1));
+    expect(_fields, findsNothing);
+    await it.tell(
+      const ObbyEventMessageWithheld(
+        nick: 'dice',
+        text: '',
+        reason: WithheldReason.notEncryptable,
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Bot commands cannot be encrypted'), findsOne);
+    expect(find.text('secret'), findsOne);
   });
 
   testWidgets('keeps a password from a bot whose chat gets encrypted', (

@@ -254,7 +254,14 @@ final class ComposerFixture {
       }
     }
     session
-      ..handle(LinkChanged(_engine!))
+      ..handle(
+        LinkChanged(
+          _engine!,
+          isSecure: phase == .registered
+              ? values.of(Setting.isSecure, server: server).value
+              : null,
+        ),
+      )
       ..handle(KeysLoaded(_engine!));
     await hearFromEngine();
   }

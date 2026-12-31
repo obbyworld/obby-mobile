@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
+import 'package:obby_mobile/engine/saying.dart';
 import 'package:obby_mobile/features/chat/chat_scope.dart';
 import 'package:obby_mobile/features/chat/composer/refusal.dart';
 import 'package:obby_mobile/features/chat/message_actions.dart';
@@ -104,14 +105,7 @@ class WaitingRow extends StatelessWidget {
   }
 
   bool _sendsPlain(TargetSummary? target) =>
-      !scope.keys.value.isBlocking &&
-      switch (target?.encryption ?? const EncryptionStateNone()) {
-        EncryptionStateNone() || EncryptionStateOfferReceived() => true,
-        EncryptionStateNegotiating() ||
-        EncryptionStateEstablished() ||
-        EncryptionStateKeyChanged() ||
-        EncryptionStateStopped() => false,
-      };
+      !scope.keys.value.isBlocking && !(target?.isMeantEncrypted ?? false);
 
   // The key ends a press when the button changes under the finger.
   Widget _buildButton(String label, VoidCallback onPressed) => TextButton(
@@ -133,6 +127,7 @@ class WaitingRow extends StatelessWidget {
     SendFailureUnanswered() => l10n.chatNotConfirmed,
     SendFailureWithheld(:final reason) => withheldReason(reason, l10n),
     SendFailureTooLong() => l10n.profileTooLong,
+    SendFailureInsecureLink() => l10n.composerInsecureLink,
     SendFailureMissingCapability() || SendFailureInvalid() => l10n.chatNotSent,
   };
 }

@@ -10,6 +10,7 @@ import 'package:obby_mobile/features/members/invite_links.dart';
 import 'package:obby_mobile/features/members/invite_sheet.dart';
 import 'package:obby_mobile/features/members/kick_sheet.dart';
 import 'package:obby_mobile/features/members/rank_sheet.dart';
+import 'package:obby_mobile/ui/sheets/sheet_column.dart';
 
 import 'members_fixture.dart';
 import 'moderation_fixture.dart';
@@ -152,7 +153,7 @@ void main() {
       ),
     );
     await press(tester, button('Ban user'));
-    expect(find.text('The server did not change its list'), findsOneWidget);
+    expect(find.text('The server did not change this'), findsOneWidget);
     expect(server.sent.whereType<CommandKick>(), isEmpty);
   });
 
@@ -231,6 +232,36 @@ void main() {
     expect(find.text('Also hits bob'), findsNothing);
   });
 
+  testWidgets('what the reader is about to ban does not change by itself', (
+    tester,
+  ) async {
+    final cafe = person('ada').toJson()..['host'] = 'cafe.example.org';
+    final people = [member(Person.fromJson(cafe)), member(person('maya'), '@')];
+    final server = await Moderated.start(tester, people: people);
+    await openSheet(
+      tester,
+      (context) => showBanSheet(
+        context,
+        server.session,
+        '#tea',
+        'ada',
+        isSilence: false,
+      ),
+    );
+    Reach? chosen() => tester
+        .widget<RadioGroup<Reach>>(find.byType(RadioGroup<Reach>))
+        .groupValue;
+    expect(chosen(), Reach.address);
+    people.add(member(Person.fromJson({...cafe, 'nick': 'zoe'})));
+    server.answers = (_) => [
+      changed(ModelChangeMemberChanged(channel: '#tea', member: people.last)),
+    ];
+    server.session.send(const CommandRequestModes(channel: '#tea'));
+    await settle(tester);
+    expect(find.text('Also hits zoe'), findsOneWidget);
+    expect(chosen(), Reach.address);
+  });
+
   testWidgets('mutes without a kick, also when what opened it is gone', (
     tester,
   ) async {
@@ -269,7 +300,7 @@ void main() {
     expect(find.text('The server refused: Not an operator'), findsOneWidget);
     server.answers = (_) => const [];
     await press(tester, find.text('Op'));
-    expect(find.textContaining('refused'), findsNothing);
+    expect(find.byType(FailureText), findsNothing);
     expect(
       [for (final it in server.sent.cast<CommandSetMode>()) it.modes],
       ['-v', '+o'],

@@ -1,5 +1,6 @@
 import 'package:drift/isolate.dart';
 import 'package:obby_client/obby_client.dart';
+import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/engine/chat_timeline.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -29,17 +30,57 @@ Future<List<SavedTarget>> savedChatsOf(
   }
 }
 
+/// The chat with [nick] as it is saved, or an empty one.
+Future<SavedTarget> savedChatWith(
+  String nick, {
+  required NetworkKey network,
+  required String casemapping,
+  required HistoryStore disk,
+  required HistoryStore memory,
+}) async {
+  final target = ObbyClient.fold(nick, casemapping: casemapping);
+  try {
+    final summaries = await _summariesOf(network, disk, memory);
+    return await _savedChat(
+      ChatTimeline.saved(
+        disk: disk,
+        memory: memory,
+        chat: (network: network, target: target),
+        casemapping: casemapping,
+      ),
+      target,
+      channel: null,
+      nick: nick,
+      key: null,
+      readMs: summaries[target]?.readMs,
+    );
+  } on DriftRemoteException {
+    return SavedTarget(
+      name: nick,
+      isChannel: false,
+      readMarker: const ReadMarkerNotTold(),
+      messages: const [],
+    );
+  }
+}
+
+Future<Map<String, ChatSummary>> _summariesOf(
+  NetworkKey network,
+  HistoryStore disk,
+  HistoryStore memory,
+) async => {
+  for (final history in [disk.read, memory.read])
+    for (final summary in await history.summaries(network))
+      summary.target: summary,
+};
+
 Future<List<SavedTarget>> _readChats(
   SetUp server,
   HistoryStore disk,
   HistoryStore memory,
 ) async {
   final network = server.savedAt;
-  final summaries = {
-    for (final history in [disk.read, memory.read])
-      for (final summary in await history.summaries(network))
-        summary.target: summary,
-  };
+  final summaries = await _summariesOf(network, disk, memory);
   final channels = {
     for (final name in server.channels.keys)
       ObbyClient.fold(name, casemapping: server.casemapping): name,
@@ -71,6 +112,7 @@ Future<SavedTarget> _savedChat(
   required String? channel,
   required String? key,
   required int? readMs,
+  String? nick,
 }) async {
   final messages = [
     for (final row in (await chat.newest()).messages) row.message,
@@ -78,7 +120,7 @@ Future<SavedTarget> _savedChat(
   // Only their own messages show how they spell their nick.
   final spelled = messages.where((message) => !message.own).lastOrNull?.sender;
   return SavedTarget(
-    name: channel ?? spelled ?? target,
+    name: channel ?? spelled ?? nick ?? target,
     isChannel: channel != null,
     key: key,
     readMarker: switch (readMs) {

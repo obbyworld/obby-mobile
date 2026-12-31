@@ -16,6 +16,7 @@ import 'package:obby_mobile/features/chat/chat_links.dart';
 import 'package:obby_mobile/features/members/ban_sheet.dart';
 import 'package:obby_mobile/features/members/channel_settings/mask_reach.dart';
 import 'package:obby_mobile/features/members/kick_sheet.dart';
+import 'package:obby_mobile/features/members/operators/bot_list.dart';
 import 'package:obby_mobile/features/members/person_profile.dart';
 import 'package:obby_mobile/features/members/rank_sheet.dart';
 import 'package:obby_mobile/l10n/app_localizations.dart';
@@ -207,22 +208,10 @@ String? _chatFor(
   return command.pm ? nick : null;
 }
 
-/// Lists the bots of a server that we know of.
-void showBots(BuildContext context, ShellState shell, Session session) =>
-    unawaited(
-      showRowSheet(
-        context,
-        title: L10n.of(context).botsTitle,
-        actions: [
-          for (final Bot(:nick) in session.state.value.bots)
-            RowAction(
-              label: shownName(nick),
-              icon: Icons.smart_toy_outlined,
-              onPressed: () => openPerson(context, shell, session, nick),
-            ),
-        ],
-      ),
-    );
+void showBots(BuildContext context, ShellState shell, Session session) {
+  final app = _appOf(context);
+  showBotList(app, session, (nick) => openPerson(app, shell, session, nick));
+}
 
 List<RowAction> _actionsFor(
   BuildContext context,

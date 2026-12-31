@@ -76,16 +76,16 @@ final class ChannelDirectory extends ChangeNotifier {
 
   bool get isLoading => _waiting != null;
 
-  bool get hasFailed => _hasFailed;
-  bool _hasFailed = false;
-
-  /// What came back when it failed, if anything.
-  ObbyEvent? get failure => _failure;
-  ObbyEvent? _failure;
+  /// Why it did not come, or null.
+  SendFailure? get failure => _failure;
+  SendFailure? _failure;
 
   /// What the reader typed for each filter.
   Map<ChannelFilter, String> get filters => _filters;
   Map<ChannelFilter, String> _filters = const {};
+
+  /// Whether a page shows what comes of it.
+  bool get isShown => hasListeners;
 
   /// Called for a list that the reader asked for with a typed command.
   VoidCallback? onTyped;
@@ -104,8 +104,8 @@ final class ChannelDirectory extends ChangeNotifier {
     );
     _asked++;
     _waiting?.cancel();
-    _waiting = Timer(_patience, _fail);
-    _hasFailed = false;
+    _waiting = Timer(_patience, () => _fail(const SendFailureUnanswered()));
+    _failure = null;
     notifyListeners();
   }
 
@@ -116,12 +116,13 @@ final class ChannelDirectory extends ChangeNotifier {
       _stopWaiting();
       _network = _session.keyOf('').network;
       _channels = channels.sortedBy<num>((channel) => -channel.users);
-      _hasFailed = false;
+      _failure = null;
       notifyListeners();
       if (isTyped) onTyped?.call();
-    } else if (event is ObbyEventChannelListFailed && _asked > 0) {
+    } else if (event case ObbyEventChannelListFailed(:final reason)
+        when _asked > 0) {
       _asked--;
-      _fail(event);
+      _fail(reason);
     }
   }
 
@@ -134,9 +135,8 @@ final class ChannelDirectory extends ChangeNotifier {
     }
   }
 
-  void _fail([ObbyEvent? failure]) {
+  void _fail(SendFailure failure) {
     _stopWaiting();
-    _hasFailed = true;
     _failure = failure;
     notifyListeners();
   }

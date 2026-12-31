@@ -10,6 +10,7 @@ import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
 import 'package:obby_mobile/engine/chat_saver.dart';
 import 'package:obby_mobile/engine/link_problem.dart';
+import 'package:obby_mobile/engine/saved_chats.dart';
 import 'package:obby_mobile/engine/transport/endpoint.dart';
 import 'package:obby_mobile/engine/transport/link.dart';
 import 'package:obby_mobile/engine/worker_calls.dart';
@@ -131,6 +132,29 @@ final class Connection {
     if (command is CommandQuit) _hangUp();
   }
 
+  Future<void> reopen(
+    String nick, {
+    required HistoryStore disk,
+    required HistoryStore memory,
+  }) async {
+    if (_knows(nick)) return;
+    final chat = await savedChatWith(
+      nick,
+      network: network,
+      casemapping: saver.casemapping,
+      disk: disk,
+      memory: memory,
+    );
+    // They can have written while we were reading.
+    if (!_knows(nick)) client.restore([chat]);
+  }
+
+  bool _knows(String nick) {
+    String fold(String name) =>
+        ObbyClient.fold(name, casemapping: saver.casemapping);
+    return client.targets().any((it) => fold(it.name) == fold(nick));
+  }
+
   void ask(CommandHistory command, SendPort answer) {
     _driver.send(command);
     _asking[command.id] = answer;
@@ -184,7 +208,14 @@ final class Connection {
       problem = const Unreachable();
     }
     if (!identical(attempt, _attempt)) return await link?.close();
-    _report(LinkChanged(engine, problem: problem, address: link?.address));
+    _report(
+      LinkChanged(
+        engine,
+        problem: problem,
+        address: link?.address,
+        isSecure: link == null ? null : endpoint.isSecure,
+      ),
+    );
     if (link != null) {
       _isLinked = true;
       _driver.attachStream(
@@ -374,6 +405,7 @@ final class Connection {
           ModelChangeChannelModesChanged() ||
           ModelChangeMetadataChanged() ||
           ModelChangeOurModesChanged() ||
+          ModelChangeConversationForgotten() ||
           ModelChangeWhoisReceived():
     }
   }

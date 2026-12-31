@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obby_client/types.dart';
+import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/shell/chat_header.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
@@ -146,6 +147,57 @@ void main() {
     await tester.untilShown('End encryption?');
     await tester.tapText('End encryption');
     await untilLock(tester, 'Not encrypted');
+    await leave(tester);
+  });
+
+  testWidgets('a chat closed on its way to be encrypted stays with us', (
+    tester,
+  ) async {
+    final (_, iris) = await open(tester);
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    final MapEntry(key: session, value: news) = startup.news.entries.single;
+    final forgotten = <ModelChange>[];
+    session.events.expand((events) => events).listen((event) {
+      if (event case ObbyEventModelChanged(
+        :final ModelChangeConversationForgotten change,
+      )) {
+        forgotten.add(change);
+      }
+    });
+    bool isWithUs() => session.targets.value.any((it) => !it.isChannel);
+    TargetSummary chat() =>
+        session.targets.value.singleWhere((it) => !it.isChannel);
+    Future<void> closeAndEnd() async {
+      expect(chat().encryption, isA<EncryptionStateNone>());
+      news.closeChat(chat());
+      await tester.until(() => chat().encryption is! EncryptionStateNone);
+      session.send(
+        const CommandEncryption(nick: 'iris', action: EncryptionActionEnd()),
+      );
+      await tester.until(() => chat().encryption is EncryptionStateNone);
+      await tester.pump(const Duration(seconds: 1));
+      expect(forgotten, isEmpty);
+      expect(news.closed.value, isEmpty);
+    }
+
+    expect(await tester.draw(iris.say('maya', 'hello')), isNull);
+    await tester.until(isWithUs);
+    session.send(
+      const CommandEncryption(nick: 'iris', action: EncryptionActionStart()),
+    );
+    await closeAndEnd();
+
+    iris.send(
+      const CommandEncryption(nick: 'maya', action: EncryptionActionStart()),
+    );
+    // Without a frame the app does not hear of it.
+    while ((await session.readTarget('iris'))!.encryption
+        is EncryptionStateNone) {}
+    await closeAndEnd();
+
+    news.closeChat(chat());
+    await tester.until(() => !isWithUs());
+    expect(forgotten, hasLength(1));
     await leave(tester);
   });
 
@@ -375,6 +427,31 @@ void main() {
     await tester.tap(find.byTooltip('Send message'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(wasPlain(server, 'secret'), isFalse);
+    await leave(tester);
+  });
+
+  testWidgets('a chat closes after the disk refused to encrypt it', (
+    tester,
+  ) async {
+    final (_, iris) = await open(tester);
+    final startup = tester.state<ObbyAppState>(find.byType(ObbyApp)).startup!;
+    final MapEntry(key: session, value: news) = startup.news.entries.single;
+    TargetSummary? chat() => session.targets.value
+        .where((target) => target.name == 'iris')
+        .firstOrNull;
+    expect(await tester.draw(iris.say('maya', 'hello')), isNull);
+    await tester.until(() => chat() != null);
+    final blocker = Directory('${folders.values.path}.new')..createSync();
+    session.send(
+      const CommandEncryption(nick: 'iris', action: EncryptionActionStart()),
+    );
+    await tester.until(
+      () => session.encryptionRequests.value['iris']?.isRefused ?? false,
+    );
+    blocker.deleteSync();
+    news.closeChat(chat()!);
+    await tester.until(() => chat() == null);
+    expect(session.encryptionRequests.value, isEmpty);
     await leave(tester);
   });
 

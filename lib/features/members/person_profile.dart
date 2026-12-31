@@ -6,7 +6,6 @@ import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/links/chat_link.dart';
 import 'package:obby_mobile/data/links/hidden_characters.dart';
 import 'package:obby_mobile/engine/session.dart';
-import 'package:obby_mobile/engine/usable_commands.dart';
 import 'package:obby_mobile/features/members/bot_commands.dart';
 import 'package:obby_mobile/features/members/member_row.dart';
 import 'package:obby_mobile/features/members/whois_facts.dart';
@@ -216,8 +215,8 @@ class _PersonProfileState extends State<PersonProfile> {
               ),
             ),
         for (final action in widget.actionsFor(_nick)) ActionTile(action),
-        for (final Bot(:nick, usableCommands: commands) in bots)
-          if (_isSame(nick) && commands.isNotEmpty)
+        for (final Bot(:nick, :commands) in bots)
+          if (_isSame(nick) && commands != null && commands.isNotEmpty)
             BotCommands(
               commands,
               runnerOf: (command) => widget.runnerOf(nick, command),

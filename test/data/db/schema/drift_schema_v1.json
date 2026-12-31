@@ -725,8 +725,8 @@
             "name": "ignored",
             "getter_name": "ignored",
             "moor_type": "string",
-            "nullable": true,
-            "customConstraints": "",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
@@ -898,7 +898,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"marked_by\" (\"network\" INTEGER NOT NULL PRIMARY KEY REFERENCES networks(id) ON DELETE CASCADE, \"ignored\" TEXT, \"words\" TEXT NOT NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"marked_by\" (\"network\" INTEGER NOT NULL PRIMARY KEY REFERENCES networks(id) ON DELETE CASCADE, \"ignored\" TEXT NOT NULL, \"words\" TEXT NOT NULL);"
         }
       ]
     }

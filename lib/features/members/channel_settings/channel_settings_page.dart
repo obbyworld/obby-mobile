@@ -86,8 +86,8 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
     for (final fact in ChannelFact.values) fact: _Field(_onEdited),
   };
   late final Map<NamedMode, _Field> _modes = {
-    for (final mode in modesOf(_state))
-      if (isInForm(mode, isStaff: _state.me.modes.contains('o')))
+    for (final mode in _state.offeredModes)
+      if (isInForm(mode, isStaff: widget.session.isOperator))
         mode: _Field(_onEdited),
   };
   late final _reason = _Field(_onEdited);
@@ -148,7 +148,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
       for (final MapEntry(key: fact, value: field) in facts) {
         // The page is of the old name, where the rest is still to be changed.
         if (fact == .name && _fields.any((it) => it.problem != null)) continue;
-        final (:worked, :event) = await fact.change(
+        final (:worked, :failure) = await fact.change(
           widget.session,
           widget.channel,
           field.typed,
@@ -158,7 +158,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
         if (worked) {
           field.known = field.typed;
         } else {
-          field.problem = failureText(event, l10n);
+          field.problem = failureText(failure, l10n);
         }
       }
       if (!mounted) return;
@@ -193,10 +193,8 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
       }
     }
     if (!mounted) return;
-    for (final MapEntry(key: mode, value: event) in refused.entries) {
-      _modes[mode]!.problem = event == null
-          ? l10n.channelSettingsUnchanged
-          : failureText(event, l10n);
+    for (final MapEntry(key: mode, value: failure) in refused.entries) {
+      _modes[mode]!.problem = failureText(failure, l10n);
     }
   }
 
@@ -230,7 +228,7 @@ class _ChannelSettingsPageState extends State<ChannelSettingsPage> {
               ],
               Column(
                 children: [
-                  for (final mode in modesOf(_state).sortedBy(_placeOf))
+                  for (final mode in _state.offeredModes.sortedBy(_placeOf))
                     if (mode.kind == .list && mode.letter != null)
                       _listRow(mode, l10n, mayChange),
                   if (mayChange &&
