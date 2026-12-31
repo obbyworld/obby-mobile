@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:obby_client/obby_client_async.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
 import 'package:obby_mobile/data/db/history_store.dart';
@@ -100,8 +100,14 @@ final class Connection {
   }
 
   void changeRules(SavingRules rules) {
+    final SavingRules(:ignored, :mentionWords) = saver.rules;
     saver.rules = rules;
+    if (listEquals(rules.ignored, ignored) &&
+        listEquals(rules.mentionWords, mentionWords)) {
+      return;
+    }
     _tellRules(rules);
+    saver.markUnread(nick: client.state().me.nick);
   }
 
   void _tellRules(SavingRules rules) => _driver

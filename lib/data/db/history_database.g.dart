@@ -2181,12 +2181,12 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
     ).asyncMap(this.chats.mapFromRow);
   }
 
-  Selectable<int> chatIdsOf(int network) {
+  Selectable<ChatRow> chatsOf(int network) {
     return customSelect(
-      'SELECT id FROM chats WHERE network = ?1',
+      'SELECT * FROM chats WHERE network = ?1',
       variables: [Variable<int>(network)],
       readsFrom: {this.chats},
-    ).map((QueryRow row) => row.read<int>('id'));
+    ).asyncMap(this.chats.mapFromRow);
   }
 
   Future<int> markRead(int timeMs, int chat) {
@@ -2306,6 +2306,29 @@ abstract class _$HistoryDatabase extends GeneratedDatabase {
       ],
       readsFrom: {this.messages},
     ).asyncMap(this.messages.mapFromRow);
+  }
+
+  Selectable<SaidMessage> saidAfter(int chat, int timeMs, int id, int limit) {
+    return customSelect(
+      'SELECT id, time_ms, message, unread_weight, marks FROM messages WHERE chat = ?1 AND marks <> \'\' AND time_ms >= ?2 AND (time_ms > ?2 OR id > ?3) ORDER BY time_ms, id LIMIT ?4',
+      variables: [
+        Variable<int>(chat),
+        Variable<int>(timeMs),
+        Variable<int>(id),
+        Variable<int>(limit),
+      ],
+      readsFrom: {this.messages},
+    ).map(
+      (QueryRow row) => SaidMessage(
+        id: row.read<int>('id'),
+        timeMs: row.read<int>('time_ms'),
+        message: Messages.$convertermessage.fromSql(
+          row.read<String>('message'),
+        ),
+        unreadWeight: row.read<int>('unread_weight'),
+        marks: row.read<String>('marks'),
+      ),
+    );
   }
 
   Selectable<SavedMessage> newestMessage(int chat) {
@@ -2614,6 +2637,21 @@ class KnownRangeResult {
   final int? oldestMs;
   final int? newestMs;
   KnownRangeResult({this.oldestMs, this.newestMs});
+}
+
+class SaidMessage {
+  final int id;
+  final int timeMs;
+  final ChatMessage? message;
+  final int unreadWeight;
+  final String marks;
+  SaidMessage({
+    required this.id,
+    required this.timeMs,
+    required this.message,
+    required this.unreadWeight,
+    required this.marks,
+  });
 }
 
 class MessagesPerDayResult {

@@ -128,6 +128,59 @@ void main() {
   }
 
   for (final keepsHistory in [true, false]) {
+    test('new rules count again what waits, '
+        '${keepsHistory ? 'on the disk' : 'in the memory'}', () async {
+      final saver = newSaver(keepsHistory: keepsHistory)
+        ..markRead('#general', const ReadMarkerAt(timeMs: 2))
+        ..addMessage('#general', said('mine', at: 1, msgid: 'm', own: true))
+        ..addMessage('#general', said('read tea', at: 2))
+        ..addMessage('#general', said('tea', at: 3))
+        ..addMessage('#general', said('for maya', at: 3, mentionsMe: true))
+        ..addMessage('#general', said('no tea', at: 4, by: 'eve'))
+        ..addMessage('#general', said('yes', at: 5, by: 'eve', replyTo: 'm'))
+        ..addMessage('#general', said('my tea', at: 6, own: true));
+      await saver.idle;
+      final store = keepsHistory ? disk : memory;
+      Future<(int, int, int)> count(
+        List<String> ignored,
+        List<String> words,
+      ) async {
+        saver
+          ..rules = rulesWith(
+            keepsHistory: keepsHistory,
+            ignored: ignored,
+            mentionWords: words,
+          )
+          ..markUnread(nick: 'Maya');
+        await saver.idle;
+        final ChatSummary(
+          :unread,
+          :mentions,
+          :replies,
+        ) = (await store.read.summaries(network))
+            .single;
+        return (unread, mentions, replies);
+      }
+
+      expect(await count([], []), (4, 2, 1));
+      expect(await count([], ['tea']), (4, 4, 1));
+      saved.clear();
+      expect(await count(['eve!*@*'], ['tea']), (2, 2, 0));
+      expect(
+        [
+          for (final change in saved.expand((it) => it))
+            for (final row in change.edited)
+              (row.message.text, row.message.ignored),
+        ],
+        [('no tea', true), ('yes', true)],
+      );
+      expect(await count(['bob!*@*'], []), (2, 1, 1));
+      expect(await count([], []), (4, 2, 1));
+      await saver.close();
+    });
+  }
+
+  for (final keepsHistory in [true, false]) {
     test('a hole at the end is told, '
         '${keepsHistory ? 'on the disk' : 'in the memory'}', () async {
       final saver = newSaver(keepsHistory: keepsHistory)

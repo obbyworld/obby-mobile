@@ -107,7 +107,7 @@ addChat: INSERT OR IGNORE INTO chats (network, target) VALUES (:network, :target
 
 chatRow: SELECT * FROM chats WHERE network = :network AND target = :target;
 
-chatIdsOf: SELECT id FROM chats WHERE network = :network;
+chatsOf: SELECT * FROM chats WHERE network = :network;
 
 markRead: UPDATE chats SET read_ms = max(coalesce(read_ms, 0), :time_ms) WHERE id = :chat;
 
@@ -150,6 +150,11 @@ olderMessages: SELECT * FROM messages
 newerMessages: SELECT * FROM messages
   WHERE chat = :chat AND time_ms >= :time_ms AND time_ms <= :ceiling_ms
     AND (time_ms > :time_ms OR id >= :id)
+  ORDER BY time_ms, id LIMIT :limit;
+
+-- Only what somebody said has marks.
+saidAfter AS SaidMessage: SELECT id, time_ms, message, unread_weight, marks FROM messages
+  WHERE chat = :chat AND marks <> '' AND time_ms >= :time_ms AND (time_ms > :time_ms OR id > :id)
   ORDER BY time_ms, id LIMIT :limit;
 
 newestMessage: SELECT * FROM messages

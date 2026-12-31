@@ -187,6 +187,39 @@ final class ChatSaver {
     });
   }
 
+  /// Marks again what waits for the reader, after a change of the [rules].
+  void markUnread({required String nick}) => _change(() async {
+    final (keepsHistory: _, :ignored, :mentionWords) = rules;
+    ChatMessage mark(ChatMessage message, {required bool repliesToMe}) =>
+        message.own
+        ? message
+        : ChatMessage.fromJson({
+            ...message.toJson(),
+            'ignored': ignored.any(
+              (mask) => ObbyClient.matchesMask(
+                mask,
+                message.sender,
+                username: message.username,
+                host: message.host,
+                casemapping: casemapping,
+              ),
+            ),
+            'mentions_me':
+                repliesToMe ||
+                [nick, ...mentionWords].any(
+                  (word) => ObbyClient.mentions(
+                    message.text,
+                    word,
+                    casemapping: casemapping,
+                  ),
+                ),
+          });
+    return [
+      ...await _memory.write.markUnread(_network, mark),
+      ...?await _onDisk(() => _disk.write.markUnread(_network, mark)),
+    ];
+  });
+
   /// Two chats that become one by name keep their own histories.
   Future<bool> _isFree(ChatKey chat) async =>
       await _memory.read.about(chat) == null &&

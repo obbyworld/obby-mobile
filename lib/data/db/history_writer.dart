@@ -124,8 +124,8 @@ final class HistoryWriter {
   Future<void> clearServer(NetworkKey network) async {
     final id = await _db.networkIdOf(network);
     if (id == null) return await _deleteDamaged();
-    for (final chat in await _db.chatIdsOf(id).get()) {
-      await _clear(chat);
+    for (final chat in await _db.chatsOf(id).get()) {
+      await _clear(chat.id);
     }
     await _db.dropNetworkRow(id);
     await _giveSpaceBack();
@@ -168,6 +168,64 @@ final class HistoryWriter {
     await _giveSpaceBack();
   }
 
+  /// Marks again who is ignored and what mentions us in all that waits for the
+  /// reader on a network. [mark] does so for one message.
+  Future<List<ChatChanges>> markUnread(
+    NetworkKey network,
+    ChatMessage Function(ChatMessage message, {required bool repliesToMe}) mark,
+  ) async {
+    final id = await _db.networkIdOf(network);
+    if (id == null) return const [];
+    return [
+      for (final chat in await _db.chatsOf(id).get())
+        if (await _markUnreadIn(chat, mark) case final edited
+            when edited.isNotEmpty)
+          (
+            chat: (network: network, target: chat.target),
+            added: const [],
+            edited: edited,
+          ),
+    ];
+  }
+
+  Future<List<SavedMessage>> _markUnreadIn(
+    ChatRow chat,
+    ChatMessage Function(ChatMessage message, {required bool repliesToMe}) mark,
+  ) async {
+    final edited = <SavedMessage>[];
+    var place = (timeMs: chat.readMs ?? 0, id: 0x7fffffffffffffff);
+    while (true) {
+      final page = await _db
+          .saidAfter(chat.id, place.timeMs, place.id, _mostMarked)
+          .get();
+      if (page.isEmpty) return edited;
+      place = (timeMs: page.last.timeMs, id: page.last.id);
+      await _db.batch((batch) {
+        for (final SaidMessage(:id, :message, :unreadWeight, :marks) in page) {
+          if (message == null) continue;
+          final repliesToMe = repliesToMeBy(marks);
+          final marked = mark(message, repliesToMe: repliesToMe);
+          final weight = _weightOf(marked, repliesToMe: repliesToMe);
+          if (weight == unreadWeight &&
+              marked.ignored == message.ignored &&
+              marked.mentionsMe == message.mentionsMe) {
+            continue;
+          }
+          edited.add(SavedMessage(id: id, message: marked));
+          batch.update(
+            _db.messages,
+            MessagesCompanion(
+              message: Value(marked),
+              unreadWeight: Value(weight),
+            ),
+            where: (table) => table.id.equals(id),
+          );
+        }
+      });
+    }
+  }
+
+  static const _mostMarked = 500;
   static const _mostWaitingEdits = 1000;
 
   static bool _mayChangeAnything(ChatWrites writes) =>
@@ -348,26 +406,27 @@ final class HistoryWriter {
       network: chat.network,
       repliesToMe: repliesToMe,
     );
-    final counts =
-        isSpoken(message.kind) &&
-        !message.own &&
-        !message.ignored &&
-        message.redacted == null;
     return MessagesCompanion.insert(
       id: Value.absentIfNull(id),
       chat: chat.id,
       timeMs: message.key.timeMs,
       msgid: Value(message.msgid),
       message: message,
-      unreadWeight: switch (counts) {
-        false => 0,
-        true when repliesToMe => 3,
-        true => message.mentionsMe ? 2 : 1,
-      },
+      unreadWeight: _weightOf(message, repliesToMe: repliesToMe),
       words: words,
       marks: marks,
     );
   }
+
+  static int _weightOf(ChatMessage message, {required bool repliesToMe}) =>
+      switch (message) {
+        ChatMessage(own: true) ||
+        ChatMessage(ignored: true) ||
+        ChatMessage(redacted: _?) => 0,
+        _ when !isSpoken(message.kind) => 0,
+        _ when repliesToMe => 3,
+        _ => message.mentionsMe ? 2 : 1,
+      };
 
   static HistoryGaps _gapsAfter(
     ChatWrites writes,
