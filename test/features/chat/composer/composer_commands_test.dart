@@ -371,9 +371,20 @@ void main() {
       '/authserv auth ada x',
       '/quote OPER ada x',
       '/join #garden key',
+      '/j #garden key',
+      '/mode #garden +k key',
+      '/samode #garden +k key',
+      '/vhost me x',
+      '/verify ada 123456',
+      '/2fa disable totp 123456',
+      '/msg q newpass a b',
+      '/msg *sasl set me x',
+      '/nick ada x',
+      '/whisper NickServ x',
       'identify x',
       'nickserv identify x',
       'hello\n/oper ada x',
+      'hello\n/2fa disable x',
     ]) {
       expect(canHoldSecret(line), isTrue, reason: line);
     }
@@ -381,6 +392,11 @@ void main() {
       '/join #garden',
       '/msg bob hello',
       '/me passes the salt',
+      '/topic #garden new beans',
+      '/part #garden see you',
+      '/nick ada',
+      '/away at lunch',
+      '/back',
       'we observe birds',
       'hello',
     ]) {

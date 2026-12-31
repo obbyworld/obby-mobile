@@ -110,6 +110,7 @@ class _ComposerState extends State<Composer> {
   /// The last answer to whether a text of this chat may reach the disk.
   bool _isKept = false;
   TextDirection? _direction;
+  bool _isCommand = false;
 
   /// Why the last text came back, until the reader goes on.
   String? _notice;
@@ -127,6 +128,7 @@ class _ComposerState extends State<Composer> {
     final draft = _drafts.read(_session.server, _session.fold(_chat));
     _text.readRaw(draft.text);
     _direction = directionOfText(_text.text);
+    _isCommand = TypedCommand.read(_text.text) != null;
     _answered = draft.answered;
     _text.addListener(_onText);
     widget.answering.addListener(_onAnswering);
@@ -252,7 +254,26 @@ class _ComposerState extends State<Composer> {
   void _onText() {
     _holdDraft();
     final direction = directionOfText(_text.text);
-    if (direction != _direction) setState(() => _direction = direction);
+    final isCommand = TypedCommand.read(_text.text) != null;
+    if (direction == _direction && isCommand == _isCommand) return;
+    if (isCommand != _isCommand) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reconnect());
+    }
+    setState(() {
+      _direction = direction;
+      _isCommand = isCommand;
+    });
+  }
+
+  /// An open keyboard goes on as it was opened, so we open it again when the
+  /// words it may correct and learn change.
+  void _reconnect() {
+    if (!mounted || !_focus.hasFocus) return;
+    final field = _focus.context!.findAncestorStateOfType<EditableTextState>()!
+      // This also takes the focus, which we ask back before it is gone.
+      ..connectionClosed();
+    _focus.requestFocus();
+    field.requestKeyboard();
   }
 
   void _onAnswering() {
@@ -723,12 +744,21 @@ class _ComposerState extends State<Composer> {
         },
   );
 
+  /// Whether the keyboard may correct and learn the words. A command can hold a
+  /// password.
+  bool get _helps => !_isCommand && !isService(_chat);
+
   Widget _buildField(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
       _problem,
       _values.of(Setting.multilineInput),
     ]),
     builder: (context, _) => TextField(
+      autocorrect: _helps,
+      enableSuggestions: _helps,
+      enableIMEPersonalizedLearning: _helps,
+      smartDashesType: _helps ? .enabled : .disabled,
+      smartQuotesType: _helps ? .enabled : .disabled,
       controller: _text,
       focusNode: _focus,
       minLines: 1,

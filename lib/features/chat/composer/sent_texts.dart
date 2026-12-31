@@ -6,7 +6,6 @@ import 'package:obby_mobile/features/chat/composer/typed_command.dart';
 /// never reaches the disk.
 final class SentTexts {
   static const _most = 100;
-  static final _services = RegExp(r'serv(?:@|$)', caseSensitive: false);
 
   /// It goes when the server is forgotten.
   static final Expando<Map<CaseFolded, List<String>>> _all = Expando();
@@ -16,9 +15,7 @@ final class SentTexts {
 
   static void add(Session session, String chat, String text) {
     final sent = of(session, chat);
-    if (sent.firstOrNull == text ||
-        canHoldSecret(text) ||
-        _services.hasMatch(chat)) {
+    if (sent.firstOrNull == text || canHoldSecret(text) || isService(chat)) {
       return;
     }
     sent.insert(0, text);

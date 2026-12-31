@@ -360,4 +360,76 @@ void main() {
       expect(it.text, 'and more');
     }
   });
+
+  testWidgets('the keyboard learns and corrects no command', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show();
+    await it.focus();
+    List<Object?> help() => [
+      for (final key in [
+        'autocorrect',
+        'enableSuggestions',
+        'enableIMEPersonalizedLearning',
+      ])
+        tester.testTextInput.setClientArgs![key],
+    ];
+    expect(help(), [true, true, true]);
+    await it.keyboardSays('/');
+    await tester.pump();
+    expect(help(), [false, false, false]);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await it.keyboardSays('/oper ada hunter2');
+    expect(it.text, '/oper ada hunter2');
+    await tester.tap(it.sendButton);
+    await tester.pump();
+    expect(help(), [true, true, true]);
+    await it.show(chat: 'NickServ');
+    await it.focus();
+    expect(help(), [false, false, false]);
+  });
+
+  group('a reply', () {
+    testWidgets('shows who said what, and goes out once', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      it.answering.value = messageOf('bob', 'water \u0002the\u0002 plants');
+      await tester.pump();
+      expect(find.textContaining('water the plants'), findsOne);
+      expect(tester.testTextInput.isVisible, isTrue);
+      await it.keyboardSays('done');
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      expect(it.sent.single.replyTo, 'm1');
+      expect(find.textContaining('water the plants'), findsNothing);
+      await it.keyboardSays('next');
+      await tester.tap(it.sendButton);
+      await tester.pump();
+      expect(it.sent.last.replyTo, isNull);
+    });
+
+    testWidgets('is cancelled with the button or with Escape', (tester) async {
+      final it = await ComposerFixture.start(tester);
+      await it.show();
+      it.answering.value = messageOf('bob', 'hi');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Cancel reply'));
+      expect(it.answering.value, isNull);
+      expect(tester.testTextInput.isVisible, isTrue);
+      it.answering.value = messageOf('bob', 'hi');
+      await tester.pump();
+      await tester.sendKeyEvent(.escape);
+      expect(it.answering.value, isNull);
+    });
+  });
+
+  testWidgets('writes from the right for a right to left text', (tester) async {
+    final it = await ComposerFixture.start(tester);
+    await it.show();
+    await it.focus();
+    await it.keyboardSays('שלום');
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).textDirection,
+      TextDirection.rtl,
+    );
+  });
 }
