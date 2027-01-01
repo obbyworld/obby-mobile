@@ -143,10 +143,24 @@ final class ScriptedServer {
   ) {
     final client = ScriptedClient._(say, hangUp, _offers);
     clients.add(client);
-    lines.expand(_oneByOne).listen((line) {
-      client.heard.add(line);
-      if (!(_answer?.call(client, line) ?? false)) client.answer(line);
-    }, onError: (Object _) => client.hangUp());
+    var isSilent = true;
+    lines
+        .expand(_oneByOne)
+        .listen(
+          (line) {
+            isSilent = false;
+            client.heard.add(line);
+            if (!(_answer?.call(client, line) ?? false)) client.answer(line);
+          },
+          onError: (Object _) {
+            isSilent = false;
+            unawaited(client.hangUp());
+          },
+          // Dart dials twice when the first try takes long, and drops one.
+          onDone: () {
+            if (isSilent && clients.length > 1) clients.remove(client);
+          },
+        );
   }
 }
 
