@@ -84,16 +84,16 @@ class _MemberListState extends State<MemberList> {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
-              controller: _query,
-              autocorrect: false,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: l10n.membersSearch,
-                suffixIcon: ListenableBuilder(
-                  listenable: _query,
-                  builder: (context, _) => _query.text.isEmpty
-                      ? const SizedBox.shrink()
+            child: ListenableBuilder(
+              listenable: _query,
+              builder: (context, _) => TextField(
+                controller: _query,
+                autocorrect: false,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: l10n.membersSearch,
+                  suffixIcon: _query.text.isEmpty
+                      ? null
                       : IconButton(
                           tooltip: l10n.membersClearSearch,
                           onPressed: _query.clear,
