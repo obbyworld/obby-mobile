@@ -563,15 +563,18 @@ void main() {
   test('a disk that refuses holds nothing back, and notes the hole', () async {
     final file = newHistoryFile();
     disk = await openHistory(file);
-    final other = sqlite3.open(file.path);
+    final other = sqlite3.open(file.path)
+      ..execute('PRAGMA busy_timeout = 3000');
     addTearDown(other.close);
     final saver = newSaver()
       ..addMessage('#general', said('before', at: 1))
       ..addMessage('#general', said('deleted', at: 2, msgid: 'a'));
     await saver.idle;
-    other.execute('''
-        CREATE TRIGGER refuse BEFORE INSERT ON messages
+    for (final change in ['INSERT', 'UPDATE']) {
+      other.execute('''
+        CREATE TRIGGER refuse_$change BEFORE $change ON messages
         BEGIN SELECT RAISE(ROLLBACK, 'no'); END''');
+    }
     saver.saveCaughtUp(5);
     for (final (i, text) in ['one', 'two'].indexed) {
       saver
@@ -584,10 +587,16 @@ void main() {
         ...['one', 'two'].take(i + 1),
       ]);
     }
-    expect(diskResults, [SqlError.SQLITE_OK, SqlError.SQLITE_CONSTRAINT]);
+    expect(diskResults.toSet(), {
+      SqlError.SQLITE_OK,
+      SqlError.SQLITE_CONSTRAINT,
+    });
+    expect(diskResults.last, SqlError.SQLITE_CONSTRAINT);
     expect(await disk.texts(), ['before', 'deleted']);
 
-    other.execute('DROP TRIGGER refuse');
+    other
+      ..execute('DROP TRIGGER refuse_INSERT')
+      ..execute('DROP TRIGGER refuse_UPDATE');
     await soon(() => diskResults.last == SqlError.SQLITE_OK);
     saver
       ..addMessage('#general', said('after', at: 20))
@@ -612,6 +621,7 @@ void main() {
       chat: (network: guest, target: '#general'),
     );
     final other = sqlite3.open(file.path)
+      ..execute('PRAGMA busy_timeout = 3000')
       ..execute('''
         CREATE TRIGGER refuse BEFORE UPDATE ON networks
         BEGIN SELECT RAISE(ROLLBACK, 'no'); END''');

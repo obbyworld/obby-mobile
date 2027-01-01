@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obby_client/types.dart';
 import 'package:obby_mobile/data/db/history_model.dart';
@@ -105,6 +107,25 @@ void main() {
       expect(await history.loadOlder(), isTrue);
     }
     expect(history.start, HistoryStart.unavailable);
+  });
+
+  test('a chat can close while something older comes', () async {
+    await connect();
+    tea.add(1);
+    final history = ChatHistory(session, '#tea', TimelineController());
+    (await history.find(null))();
+    await history.loadOlder();
+    // A page that leads nowhere ends the chat, once we have read it.
+    tea
+      ..add(1)
+      ..said.removeAt(0);
+    void close() {
+      history.removeListener(close);
+      scheduleMicrotask(history.dispose);
+    }
+
+    history.addListener(close);
+    expect(await history.loadOlder(), isTrue);
   });
 
   test('what we missed is a gap, which closes page by page', () async {

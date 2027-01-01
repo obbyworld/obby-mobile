@@ -109,19 +109,15 @@ void main() {
 
   /// The files that bob got, with their captions, once there are [count].
   Future<List<(String, EncryptedFile)>> received(int count) async {
-    final found = <(String, EncryptedFile)>[];
-    await soon(() {
-      unawaited(
-        messages(bob, 'ada').then((all) {
-          found
-            ..clear()
-            ..addAll([
-              for (final ChatMessage(:text, :encryption) in all)
-                if (encryption case MessageEncryptionFile(:final file))
-                  (text, file),
-            ]);
-        }),
-      );
+    var found = <(String, EncryptedFile)>[];
+    await soon(() async {
+      found = [
+        for (final ChatMessage(:text, :encryption) in await messages(
+          bob,
+          'ada',
+        ))
+          if (encryption case MessageEncryptionFile(:final file)) (text, file),
+      ];
       return found.length == count;
     });
     return found;
@@ -333,10 +329,8 @@ void main() {
     expect(late.encryptedOnly, isTrue);
     ada.send(late);
     PendingSend? failed;
-    await soon(() {
-      unawaited(
-        ada.timelineOf('bob').sends().then((all) => failed = all.singleOrNull),
-      );
+    await soon(() async {
+      failed = (await ada.timelineOf('bob').sends()).singleOrNull;
       return failed?.failure != null;
     });
     expect(failed!.failure, contains('not_encrypted'));

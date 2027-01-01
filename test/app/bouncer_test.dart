@@ -10,6 +10,7 @@ import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/features/channels/pane_bars.dart';
 import 'package:obby_mobile/features/servers/bouncer/network_form.dart';
+import 'package:obby_mobile/features/servers/remove_server.dart';
 
 import '../engine/engine_fixture.dart';
 import '../engine/scripted_server.dart';
@@ -227,6 +228,7 @@ void main() {
     await tester.tapText('Remove network', of: FilledButton);
     await tester.until(() => !bouncer.networks.containsKey('7'));
     await tester.until(() => networksOf(values, 'one').length == 1);
+    await tester.until(() => isGone(find.byType(RemoveServer)));
     await tester.until(() => isGone(find.text('Fernwood')));
     await tester.leave();
   });
@@ -266,7 +268,8 @@ void main() {
     expect(find.text('Connecting'), findsNothing);
     await tester.tapText('Remove network');
     await tester.tapText('Remove network', of: FilledButton);
-    await tester.until(() => !values.of(Setting.servers).value.contains('two'));
+    await tester.until(() => isGone(find.byType(RemoveServer)));
+    expect(values.of(Setting.servers).value, isNot(contains('two')));
     await tester.leave();
   });
 
@@ -329,7 +332,10 @@ void main() {
       final connections = other.on('7').length;
       await tester.until(() => networkOf(values, network).login == account);
       await tester.until(() => other.on('7').length > connections);
-      expect(await hasChats(), isTrue);
+      final session = startupOf(tester).connections![network]!;
+      await tester.draw(
+        session.untilSaved('#tea', (texts) => texts.isNotEmpty),
+      );
     }
     await tester.leave();
   });
@@ -353,6 +359,7 @@ void main() {
     await tester.tapText('Remove server', of: FilledButton);
     await tester.until(() => values.of(Setting.servers).value.isEmpty);
     await tester.until(() => startupOf(tester).news.isEmpty);
+    await tester.until(() => isGone(find.byType(RemoveServer)));
     await tester.leave();
   });
 

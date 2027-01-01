@@ -58,13 +58,13 @@ void main() {
   });
   tearDown(() => canary.stop());
 
-  /// The list comes over a real socket, and the app that asks for it lives in
-  /// the time of the test, so we let both go on in turn.
+  /// The list comes over a real socket, however long that takes. The clock of
+  /// the test stands still, since a server that connects for long gets a mark.
   Future<void> refresh(WidgetTester tester) async {
     final app = tester.state<ObbyAppState>(find.byType(ObbyApp));
     final servers = app.startup!.publicServers;
     unawaited(servers.refresh());
-    await tester.letWorkUntil(() => !servers.isLoading);
+    await tester.letWorkUntil(() => !servers.isLoading, step: .zero);
   }
 
   Future<void> openHome(WidgetTester tester) async {

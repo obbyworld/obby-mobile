@@ -9,7 +9,6 @@ import 'package:obby_mobile/app/obby_app.dart';
 import 'package:obby_mobile/app/shell/join_channel.dart';
 import 'package:obby_mobile/app/shell/server_chats.dart';
 import 'package:obby_mobile/app/shell/shell_state.dart';
-import 'package:obby_mobile/data/servers.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
 import 'package:obby_mobile/data/settings/value_store.dart';
 import 'package:obby_mobile/engine/session.dart';
@@ -393,10 +392,8 @@ void main() {
     await tester.tapText('Move');
     await tester.until(() => find.byType(TextFormField).evaluate().isEmpty);
     expect(accountOf(values), 'mia');
-    expect(
-      await hasHistory(networkOf(values, 'one'), startup.history!),
-      isTrue,
-    );
+    final session = startup.connections!['one']!;
+    await tester.draw(session.untilSaved('bob', (texts) => texts.isNotEmpty));
     await tester.leave();
   });
 

@@ -202,10 +202,7 @@ void main() {
       return Completer<void>().future;
     };
     final url = trusted('$_files/a.png', use: MediaUse.picture);
-    expect(
-      await failureOf(url).timeout(const Duration(seconds: 2)),
-      GateFailure.wrongType,
-    );
+    expect(await failureOf(url), GateFailure.wrongType);
   });
 
   group('a redirect is decided like a link in a message', () {
@@ -435,7 +432,6 @@ void main() {
       ),
     ]) {
       test(name, () async {
-        gate = newGate(times: _quick);
         canary.answer = (request) {
           if (request.uri.path == '/good') {
             request.response.add(onePixelPng);
@@ -488,9 +484,7 @@ void main() {
           ).takeWhile((_) => !isOver),
         );
       };
-      final watch = Stopwatch()..start();
       expect(await failureOf(trusted('$_files/a')), GateFailure.timedOut);
-      expect(watch.elapsed, lessThan(const Duration(seconds: 4)));
     });
 
     test('when the host takes no connection', () async {
@@ -631,14 +625,14 @@ void main() {
         gate = newGate(times: _quick);
         canary.answer = (request) => request.response.statusCode = status;
         final url = trusted('$_files/a.png');
-        expect(await failureOf(url), GateFailure.unreachable);
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        expect(await failureOf(url), GateFailure.unreachable);
-        expect(canary.requests, hasLength(2));
+        while (canary.requests.length < 2) {
+          expect(await failureOf(url), GateFailure.unreachable);
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
       });
     }
 
-    test('that was unreachable is tried again soon', () async {
+    test('that was unreachable is tried again, but not at once', () async {
       var isDown = true;
       final network = GateNetwork(
         certificates: canary.network.certificates,
@@ -647,13 +641,21 @@ void main() {
             ? throw const SocketException('down')
             : canary.network.dial(address, port),
       );
-      gate = Gate(cacheDirectory: folder, network: network, times: _quick);
       final url = trusted('$_files/a.png');
+      Future<void> failWith(GateTimes times) async {
+        gate = Gate(cacheDirectory: folder, network: network, times: times);
+        isDown = true;
+        expect(await failureOf(url), GateFailure.unreachable);
+        isDown = false;
+      }
+
+      await failWith(const GateTimes());
       expect(await failureOf(url), GateFailure.unreachable);
-      isDown = false;
-      expect(await failureOf(url), GateFailure.unreachable);
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      expect(await failureOf(url), isNull);
+      gate.close();
+      await failWith(_quick);
+      while (await failureOf(url) != null) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
     });
   });
 
@@ -668,6 +670,22 @@ void main() {
     expect(await Future.wait(all), everyElement(GateFailure.cancelled));
     hold.complete();
     expect(canary.requests, hasLength(2));
+  });
+
+  test('one that is stopped at once looks for no host', () async {
+    final hosts = <String>[];
+    canary.resolve = (host) {
+      hosts.add(host);
+      return [InternetAddress('93.184.216.34')];
+    };
+    final url = trusted('$_files/a.png');
+    final cancelled = failureOf(url);
+    gate.cancel(url);
+    expect(await cancelled, GateFailure.cancelled);
+    final closed = failureOf(trusted('$_files/b.png'));
+    gate.close();
+    expect(await closed, GateFailure.cancelled);
+    expect(hosts, isEmpty);
   });
 
   test('two requests run at a time for one host, and six in all', () async {

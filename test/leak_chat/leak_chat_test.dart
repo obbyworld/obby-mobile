@@ -373,10 +373,7 @@ void main() {
         ),
       );
       expect(watch.attempts, isNotEmpty);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      expect(canary.requests, isNotEmpty);
+      await tester.letWorkUntil(() => canary.requests.isNotEmpty);
       // The client keeps its connection for a while.
       await tester.pump(const Duration(seconds: 20));
     });

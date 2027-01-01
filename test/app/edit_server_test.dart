@@ -177,10 +177,7 @@ void main() {
     await tester.tapText('Move');
     await untilClosed(tester);
     await tester.until(() => hasJoined(two, '#tea'));
-    expect(
-      await hasHistory(networkOf(startup.values, 'one'), startup.history!),
-      isTrue,
-    );
+    await tester.draw(session.untilSaved('#tea', (texts) => texts.isNotEmpty));
     await tester.leave();
   });
 

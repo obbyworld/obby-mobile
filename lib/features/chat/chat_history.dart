@@ -240,7 +240,7 @@ final class ChatHistory extends ChangeNotifier {
 
   void _end(HistoryStart start) {
     _start = start;
-    notifyListeners();
+    if (!_isDisposed) notifyListeners();
   }
 
   /// Returns false when we are connected and the server did not answer.

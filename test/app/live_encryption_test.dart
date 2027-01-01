@@ -401,25 +401,16 @@ void main() {
       Session iris,
       int count,
     ) async {
-      final names = <String>[];
+      var names = <String>[];
       await tester.draw(
-        soon(() {
-          unawaited(
-            iris
-                .timelineOf('maya')
-                .newest()
-                .then(
-                  (page) => names
-                    ..clear()
-                    ..addAll([
-                      for (final row in page.messages)
-                        if (row.message.encryption case MessageEncryptionFile(
-                          :final file,
-                        ))
-                          file.name,
-                    ]),
-                ),
-          );
+        soon(() async {
+          names = [
+            for (final row in (await iris.timelineOf('maya').newest()).messages)
+              if (row.message.encryption case MessageEncryptionFile(
+                :final file,
+              ))
+                file.name,
+          ];
           return names.length == count;
         }),
       );

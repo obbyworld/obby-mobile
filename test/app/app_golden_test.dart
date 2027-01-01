@@ -63,7 +63,10 @@ void main() {
       textScale: 2,
       before: () async {
         final app = tester.state<ObbyAppState>(find.byType(ObbyApp));
-        await tester.letWorkUntil(() => app.startup!.problem != null);
+        await tester.letWorkUntil(
+          () => app.startup!.problem != null,
+          step: .zero,
+        );
         expect(app.startup!.problem, StartProblem.failed);
       },
     );
