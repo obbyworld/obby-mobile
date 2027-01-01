@@ -19,6 +19,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <!-- The servers stay connected then, where the reader wants that, also after a restart. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- The reader leaves a call or stops a sound there while no window is open. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Older Google Play services give an app no address for push without this. -->
@@ -100,6 +103,22 @@
             android:name=".CallService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|microphone|camera|mediaProjection" />
+        <service
+            android:name=".StayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the connections to the chat servers open when the reader turns that on" />
+        </service>
+        <receiver
+            android:name=".StartReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".PressReceiver"
             android:exported="false" />

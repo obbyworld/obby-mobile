@@ -802,6 +802,8 @@
   "settingsShowNotifications": "显示通知",
   "settingsShowQuits": "显示退出事件",
   "settingsStatusMessages": "状态消息",
+  "settingsStayConnected": "保持连接",
+  "settingsStayConnectedAbout": "使用其他应用时让服务器保持连接。会消耗更多电量",
   "settingsSwipe": "滑动回复",
   "settingsSwipeAbout": "将消息拖到一侧即可回复",
   "settingsTheme": "主题",

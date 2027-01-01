@@ -802,6 +802,8 @@
   "settingsShowNotifications": "Näytä ilmoitukset",
   "settingsShowQuits": "Näytä poistumisviestit",
   "settingsStatusMessages": "Tilaviestit",
+  "settingsStayConnected": "Pysy yhteydessä",
+  "settingsStayConnectedAbout": "Pidä palvelimet yhdistettyinä, kun käytät muita sovelluksia. Tämä kuluttaa enemmän akkua",
   "settingsSwipe": "Vastaa pyyhkäisemällä",
   "settingsSwipeAbout": "Vedä viesti sivulle vastataksesi siihen",
   "settingsTheme": "Teema",

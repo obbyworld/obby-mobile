@@ -18,11 +18,19 @@ Future<void> main(List<String> arguments) async {
   installNetworkGuard();
   if (Platform.isAndroid && !kDebugMode) logOnlyErrors();
   WidgetsFlutterBinding.ensureInitialized();
-  final hasWindow = !arguments.contains('no-window');
   final isPhone = Platform.isAndroid || Platform.isIOS;
+  final folders = await AppFolders.find();
+  // The reader can open the app while the system starts it without a window,
+  // and nobody tells us again.
+  final hasWindow =
+      !arguments.contains('no-window') ||
+      switch (WidgetsBinding.instance.lifecycleState) {
+        .resumed || .inactive => true,
+        .hidden || .paused || .detached || null => false,
+      };
   runApp(
     ObbyApp(
-      await AppFolders.find(),
+      folders,
       hasWindow: hasWindow,
       networkChanges: Connectivity().onConnectivityChanged,
       links: isPhone

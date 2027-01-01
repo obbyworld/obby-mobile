@@ -1396,6 +1396,8 @@
   "settingsShowNotifications": "Show Notifications",
   "settingsShowQuits": "Show Quits",
   "settingsStatusMessages": "Status Messages",
+  "settingsStayConnected": "Stay Connected",
+  "settingsStayConnectedAbout": "Keep your servers connected while you use other apps. It uses more battery",
   "settingsSwipe": "Swipe to reply",
   "settingsSwipeAbout": "Drag a message to the side to answer it",
   "settingsTheme": "Theme",

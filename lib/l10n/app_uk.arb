@@ -802,6 +802,8 @@
   "settingsShowNotifications": "Показувати сповіщення",
   "settingsShowQuits": "Показати виходи",
   "settingsStatusMessages": "Статусні повідомлення",
+  "settingsStayConnected": "Залишатися в мережі",
+  "settingsStayConnectedAbout": "Зберігати підключення до серверів, поки ви користуєтеся іншими застосунками. Витрачає більше заряду",
   "settingsSwipe": "Відповідь змахуванням",
   "settingsSwipeAbout": "Потягніть повідомлення вбік, щоб відповісти",
   "settingsTheme": "Тема",

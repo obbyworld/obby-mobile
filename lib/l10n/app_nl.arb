@@ -802,6 +802,8 @@
   "settingsShowNotifications": "Meldingen tonen",
   "settingsShowQuits": "Afmeldingen weergeven",
   "settingsStatusMessages": "Statusberichten",
+  "settingsStayConnected": "Verbonden blijven",
+  "settingsStayConnectedAbout": "Houd je servers verbonden terwijl je andere apps gebruikt. Dit kost meer batterij",
   "settingsSwipe": "Vegen om te antwoorden",
   "settingsSwipeAbout": "Sleep een bericht opzij om erop te antwoorden",
   "settingsTheme": "Thema",

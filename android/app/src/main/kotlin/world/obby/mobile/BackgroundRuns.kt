@@ -42,7 +42,11 @@ fun Context.runInBackground(press: PersistableBundle) {
 }
 
 /** Starts the app when it does not run. [onEnd] gets null when Dart failed. */
-private fun Context.askDart(what: String, about: Map<String, Any?>, onEnd: (Any?) -> Unit) {
+fun Context.askDart(
+    what: String,
+    about: Map<String, Any?> = emptyMap(),
+    onEnd: (Any?) -> Unit = {},
+) {
     val messenger = RunningApp.withoutWindow(this).dartExecutor.binaryMessenger
     val channel = MethodChannel(messenger, "world.obby.mobile/$what")
     // What we send waits until Dart listens.

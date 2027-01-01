@@ -802,6 +802,8 @@
   "settingsShowNotifications": "Visa aviseringar",
   "settingsShowQuits": "Visa quit-meddelanden",
   "settingsStatusMessages": "Statusmeddelanden",
+  "settingsStayConnected": "Förbli ansluten",
+  "settingsStayConnectedAbout": "Håll dina servrar anslutna medan du använder andra appar. Det drar mer batteri",
   "settingsSwipe": "Svep för att svara",
   "settingsSwipeAbout": "Dra ett meddelande åt sidan för att svara på det",
   "settingsTheme": "Tema",

@@ -802,6 +802,8 @@
   "settingsShowNotifications": "알림 표시",
   "settingsShowQuits": "QUIT 표시",
   "settingsStatusMessages": "상태 메시지",
+  "settingsStayConnected": "연결 유지",
+  "settingsStayConnectedAbout": "다른 앱을 사용하는 동안에도 서버 연결을 유지합니다. 배터리를 더 많이 사용합니다",
   "settingsSwipe": "밀어서 답장",
   "settingsSwipeAbout": "메시지를 옆으로 끌어 답장하세요",
   "settingsTheme": "테마",

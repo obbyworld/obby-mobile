@@ -283,6 +283,31 @@ void main() {
     expect(shade.opened, ['Messages']);
   });
 
+  testWidgets('the phone hears whether to stay connected', (tester) async {
+    const channel = MethodChannel('world.obby.mobile/stay');
+    final told = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(channel, (call) async {
+        told.add([call.method, ?call.arguments].join(' '));
+        return null;
+      });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await openSettings(tester);
+    expect(told, ['leave']);
+    await tap(tester, 'Notifications');
+    await tap(tester, 'Stay Connected');
+    expect(told.skip(1), ['stay Stay Connected']);
+    await tap(tester, 'Stay Connected');
+    expect(told.skip(2), ['leave']);
+  });
+
+  testWidgets('only Android asks whether to stay connected', (tester) async {
+    await openSettings(tester);
+    await tap(tester, 'Notifications');
+    expect(find.text('Enable Highlights'), findsOne);
+    expect(find.text('Stay Connected'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('the switch waits for what the system allows', (tester) async {
     final asked = Completer<void>();
     NotificationShade(tester).isAsked = asked.future;
@@ -320,6 +345,9 @@ void main() {
     await tap(tester, 'Notifications Source');
     await tap(tester, 'None');
     expect(find.text('They come only while the app is open'), findsOne);
+    await tap(tester, 'Stay Connected');
+    expect(find.text('They come only while the app is open'), findsNothing);
+    await tap(tester, 'Stay Connected');
 
     // The app that the reader chose can be gone.
     carrier.value = 'org.gone';

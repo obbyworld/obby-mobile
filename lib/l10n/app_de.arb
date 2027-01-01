@@ -802,6 +802,8 @@
   "settingsShowNotifications": "Benachrichtigungen anzeigen",
   "settingsShowQuits": "Verbindungstrennungen anzeigen",
   "settingsStatusMessages": "Statusnachrichten",
+  "settingsStayConnected": "Verbunden bleiben",
+  "settingsStayConnectedAbout": "Deine Server verbunden halten, während du andere Apps benutzt. Das braucht mehr Akku",
   "settingsSwipe": "Zum Antworten wischen",
   "settingsSwipeAbout": "Ziehe eine Nachricht zur Seite, um darauf zu antworten",
   "settingsTheme": "Design",

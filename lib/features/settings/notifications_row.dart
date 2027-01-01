@@ -38,6 +38,7 @@ class _NotificationsState extends State<_Notifications> {
   late final ValueStore _values = context.read();
   late final ValueNotifier<bool> _isOn = _values.of(Setting.showNotifications);
   late final ValueNotifier<String> _carrier = _values.of(Setting.pushCarrier);
+  late final ValueNotifier<bool> _stays = _values.of(Setting.stayConnected);
   late final AppLifecycleListener _lifecycle;
   bool? _isAllowed;
 
@@ -127,7 +128,7 @@ class _NotificationsState extends State<_Notifications> {
       return l10n.settingsPushFinish(carrier);
     }
     final silent = push.silentServers;
-    return silent.isEmpty
+    return silent.isEmpty || _stays.value
         ? null
         : l10n.settingsPushSilent(
             silent
@@ -138,7 +139,7 @@ class _NotificationsState extends State<_Notifications> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_isOn, _carrier, widget.row.push]),
+    listenable: Listenable.merge([_isOn, _carrier, _stays, widget.row.push]),
     builder: (context, _) {
       final l10n = L10n.of(context);
       final isAllowed = _isAllowed;
@@ -156,9 +157,11 @@ class _NotificationsState extends State<_Notifications> {
           else
             SwitchListTile(
               title: Text(widget.row.title),
-              subtitle: Text(
-                canInstall ? l10n.settingsPushInstall : _aboutOf(carrier),
-              ),
+              subtitle: carrier == null && _stays.value
+                  ? null
+                  : Text(
+                      canInstall ? l10n.settingsPushInstall : _aboutOf(carrier),
+                    ),
               value: isOn,
               onChanged: (wanted) =>
                   wanted ? unawaited(_turnOn()) : _isOn.value = false,

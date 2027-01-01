@@ -802,6 +802,8 @@
   "settingsShowNotifications": "Bildirimleri göster",
   "settingsShowQuits": "Ayrılmaları Göster",
   "settingsStatusMessages": "Durum Mesajları",
+  "settingsStayConnected": "Bağlı Kal",
+  "settingsStayConnectedAbout": "Diğer uygulamaları kullanırken sunucularınızı bağlı tutun. Daha fazla pil kullanır",
   "settingsSwipe": "Yanıtlamak için kaydır",
   "settingsSwipeAbout": "Yanıtlamak için bir mesajı yana çekin",
   "settingsTheme": "Tema",

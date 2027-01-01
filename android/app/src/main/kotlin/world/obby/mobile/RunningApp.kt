@@ -39,6 +39,7 @@ object RunningApp {
                 Pictures(messenger)
                 received = ReceivedFiles(context, messenger)
                 PlayingNow(context, messenger)
+                StayConnected(context, messenger)
                 ongoingCall = OngoingCall(context, messenger)
                 chatNotifications = ChatNotifications(context, messenger)
                 smallWindow = SmallWindow(messenger)

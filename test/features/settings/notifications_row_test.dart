@@ -78,5 +78,9 @@ void main() {
     await settle();
     expect(finish, findsNothing);
     expect(silent, findsOne);
+
+    values.of(Setting.stayConnected).value = true;
+    await settle();
+    expect(silent, findsNothing);
   });
 }

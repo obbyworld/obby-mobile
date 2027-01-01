@@ -22,6 +22,9 @@ enum Setting<T extends Object> {
   /// The app that brings a push, by its package. Empty before the reader first
   /// turned notifications on.
   pushCarrier<String>(''),
+
+  /// Only on Android, which lets an app run on in the background for that.
+  stayConnected<bool>(false),
   highlightMentions<bool>(true),
 
   /// The last answers from a notification that may have left, so that none goes

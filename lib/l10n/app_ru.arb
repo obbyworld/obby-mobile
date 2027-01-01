@@ -802,6 +802,8 @@
   "settingsShowNotifications": "Показывать уведомления",
   "settingsShowQuits": "Показывать выходы",
   "settingsStatusMessages": "Статусные сообщения",
+  "settingsStayConnected": "Оставаться в сети",
+  "settingsStayConnectedAbout": "Сохранять подключение к серверам, пока вы пользуетесь другими приложениями. Расходует больше заряда",
   "settingsSwipe": "Ответ смахиванием",
   "settingsSwipeAbout": "Потяните сообщение в сторону, чтобы ответить",
   "settingsTheme": "Тема",

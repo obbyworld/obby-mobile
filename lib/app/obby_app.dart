@@ -27,6 +27,7 @@ import 'package:obby_mobile/data/net/gate_network.dart';
 import 'package:obby_mobile/data/pushes.dart';
 import 'package:obby_mobile/data/settings/app_folders.dart';
 import 'package:obby_mobile/data/settings/setting.dart';
+import 'package:obby_mobile/data/stay_connected.dart';
 import 'package:obby_mobile/data/system_notifications.dart';
 import 'package:obby_mobile/engine/session.dart' show Session, foldName;
 import 'package:obby_mobile/features/calls/call_bar.dart';
@@ -160,6 +161,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     onPress(_onPress);
     onPush(_onPushed);
+    onStay(_onStay);
     _links = widget.links.listen((text) {
       if (ChatLink.parse(text) case final ServerLink link) {
         _link = link;
@@ -186,6 +188,23 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   Future<void> _onPushed(Pushed pushed) =>
       _act((startup) => startup.readPushed(pushed));
 
+  /// The system keeps us running, so a run without a window does not leave.
+  bool _stays = false;
+
+  Future<void> _onStay() {
+    _stays = true;
+    return _act((startup) => startup.run());
+  }
+
+  void _tellWhetherToStay() {
+    final stays = _startup?.values.of(Setting.stayConnected).value;
+    unawaited(switch (stays) {
+      true => stayConnected(phoneL10n().settingsStayConnected),
+      false => stopStaying(),
+      null => null,
+    });
+  }
+
   /// Does what the system started us for, and leaves when there is no window.
   Future<T?> _act<T extends Object>(
     Future<T?> Function(Startup startup) act,
@@ -198,7 +217,7 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
       return null;
     } finally {
       _acting--;
-      if (_acting == 0 && !_hasWindow) {
+      if (_acting == 0 && !_hasWindow && !_stays) {
         await (_leaving = inOrder(_leaving, _leave));
       }
     }
@@ -214,6 +233,8 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
   }
 
   Future<void> _onLifecycle(AppLifecycleState state) async {
+    // Android refuses this while no window is open.
+    if (_hasWindow && state == .resumed) _tellWhetherToStay();
     if (_hasWindow || state != .resumed && state != .inactive) return;
     _hasWindow = true;
     await _leaving;
@@ -283,6 +304,8 @@ class ObbyAppState extends State<ObbyApp> with SingleTickerProviderStateMixin {
     _restoreShell();
     _shell.addListener(_rememberShell);
     _startup!.addListener(_openWaiting);
+    _startup!.values.of(Setting.stayConnected).addListener(_tellWhetherToStay);
+    if (_hasWindow) _tellWhetherToStay();
     if (connects) unawaited(_startup!.run());
   }
 

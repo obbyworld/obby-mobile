@@ -802,6 +802,8 @@
   "settingsShowNotifications": "通知を表示",
   "settingsShowQuits": "退出を表示",
   "settingsStatusMessages": "ステータスメッセージ",
+  "settingsStayConnected": "接続を維持",
+  "settingsStayConnectedAbout": "ほかのアプリを使っている間もサーバーとの接続を保ちます。バッテリーの消費が増えます",
   "settingsSwipe": "スワイプで返信",
   "settingsSwipeAbout": "メッセージを横に引いて返信します",
   "settingsTheme": "テーマ",

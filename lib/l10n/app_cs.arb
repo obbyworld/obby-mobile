@@ -802,6 +802,8 @@
   "settingsShowNotifications": "Zobrazovat oznámení",
   "settingsShowQuits": "Zobrazit odchody",
   "settingsStatusMessages": "Stavové zprávy",
+  "settingsStayConnected": "Zůstat online",
+  "settingsStayConnectedAbout": "Udržovat servery připojené, i když používáte jiné aplikace. Spotřebuje to více baterie",
   "settingsSwipe": "Odpovídat přejetím",
   "settingsSwipeAbout": "Přetáhněte zprávu do strany a odpovězte na ni",
   "settingsTheme": "Motiv",

@@ -6,16 +6,20 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 
 /** Keeps the app running while something goes on, also when no window is open. */
 abstract class ForegroundService(private val state: State) : Service() {
-    /** Each service has one of these, which outlives it. [onSwipedAway] is what it then sends. */
+    /**
+     * Each service has one of these, which outlives it. When the reader swipes the app away, it
+     * sends [onSwipedAway], or runs on when that is null.
+     */
     abstract class State(
         private val service: Class<out ForegroundService>,
         internal val id: Int,
-        internal val onSwipedAway: String,
+        internal val onSwipedAway: String? = null,
     ) {
         internal lateinit var notification: Notification
         internal var types = 0
@@ -29,7 +33,7 @@ abstract class ForegroundService(private val state: State) : Service() {
         fun show(context: Context, notification: Notification, types: Int) {
             val running = running
             this.notification = notification
-            if (isWanted && running != null && types == this.types) {
+            if (isWanted && running?.isKept == true && types == this.types) {
                 context.getSystemService(NotificationManager::class.java).notify(id, notification)
                 return
             }
@@ -46,6 +50,10 @@ abstract class ForegroundService(private val state: State) : Service() {
             running?.leave()
         }
     }
+
+    /** Android takes this back when the reader restricts the battery use of the app. */
+    internal val isKept
+        get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || foregroundServiceType != 0
 
     override fun onBind(intent: Intent?) = null
 
@@ -65,7 +73,16 @@ abstract class ForegroundService(private val state: State) : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        sendBroadcast(Intent(state.onSwipedAway).setPackage(packageName))
+        state.onSwipedAway?.let { sendBroadcast(Intent(it).setPackage(packageName)) }
+    }
+
+    // Android also takes a service away while the app lives on, such as to save battery.
+    override fun onDestroy() {
+        if (state.running === this) {
+            state.running = null
+            state.isWanted = false
+        }
+        super.onDestroy()
     }
 
     private fun enter(types: Int) =

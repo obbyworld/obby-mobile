@@ -802,6 +802,8 @@
   "settingsShowNotifications": "Afișează notificări",
   "settingsShowQuits": "Afișați deconectările",
   "settingsStatusMessages": "Mesaje de stare",
+  "settingsStayConnected": "Rămâi conectat",
+  "settingsStayConnectedAbout": "Păstrează serverele conectate cât timp folosești alte aplicații. Consumă mai multă baterie",
   "settingsSwipe": "Glisați pentru a răspunde",
   "settingsSwipeAbout": "Trageți un mesaj într-o parte pentru a răspunde la el",
   "settingsTheme": "Temă",

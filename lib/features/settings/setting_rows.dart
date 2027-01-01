@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart'
     show TextEditingController, ThemeMode;
 import 'package:obby_mobile/data/net/gate.dart' show MediaLevel;
@@ -79,6 +80,13 @@ SettingRow? _rowOf(
     l10n.settingsShowNotifications,
     connections?.push,
     words: 'alert push sound badge',
+  ),
+  .stayConnected when defaultTargetPlatform == .android => ToggleRow(
+    .notifications,
+    Setting.stayConnected,
+    l10n.settingsStayConnected,
+    about: l10n.settingsStayConnectedAbout,
+    words: 'background online always reconnect battery',
   ),
   .highlightMentions => ToggleRow(
     .notifications,
@@ -252,6 +260,7 @@ SettingRow? _rowOf(
           );
     },
   ),
+  .stayConnected ||
   .cameraFacing ||
   .pushCarrier ||
   .sentAnswers ||
