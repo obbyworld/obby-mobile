@@ -88,7 +88,10 @@ final class ChatHistory extends ChangeNotifier {
     );
     return () {
       _sends = sends;
-      _show([window]);
+      // What we miss after the newest comes by itself.
+      _show([
+        if (place == null) _join(window, HistoryWindow.nothing) else window,
+      ]);
       // A message may have come between the read and now.
       unawaited(_inOrder(_readEnd));
     };

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +33,7 @@ void main() {
   Future<ScriptedServer> serverWith(
     HistoryServer tea, {
     required int? read,
+    Duration thinks = Duration.zero,
   }) => ScriptedServer.start(
     offers: '${HistoryServer.offers} draft/read-marker',
     answer: (client, line) {
@@ -45,6 +48,10 @@ void main() {
         return true;
       }
       if (line.contains('MARKREAD')) return true;
+      if (thinks > Duration.zero && line.contains('CHATHISTORY LATEST')) {
+        Timer(thinks, () => tea.answer(client, line));
+        return true;
+      }
       return tea.answer(client, line);
     },
   );
@@ -79,6 +86,29 @@ void main() {
     await tester.tap(find.byTooltip('Scroll to bottom'));
     await tester.until(() => marksOf(server).isNotEmpty);
     expect(marksOf(server), [HistoryServer.timeOf(160)]);
+    await tester.leave();
+  });
+
+  testWidgets('what is new waits for the reader, however late it comes', (
+    tester,
+  ) async {
+    final tea = HistoryServer()..add(100);
+    final server = await serverWith(
+      tea,
+      read: 100,
+      thinks: const Duration(seconds: 1),
+    );
+    final folders = await phoneOn(server.port, change: openTea);
+    await tester.open(folders);
+    await tester.until(() => said('line 100').evaluate().isNotEmpty);
+    await tester.leave();
+
+    tea.add(60);
+    await tester.open(folders);
+    await tester.until(() => said('line 101').evaluate().isNotEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    expect(said('line 101'), findsOneWidget);
+    expect(marksOf(server), isEmpty);
     await tester.leave();
   });
 
