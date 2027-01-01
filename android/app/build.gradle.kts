@@ -28,10 +28,21 @@ android {
 
     testBuildType = "release"
 
+    // Android installs an update only when it has the key of the app before.
+    val releaseKey = System.getenv("OBBY_KEYSTORE")
+    if (releaseKey != null) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseKey)
+            storePassword = System.getenv("OBBY_KEYSTORE_PASSWORD")
+            keyAlias = "obby"
+            keyPassword = System.getenv("OBBY_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig =
+                signingConfigs.getByName(if (releaseKey == null) "debug" else "release")
         }
     }
 }
