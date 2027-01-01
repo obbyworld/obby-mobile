@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../engine/scripted_server.dart';
 
 typedef SaidLine = ({String id, DateTime time, String nick, String text});
@@ -17,6 +19,9 @@ final class HistoryServer {
   final List<String> asked = [];
   bool isSilent = false;
   bool refuses = false;
+
+  /// It sends no more at a time, whatever the client asks for.
+  int atMost = 1000;
 
   int _batches = 0;
 
@@ -50,7 +55,7 @@ final class HistoryServer {
           );
           return true;
         }
-        final page = _page(how, point, int.parse(most));
+        final page = _page(how, point, min(int.parse(most), atMost));
         final batch = 'b${_batches++}';
         client.say('$tags:irc.test BATCH +$batch chathistory $chat');
         for (final line in page) {

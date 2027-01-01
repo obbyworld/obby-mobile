@@ -39,6 +39,7 @@ void main() {
     answer: (client, line) {
       if (line.contains('JOIN')) {
         client
+          ..say(':irc.test 005 maya CHATHISTORY=${tea.atMost} :are supported')
           ..say(':irc.test 900 maya maya!u@h maya :You are now logged in')
           ..say(':maya!u@h JOIN #tea')
           ..say(
@@ -108,6 +109,27 @@ void main() {
     await tester.until(() => said('line 101').evaluate().isNotEmpty);
     await tester.pump(const Duration(seconds: 2));
     expect(said('line 101'), findsOneWidget);
+    expect(marksOf(server), isEmpty);
+    await tester.leave();
+  });
+
+  testWidgets('the reader starts at the oldest of what is new, when that comes '
+      'last', (tester) async {
+    final tea = HistoryServer()
+      ..add(105)
+      ..atMost = 50;
+    final server = await serverWith(tea, read: 105);
+    final folders = await phoneOn(server.port, change: openTea);
+    await tester.open(folders);
+    await tester.until(() => said('line 105').evaluate().isNotEmpty);
+    await tester.leave();
+
+    tea.add(60);
+    await tester.open(folders);
+    await tester.until(() => said('line 106').evaluate().isNotEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(said('line 106'), findsOneWidget);
+    expect(said('line 165'), findsNothing);
     expect(marksOf(server), isEmpty);
     await tester.leave();
   });

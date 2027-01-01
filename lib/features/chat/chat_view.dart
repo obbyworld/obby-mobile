@@ -115,6 +115,9 @@ class _ChatViewState extends State<ChatView> {
   /// Where the "New" line goes, as a part of the height.
   static const _lineAt = 0.08;
 
+  /// Where the "New" line stood when we last looked.
+  MessagePlace? _line;
+
   /// The message that the next one replies to.
   final _answering = ValueNotifier<ChatMessage?>(null);
   late final ValueStore _values = context.read();
@@ -225,7 +228,7 @@ class _ChatViewState extends State<ChatView> {
     final ScrollPosition(place: savedPlace, :alignment) = _saved.value;
     await _read.refresh();
     if (!mounted) return;
-    final line = _read.firstUnread;
+    final line = _line = _read.firstUnread;
     final place = savedPlace ?? line;
     final history = ChatHistory(
       _session,
@@ -253,6 +256,17 @@ class _ChatViewState extends State<ChatView> {
 
   void _onLine() {
     setState(() {});
+    final before = _line;
+    final line = _line = _read.firstUnread;
+    final reader = _history!.reader;
+    // The server can send the older part of what is new after the newer one.
+    if (line != null &&
+        before != null &&
+        line.timeMs < before.timeMs &&
+        reader.intent == .holding &&
+        reader.position.id == before.id) {
+      unawaited(reader.jumpTo(line.id, alignment: _lineAt));
+    }
     _followReader();
   }
 
