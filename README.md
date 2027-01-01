@@ -10,17 +10,18 @@ photos, voice messages, calls and encrypted private messages.
 </p>
 
 > [!NOTE]
-> This is an experiment without a release. The app to use every day is [Obby](https://github.com/obbyworld/obby).
+> This is an early version, tested on emulators so far. The app to use every day is
+> [Obby](https://github.com/obbyworld/obby).
 
-## Try it
+## Install it
 
-Every change on `main` builds the app for Android 7 and later. Sign in to GitHub, open the newest
-[run with a green check](https://github.com/obbyworld/obby-mobile/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess)
-and download `obby-android` at the bottom of the page. Unzip it on your phone and open the APK. Android asks once whether
-your browser or file app may install apps.
+Get the app from the [newest release](https://github.com/obbyworld/obby-mobile/releases/latest).
 
-The same page has `obby-ios-unsigned` for iOS 15 and later. An iPhone only takes an app that is signed, so you need a
-computer and a tool such as [AltStore](https://altstore.io), which signs it with your Apple account.
+**Android 7 and later:** download the `.apk` on your phone and open it. Android asks once whether your browser or file
+app may install apps.
+
+**iOS 15 and later:** download the `.ipa`. An iPhone only takes an app that is signed, so you need a computer and a tool
+such as [AltStore](https://altstore.io), which signs it with your Apple account.
 
 The app starts with a list of public servers. Pick one, choose a nickname and connect.
 
@@ -29,6 +30,7 @@ The app starts with a list of public servers. Pick one, choose a nickname and co
 - You can be on several servers at once, and drag servers, channels and folders into the order you like.
 - Voice and video calls keep going while you use other apps, with the video in a small window.
 - Private messages between two people who use Obby can be encrypted from end to end, with their photos and voice messages.
+- On Android, you can stay connected while you use other apps.
 - Photos and previews from unknown sites stay hidden until you ask for them, because loading them tells the site your IP
   address.
 - It comes in 19 languages, and tablets show the channels beside the chat.

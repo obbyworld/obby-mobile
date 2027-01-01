@@ -1,7 +1,7 @@
 name: obby_mobile
 description: Obby, a chat client for IRC
 publish_to: none
-version: 0.1.0+1
+version: 0.0.1+1
 
 environment:
   sdk: ^3.14.4
